@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Rubik', ui-sans-serif, system-ui, sans-serif;
+  --color-navy-50: #f0f5fb;
+  --color-navy-100: #dce7f4;
+  --color-navy-500: #2f5c94;
+  --color-navy-700: #1d3c66;
+  --color-navy-900: #0f2140;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-sm text-slate-900 antialiased;
+  }
+  a {
+    @apply text-navy-700 hover:underline;
+  }
+}
+
+/*
+ * Whole-row links. A row (tr or li) with .row has one primary destination: a <RowLink> inside it
+ * stretches over the row, so a click anywhere opens it. Other links in the row sit above the
+ * overlay and still work. Rows without a destination get no hover highlight.
+ */
+@layer components {
+  .row {
+    position: relative;
+    cursor: pointer;
+  }
+  .row:hover {
+    @apply bg-navy-50/60;
+  }
+  .row-link {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+  .row a:not(.row-link),
+  .row button,
+  .row summary {
+    position: relative;
+    z-index: 1;
+  }
+}

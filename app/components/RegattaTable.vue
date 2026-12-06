@@ -1,0 +1,76 @@
+<script setup lang="ts">
+import type { RegattaSummary } from '~~/shared/types/api'
+import type { Column } from '~/types/table'
+import { dateRange } from '~~/shared/utils/format'
+import { weekOf } from '~~/shared/utils/weekend'
+import { regattaTypeLabels } from '~/utils/labels'
+
+const props = withDefaults(
+  defineProps<{
+    regattas: RegattaSummary[]
+    showYear?: boolean
+    showStatus?: boolean
+    comfortable?: boolean
+    /** Header row above each Monday–Sunday week. */
+    groupByWeek?: boolean
+  }>(),
+  { showYear: false, showStatus: false, comfortable: false, groupByWeek: false },
+)
+
+const byWeek = {
+  by: (r: RegattaSummary) => weekOf(r.startDate).start,
+  label: (r: RegattaSummary, n: number) => {
+    const w = weekOf(r.startDate)
+    return `${dateRange(w.start, w.end, props.showYear)} · ${n} ${n === 1 ? 'regatta' : 'regattas'}`
+  },
+  sorts: ['date'],
+}
+
+const columns = computed<Column<RegattaSummary>[]>(() => [
+  // Widths are hints so that stacked tables (home page, one per weekend) line up.
+  { key: 'name', label: 'Regatta', sort: (r) => r.name, class: 'w-[34%]' },
+  { key: 'host', label: 'Host', sort: (r) => r.hosts[0]?.schoolName ?? null, class: 'hidden w-[26%] md:table-cell' },
+  { key: 'type', label: 'Type', sort: (r) => r.type, class: 'hidden 2xl:table-cell' },
+  { key: 'teams', label: 'Teams', sort: (r) => r.entryCount, align: 'right', class: 'hidden w-16 lg:table-cell' },
+  { key: 'date', label: 'Date', sort: (r) => r.startDate, class: 'w-28 whitespace-nowrap' },
+  ...(props.showStatus
+    ? [{ key: 'status', label: 'Status', sort: (r: RegattaSummary) => r.status, class: 'hidden w-28 sm:table-cell' }]
+    : []),
+  { key: 'leader', label: 'First', sort: (r) => r.leader?.schoolName ?? null, class: 'hidden w-14 sm:table-cell' },
+])
+</script>
+
+<template>
+  <DataTable
+    :columns="columns"
+    :rows="regattas"
+    :row-key="(r) => r.id"
+    :row-link="(r) => `/${r.season}/${r.slug}`"
+    :comfortable="comfortable"
+    :group="groupByWeek ? byWeek : undefined"
+  >
+    <template #cell-name="{ row }">
+      <NuxtLink :to="`/${row.season}/${row.slug}`" class="font-medium whitespace-nowrap">{{ row.name }}</NuxtLink>
+    </template>
+    <template #cell-host="{ row }">
+      <span class="flex max-w-48 items-center gap-1">
+        <TeamBurgee v-for="h in row.hosts" :key="h.slug" :slug="h.slug" size="xs" :label="h.schoolName" />
+        <span class="truncate text-slate-600">{{ row.hosts.map((h) => h.schoolName).join(', ') }}</span>
+      </span>
+    </template>
+    <template #cell-type="{ row }"
+      ><span class="whitespace-nowrap text-slate-600">{{ regattaTypeLabels[row.type] }}</span></template
+    >
+    <template #cell-teams="{ row }"
+      ><span class="text-slate-600 tabular-nums">{{ row.entryCount }}</span></template
+    >
+    <template #cell-date="{ row }"
+      ><span class="whitespace-nowrap text-slate-600">{{ dateRange(row.startDate, row.endDate, showYear) }}</span></template
+    >
+    <template #cell-status="{ row }"><StatusLabel :status="row.status" /></template>
+    <template #cell-leader="{ row }">
+      <TeamBurgee v-if="row.leader" :slug="row.leader.slug" size="sm" />
+      <span v-else class="text-slate-400">–</span>
+    </template>
+  </DataTable>
+</template>

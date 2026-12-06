@@ -1,0 +1,4 @@
+/** Season slugs look like f25 or s26. Anything else under /[season] is a 404. */
+export const SEASON_PATTERN = /^[fs]\d{2}$/
+
+export const isSeasonSlug = (value: unknown) => typeof value === 'string' && SEASON_PATTERN.test(value)

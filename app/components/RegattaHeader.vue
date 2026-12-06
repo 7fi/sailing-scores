@@ -1,0 +1,60 @@
+<script setup lang="ts">
+import type { RegattaSummary } from '~~/shared/types/api'
+import { dateRange, seasonName } from '~~/shared/utils/format'
+import { regattaTypeLabels } from '~/utils/labels'
+
+const props = defineProps<{ regatta: RegattaSummary }>()
+const base = computed(() => `/${props.regatta.season}/${props.regatta.slug}`)
+const tabs = computed(() => [
+  { to: base.value, label: 'Standings' },
+  { to: `${base.value}/full-scores`, label: 'Full scores' },
+  { to: `${base.value}/sailors`, label: 'Sailors' },
+])
+/** Only what the page doesn't already show (team and race counts are visible in the tables). */
+const details = computed(() => {
+  const r = props.regatta
+  return [
+    regattaTypeLabels[r.type] ?? r.type,
+    r.participant === 'women' && !/women/i.test(r.name) ? "Women's" : null,
+    r.boatClass,
+    r.scoring === 'combined' ? 'Combined divisions' : null,
+  ].filter((d): d is string => !!d)
+})
+</script>
+
+<template>
+  <div class="mb-2">
+    <div class="flex flex-wrap items-baseline gap-x-3">
+      <h1 class="text-xl font-bold tracking-tight text-slate-900">{{ regatta.name }}</h1>
+      <StatusLabel :status="regatta.status" class="text-sm" />
+    </div>
+    <p class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-600">
+      <NuxtLink :to="`/${regatta.season}`">{{ seasonName(regatta.season) }}</NuxtLink>
+      <span aria-hidden="true">·</span>
+      <span>{{ dateRange(regatta.startDate, regatta.endDate) }}</span>
+      <template v-if="regatta.venue">
+        <span aria-hidden="true">·</span>
+        <NuxtLink :to="`/venue/${regatta.venue.slug}`">{{ regatta.venue.name }}</NuxtLink>
+      </template>
+      <template v-for="d in details" :key="d">
+        <span aria-hidden="true">·</span>
+        <span>{{ d }}</span>
+      </template>
+      <template v-if="regatta.hosts.length">
+        <span aria-hidden="true">·</span>
+        <span>Host</span>
+        <TeamLink v-for="h in regatta.hosts" :key="h.slug" :team="h" size="xs" />
+      </template>
+    </p>
+    <nav class="mt-2 flex gap-0.5 border-b border-slate-200" aria-label="Regatta pages">
+      <NuxtLink
+        v-for="t in tabs"
+        :key="t.to"
+        :to="t.to"
+        class="-mb-px border-b-2 border-transparent px-2.5 py-1 text-[13px] font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:no-underline"
+        exact-active-class="!border-navy-700 !text-navy-900"
+        >{{ t.label }}</NuxtLink
+      >
+    </nav>
+  </div>
+</template>

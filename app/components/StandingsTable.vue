@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import type { RegattaSummary, StandingRow } from '~~/shared/types/api'
+import type { Column } from '~/types/table'
+import { DIVISIONS } from '~~/shared/scoring/types'
+import { pts } from '~~/shared/utils/format'
+
+const props = defineProps<{ regatta: RegattaSummary; standings: StandingRow[] }>()
+
+const divisions = computed(() => DIVISIONS.slice(0, props.regatta.divisionCount))
+const scored = computed(() => props.standings.some((s) => s.position != null))
+const notes = computed(() => props.standings.filter((s) => s.tiebreakNote))
+
+const columns = computed<Column<StandingRow>[]>(() => [
+  { key: 'position', label: '#', sort: (r) => r.position, align: 'right' },
+  { key: 'team', label: 'Team', sort: (r) => r.team.schoolName },
+  ...(props.regatta.divisionCount > 1
+    ? divisions.value.map((d) => ({
+        key: `div-${d}`,
+        label: d,
+        sort: (r: StandingRow) => r.divisions[d]?.points ?? null,
+        align: 'right' as const,
+      }))
+    : []),
+  { key: 'total', label: 'Total', sort: (r) => r.points, align: 'right' },
+])
+</script>
+
+<template>
+  <div>
+    <p v-if="!scored && standings.length" class="mb-1 text-[13px] text-slate-500">
+      No races scored yet. Standings appear once every division has finished a race.
+    </p>
+    <DataTable :columns="columns" :rows="standings" :row-key="(r) => r.entryId" :row-link="(r) => `/teams/${r.team.slug}`" fit>
+      <template #cell-position="{ row }">
+        <span class="font-semibold tabular-nums">{{ row.position ?? '–' }}</span>
+      </template>
+      <template #cell-team="{ row }">
+        <span class="flex items-center pr-4 whitespace-nowrap">
+          <TeamLink :team="row.team" :suffix="row.entryName" />
+          <sup v-if="row.tiebreakNote" class="ml-0.5 text-navy-500" :title="row.tiebreakNote">*</sup>
+        </span>
+      </template>
+      <template v-for="d in divisions" :key="d" #[`cell-div-${d}`]="{ row }">
+        <span v-if="row.divisions[d]" class="whitespace-nowrap tabular-nums">
+          {{ pts(row.divisions[d]!.points)
+          }}<span
+            v-if="row.divisions[d]!.penaltyPoints"
+            class="text-red-700"
+            :title="`Includes ${pts(row.divisions[d]!.penaltyPoints)} penalty points`"
+            >*</span
+          >
+        </span>
+        <span v-else class="text-slate-400">–</span>
+      </template>
+      <template #cell-total="{ row }">
+        <span class="font-semibold tabular-nums">{{ pts(row.points) || '–' }}</span>
+      </template>
+      <template #empty>No teams entered yet.</template>
+    </DataTable>
+    <ul v-if="notes.length" class="mt-1.5 space-y-px text-xs text-slate-500">
+      <li v-for="n in notes" :key="n.entryId">
+        <span class="text-slate-700">* {{ n.team.schoolName }} {{ n.entryName }}:</span> {{ n.tiebreakNote }}
+      </li>
+    </ul>
+  </div>
+</template>

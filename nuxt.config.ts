@@ -1,0 +1,39 @@
+import tailwindcss from '@tailwindcss/vite'
+
+export default defineNuxtConfig({
+  compatibilityDate: '2026-12-01',
+  devtools: { enabled: true },
+  css: ['~/assets/css/main.css'],
+  vite: {
+    plugins: [tailwindcss()],
+  },
+  runtimeConfig: {
+    // Overridden by NUXT_DB_* env vars at runtime.
+    db: {
+      host: '127.0.0.1',
+      port: 3306,
+      user: 'sailing',
+      password: 'sailing',
+      database: 'sailing_scores',
+    },
+    betterAuthSecret: '',
+    // Decides what "today" and "this weekend" mean on the home page (NUXT_TIMEZONE).
+    timezone: 'America/New_York',
+    public: {
+      siteName: 'Sailing Scores',
+    },
+  },
+  routeRules: {
+    // Public read APIs are cached briefly (stale-while-revalidate) so live regattas stay fresh.
+    '/api/**': { cache: { maxAge: 30, swr: true } },
+    // Never cache auth.
+    '/api/auth/**': { cache: false },
+  },
+  // In dev, always serve fresh API responses so schema and query changes show up immediately.
+  $development: {
+    routeRules: { '/api/**': { cache: false } },
+  },
+  typescript: {
+    strict: true,
+  },
+})
