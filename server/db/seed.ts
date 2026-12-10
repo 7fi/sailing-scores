@@ -15,6 +15,7 @@ import { uniqueSlugger } from '../../shared/utils/slug'
 import { todayIn } from '../../shared/utils/weekend'
 import { drawBurgee, type SeedPattern } from './burgeePng'
 import { dbConfigFromEnv, describeDb, poolOptions } from './config'
+import { fillRotations } from './fakeRotations'
 import { recomputeRegatta } from './recompute'
 
 faker.seed(2026)
@@ -347,7 +348,7 @@ for (const season of seasons) {
 // ---------------------------------------------------------------- write
 
 const CORE_TABLES = [
-  'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries',
+  'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries',
   'regatta_scorers', 'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_managers', 'sailors', 'burgees', 'teams',
   'boat_classes', 'venues', 'conferences',
 ]
@@ -388,6 +389,7 @@ async function main() {
       if ((i + 1) % 20 === 0) console.log(`Scored ${i + 1}/${regattaIds.length} regattas`)
     }
     console.log(`Scored ${regattaIds.length} regattas`)
+    console.log(`Made up rotations for ${await fillRotations(conn)} regattas`)
   } catch (err) {
     await conn.rollback().catch(() => {})
     throw err

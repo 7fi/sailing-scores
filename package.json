@@ -14,6 +14,7 @@
     "db:seed": "tsx server/db/seed.ts",
     "db:import": "node --max-old-space-size=8192 --import tsx server/db/import/index.ts",
     "db:user": "tsx server/db/user.ts",
+    "db:rotations": "tsx server/db/rotations.ts",
     "db:reset": "tsx server/db/migrate.ts --reset && tsx server/db/seed.ts"
   },
   "dependencies": {

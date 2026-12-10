@@ -3,7 +3,7 @@
  * managers of its teams, and site admins. Every write rescores the regatta on the server.
  */
 import type { ManageOptions, ManageRegatta, ManageRp } from '~~/shared/types/api'
-import type { PenaltyInput, RaceInput, RegattaInput, RpInput } from '~~/shared/validation/schemas'
+import type { PenaltyInput, RaceInput, RegattaInput, RotationInput, RpInput } from '~~/shared/validation/schemas'
 import type { RegattaKey } from './regattas'
 
 const path = (r: RegattaKey) => `/api/manage/regattas/${r.season}/${r.slug}`
@@ -44,6 +44,9 @@ export const saveRace = (r: RegattaKey, body: RaceInput) => $fetch(`${path(r)}/r
 /** Delete a race; without a division, the race in every division (combined scoring). */
 export const deleteRace = (r: RegattaKey, race: { number: number; division?: string }) =>
   $fetch(`${path(r)}/races`, { method: 'DELETE', query: race })
+
+/** Replace the sail rotation (style, races per set, first sails). Scores don't change. */
+export const saveRotation = (r: RegattaKey, body: RotationInput) => $fetch(`${path(r)}/rotation`, { method: 'PUT', body })
 
 export const addPenalty = (r: RegattaKey, body: PenaltyInput) => $fetch(`${path(r)}/penalties`, { method: 'POST', body })
 

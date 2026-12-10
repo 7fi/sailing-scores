@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareSails, raceSails } from '~~/shared/scoring/rotation'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES, isRedressCode, type Division, type FinishCode } from '~~/shared/scoring/types'
 import { pts } from '~~/shared/utils/format'
 import { isBlankFinish, raceFleetSize, validateRaceFinishes, type FinishInput } from '~~/shared/validation/finishes'
@@ -59,6 +60,8 @@ interface Row {
   division: Division
   team: { slug: string; schoolName: string }
   entryName: string
+  /** The boat this team sails in this race, from the rotation. */
+  sail: string
   /** v-model on a number input gives numbers once typed in, strings when empty. */
   place: string | number
   code: FinishCode | ''
@@ -66,6 +69,9 @@ interface Row {
   points: number | null
 }
 const rows = ref<Row[]>([])
+/** The "Sail finished" box and its message. */
+const sailBox = ref('')
+const sailError = ref('')
 const submitted = ref(false)
 function load() {
   const { number, division } = selected.value
@@ -73,6 +79,7 @@ function load() {
   const finishes = new Map(
     data.value.finishes.filter((f) => f.number === number).map((f) => [`${f.division}:${f.entryId}`, f]),
   )
+  const sails = raceSails(data.value.rotation, number)
   rows.value = shown.flatMap((d) =>
     data.value.entries.map((e) => {
       const f = finishes.get(`${d}:${e.id}`)
@@ -82,6 +89,7 @@ function load() {
         division: d,
         team: e.team,
         entryName: e.name,
+        sail: sails.get(d)?.get(e.id) ?? '',
         place: f?.place != null ? String(f.place) : '',
         code: f?.code ?? '',
         assigned: f?.assignedPoints != null ? String(f.assignedPoints) : '',
@@ -89,7 +97,10 @@ function load() {
       }
     }),
   )
+  // In sail order, so the scorer can find the boat they wrote down.
+  rows.value.sort((a, b) => compareSails(a.sail, b.sail) || a.division.localeCompare(b.division))
   submitted.value = false
+  sailError.value = ''
 }
 watch([selected, data], load, { immediate: true })
 
@@ -123,6 +134,44 @@ function nextPlace(i: number) {
   placeInputs[i + 1]?.focus()
   placeInputs[i + 1]?.select()
 }
+// ---------------------------------------------------------------- finishing by sail
+const highestPlace = () => Math.max(0, ...inputs.value.map((f) => f.place ?? 0))
+const canFinish = (r: Row) => toNumber(r.place) == null && !r.code && highestPlace() < fleet.value
+/** The boat that just crossed the line: next place. */
+function finish(r: Row) {
+  if (!canFinish(r)) return
+  r.place = highestPlace() + 1
+  sailError.value = ''
+}
+/** Take back the last place given. */
+function undoLast() {
+  const last = highestPlace()
+  const r = rows.value.find((row) => toNumber(row.place) === last)
+  if (r) r.place = ''
+}
+/** Sails in finishing order, to check against the scorer's sheet. */
+const finishOrder = computed(() =>
+  rows.value
+    .map((r) => ({ r, place: toNumber(r.place) }))
+    .filter((x): x is { r: Row; place: number } => x.place != null)
+    .sort((a, b) => a.place - b.place)
+    .map((x) => x.r),
+)
+/** Type a sail and press Enter: that boat finishes next. */
+function finishSail() {
+  const sail = sailBox.value.trim().toUpperCase()
+  if (!sail) return
+  const matches = rows.value.filter((r) => r.sail.toUpperCase() === sail)
+  const open = matches.find(canFinish)
+  if (!matches.length) sailError.value = `No boat has sail ${sail} in this race.`
+  else if (!open) sailError.value = `Sail ${sail} already has a ${matches[0]!.code ? 'code' : 'place'}.`
+  else {
+    finish(open)
+    sailError.value = ''
+    sailBox.value = ''
+  }
+}
+
 /** Fill empty places with the next numbers after the highest one entered, top to bottom. */
 function fillRemaining() {
   let next = Math.max(0, ...inputs.value.map((f) => f.place ?? 0))
@@ -207,12 +256,29 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
               blank score DNC
             </span>
           </SectionHeading>
+          <div v-if="!final" class="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <label for="finish-sail" class="text-[13px] text-slate-600">Sail finished</label>
+            <input
+              id="finish-sail"
+              v-model="sailBox"
+              maxlength="8"
+              autocomplete="off"
+              inputmode="numeric"
+              placeholder="7"
+              class="input w-16 tabular-nums uppercase"
+              @keydown.enter.prevent="finishSail"
+            />
+            <span class="text-xs text-slate-500">Enter gives it the next place, or press Finish beside the boat.</span>
+          </div>
+          <p v-if="sailError" class="mb-1 text-[13px] text-red-700" role="alert">{{ sailError }}</p>
           <fieldset :disabled="final" class="w-fit min-w-0 max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
             <table class="text-[13px] leading-5">
               <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
                   <th v-if="combined" scope="col" class="px-1 py-1 sm:px-1.5"><span class="sr-only">Division</span></th>
+                  <th scope="col" class="px-2 py-1 text-right">Sail</th>
                   <th scope="col" class="px-2 py-1 text-left">Team</th>
+                  <th v-if="!final" scope="col" class="px-1 py-1"><span class="sr-only">Finish</span></th>
                   <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Place</th>
                   <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Code</th>
                   <th scope="col" class="px-1 py-1 sm:px-1.5 text-left" title="Points set by hand: for BKD, RDG or BYE instead of the average, for a penalty instead of fleet + 1">
@@ -224,7 +290,19 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="(r, i) in rows" :key="r.key">
                   <td v-if="combined" class="px-1 py-0.5 sm:px-1.5"><DivisionTag :division="r.division" /></td>
+                  <td class="px-2 py-0.5 text-right font-semibold tabular-nums">{{ r.sail }}</td>
                   <td class="px-2 py-0.5 sm:whitespace-nowrap"><TeamLink :team="r.team" :suffix="r.entryName" plain stack /></td>
+                  <td v-if="!final" class="px-1 py-0.5">
+                    <button
+                      v-if="canFinish(r)"
+                      type="button"
+                      class="btn"
+                      :aria-label="`Finish sail ${r.sail}, ${r.team.schoolName} ${r.entryName}`"
+                      @click="finish(r)"
+                    >
+                      Finish
+                    </button>
+                  </td>
                   <td class="px-1 py-0.5 sm:px-1.5">
                     <input
                       :ref="(el) => (placeInputs[i] = el as HTMLInputElement | null)"
@@ -262,11 +340,15 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
               </tbody>
             </table>
           </fieldset>
+          <p v-if="finishOrder.length" class="mt-1 text-[13px] text-slate-600 tabular-nums">
+            Finish order by sail: {{ finishOrder.map((r) => r.sail).join(' · ') }}
+          </p>
           <FormErrors :errors="[...liveErrors, ...save.errors.value]" class="mt-1" />
           <div v-if="!final" class="mt-1.5 flex flex-wrap items-center gap-2">
             <button type="submit" class="btn btn-primary" :disabled="save.pending.value || !!liveErrors.length">
               Save race {{ raceLabel(selected) }}
             </button>
+            <button type="button" class="btn" :disabled="!finishOrder.length" @click="undoLast">Undo last finish</button>
             <button type="button" class="btn" :disabled="enteredCount === rows.length" @click="fillRemaining">Fill remaining places</button>
             <button v-if="exists" type="button" class="btn btn-danger" :disabled="save.pending.value" @click="deleteRace">
               Delete race

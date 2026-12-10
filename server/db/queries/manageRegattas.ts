@@ -12,6 +12,7 @@ import { notFound } from '../../utils/params'
 import { recomputeRegatta } from '../recompute'
 import type { RegattaRow } from '../types'
 import { standings, summariesByIds } from './regattas'
+import { loadRotation } from './rotations'
 
 export const FINAL_MESSAGE = 'This regatta is final, so it is locked. An admin can reopen it.'
 
@@ -97,6 +98,10 @@ export async function manageRegatta(row: RegattaRow, access: RegattaAccess): Pro
     standings(id),
     summariesByIds([id]),
   ])
+  const rotation = await loadRotation(
+    { id, divisionCount: row.division_count, scoring: row.scoring },
+    entries.map((e) => e.id),
+  )
   return {
     regatta: summary.get(id)!,
     access,
@@ -134,6 +139,7 @@ export async function manageRegatta(row: RegattaRow, access: RegattaAccess): Pro
       comment: p.comment,
     })),
     standings: table,
+    rotation,
   }
 }
 

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { ManageOptions } from '~~/shared/types/api'
 import type { RegattaInput } from '~~/shared/validation/schemas'
 import {
   addEntry as addRegattaEntry,
@@ -32,20 +31,13 @@ async function saveDetails(value: RegattaInput) {
 
 // ---------------------------------------------------------------- entries
 const entries = useAction()
-const teamToAdd = ref<number | ''>('')
-const teamGroups = computed(() => {
-  const groups = new Map<string, ManageOptions['teams']>()
-  for (const t of options.value?.teams ?? []) {
-    const key = t.conference ?? 'Other'
-    groups.set(key, [...(groups.get(key) ?? []), t])
-  }
-  return [...groups].sort((a, b) => a[0].localeCompare(b[0]))
-})
+const teamToAdd = ref<number | null>(null)
+const teamChoices = computed(() => teamPickItems(options.value?.teams ?? [], (t) => t.id))
 async function addEntry() {
-  if (teamToAdd.value === '') return
+  if (teamToAdd.value === null) return
   const teamId = teamToAdd.value
   if (await entries.run(() => addRegattaEntry(key.value, teamId))) {
-    teamToAdd.value = ''
+    teamToAdd.value = null
     await refresh()
   }
 }
@@ -122,13 +114,14 @@ async function deleteRegatta() {
         </ul>
         <p v-else class="text-[13px] text-slate-500">No teams yet.</p>
         <form v-if="!final && options" class="mt-1.5 flex gap-1.5" @submit.prevent="addEntry">
-          <select v-model="teamToAdd" class="input min-w-0 flex-1" aria-label="Team to add">
-            <option value="">Add a team…</option>
-            <optgroup v-for="[label, teams] in teamGroups" :key="label" :label="label">
-              <option v-for="t in teams" :key="t.id" :value="t.id">{{ t.schoolName }}</option>
-            </optgroup>
-          </select>
-          <button type="submit" class="btn" :disabled="teamToAdd === '' || entries.pending.value">Add</button>
+          <SearchSelect
+            v-model="teamToAdd"
+            :items="teamChoices"
+            label="Team to add"
+            placeholder="Add a team…"
+            class="min-w-0 flex-1"
+          />
+          <button type="submit" class="btn" :disabled="teamToAdd === null || entries.pending.value">Add</button>
         </form>
         <p class="mt-1 text-xs text-slate-500">Adding a team twice enters a second boat set (Huskies 2).</p>
         <FormErrors :errors="entries.errors.value" class="mt-1" />

@@ -3,6 +3,7 @@
  * pages import only the inferred types.
  */
 import { z } from 'zod'
+import { ROTATION_STYLES } from '../scoring/rotation'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { MANAGER_ROLES, REGATTA_TYPES, TEAM_PENALTY_TYPES } from './constants'
 
@@ -41,6 +42,28 @@ export const raceInput = z.object({
   finishes: z.array(finishInput).max(200),
 })
 export type RaceInput = z.infer<typeof raceInput>
+
+export const rotationInput = z.object({
+  style: z.enum(ROTATION_STYLES),
+  racesPerSet: z.number().int().min(1, 'Rotate at least every race').max(20, 'Rotate at least every 20 races'),
+  /** Each team's sail in the first race, per division. */
+  sails: z
+    .array(
+      z.object({
+        entryId: id,
+        division,
+        sail: z
+          .string()
+          .trim()
+          .min(1, 'Give every team a sail')
+          .max(8, 'Sails are at most 8 characters')
+          .regex(/^[A-Za-z0-9-]+$/, 'Sails are letters, numbers and dashes')
+          .transform((s) => s.toUpperCase()),
+      }),
+    )
+    .max(800),
+})
+export type RotationInput = z.infer<typeof rotationInput>
 
 export const penaltyInput = z.object({
   entryId: id,

@@ -26,25 +26,13 @@ watch(
 )
 
 const teamById = computed(() => new Map(props.options.teams.map((t) => [t.id, t])))
-const hostToAdd = ref<number | ''>('')
-const hostGroups = computed(() => {
-  const suggested = new Set(props.suggestedHostIds ?? [])
-  const free = props.options.teams.filter((t) => !form.hostTeamIds.includes(t.id))
-  const groups = new Map<string, typeof free>()
-  const mine = free.filter((t) => suggested.has(t.id))
-  if (mine.length) groups.set('Your teams', mine)
-  for (const t of free) {
-    if (suggested.has(t.id)) continue
-    const key = t.conference ?? 'Other'
-    groups.set(key, [...(groups.get(key) ?? []), t])
-  }
-  return [...groups]
-})
-watch(hostToAdd, (id) => {
-  if (id === '') return
-  form.hostTeamIds.push(id)
-  hostToAdd.value = ''
-})
+const venues = computed(() => venuePickItems(props.options.venues))
+const hostChoices = computed(() =>
+  teamPickItems(
+    props.options.teams.filter((t) => !form.hostTeamIds.includes(t.id)),
+    (t) => t.id,
+  ),
+)
 
 /** Keep the end date on or after the start date while typing. */
 watch(
@@ -95,10 +83,14 @@ watch(
     <div class="flex flex-wrap gap-2">
       <div>
         <label for="rf-venue" class="field-label">Venue</label>
-        <select id="rf-venue" v-model="form.venueId" class="input max-w-64">
-          <option :value="null">None</option>
-          <option v-for="v in options.venues" :key="v.id" :value="v.id">{{ v.name }}{{ v.city ? ` (${v.city})` : '' }}</option>
-        </select>
+        <SearchSelect
+          v-model="form.venueId"
+          input-id="rf-venue"
+          :items="venues"
+          clearable
+          placeholder="Search venues…"
+          class="w-64 max-w-full"
+        />
       </div>
       <div>
         <label for="rf-class" class="field-label">Boat</label>
@@ -136,12 +128,15 @@ watch(
             ×
           </button>
         </span>
-        <select v-model="hostToAdd" class="input max-w-64" aria-label="Add a host">
-          <option value="">Add host…</option>
-          <optgroup v-for="[label, teams] in hostGroups" :key="label" :label="label">
-            <option v-for="t in teams" :key="t.id" :value="t.id">{{ t.schoolName }}</option>
-          </optgroup>
-        </select>
+        <SearchSelect
+          :items="hostChoices"
+          :suggested="suggestedHostIds"
+          reset-on-pick
+          label="Add a host"
+          placeholder="Add host…"
+          class="w-56 max-w-full"
+          @pick="form.hostTeamIds.push($event.value)"
+        />
       </div>
     </div>
     <FormErrors :errors="errors" />

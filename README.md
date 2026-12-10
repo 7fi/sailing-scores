@@ -26,6 +26,7 @@ npm run dev               # http://localhost:3000
 | `npm run typecheck` | `nuxt typecheck` |
 | `npm run db:import` | Replaces all regatta data with real techscore results (see Importing real results) |
 | `npm run db:reset` | Drops every table, re-migrates and re-seeds (local dev only) |
+| `npm run db:rotations` | Gives every regatta with teams but no sail rotation a made-up one (techscore's rotations aren't imported). The import and the seed run it too. |
 | `npm run db:user` | Grants site admin or team manager to an existing account (see Accounts) |
 
 The db scripts connect using `DATABASE_URL` if it's set, otherwise the `NUXT_DB_*` variables. Each one prints the database it connected to before doing anything. To seed a hosted database, e.g. Railway's, pass its public URL for that one command:
@@ -79,6 +80,7 @@ Some older techscore regattas count every race a division sailed instead of appl
 | `/[season]/[regatta]` | Standings, with per-division points |
 | `/[season]/[regatta]/full-scores` | Every race for every boat in one table (a line per division under each team), with codes, penalties and races not yet counted. `?division=A` shows one division ranked by division place. |
 | `/[season]/[regatta]/sailors` | Record of participation: skipper and crew per boat, with the races they sailed |
+| `/[season]/[regatta]/rotation` | The sail rotation: which boat each team sails in each race, one table per division (one when divisions share boats), with the next race highlighted |
 | `/teams`, `/teams/[team]`, `/teams/[team]/roster` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team); one team's regattas (grouped by week), and its roster, for a season (`?season=`, default current) |
 | `/profile/[slug]` | A public profile, for a sailor or for an account: name, team, class year, the regattas sailed (division and overall placement), the regattas scored, teams managed, who they follow, and how many follow them (the followers themselves are listed only on the owner's own profile). Signed-in users can follow it. An account that has claimed a sailor redirects to the sailor's profile. |
 | `/profile` | Your own profile: edit your name and class year, see the regattas you score and the sailor claims you can review, and change your password. Your email and your saved places are only shown here. |
@@ -90,7 +92,7 @@ Some older techscore regattas count every race a division sailed instead of appl
 | `/admin/users`, `/admin/seasons` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; and the seasons. |
 | `/privacy` | The privacy policy. A notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
 | `/regattas/new` | Create a regatta (team managers and admins) |
-| `/[season]/[regatta]/manage`, `…/races`, `…/penalties`, `…/rp` | Scoring and RP. The Manage tab shows for people who can use it. |
+| `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp` | Scoring and RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. |
 | `/teams/[team]/manage` | Season roster and team managers |
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
@@ -148,7 +150,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `auth.ts` | Register, log in, log out, change password, who is logged in |
 | `profiles.ts` | Public profiles, your own profile and home feed, following, sailor claims |
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
-| `scoring.ts` | Running a regatta: details, teams, scorers, races, penalties, RP |
+| `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
 | `admin.ts` | Accounts and site admins |
 
 Reads are `useX()` functions that wrap `useFetch`, so pages still render on the server with the visitor's cookies. Writes are plain functions that return the `$fetch` promise.
@@ -171,6 +173,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
   - `entry_division_results` (placement per division)
   - `races.counted`
   - `regattas.entry_count` and `regattas.races_counted`
+- **Rotations.** `rotations` (one row per regatta: style and races per set) and `rotation_sails` (each entry's first sail in each division). The sail for any race is computed from these (`shared/scoring/rotation.ts`), not stored, and teams added later get the lowest free numbers. A regatta without a row uses the default: alphabetical order, sails 1 to n, up one sail every two races, with each division numbered on from the last in combined scoring (A 1–9, B 10–18). Finishes are stored by entry, so changing the rotation never changes scores.
 - **Placements.** Lists and profiles read the two results tables. Only the full-scores page reads `finishes`.
 
 ### Scoring rules implemented (ICSA Procedural Rules, 8/7/26)

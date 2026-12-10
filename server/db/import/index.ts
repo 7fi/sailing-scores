@@ -37,6 +37,7 @@ import {
 import { seasonName } from '../../../shared/utils/format'
 import { TEAM_PENALTY_TYPES } from '../../../shared/validation/constants'
 import { dbConfigFromEnv, describeDb, poolOptions } from '../config'
+import { fillRotations } from '../fakeRotations'
 import { recomputeRegatta } from '../recompute'
 import { SCHOOL_CODES, fetchBurgees } from './burgees'
 import { parseFullScores, type FullScores } from './fullScores'
@@ -524,7 +525,7 @@ const PROFILE_CLASH_SQL = `UPDATE profiles p JOIN sailors s ON s.slug = p.slug
   SET p.slug = LEFT(CONCAT(p.slug, '-', LEFT(REPLACE(p.user_id, '-', ''), 6)), 96)`
 
 const CORE_TABLES = [
-  'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
+  'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
   'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_managers', 'sailors', 'burgees', 'teams',
   'boat_classes', 'venues', 'conferences',
 ]
@@ -579,6 +580,8 @@ async function main() {
       if ((i + 50) % 500 === 0) console.log(`Scored ${Math.min(i + 50, regattaIds.length)}/${regattaIds.length} regattas`)
     }
     console.log(`Scored ${regattaIds.length} regattas (${((Date.now() - started) / 1000).toFixed(0)} s)`)
+    // Techscore's rotations aren't in the source: make some up, so every regatta has sail numbers.
+    console.log(`Made up rotations for ${await fillRotations(conn)} regattas`)
   } catch (err) {
     await conn.rollback().catch(() => {})
     throw err

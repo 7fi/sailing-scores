@@ -20,3 +20,6 @@ export const useFullScores = (r: MaybeRefOrGetter<RegattaKey>) => useFetch(() =>
 
 /** Who sailed which races in each boat. */
 export const useRegattaSailors = (r: MaybeRefOrGetter<RegattaKey>) => useFetch(() => `${path(r)}/sailors` as const)
+
+/** Which boat each team sails in each race. */
+export const useRegattaRotation = (r: MaybeRefOrGetter<RegattaKey>) => useFetch(() => `${path(r)}/rotation` as const)

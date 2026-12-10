@@ -27,6 +27,7 @@ const tabs = computed(() =>
   [
     access.value.score && { to: `${base.value}/manage`, label: 'Details' },
     access.value.score && { to: `${base.value}/manage/races`, label: 'Races' },
+    access.value.score && { to: `${base.value}/manage/rotation`, label: 'Rotation' },
     access.value.score && { to: `${base.value}/manage/penalties`, label: 'Penalties' },
     access.value.rpEntryIds.length && { to: `${base.value}/manage/rp`, label: 'RP' },
   ].filter((t): t is { to: string; label: string } => !!t),

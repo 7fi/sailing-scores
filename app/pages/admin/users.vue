@@ -31,14 +31,17 @@ async function removeRole(u: AdminUser, team: { slug: string; schoolName: string
 
 // Adding a team role, for one user at a time.
 const adding = ref<string | null>(null)
-const role = reactive<{ team: string; role: ManagerRole }>({ team: '', role: 'coach' })
+const role = reactive<{ team: string | null; role: ManagerRole }>({ team: null, role: 'coach' })
+const teamChoices = computed(() => teamPickItems(options.value?.teams ?? [], (t) => t.slug))
 function startAdding(u: AdminUser) {
   adding.value = u.id
-  Object.assign(role, { team: '', role: 'coach' })
+  Object.assign(role, { team: null, role: 'coach' })
 }
 async function addRole(u: AdminUser) {
+  const team = role.team
+  if (!team) return
   const body = { email: u.email, role: role.role }
-  if (await action.run(() => addTeamManager(role.team, body))) {
+  if (await action.run(() => addTeamManager(team, body))) {
     adding.value = null
     await refresh()
   }
@@ -128,10 +131,14 @@ async function addRole(u: AdminUser) {
                 </template>
               </div>
               <form v-if="adding === u.id" class="mt-1 flex flex-wrap items-center gap-1.5" @submit.prevent="addRole(u)">
-                <select v-model="role.team" required class="input max-w-56" :aria-label="`Team for ${u.name}`">
-                  <option value="" disabled>Choose a team</option>
-                  <option v-for="t in options?.teams ?? []" :key="t.slug" :value="t.slug">{{ t.schoolName }}</option>
-                </select>
+                <SearchSelect
+                  v-model="role.team"
+                  :items="teamChoices"
+                  required
+                  :label="`Team for ${u.name}`"
+                  placeholder="Choose a team…"
+                  class="w-56 max-w-full"
+                />
                 <select v-model="role.role" class="input" :aria-label="`Role for ${u.name}`">
                   <option v-for="r in MANAGER_ROLES" :key="r" :value="r" class="capitalize">{{ r[0]!.toUpperCase() + r.slice(1) }}</option>
                 </select>

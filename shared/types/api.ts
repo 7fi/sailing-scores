@@ -3,6 +3,7 @@
  * can type their props without importing server code.
  */
 import type { Division, FinishCode } from '../scoring'
+import type { Rotation } from '../scoring/rotation'
 
 export type RegattaStatus = 'scheduled' | 'in_progress' | 'final'
 export type RegattaType =
@@ -46,6 +47,16 @@ export interface RegattaSummary {
   hosts: TeamRef[]
   /** Team in first place, once scores exist. */
   leader: TeamRef | null
+}
+
+/** The public Rotation page. */
+export interface RegattaRotation {
+  regatta: RegattaSummary
+  /** Alphabetical, the default sail order. */
+  entries: { id: number; name: string; team: TeamRef }[]
+  rotation: Rotation
+  /** Highest race number scored in any division (0 before racing). */
+  lastRace: number
 }
 
 export interface HomeWeek {
@@ -215,6 +226,7 @@ export interface ManageRegatta {
   finishes: ManageFinish[]
   penalties: { id: number; entryId: number; division: Division; type: string; points: number; comment: string | null }[]
   standings: StandingRow[]
+  rotation: Rotation
 }
 
 export interface ManageRp {

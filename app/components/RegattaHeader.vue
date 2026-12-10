@@ -15,6 +15,7 @@ const tabs = computed(() => [
   { to: base.value, label: 'Standings', exact: true },
   { to: `${base.value}/full-scores`, label: 'Full scores', exact: true },
   { to: `${base.value}/sailors`, label: 'Sailors', exact: true },
+  { to: `${base.value}/rotation`, label: 'Rotation', exact: true },
   ...(props.manage || access.value?.manage ? [{ to: `${base.value}/manage`, label: 'Manage', exact: false }] : []),
 ])
 /** Only what the page doesn't already show (team and race counts are visible in the tables). */
@@ -54,7 +55,7 @@ const details = computed(() => {
       </template>
     </p>
     <RegattaConditions :regatta="regatta" />
-    <nav class="mt-2 flex gap-0.5 border-b border-slate-200" aria-label="Regatta pages">
+    <nav class="mt-2 flex gap-0.5 overflow-x-auto border-b border-slate-200 whitespace-nowrap" aria-label="Regatta pages">
       <NuxtLink
         v-for="t in tabs"
         :key="t.to"
