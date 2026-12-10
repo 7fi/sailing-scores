@@ -10,9 +10,9 @@ async function rows<T>(conn: Queryable, sql: string, params: unknown[]): Promise
 
 /** Load one regatta's scoring inputs from the database. */
 export async function loadScoringInput(conn: Queryable, regattaId: number): Promise<ScoringInput> {
-  const [regatta] = await rows<{ scoring: 'standard' | 'combined'; division_count: number }>(
+  const [regatta] = await rows<{ scoring: 'standard' | 'combined'; division_count: number; count_all_races: number }>(
     conn,
-    'SELECT scoring, division_count FROM regattas WHERE id = ?',
+    'SELECT scoring, division_count, count_all_races FROM regattas WHERE id = ?',
     [regattaId],
   )
   if (!regatta) throw new Error(`Regatta ${regattaId} not found`)
@@ -57,6 +57,7 @@ export async function loadScoringInput(conn: Queryable, regattaId: number): Prom
       assignedPoints: f.assigned_points,
     })),
     penalties: penalties.map((p) => ({ entryId: p.entry_id, division: p.division, points: p.points })),
+    countAllRaces: !!regatta.count_all_races,
   }
 }
 

@@ -20,7 +20,7 @@ useSeoMeta({ title: 'Regattas' })
     <section v-for="week in data.weeks" :key="week.saturday">
       <h2 class="mb-1.5 flex items-baseline gap-2">
         <span class="text-base font-semibold text-slate-900">{{ week.label }}</span>
-        <span class="text-[13px] text-slate-500">{{ dateRange(week.saturday, week.sunday) }}</span>
+        <span class="text-[13px] text-slate-500">{{ dateRange(week.saturday, week.sunday, week.withYear) }}</span>
       </h2>
       <RegattaTable v-if="week.regattas.length" :regattas="week.regattas" show-status comfortable />
       <p v-else class="text-[13px] text-slate-500">No regattas scheduled.</p>

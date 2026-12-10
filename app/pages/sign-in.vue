@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import { safeNext } from '~/utils/routes'
+
+const route = useRoute()
+const next = computed(() => safeNext(route.query.next))
+const me = useMe()
+if (me.value.user) await navigateTo(next.value, { replace: true })
+useSeoMeta({ title: 'Sign in' })
+
+const email = ref('')
+const password = ref('')
+const pending = ref(false)
+const error = ref('')
+
+async function submit() {
+  pending.value = true
+  error.value = ''
+  const { error: e } = await authClient.signIn.email({ email: email.value.trim(), password: password.value })
+  if (e) {
+    error.value = e.message || 'Email or password is incorrect.'
+    pending.value = false
+    return
+  }
+  await refreshMe()
+  await navigateTo(next.value)
+}
+</script>
+
+<template>
+  <div class="mx-auto max-w-xs py-6">
+    <h1 class="mb-3 text-xl font-bold tracking-tight">Sign in</h1>
+    <form class="space-y-2" @submit.prevent="submit">
+      <div>
+        <label for="email" class="field-label">Email</label>
+        <input id="email" v-model="email" type="email" autocomplete="email" required class="input w-full" />
+      </div>
+      <div>
+        <label for="password" class="field-label">Password</label>
+        <input id="password" v-model="password" type="password" autocomplete="current-password" required class="input w-full" />
+      </div>
+      <FormErrors :errors="error ? [error] : []" />
+      <button type="submit" class="btn btn-primary" :disabled="pending">Sign in</button>
+    </form>
+    <p class="mt-3 text-[13px] text-slate-600">
+      No account? <NuxtLink :to="{ path: '/sign-up', query: route.query }">Sign up</NuxtLink>
+    </p>
+  </div>
+</template>

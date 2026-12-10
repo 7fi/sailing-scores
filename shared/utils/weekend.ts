@@ -51,3 +51,9 @@ export function weekOf(iso: string): { start: string; end: string } {
   const start = addDays(iso, -((dow + 6) % 7))
   return { start, end: addDays(start, 6) }
 }
+
+/** The Monday–Sunday week containing `iso`, as a home-page week. */
+export function weekContaining(iso: string, label: string): Week {
+  const { start, end } = weekOf(iso)
+  return { label, start, end, saturday: addDays(start, 5), sunday: end }
+}

@@ -18,6 +18,20 @@ export async function queryOne<T>(sql: string, params: unknown[] = []): Promise<
   return (await query<T>(sql, params))[0]
 }
 
+export type Conn = mysql.PoolConnection
+
+/** `query` on a transaction's connection. */
+export async function connQuery<T>(conn: Conn, sql: string, params: unknown[] = []): Promise<T[]> {
+  const [rows] = await conn.query(sql, params)
+  return rows as T[]
+}
+
+/** Run an INSERT/UPDATE/DELETE on a transaction's connection. */
+export async function connExec(conn: Conn, sql: string, params: unknown[] = []): Promise<mysql.ResultSetHeader> {
+  const [result] = await conn.query(sql, params)
+  return result as mysql.ResultSetHeader
+}
+
 export async function withTransaction<T>(fn: (conn: mysql.PoolConnection) => Promise<T>): Promise<T> {
   const conn = await getPool().getConnection()
   try {

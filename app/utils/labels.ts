@@ -6,6 +6,11 @@ export const regattaTypeLabels: Record<string, string> = {
   conference: 'Conference',
   promotional: 'Promotional',
   personal: 'Personal',
+  fundamental: 'Fundamental',
+  regional: 'Regional',
+  cross_regional: 'Cross Regional',
+  showcase: 'Showcase',
+  scrimmage: 'Scrimmage',
 }
 
 export const divisionColors: Record<string, string> = {

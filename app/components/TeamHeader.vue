@@ -16,9 +16,11 @@ const props = defineProps<{
 const route = useRoute()
 const base = computed(() => `/teams/${props.team.slug}`)
 const query = computed(() => (typeof route.query.season === 'string' ? { season: route.query.season } : {}))
+const me = useMe()
 const tabs = computed(() => [
   { path: base.value, label: 'Regattas' },
   { path: `${base.value}/roster`, label: 'Roster' },
+  ...(canManageTeam(me.value, props.team.slug) ? [{ path: `${base.value}/manage`, label: 'Manage' }] : []),
 ])
 </script>
 

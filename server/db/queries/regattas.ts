@@ -18,6 +18,8 @@ interface SummaryRow {
   entry_count: number
   races_counted: number
   venue_slug: string | null
+  venue_latitude: number | null
+  venue_longitude: number | null
   venue_name: string | null
   boat_class: string | null
   hosts: TeamRef[] | string | null
@@ -28,7 +30,7 @@ interface SummaryRow {
 const SUMMARY_SELECT = `
   SELECT r.id, r.slug, s.slug AS season_slug, r.name, r.start_date, r.end_date, r.status, r.type,
          r.scoring, r.participant, r.division_count, r.entry_count, r.races_counted,
-         v.slug AS venue_slug, v.name AS venue_name, b.name AS boat_class,
+         v.slug AS venue_slug, v.name AS venue_name, v.latitude AS venue_latitude, v.longitude AS venue_longitude, b.name AS boat_class,
          (SELECT JSON_ARRAYAGG(${teamRefJson('t')})
             FROM regatta_hosts h JOIN teams t ON t.id = h.team_id
            WHERE h.regatta_id = r.id) AS hosts,
@@ -56,7 +58,9 @@ export function toSummary(row: SummaryRow): RegattaSummary {
     divisionCount: row.division_count,
     entryCount: row.entry_count,
     racesCounted: row.races_counted,
-    venue: row.venue_slug ? { slug: row.venue_slug, name: row.venue_name! } : null,
+    venue: row.venue_slug
+      ? { slug: row.venue_slug, name: row.venue_name!, latitude: row.venue_latitude, longitude: row.venue_longitude }
+      : null,
     boatClass: row.boat_class,
     hosts: parseTeamRefs(row.hosts),
     leader: parseTeamRef(row.leader),
@@ -78,6 +82,15 @@ export async function regattasInWeek(start: string, end: string, includeLive: bo
     [end, start, includeLive],
   )
   return rows.map(toSummary)
+}
+
+/** Start date of the latest regatta that starts before `date`, if any. */
+export async function lastRegattaStartBefore(date: string): Promise<string | null> {
+  const row = await queryOne<{ start: string | null }>(
+    "SELECT DATE_FORMAT(MAX(start_date), '%Y-%m-%d') AS start FROM regattas WHERE start_date < ?",
+    [date],
+  )
+  return row?.start ?? null
 }
 
 export async function regattasInSeason(seasonId: number) {

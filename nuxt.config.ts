@@ -15,6 +15,8 @@ export default defineNuxtConfig({
       user: 'sailing',
       password: 'sailing',
       database: 'sailing_scores',
+      // TLS: 'true', 'false', or empty for automatic (on for any host that isn't localhost).
+      ssl: '',
     },
     betterAuthSecret: '',
     // Decides what "today" and "this weekend" mean on the home page (NUXT_TIMEZONE).
@@ -26,8 +28,11 @@ export default defineNuxtConfig({
   routeRules: {
     // Public read APIs are cached briefly (stale-while-revalidate) so live regattas stay fresh.
     '/api/**': { cache: { maxAge: 30, swr: true } },
-    // Never cache auth.
+    // Never cache auth or anything that depends on who is signed in: the route cache keys on the URL only.
     '/api/auth/**': { cache: false },
+    '/api/me': { cache: false },
+    '/api/me/**': { cache: false },
+    '/api/manage/**': { cache: false },
   },
   // In dev, always serve fresh API responses so schema and query changes show up immediately.
   $development: {

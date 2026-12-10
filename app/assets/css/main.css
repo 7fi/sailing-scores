@@ -43,3 +43,25 @@
     z-index: 1;
   }
 }
+
+/* Forms: small controls to match the 13px tables. */
+@layer components {
+  .input {
+    @apply rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-navy-500 focus:ring-1 focus:ring-navy-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
+  }
+  .field-label {
+    @apply mb-0.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase;
+  }
+  .btn {
+    @apply inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[13px] font-medium whitespace-nowrap text-slate-700 hover:bg-slate-50 hover:no-underline disabled:cursor-default disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-navy-700 bg-navy-700 text-white hover:bg-navy-900;
+  }
+  .btn-danger {
+    @apply text-red-700 hover:bg-red-50;
+  }
+  .btn-link {
+    @apply text-[13px] text-navy-700 hover:underline disabled:opacity-50;
+  }
+}

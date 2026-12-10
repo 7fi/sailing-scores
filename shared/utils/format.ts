@@ -50,3 +50,10 @@ export const seasonOrder = (slug: string) => 2000 + Number(slug.slice(1)) + (slu
 
 /** The academic year a season belongs to, as its fall year: f25 -> 2025, s26 -> 2025. */
 export const academicYear = (slug: string) => 2000 + Number(slug.slice(1)) - (slug[0] === 's' ? 1 : 0)
+
+/** Slug for a season starting on `startDate`: f26 for fall (August–December), s27 for spring. */
+export const seasonSlugFor = (startDate: string) => `${Number(startDate.slice(5, 7)) >= 8 ? 'f' : 's'}${startDate.slice(2, 4)}`
+
+/** "2026-12-12" -> "Sat Dec 12" */
+export const dayLabel = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '')

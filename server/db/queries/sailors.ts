@@ -14,9 +14,10 @@ export async function findSailor(slug: string) {
       team_slug: string | null
       school_name: string | null
       nickname: string | null
+      claimed: 0 | 1
     }
   >(
-    `SELECT sa.id, sa.slug, sa.first_name, sa.last_name, sa.grad_year,
+    `SELECT sa.id, sa.slug, sa.first_name, sa.last_name, sa.grad_year, sa.user_id IS NOT NULL AS claimed,
             t.slug AS team_slug, t.school_name, t.nickname
        FROM sailors sa LEFT JOIN teams t ON t.id = sa.team_id
       WHERE sa.slug = ?`,
@@ -31,6 +32,8 @@ export async function findSailor(slug: string) {
     team: row.team_slug
       ? { slug: row.team_slug, schoolName: row.school_name!, nickname: row.nickname! }
       : null,
+    /** Linked to a user account. Which one stays private. */
+    claimed: !!row.claimed,
   }
 }
 

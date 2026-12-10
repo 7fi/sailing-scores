@@ -13,6 +13,11 @@ export type RegattaType =
   | 'conference'
   | 'promotional'
   | 'personal'
+  | 'fundamental'
+  | 'regional'
+  | 'cross_regional'
+  | 'showcase'
+  | 'scrimmage'
 
 /** Enough of a team to link to it and show its burgee (served at /burgees/{slug}). */
 export interface TeamRef {
@@ -35,7 +40,8 @@ export interface RegattaSummary {
   divisionCount: number
   entryCount: number
   racesCounted: number
-  venue: { slug: string; name: string } | null
+  /** Coordinates are null for venues whose location isn't set. */
+  venue: { slug: string; name: string; latitude: number | null; longitude: number | null } | null
   boatClass: string | null
   hosts: TeamRef[]
   /** Team in first place, once scores exist. */
@@ -46,6 +52,8 @@ export interface HomeWeek {
   label: string
   saturday: string
   sunday: string
+  /** Show the year with the dates: set for a fallback week from an earlier season. */
+  withYear: boolean
   regattas: RegattaSummary[]
 }
 
@@ -126,4 +134,175 @@ export interface SearchResults {
   teams: (TeamRef & { nickname: string })[]
   sailors: { name: string; slug: string; team: TeamRef | null; gradYear: number | null }[]
   venues: { name: string; slug: string; city: string | null }[]
+}
+
+// ---------------------------------------------------------------- accounts and management (/api/me, /api/manage)
+
+export type ManagerRole = 'coach' | 'captain' | 'manager'
+
+/** The signed-in user and what they can manage. `user` is null when signed out. */
+export interface Me {
+  user: { id: string; name: string; email: string } | null
+  isAdmin: boolean
+  teams: (TeamRef & { role: ManagerRole })[]
+  /** The sailor record this user has claimed. */
+  sailor: { slug: string; name: string } | null
+  /** A claim waiting for a team manager. */
+  claim: { sailor: { slug: string; name: string } } | null
+}
+
+export interface ClaimToReview {
+  id: number
+  sailor: { slug: string; name: string; gradYear: number | null; team: TeamRef | null }
+  user: { name: string; email: string }
+  createdAt: string
+}
+
+export interface SeasonItem {
+  slug: string
+  name: string
+  startDate: string
+  endDate: string
+  regattaCount: number
+}
+
+export interface AccountOverview {
+  /** Regattas this user scores or that a team they manage hosts, newest first. */
+  regattas: RegattaSummary[]
+  claims: ClaimToReview[]
+  /** Admins only. */
+  seasons: SeasonItem[]
+}
+
+/** Lists for the regatta form. */
+export interface ManageOptions {
+  venues: { id: number; name: string; city: string | null }[]
+  boatClasses: { id: number; name: string; crewCount: number }[]
+  teams: (TeamRef & { id: number; conference: string | null })[]
+}
+
+export interface RegattaAccess {
+  admin: boolean
+  /** Edit details, entries, finishes and penalties; finalize. */
+  score: boolean
+  /** Entries whose RP this user may edit. */
+  rpEntryIds: number[]
+}
+
+export interface ManageFinish {
+  division: Division
+  number: number
+  entryId: number
+  place: number | null
+  code: FinishCode | null
+  assignedPoints: number | null
+  points: number | null
+}
+
+export interface ManageRegatta {
+  regatta: RegattaSummary
+  access: RegattaAccess
+  details: {
+    name: string
+    startDate: string
+    endDate: string
+    venueId: number | null
+    boatClassId: number | null
+    scoring: 'standard' | 'combined'
+    divisionCount: number
+    participant: 'coed' | 'women'
+    type: RegattaType
+    hostTeamIds: number[]
+  }
+  finalizedAt: string | null
+  entries: { id: number; name: string; team: TeamRef & { id: number } }[]
+  scorers: { userId: string; name: string; email: string }[]
+  races: { division: Division; number: number; counted: boolean }[]
+  finishes: ManageFinish[]
+  penalties: { id: number; entryId: number; division: Division; type: string; points: number; comment: string | null }[]
+  standings: StandingRow[]
+}
+
+export interface ManageRp {
+  entry: { id: number; name: string; team: TeamRef }
+  /** Crews per boat, or null when the regatta has no boat class (then any number is allowed). */
+  crewCount: number | null
+  /** Race numbers sailed in each division. */
+  races: Partial<Record<Division, number[]>>
+  roster: { id: number; name: string; gradYear: number | null }[]
+  lines: Partial<Record<Division, { sailorId: number; role: 'skipper' | 'crew'; races: number[] }[]>>
+}
+
+export interface TeamManagers {
+  managers: { userId: string; name: string; email: string; role: ManagerRole }[]
+}
+
+export interface ManageRoster {
+  season: { slug: string; name: string }
+  seasons: { slug: string; name: string }[]
+  roster: { id: number; slug: string; name: string; gradYear: number | null; claimed: boolean; races: number }[]
+  /** The team's sailors who aren't on this season's roster. */
+  others: { id: number; slug: string; name: string; gradYear: number | null }[]
+}
+
+// ---------------------------------------------------------------- places (weather search and /details)
+
+export interface NearbyVenue {
+  slug: string
+  name: string
+  city: string | null
+  state: string | null
+  latitude: number
+  longitude: number
+  distanceKm: number
+  regattaCount: number
+}
+
+/** A regatta named in a venue row: the last one sailed there or the next one coming. */
+export interface VenueRegattaRef {
+  season: string
+  slug: string
+  name: string
+  startDate: string
+  endDate: string
+  status: RegattaStatus
+}
+
+/** One row of /venues. */
+export interface VenueListItem {
+  slug: string
+  name: string
+  city: string | null
+  state: string | null
+  latitude: number | null
+  longitude: number | null
+  regattaCount: number
+  /** The team that has hosted the most regattas there. */
+  topHost: TeamRef | null
+  last: VenueRegattaRef | null
+  next: VenueRegattaRef | null
+}
+
+/** Local data within 25 km of a place: shown on /details/{placeId}. */
+export interface PlaceNearby {
+  venues: NearbyVenue[]
+  /** Scheduled and in-progress regattas at those venues, soonest first. */
+  upcoming: RegattaSummary[]
+  /** Final regattas at those venues, newest first. */
+  recent: RegattaSummary[]
+  /** Teams that have hosted there, most regattas first. */
+  teams: (TeamRef & { regattas: number })[]
+  /** Sailors with the most regattas there. */
+  sailors: { slug: string; name: string; team: TeamRef | null; regattas: number }[]
+}
+
+export interface VenueDetails {
+  slug: string
+  name: string
+  address: string | null
+  city: string | null
+  state: string | null
+  latitude: number | null
+  longitude: number | null
+  placeId: number | null
 }

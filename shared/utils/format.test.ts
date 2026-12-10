@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { dateRange, ordinal, pts, raceRanges, seasonName } from './format'
+import { dateRange, ordinal, pts, raceRanges, seasonName, seasonSlugFor } from './format'
+import { parseRaceList } from '../validation/rp'
 
 describe('format helpers', () => {
   it('collapses consecutive races into ranges', () => {
@@ -28,5 +29,12 @@ describe('season helpers', () => {
   it('puts fall and the following spring in one academic year', async () => {
     const { academicYear } = await import('./format')
     expect([academicYear('f25'), academicYear('s26'), academicYear('f26')]).toEqual([2025, 2025, 2026])
+  })
+  it('names seasons by their start date', () => {
+    expect(seasonSlugFor('2026-08-22')).toBe('f26')
+    expect(seasonSlugFor('2027-01-23')).toBe('s27')
+  })
+  it('parses its own race ranges back', () => {
+    expect(parseRaceList(raceRanges([1, 2, 3, 5, 6, 9]))).toEqual([1, 2, 3, 5, 6, 9])
   })
 })

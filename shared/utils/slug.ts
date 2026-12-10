@@ -19,3 +19,17 @@ export function uniqueSlugger() {
     return n === 1 ? base : `${base}-${n}`
   }
 }
+
+/** Next free entry name for a team: "Huskies", then "Huskies 2", "Huskies 3", … */
+export function nextEntryName(nickname: string, taken: string[]): string {
+  const used = new Set(taken)
+  if (!used.has(nickname)) return nickname
+  for (let n = 2; ; n++) if (!used.has(`${nickname} ${n}`)) return `${nickname} ${n}`
+}
+
+/** `base`, or `base-2`, `base-3`, … whichever isn't taken. */
+export function nextSlug(base: string, taken: string[]): string {
+  const used = new Set(taken)
+  if (!used.has(base)) return base
+  for (let n = 2; ; n++) if (!used.has(`${base}-${n}`)) return `${base}-${n}`
+}

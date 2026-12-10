@@ -12,20 +12,27 @@
     "db:up": "docker compose up -d --wait mysql",
     "db:migrate": "tsx server/db/migrate.ts",
     "db:seed": "tsx server/db/seed.ts",
+    "db:import": "node --max-old-space-size=8192 --import tsx server/db/import/index.ts",
+    "db:user": "tsx server/db/user.ts",
     "db:reset": "tsx server/db/migrate.ts --reset && tsx server/db/seed.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "better-auth": "^1.7.29",
+    "leaflet": "^1.9.4",
     "mysql2": "^3.26.0",
     "nuxt": "^4.7.1",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.46",
-    "vue-router": "^5.6.1"
+    "vue-router": "^5.6.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@faker-js/faker": "^10.6.0",
+    "@types/leaflet": "^1.9.23",
     "dotenv": "^18.0.10",
+    "hyparquet": "^1.35.0",
+    "node-html-parser": "^9.0.17",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",

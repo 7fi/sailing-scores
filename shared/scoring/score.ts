@@ -60,7 +60,10 @@ export function scoreFinishes(input: ScoringInput): ScoredFinish[] {
         assignedPoints: null,
       }
       const missing = !finishByKey.has(key(race.id, entryId))
-      if (isPenaltyCode(finish.code)) {
+      if (isPenaltyCode(finish.code) && finish.assignedPoints != null) {
+        // A penalty scored by hand instead of fleet + 1 (techscore allows it, e.g. a DSQ under PR 22).
+        working.push({ finish, points: finish.assignedPoints, explanation: `${finish.code}: assigned ${finish.assignedPoints}` })
+      } else if (isPenaltyCode(finish.code)) {
         working.push({
           finish,
           points: nPlusOne,
@@ -122,12 +125,16 @@ export function scoreFinishes(input: ScoringInput): ScoredFinish[] {
 /**
  * PR 22(c): only races completed by every division count, so each division
  * counts its first k scored races, where k is the smallest count in any division.
+ * With `countAllRaces` (regattas imported from techscore that were scored that way) every
+ * scored race counts, and racesCounted is the largest count in any division.
  */
 export function countedRaces(input: ScoringInput): { racesCounted: number; races: ScoringRace[] } {
   const scored = scoredRaces(input)
   const byDivision = input.divisions.map((d) =>
     scored.filter((r) => r.division === d).sort((a, b) => a.number - b.number),
   )
-  const k = byDivision.length ? Math.min(...byDivision.map((rs) => rs.length)) : 0
+  const counts = byDivision.map((rs) => rs.length)
+  if (input.countAllRaces) return { racesCounted: counts.length ? Math.max(...counts) : 0, races: byDivision.flat() }
+  const k = counts.length ? Math.min(...counts) : 0
   return { racesCounted: k, races: byDivision.flatMap((rs) => rs.slice(0, k)) }
 }

@@ -3,17 +3,20 @@
  * Applied files are recorded in schema_migrations.
  *   npm run db:migrate           apply pending migrations
  *   npm run db:migrate -- --reset  drop every table first (local dev only)
+ * Connects with DATABASE_URL if set, otherwise the NUXT_DB_* variables.
  */
 import 'dotenv/config'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import mysql from 'mysql2/promise'
-import { dbConfigFromEnv, poolOptions } from './config'
+import { dbConfigFromEnv, describeDb, poolOptions } from './config'
 
 const dir = join(import.meta.dirname, 'migrations')
 
 async function main() {
-  const conn = await mysql.createConnection({ ...poolOptions(dbConfigFromEnv()), multipleStatements: true })
+  const db = dbConfigFromEnv()
+  console.log(`Database: ${describeDb(db)}`)
+  const conn = await mysql.createConnection({ ...poolOptions(db), multipleStatements: true })
   try {
     if (process.argv.includes('--reset')) {
       const [tables] = await conn.query<mysql.RowDataPacket[]>(

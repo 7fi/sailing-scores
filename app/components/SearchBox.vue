@@ -14,7 +14,7 @@ function submit() {
 
 <template>
   <form role="search" class="relative" @submit.prevent="submit">
-    <label for="site-search" class="sr-only">Search regattas, teams and sailors</label>
+    <label for="site-search" class="sr-only">Search places, regattas, teams, sailors and venues</label>
     <svg
       class="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-slate-400"
       viewBox="0 0 20 20"
@@ -32,7 +32,7 @@ function submit() {
       v-model="q"
       type="search"
       :autofocus="autofocus"
-      placeholder="Search regattas, teams, sailors…"
+      placeholder="Search places, regattas, teams, sailors…"
       class="w-full rounded border border-slate-300 bg-white py-1 pr-2 pl-7 text-sm text-slate-900 placeholder:text-slate-400 focus:border-navy-500 focus:ring-1 focus:ring-navy-500 focus:outline-none"
     />
   </form>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const route = useRoute()
 const config = useRuntimeConfig()
+const me = useMe()
 const open = ref(false)
 watch(
   () => route.fullPath,
@@ -11,6 +12,7 @@ const links = [
   { to: '/', label: 'Regattas' },
   { to: '/seasons', label: 'Seasons' },
   { to: '/teams', label: 'Teams' },
+  { to: '/venues', label: 'Venues' },
 ]
 </script>
 
@@ -36,6 +38,12 @@ const links = [
       <div class="ml-auto hidden w-64 sm:block">
         <SearchBox :initial="typeof route.query.q === 'string' ? route.query.q : ''" />
       </div>
+      <NuxtLink
+        :to="me.user ? '/account' : { path: '/sign-in', query: { next: route.fullPath } }"
+        class="hidden max-w-40 truncate rounded px-2 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline sm:block"
+        active-class="bg-white/10 text-white"
+        >{{ me.user ? me.user.name : 'Sign in' }}</NuxtLink
+      >
       <button
         type="button"
         class="ml-auto rounded p-1 hover:bg-white/10 sm:hidden"
@@ -54,6 +62,11 @@ const links = [
       <NuxtLink v-for="l in links" :key="l.to" :to="l.to" class="block py-0.5 text-sm text-navy-100 hover:text-white">{{
         l.label
       }}</NuxtLink>
+      <NuxtLink
+        :to="me.user ? '/account' : { path: '/sign-in', query: { next: route.fullPath } }"
+        class="block py-0.5 text-sm text-navy-100 hover:text-white"
+        >{{ me.user ? `Account (${me.user.name})` : 'Sign in' }}</NuxtLink
+      >
     </div>
   </header>
 </template>

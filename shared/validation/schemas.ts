@@ -1,0 +1,89 @@
+/**
+ * Request bodies for /api/me and /api/manage. The server validates with these;
+ * pages import only the inferred types.
+ */
+import { z } from 'zod'
+import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
+import { MANAGER_ROLES, REGATTA_TYPES, TEAM_PENALTY_TYPES } from './constants'
+
+const id = z.number().int().positive()
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+const division = z.enum(DIVISIONS)
+
+export const regattaInput = z
+  .object({
+    name: z.string().trim().min(3, 'Name is too short').max(160),
+    startDate: isoDate,
+    endDate: isoDate,
+    venueId: id.nullable(),
+    boatClassId: id.nullable(),
+    scoring: z.enum(['standard', 'combined']),
+    divisionCount: z.number().int().min(1).max(4),
+    participant: z.enum(['coed', 'women']),
+    type: z.enum(REGATTA_TYPES),
+    hostTeamIds: z.array(id).min(1, 'Choose at least one host').max(8),
+  })
+  .refine((r) => r.endDate >= r.startDate, { message: 'The end date is before the start date', path: ['endDate'] })
+export type RegattaInput = z.infer<typeof regattaInput>
+
+export const finishInput = z.object({
+  entryId: id,
+  division,
+  place: z.number().int().positive().nullable(),
+  code: z.enum([...PENALTY_CODES, ...REDRESS_CODES]).nullable(),
+  assignedPoints: z.number().positive().max(999).nullable(),
+})
+
+export const raceInput = z.object({
+  number: z.number().int().min(1).max(99),
+  /** The division to save in standard scoring; null in combined, where every division is saved. */
+  division: division.nullable(),
+  finishes: z.array(finishInput).max(200),
+})
+export type RaceInput = z.infer<typeof raceInput>
+
+export const penaltyInput = z.object({
+  entryId: id,
+  division,
+  type: z.enum(TEAM_PENALTY_TYPES),
+  points: z.number().positive().max(999),
+  comment: z.string().trim().max(255).nullable(),
+})
+export type PenaltyInput = z.infer<typeof penaltyInput>
+
+const rpLine = z.object({
+  sailorId: id,
+  role: z.enum(['skipper', 'crew']),
+  races: z.array(z.number().int().positive()).max(99),
+})
+export const rpInput = z.object({ divisions: z.partialRecord(division, z.array(rpLine).max(40)) })
+export type RpInput = z.infer<typeof rpInput>
+
+const email = z.string().trim().toLowerCase().pipe(z.email('Enter an email address'))
+export const emailInput = z.object({ email })
+
+export const managerInput = z.object({ email, role: z.enum(MANAGER_ROLES) })
+
+export const rosterAddInput = z.union([
+  z.object({ season: z.string(), sailorIds: z.array(id).min(1).max(100) }),
+  z.object({
+    season: z.string(),
+    firstName: z.string().trim().min(1).max(64),
+    lastName: z.string().trim().min(1).max(64),
+    gradYear: z.number().int().min(1950).max(2100).nullable(),
+    gender: z.enum(['M', 'F', 'X']).nullable(),
+  }),
+])
+
+export const seasonInput = z
+  .object({ name: z.string().trim().min(3).max(64), startDate: isoDate, endDate: isoDate })
+  .refine((s) => s.endDate > s.startDate, { message: 'The end date is before the start date', path: ['endDate'] })
+
+/** A venue's position, in decimal degrees. Both empty clears it (no map or weather). */
+export const venueLocationInput = z
+  .object({
+    latitude: z.number().min(-90, 'Latitude is between -90 and 90').max(90, 'Latitude is between -90 and 90').nullable(),
+    longitude: z.number().min(-180, 'Longitude is between -180 and 180').max(180, 'Longitude is between -180 and 180').nullable(),
+  })
+  .refine((v) => (v.latitude == null) === (v.longitude == null), { message: 'Give both latitude and longitude, or neither' })
+export type VenueLocationInput = z.infer<typeof venueLocationInput>

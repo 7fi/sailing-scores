@@ -3,12 +3,23 @@ import type { RegattaSummary } from '~~/shared/types/api'
 import { dateRange, seasonName } from '~~/shared/utils/format'
 import { regattaTypeLabels } from '~/utils/labels'
 
-const props = defineProps<{ regatta: RegattaSummary }>()
+/** `manage`: on a manage page, so the Manage tab shows without asking the server. */
+const props = defineProps<{ regatta: RegattaSummary; manage?: boolean }>()
 const base = computed(() => `/${props.regatta.season}/${props.regatta.slug}`)
+
+// Whether to offer the Manage tab. Asked from the browser only, so public pages stay cacheable.
+const me = useMe()
+const { data: access } = useFetch<{ manage: boolean }>(() => `/api/manage/regattas/${props.regatta.season}/${props.regatta.slug}/access`, {
+  server: false,
+  lazy: true,
+  immediate: !!me.value.user && !props.manage,
+  watch: false,
+})
 const tabs = computed(() => [
-  { to: base.value, label: 'Standings' },
-  { to: `${base.value}/full-scores`, label: 'Full scores' },
-  { to: `${base.value}/sailors`, label: 'Sailors' },
+  { to: base.value, label: 'Standings', exact: true },
+  { to: `${base.value}/full-scores`, label: 'Full scores', exact: true },
+  { to: `${base.value}/sailors`, label: 'Sailors', exact: true },
+  ...(props.manage || access.value?.manage ? [{ to: `${base.value}/manage`, label: 'Manage', exact: false }] : []),
 ])
 /** Only what the page doesn't already show (team and race counts are visible in the tables). */
 const details = computed(() => {
@@ -46,13 +57,15 @@ const details = computed(() => {
         <TeamLink v-for="h in regatta.hosts" :key="h.slug" :team="h" size="xs" />
       </template>
     </p>
+    <RegattaConditions :regatta="regatta" />
     <nav class="mt-2 flex gap-0.5 border-b border-slate-200" aria-label="Regatta pages">
       <NuxtLink
         v-for="t in tabs"
         :key="t.to"
         :to="t.to"
         class="-mb-px border-b-2 border-transparent px-2.5 py-1 text-[13px] font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:no-underline"
-        exact-active-class="!border-navy-700 !text-navy-900"
+        :exact-active-class="t.exact ? '!border-navy-700 !text-navy-900' : undefined"
+        :active-class="t.exact ? undefined : '!border-navy-700 !text-navy-900'"
         >{{ t.label }}</NuxtLink
       >
     </nav>

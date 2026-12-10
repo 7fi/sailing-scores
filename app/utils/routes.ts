@@ -2,3 +2,7 @@
 export const SEASON_PATTERN = /^[fs]\d{2}$/
 
 export const isSeasonSlug = (value: unknown) => typeof value === 'string' && SEASON_PATTERN.test(value)
+
+/** Where to go after signing in: a path on this site from `?next=`, else the account page. */
+export const safeNext = (value: unknown) =>
+  typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : '/account'

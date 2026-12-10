@@ -2,7 +2,8 @@ import { betterAuth } from 'better-auth'
 
 /**
  * Better Auth on the same mysql2 pool as the rest of the app (tables from 001_auth.sql).
- * Mounted at /api/auth/**. Sign-in UI arrives in milestone 2.
+ * Mounted at /api/auth/**; the sign-in pages call it through app/utils/authClient.ts.
+ * Server code reads the session with getSessionUser (server/utils/session.ts).
  */
 function createAuth() {
   return betterAuth({

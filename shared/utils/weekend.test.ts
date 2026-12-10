@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, homeWeeks, todayIn, weekOf } from './weekend'
+import { addDays, homeWeeks, todayIn, weekContaining, weekOf } from './weekend'
 
 describe('homeWeeks', () => {
   it('on a Wednesday shows this weekend and next', () => {
@@ -41,5 +41,17 @@ describe('weekOf', () => {
     expect(weekOf('2026-11-15')).toEqual({ start: '2026-11-09', end: '2026-11-15' })
     expect(weekOf('2026-11-16')).toEqual({ start: '2026-11-16', end: '2026-11-22' })
     expect(weekOf('2026-12-30')).toEqual({ start: '2026-12-28', end: '2027-01-03' })
+  })
+})
+
+describe('weekContaining', () => {
+  it('gives the Monday–Sunday week with its weekend, for the home page fallback', () => {
+    expect(weekContaining('2026-11-14', 'Most recent')).toEqual({
+      label: 'Most recent',
+      start: '2026-11-09',
+      end: '2026-11-15',
+      saturday: '2026-11-14',
+      sunday: '2026-11-15',
+    })
   })
 })

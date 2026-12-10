@@ -2,7 +2,7 @@
 import { dateRange, pts, raceRanges } from '~~/shared/utils/format'
 
 const route = useRoute()
-const { data, error } = await useFetch(() => `/api/sailors/${route.params.sailor}`)
+const { data, error, refresh } = await useFetch(() => `/api/sailors/${route.params.sailor}`)
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Sailor not found', fatal: true })
 useSeoMeta({ title: () => data.value?.sailor.name ?? 'Sailor' })
 
@@ -13,6 +13,23 @@ const stats = computed(() => {
   const wins = results.reduce((n, r) => n + r.races.filter((x) => x.points === 1).length, 0)
   return { regattas: regattas.size, races, wins }
 })
+
+// Linking this profile to the signed-in account (approved by a manager of the sailor's team).
+const me = useMe()
+const claim = computed(() => {
+  const slug = data.value?.sailor.slug
+  if (me.value.sailor?.slug === slug) return 'mine'
+  if (me.value.claim?.sailor.slug === slug) return 'pending'
+  if (data.value?.sailor.claimed) return 'taken'
+  if (!me.value.user) return 'signed-out'
+  return me.value.sailor || me.value.claim ? 'unavailable' : 'available'
+})
+const claimAction = useAction()
+async function claimProfile() {
+  if (!confirm(`Link ${data.value!.sailor.name} to your account? A manager of the team approves it.`)) return
+  const body = { sailor: data.value!.sailor.slug }
+  if (await claimAction.run(() => $fetch('/api/me/claim', { method: 'POST', body }))) await Promise.all([refreshMe(), refresh()])
+}
 </script>
 
 <template>
@@ -25,7 +42,17 @@ const stats = computed(() => {
           <NuxtLink v-if="data.sailor.team" :to="`/teams/${data.sailor.team.slug}`">{{ data.sailor.team.schoolName }}</NuxtLink>
           <template v-if="data.sailor.gradYear"> · Class of {{ data.sailor.gradYear }}</template>
           · {{ stats.regattas }} regattas · {{ stats.races }} races · {{ stats.wins }} race wins
+          <template v-if="claim === 'mine'"> · Your profile</template>
+          <template v-else-if="claim === 'pending'"> · Your claim is waiting for review</template>
+          <template v-else-if="claim === 'available'">
+            ·
+            <button type="button" class="btn-link" :disabled="claimAction.pending.value" @click="claimProfile">This is me</button>
+          </template>
+          <template v-else-if="claim === 'signed-out'">
+            · <NuxtLink :to="{ path: '/sign-in', query: { next: route.fullPath } }">This is me</NuxtLink>
+          </template>
         </p>
+        <FormErrors :errors="claimAction.errors.value" />
       </div>
     </header>
 

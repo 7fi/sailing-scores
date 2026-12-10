@@ -207,6 +207,22 @@ describe('breakdowns and redress (PR 23)', () => {
     expect(pointsOf(out, 1)).toEqual([1, 2, 2, 2])
   })
 
+  it('uses points assigned to a penalty code instead of fleet + 1', () => {
+    const out = scoreRegatta(build({ entries: 3, results: { A: [[{ code: 'DSQ', assigned: 2 }, 1, 3], [{ code: 'DNF' }, 1, 2]] } }))
+    expect(pointsOf(out, 1)).toEqual([2, 4])
+  })
+
+  it('counts every race with countAllRaces, not only those every division sailed', () => {
+    const input = build({ entries: 2, results: { A: [[1, 2], [1, 2], [1, 2]], B: [[2, 1], [2, 1]] } })
+    expect(scoreRegatta(input).entryResults.map((r) => r.points)).toEqual([6, 6])
+    const all = scoreRegatta({ ...input, countAllRaces: true })
+    expect(all.racesCounted).toBe(3)
+    expect(all.entryResults.map((r) => [r.entryId, r.points])).toEqual([
+      [1, 7],
+      [2, 8],
+    ])
+  })
+
   it('computes averages within one division only', () => {
     const out = scoreRegatta(
       build({

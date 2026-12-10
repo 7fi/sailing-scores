@@ -1,0 +1,272 @@
+<script setup lang="ts">
+import { DIVISIONS, PENALTY_CODES, REDRESS_CODES, isRedressCode, type Division, type FinishCode } from '~~/shared/scoring/types'
+import { pts } from '~~/shared/utils/format'
+import { isBlankFinish, raceFleetSize, validateRaceFinishes, type FinishInput } from '~~/shared/validation/finishes'
+
+const { data, api, base, refresh } = useManageRegatta()
+if (!data.value.access.score) await navigateTo(`${base.value}/manage/rp`, { replace: true })
+
+const final = computed(() => data.value.regatta.status === 'final')
+const combined = computed(() => data.value.details.scoring === 'combined')
+const divisions = computed(() => DIVISIONS.slice(0, data.value.details.divisionCount) as Division[])
+/** Grid rows: one per division, or a single row in combined scoring (every division sails together). */
+const gridRows = computed<(Division | null)[]>(() => (combined.value ? [null] : divisions.value))
+
+const races = computed(() => new Map(data.value.races.map((r) => [`${r.division}:${r.number}`, r])))
+const raceAt = (d: Division | null, n: number) => races.value.get(`${d ?? divisions.value[0]}:${n}`)
+const maxNumber = computed(() => Math.max(0, ...data.value.races.map((r) => r.number)))
+const numbers = computed(() => Array.from({ length: maxNumber.value + 1 }, (_, i) => i + 1))
+
+interface Slot {
+  number: number
+  division: Division | null
+}
+/** The first race not yet scored: A1, B1, A2, B2, … */
+function firstOpenSlot(): Slot {
+  for (let n = 1; ; n++) for (const d of gridRows.value) if (!raceAt(d, n)) return { number: n, division: d }
+}
+/** After saving: the same race in the next division if it's still open, else the first open race. */
+function nextSlot(after: Slot): Slot {
+  const i = gridRows.value.indexOf(after.division)
+  const d = gridRows.value[i + 1]
+  if (d !== undefined && !raceAt(d, after.number)) return { number: after.number, division: d }
+  return firstOpenSlot()
+}
+const selected = ref<Slot>(firstOpenSlot())
+const isSelected = (d: Division | null, n: number) => selected.value.number === n && selected.value.division === d
+const raceLabel = (s: Slot) => `${s.division ?? ''}${s.number}`
+const exists = computed(() => !!raceAt(selected.value.division, selected.value.number))
+
+// ---------------------------------------------------------------- editor rows
+interface Row {
+  key: string
+  entryId: number
+  division: Division
+  team: { slug: string; schoolName: string }
+  entryName: string
+  /** v-model on a number input gives numbers once typed in, strings when empty. */
+  place: string | number
+  code: FinishCode | ''
+  assigned: string | number
+  points: number | null
+}
+const rows = ref<Row[]>([])
+const submitted = ref(false)
+function load() {
+  const { number, division } = selected.value
+  const shown = division ? [division] : divisions.value
+  const finishes = new Map(
+    data.value.finishes.filter((f) => f.number === number).map((f) => [`${f.division}:${f.entryId}`, f]),
+  )
+  rows.value = shown.flatMap((d) =>
+    data.value.entries.map((e) => {
+      const f = finishes.get(`${d}:${e.id}`)
+      return {
+        key: `${d}:${e.id}`,
+        entryId: e.id,
+        division: d,
+        team: e.team,
+        entryName: e.name,
+        place: f?.place != null ? String(f.place) : '',
+        code: f?.code ?? '',
+        assigned: f?.assignedPoints != null ? String(f.assignedPoints) : '',
+        points: f?.points ?? null,
+      }
+    }),
+  )
+  submitted.value = false
+}
+watch([selected, data], load, { immediate: true })
+
+const toNumber = (v: string | number) => (typeof v === 'number' ? v : v.trim() === '' ? null : Number(v))
+const inputs = computed<FinishInput[]>(() =>
+  rows.value.map((r) => ({
+    entryId: r.entryId,
+    division: r.division,
+    place: toNumber(r.place),
+    code: r.code || null,
+    assignedPoints: r.code ? toNumber(r.assigned) : null,
+  })),
+)
+const context = computed(() => ({
+  format: data.value.details.scoring,
+  entryIds: data.value.entries.map((e) => e.id),
+  divisionCount: divisions.value.length,
+  divisions: selected.value.division ? [selected.value.division] : divisions.value,
+}))
+const fleet = computed(() => raceFleetSize(context.value))
+/** Problems as you type; "enter at least one finish" waits until Save. */
+const liveErrors = computed(() => {
+  const errors = validateRaceFinishes(inputs.value, context.value)
+  return submitted.value ? errors : errors.filter((e) => !e.startsWith('Enter at least one'))
+})
+const enteredCount = computed(() => inputs.value.filter((f) => !isBlankFinish(f)).length)
+
+/** Enter in a place box moves to the next boat. */
+const placeInputs: (HTMLInputElement | null)[] = []
+function nextPlace(i: number) {
+  placeInputs[i + 1]?.focus()
+  placeInputs[i + 1]?.select()
+}
+/** Fill empty places with the next numbers after the highest one entered, top to bottom. */
+function fillRemaining() {
+  let next = Math.max(0, ...inputs.value.map((f) => f.place ?? 0))
+  for (const r of rows.value) if (toNumber(r.place) == null && !r.code && next < fleet.value) r.place = ++next
+}
+
+const save = useAction()
+async function saveRace() {
+  submitted.value = true
+  if (liveErrors.value.length) return
+  const slot = { ...selected.value }
+  const ok = await save.run(() =>
+    $fetch(`${api.value}/races`, {
+      method: 'PUT',
+      body: { number: slot.number, division: slot.division, finishes: inputs.value.filter((f) => !isBlankFinish(f)) },
+    }),
+  )
+  if (ok) {
+    await refresh()
+    selected.value = nextSlot(slot)
+  }
+}
+async function deleteRace() {
+  const slot = { ...selected.value }
+  if (!confirm(`Delete race ${raceLabel(slot)}? Its finishes and the RP for it are deleted.`)) return
+  const query = slot.division ? { number: slot.number, division: slot.division } : { number: slot.number }
+  if (await save.run(() => $fetch(`${api.value}/races`, { method: 'DELETE', query }))) {
+    await refresh()
+    selected.value = slot
+  }
+}
+
+const codes = [...PENALTY_CODES, ...REDRESS_CODES]
+</script>
+
+<template>
+  <div v-if="data.access.score">
+    <p v-if="!data.entries.length" class="text-[13px] text-slate-600">
+      Add teams on the <NuxtLink :to="`${base}/manage`">Details</NuxtLink> tab before scoring races.
+    </p>
+    <div v-else class="grid items-start gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,1fr)_auto]">
+      <div class="min-w-0">
+        <SectionHeading>Races</SectionHeading>
+        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+          <table class="text-[13px] leading-5 tabular-nums">
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="d in gridRows" :key="d ?? 'all'">
+                <th scope="row" class="bg-slate-50 px-2 py-0.5 text-left text-[11px] font-semibold text-slate-500">
+                  <DivisionTag v-if="d" :division="d" />
+                  <span v-else>All</span>
+                </th>
+                <td v-for="n in numbers" :key="n" class="p-0">
+                  <button
+                    type="button"
+                    class="block w-9 py-0.5 text-center hover:bg-navy-50"
+                    :class="[
+                      isSelected(d, n)
+                        ? '!bg-navy-700 font-semibold text-white'
+                        : raceAt(d, n)
+                          ? raceAt(d, n)!.counted
+                            ? 'font-medium text-slate-900'
+                            : 'text-slate-400'
+                          : 'text-slate-300',
+                    ]"
+                    :aria-pressed="isSelected(d, n)"
+                    :title="raceAt(d, n) ? (raceAt(d, n)!.counted ? `Race ${d ?? ''}${n}` : `Race ${d ?? ''}${n}: not counted yet`) : `Score race ${d ?? ''}${n}`"
+                    @click="selected = { number: n, division: d }"
+                  >
+                    {{ raceAt(d, n) ? n : '+' }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-1 text-xs text-slate-500">
+          Grey races don't count yet (PR 22(c)). Choose + to score the next race.
+        </p>
+
+        <form class="mt-3" @submit.prevent="saveRace">
+          <SectionHeading>
+            Race {{ raceLabel(selected) }}
+            <span class="font-normal normal-case">
+              {{ exists ? 'scored' : 'new' }} · places 1–{{ fleet }}{{ combined ? ' across all divisions' : '' }} · boats left
+              blank score DNC
+            </span>
+          </SectionHeading>
+          <fieldset :disabled="final" class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+            <table class="text-[13px] leading-5">
+              <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                <tr>
+                  <th v-if="combined" scope="col" class="px-1.5 py-1"><span class="sr-only">Division</span></th>
+                  <th scope="col" class="px-2 py-1 text-left">Team</th>
+                  <th scope="col" class="px-1.5 py-1 text-left">Place</th>
+                  <th scope="col" class="px-1.5 py-1 text-left">Code</th>
+                  <th scope="col" class="px-1.5 py-1 text-left" title="Points set by hand: for BKD, RDG or BYE instead of the average, for a penalty instead of fleet + 1">
+                    Assigned
+                  </th>
+                  <th v-if="exists" scope="col" class="px-2 py-1 text-right">Pts</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="(r, i) in rows" :key="r.key">
+                  <td v-if="combined" class="px-1.5 py-0.5"><DivisionTag :division="r.division" /></td>
+                  <td class="px-2 py-0.5 whitespace-nowrap"><TeamLink :team="r.team" :suffix="r.entryName" plain /></td>
+                  <td class="px-1.5 py-0.5">
+                    <input
+                      :ref="(el) => (placeInputs[i] = el as HTMLInputElement | null)"
+                      v-model="r.place"
+                      type="number"
+                      min="1"
+                      :max="fleet"
+                      inputmode="numeric"
+                      class="input w-14 tabular-nums"
+                      :aria-label="`Place for ${r.team.schoolName} ${r.entryName}${combined ? ` ${r.division}` : ''}`"
+                      @keydown.enter.prevent="nextPlace(i)"
+                    />
+                  </td>
+                  <td class="px-1.5 py-0.5">
+                    <select v-model="r.code" class="input" :aria-label="`Code for ${r.team.schoolName} ${r.entryName}`">
+                      <option value="">–</option>
+                      <option v-for="c in codes" :key="c" :value="c">{{ c }}</option>
+                    </select>
+                  </td>
+                  <td class="px-1.5 py-0.5">
+                    <input
+                      v-if="r.code"
+                      v-model="r.assigned"
+                      type="number"
+                      min="0.1"
+                      step="0.1"
+                      :placeholder="isRedressCode(r.code) ? 'avg' : 'n+1'"
+                      class="input w-16 tabular-nums"
+                      :aria-label="`Assigned points for ${r.team.schoolName} ${r.entryName}`"
+                    />
+                  </td>
+                  <td v-if="exists" class="px-2 py-0.5 text-right text-slate-600 tabular-nums">{{ pts(r.points) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </fieldset>
+          <FormErrors :errors="[...liveErrors, ...save.errors.value]" class="mt-1" />
+          <div v-if="!final" class="mt-1.5 flex flex-wrap items-center gap-2">
+            <button type="submit" class="btn btn-primary" :disabled="save.pending.value || !!liveErrors.length">
+              Save race {{ raceLabel(selected) }}
+            </button>
+            <button type="button" class="btn" :disabled="enteredCount === rows.length" @click="fillRemaining">Fill remaining places</button>
+            <button v-if="exists" type="button" class="btn btn-danger" :disabled="save.pending.value" @click="deleteRace">
+              Delete race
+            </button>
+            <span class="text-xs text-slate-500">Enter moves to the next boat.</span>
+          </div>
+        </form>
+      </div>
+
+      <section>
+        <SectionHeading>Standings</SectionHeading>
+        <StandingsTable :regatta="data.regatta" :standings="data.standings" />
+      </section>
+    </div>
+  </div>
+</template>

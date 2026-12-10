@@ -33,7 +33,7 @@ export interface ScoringFinish {
   /** Finishing place as entered: in the division (standard) or the whole fleet (combined). */
   place: number | null
   code: FinishCode | null
-  /** For BKD/RDG/BYE: points awarded by the protest committee instead of the average. */
+  /** Points set by hand: for BKD/RDG/BYE instead of the average, for a penalty code instead of fleet + 1. */
   assignedPoints: number | null
 }
 
@@ -50,6 +50,8 @@ export interface ScoringInput {
   races: ScoringRace[]
   finishes: ScoringFinish[]
   penalties: ScoringPenalty[]
+  /** Count every scored race, not only those every division sailed (some imported techscore regattas). */
+  countAllRaces?: boolean
 }
 
 export interface ScoredFinish {

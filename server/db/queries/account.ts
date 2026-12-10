@@ -1,0 +1,190 @@
+import { connExec, connQuery, query, queryOne, withTransaction } from '../../utils/db'
+import { fail } from '../../utils/http'
+import { notFound } from '../../utils/params'
+import { seasonSlugFor } from '../../../shared/utils/format'
+import type { AccountOverview, ClaimToReview, Me, SeasonItem, TeamRef } from '../../../shared/types/api'
+import { isSiteAdmin, managedTeams } from './access'
+import { summariesByIds } from './regattas'
+import { parseTeamRef, teamRefJson } from './teamRef'
+
+export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me> {
+  const [isAdmin, teams, sailor, claim] = await Promise.all([
+    isSiteAdmin(user.id),
+    managedTeams(user.id),
+    queryOne<{ slug: string; name: string }>(
+      "SELECT slug, CONCAT(first_name, ' ', last_name) AS name FROM sailors WHERE user_id = ?",
+      [user.id],
+    ),
+    queryOne<{ slug: string; name: string }>(
+      `SELECT s.slug, CONCAT(s.first_name, ' ', s.last_name) AS name
+         FROM sailor_claims c JOIN sailors s ON s.id = c.sailor_id
+        WHERE c.user_id = ? AND c.status = 'pending'
+        ORDER BY c.created_at DESC LIMIT 1`,
+      [user.id],
+    ),
+  ])
+  return {
+    user,
+    isAdmin,
+    teams: teams.map(({ id: _id, ...t }) => t),
+    sailor: sailor ?? null,
+    claim: claim ? { sailor: claim } : null,
+  }
+}
+
+export async function accountOverview(userId: string, isAdmin: boolean): Promise<AccountOverview> {
+  const ids = await query<{ id: number }>(
+    `SELECT r.id FROM regattas r
+      WHERE EXISTS(SELECT 1 FROM regatta_scorers s WHERE s.regatta_id = r.id AND s.user_id = ?)
+         OR EXISTS(SELECT 1 FROM regatta_hosts h JOIN team_managers m ON m.team_id = h.team_id
+                    WHERE h.regatta_id = r.id AND m.user_id = ?)
+      ORDER BY r.start_date DESC LIMIT 60`,
+    [userId, userId],
+  )
+  const [summaries, claims, seasons] = await Promise.all([
+    summariesByIds(ids.map((r) => r.id)),
+    claimsToReview(userId, isAdmin),
+    isAdmin ? listSeasonItems() : Promise.resolve([]),
+  ])
+  return { regattas: ids.map((r) => summaries.get(r.id)!), claims, seasons }
+}
+
+// ---------------------------------------------------------------- sailor claims
+
+/** Pending claims on sailors whose current team this user manages (every pending claim for admins). */
+async function claimsToReview(userId: string, isAdmin: boolean): Promise<ClaimToReview[]> {
+  const rows = await query<{
+    id: number
+    slug: string
+    first_name: string
+    last_name: string
+    grad_year: number | null
+    team: TeamRef | string | null
+    user_name: string
+    user_email: string
+    created_at: Date
+  }>(
+    `SELECT c.id, s.slug, s.first_name, s.last_name, s.grad_year,
+            IF(t.id IS NULL, NULL, ${teamRefJson('t')}) AS team,
+            u.name AS user_name, u.email AS user_email, c.created_at
+       FROM sailor_claims c
+       JOIN sailors s ON s.id = c.sailor_id
+       JOIN \`user\` u ON u.id = c.user_id
+       LEFT JOIN teams t ON t.id = s.team_id
+      WHERE c.status = 'pending'
+        AND (? OR EXISTS(SELECT 1 FROM team_managers m WHERE m.team_id = s.team_id AND m.user_id = ?))
+      ORDER BY c.created_at`,
+    [isAdmin, userId],
+  )
+  return rows.map((r) => ({
+    id: r.id,
+    sailor: { slug: r.slug, name: `${r.first_name} ${r.last_name}`, gradYear: r.grad_year, team: parseTeamRef(r.team) },
+    user: { name: r.user_name, email: r.user_email },
+    createdAt: new Date(r.created_at).toISOString(),
+  }))
+}
+
+/** Ask to be linked to a sailor record. One claimed sailor and one pending claim per user. */
+export function createClaim(userId: string, sailorSlug: string) {
+  return withTransaction(async (conn) => {
+    const [sailor] = await connQuery<{ id: number; user_id: string | null }>(
+      conn,
+      'SELECT id, user_id FROM sailors WHERE slug = ? FOR UPDATE',
+      [sailorSlug],
+    )
+    if (!sailor) notFound('Sailor')
+    if (sailor.user_id === userId) fail(409, 'This sailor is already yours.')
+    if (sailor.user_id) fail(409, 'Someone has already claimed this sailor.')
+    const [mine] = await connQuery<{ n: number }>(
+      conn,
+      `SELECT (SELECT COUNT(*) FROM sailors WHERE user_id = ?)
+            + (SELECT COUNT(*) FROM sailor_claims WHERE user_id = ? AND status = 'pending') AS n`,
+      [userId, userId],
+    )
+    if (mine!.n > 0) fail(409, 'You already have a sailor profile or a claim waiting for review.')
+    await connExec(conn, 'INSERT INTO sailor_claims (sailor_id, user_id) VALUES (?, ?)', [sailor.id, userId])
+  })
+}
+
+export async function withdrawClaim(userId: string) {
+  await query("DELETE FROM sailor_claims WHERE user_id = ? AND status = 'pending'", [userId])
+}
+
+/** Approve or reject a pending claim. The decider must manage the sailor's team, or be an admin. */
+export function decideClaim(claimId: number, deciderId: string, approve: boolean) {
+  return withTransaction(async (conn) => {
+    const [claim] = await connQuery<{ sailor_id: number; user_id: string; status: string; team_id: number | null }>(
+      conn,
+      `SELECT c.sailor_id, c.user_id, c.status, s.team_id
+         FROM sailor_claims c JOIN sailors s ON s.id = c.sailor_id
+        WHERE c.id = ? FOR UPDATE`,
+      [claimId],
+    )
+    if (!claim) notFound('Claim')
+    const [allowed] = await connQuery<{ ok: 0 | 1 }>(
+      conn,
+      `SELECT EXISTS(SELECT 1 FROM site_admins WHERE user_id = ?)
+           OR EXISTS(SELECT 1 FROM team_managers WHERE user_id = ? AND team_id = ?) AS ok`,
+      [deciderId, deciderId, claim.team_id],
+    )
+    if (!allowed!.ok) fail(403, "Only the sailor's team managers can decide this claim.")
+    if (claim.status !== 'pending') fail(409, 'This claim has already been decided.')
+
+    if (approve) {
+      const [taken] = await connQuery<{ n: number }>(
+        conn,
+        'SELECT COUNT(*) AS n FROM sailors WHERE (id = ? AND user_id IS NOT NULL) OR user_id = ?',
+        [claim.sailor_id, claim.user_id],
+      )
+      if (taken!.n > 0) fail(409, 'The sailor or the user is already linked to someone else.')
+      await connExec(conn, 'UPDATE sailors SET user_id = ? WHERE id = ?', [claim.user_id, claim.sailor_id])
+      await connExec(
+        conn,
+        `UPDATE sailor_claims SET status = 'rejected', decided_by = ?, decided_at = NOW()
+          WHERE sailor_id = ? AND status = 'pending' AND id <> ?`,
+        [deciderId, claim.sailor_id, claimId],
+      )
+    }
+    await connExec(conn, 'UPDATE sailor_claims SET status = ?, decided_by = ?, decided_at = NOW() WHERE id = ?', [
+      approve ? 'approved' : 'rejected',
+      deciderId,
+      claimId,
+    ])
+  })
+}
+
+// ---------------------------------------------------------------- seasons (admins)
+
+async function listSeasonItems(): Promise<SeasonItem[]> {
+  const rows = await query<{ slug: string; name: string; start_date: string; end_date: string; regatta_count: number }>(
+    `SELECT s.slug, s.name, s.start_date, s.end_date, COUNT(r.id) AS regatta_count
+       FROM seasons s LEFT JOIN regattas r ON r.season_id = s.id
+      GROUP BY s.id ORDER BY s.start_date DESC`,
+  )
+  return rows.map((r) => ({
+    slug: r.slug,
+    name: r.name,
+    startDate: r.start_date,
+    endDate: r.end_date,
+    regattaCount: r.regatta_count,
+  }))
+}
+
+export function createSeason(input: { name: string; startDate: string; endDate: string }) {
+  return withTransaction(async (conn) => {
+    const slug = seasonSlugFor(input.startDate)
+    const clash = await connQuery<{ slug: string }>(
+      conn,
+      'SELECT slug FROM seasons WHERE slug = ? OR (start_date <= ? AND end_date >= ?) FOR UPDATE',
+      [slug, input.endDate, input.startDate],
+    )
+    if (clash.length) fail(409, `Season ${clash[0]!.slug} already uses that slug or overlaps those dates.`)
+    await connExec(conn, 'INSERT INTO seasons (slug, name, start_date, end_date) VALUES (?, ?, ?, ?)', [
+      slug,
+      input.name,
+      input.startDate,
+      input.endDate,
+    ])
+    return { slug }
+  })
+}
