@@ -13,7 +13,6 @@ import { DIVISIONS, type Division } from '../../shared/scoring'
 import { academicYear } from '../../shared/utils/format'
 import { uniqueSlugger } from '../../shared/utils/slug'
 import { todayIn } from '../../shared/utils/weekend'
-import { drawBurgee, type SeedPattern } from './burgeePng'
 import { dbConfigFromEnv, describeDb, poolOptions } from './config'
 import { fillRotations } from './fakeRotations'
 import { recomputeRegatta } from './recompute'
@@ -111,15 +110,6 @@ const nicknames = [
   'Corsairs', 'Monarchs', 'Falcons', 'Lions', 'Bears', 'Wolves', 'Foxes', 'Hawks', 'Ravens', 'Owls', 'Stags',
   'Comets', 'Knights', 'Lancers', 'Spartans', 'Trojans',
 ] as const
-// School color pairs for the seed's generated burgee PNGs: [primary, secondary].
-const colorPairs = [
-  ['#0c2340', '#f2a900'], ['#9d2235', '#ffffff'], ['#154734', '#ffffff'], ['#5d1725', '#ffb81c'],
-  ['#003087', '#ffffff'], ['#e35205', '#0c2340'], ['#4b2e83', '#e8d3a2'], ['#111111', '#ff6a13'],
-  ['#ba0c2f', '#a2aaad'], ['#007a78', '#ffffff'], ['#8c1d40', '#ffc627'], ['#006a4e', '#ffd100'],
-  ['#4b9cd3', '#13294b'], ['#ffffff', '#003da5'], ['#c8102e', '#002855'], ['#fdb927', '#1d1d1b'],
-  ['#2d68c4', '#f7d117'], ['#73000a', '#000000'], ['#00539b', '#ffcb05'], ['#ffffff', '#990000'],
-] as const
-const seedPatterns: SeedPattern[] = ['hoist', 'stripe', 'split', 'border', 'disc']
 const teamSlug = uniqueSlugger()
 const usedSchools = new Set<string>()
 const teams = nicknames.map((nickname, i) => {
@@ -130,7 +120,6 @@ const teams = nicknames.map((nickname, i) => {
   } while (usedSchools.has(school))
   usedSchools.add(school)
   const conference = conferences[i % conferences.length]!
-  const [primary, secondary] = colorPairs[i % colorPairs.length]!
   const id = add('teams', ['id', 'slug', 'school_name', 'nickname', 'conference_id', 'city', 'state'], [
     teamSlug(school),
     school,
@@ -139,7 +128,6 @@ const teams = nicknames.map((nickname, i) => {
     faker.location.city(),
     faker.location.state({ abbreviated: true }),
   ])
-  add('burgees', ['team_id', 'image'], [id, drawBurgee(primary, secondary, seedPatterns[(i * 3 + 1) % seedPatterns.length]!)])
   return { id, school, nickname, conferenceId: conference.id, skill: normal() }
 })
 

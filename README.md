@@ -131,6 +131,7 @@ server/db/
   queries/           All SQL, one module per area; API handlers only call these
   recompute.ts       Loads a regatta, runs the engine, rewrites every derived column and table
   seed.ts            Fake data generator
+  rotations.ts       Made-up sail rotations for regattas without one (npm run db:rotations)
   import/            Real techscore results (npm run db:import)
   user.ts            Grants admin and team manager roles (npm run db:user)
 server/api/          Thin Nitro handlers
@@ -162,7 +163,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 - **Profiles.** Every account gets a `profiles` row (created on first use) with its own slug and class year. Sailor slugs and profile slugs share one namespace under `/profile/`. Once an account has claimed a sailor, the sailor's slug, name and class year are the ones shown and edited.
 - **Saved places.** `saved_places` keeps the places a user saved from the weather search, by GeoNames id, with a copy of the name, region and position so lists don't need a geocoding call per place. They are private to their owner (at most 100 each).
 - **Follows.** A `follows` row points at exactly one of a sailor (`sailor_id`) or an account (`user_id`), so people who never registered can still be followed. The seed and the import delete follows of sailors (their ids change) and give any profile whose slug now belongs to a sailor a new one.
-- **Burgees.** Each team has one PNG burgee in the `burgees` table (one row per team, holding the image). It's served at `/burgees/{team-slug}`, with a plain grey pennant for teams that don't have one yet, and is shown next to the team name almost everywhere. The seed draws simple PNGs (`server/db/burgeePng.ts`); the import downloads techscore's (see Importing real results).
+- **Burgees.** Each team has one PNG burgee in the `burgees` table (one row per team, holding the image). It's served at `/burgees/{team-slug}`, with a plain grey pennant for teams that don't have one yet, and is shown next to the team name almost everywhere. The import downloads techscore's (see Importing real results). The seed adds none, so seeded teams show the pennant.
 - **Venues** have `latitude`, `longitude` and `place_id`, the GeoNames id of the venue's town. `place_id` gives the venue page its "Around {town}" link to `/details/{id}`. A venue without coordinates gets no map or weather.
 - **Races** are stored per division. In combined scoring, one start is every division's race with the same number.
 - **Finishes** have one row per boat per race:

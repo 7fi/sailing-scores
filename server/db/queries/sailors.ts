@@ -1,41 +1,7 @@
 import type { Division } from '../../../shared/scoring'
-import { query, queryOne } from '../../utils/db'
+import { query } from '../../utils/db'
 import type { RegattaStatus, SailorResult, TeamRef } from '../../../shared/types/api'
 import { parseTeamRef, teamRefJson } from './teamRef'
-
-export async function findSailor(slug: string) {
-  const row = await queryOne<
-    {
-      id: number
-      slug: string
-      first_name: string
-      last_name: string
-      grad_year: number | null
-      team_slug: string | null
-      school_name: string | null
-      nickname: string | null
-      claimed: 0 | 1
-    }
-  >(
-    `SELECT sa.id, sa.slug, sa.first_name, sa.last_name, sa.grad_year, sa.user_id IS NOT NULL AS claimed,
-            t.slug AS team_slug, t.school_name, t.nickname
-       FROM sailors sa LEFT JOIN teams t ON t.id = sa.team_id
-      WHERE sa.slug = ?`,
-    [slug],
-  )
-  if (!row) return undefined
-  return {
-    id: row.id,
-    slug: row.slug,
-    name: `${row.first_name} ${row.last_name}`,
-    gradYear: row.grad_year,
-    team: row.team_slug
-      ? { slug: row.team_slug, schoolName: row.school_name!, nickname: row.nickname! }
-      : null,
-    /** Linked to a user account. Which one stays private. */
-    claimed: !!row.claimed,
-  }
-}
 
 /**
  * Every boat a sailor sailed in, newest first: one row per regatta, division and role,

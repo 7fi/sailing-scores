@@ -10,3 +10,6 @@ dist
 !.env.example
 *.log
 .DS_Store
+
+# Personal editor settings (one held the production database host)
+.vscode/
