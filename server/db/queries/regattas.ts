@@ -84,6 +84,15 @@ export async function regattasInWeek(start: string, end: string, includeLive: bo
   return rows.map(toSummary)
 }
 
+/** Site-wide totals for the home page's description. */
+export async function siteTotals() {
+  const row = await queryOne<{ regattas: number; teams: number; sailors: number; since: number | null }>(
+    `SELECT (SELECT COUNT(*) FROM regattas) AS regattas, (SELECT COUNT(*) FROM teams) AS teams,
+            (SELECT COUNT(*) FROM sailors) AS sailors, (SELECT YEAR(MIN(start_date)) FROM regattas) AS since`,
+  )
+  return row!
+}
+
 /** Start date of the latest regatta that starts before `date`, if any. */
 export async function lastRegattaStartBefore(date: string): Promise<string | null> {
   const row = await queryOne<{ start: string | null }>(

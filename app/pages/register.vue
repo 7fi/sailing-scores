@@ -5,7 +5,7 @@ const route = useRoute()
 const next = computed(() => safeNext(route.query.next))
 const me = useMe()
 if (me.value.user) await navigateTo(next.value, { replace: true })
-useSeoMeta({ title: 'Sign up' })
+useSeoMeta({ title: 'Register' })
 
 const name = ref('')
 const email = ref('')
@@ -33,19 +33,19 @@ async function submit() {
 
 <template>
   <div class="mx-auto max-w-xs py-6">
-    <h1 class="mb-1 text-xl font-bold tracking-tight">Sign up</h1>
+    <h1 class="mb-1 text-xl font-bold tracking-tight">Register</h1>
     <p class="mb-3 text-[13px] text-slate-600">
-      Sailors can link their profile once signed in. Coaches and captains are made team managers by an admin or another
-      manager of the team.
+      Sailors can link their sailing record once logged in. Coaches and captains are made team managers by an admin or
+      another manager of the team.
     </p>
     <form class="space-y-2" @submit.prevent="submit">
       <div>
         <label for="name" class="field-label">Name</label>
-        <input id="name" v-model="name" autocomplete="name" required maxlength="100" class="input w-full" />
+        <input id="name" v-model="name" autocomplete="name" required maxlength="100" placeholder="First and last name" class="input w-full" />
       </div>
       <div>
         <label for="email" class="field-label">Email</label>
-        <input id="email" v-model="email" type="email" autocomplete="email" required class="input w-full" />
+        <input id="email" v-model="email" type="email" autocomplete="email" required placeholder="you@school.edu" class="input w-full" />
       </div>
       <div>
         <label for="password" class="field-label">Password</label>
@@ -56,15 +56,15 @@ async function submit() {
           autocomplete="new-password"
           required
           minlength="8"
+          placeholder="At least 8 characters"
           class="input w-full"
         />
-        <p class="mt-0.5 text-xs text-slate-500">At least 8 characters.</p>
       </div>
       <FormErrors :errors="error ? [error] : []" />
       <button type="submit" class="btn btn-primary" :disabled="pending">Create account</button>
     </form>
     <p class="mt-3 text-[13px] text-slate-600">
-      Have an account? <NuxtLink :to="{ path: '/sign-in', query: route.query }">Sign in</NuxtLink>
+      Have an account? <NuxtLink :to="{ path: '/login', query: route.query }">Log in</NuxtLink>
     </p>
   </div>
 </template>

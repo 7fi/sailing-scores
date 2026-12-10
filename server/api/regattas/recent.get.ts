@@ -1,6 +1,6 @@
 import type { HomeWeek } from '../../../shared/types/api'
 import { homeWeeks, todayIn, weekContaining, type Week } from '../../../shared/utils/weekend'
-import { lastRegattaStartBefore, regattasInWeek } from '../../db/queries/regattas'
+import { lastRegattaStartBefore, regattasInWeek, siteTotals } from '../../db/queries/regattas'
 import { currentSeason } from '../../db/queries/seasons'
 
 /**
@@ -12,10 +12,11 @@ export default defineEventHandler(async () => {
   const today = todayIn(useRuntimeConfig().timezone)
   const [thisWeek, second] = homeWeeks(today)
   let first: Week = thisWeek
-  const [season, firstRegattas, b] = await Promise.all([
+  const [season, firstRegattas, b, totals] = await Promise.all([
     currentSeason(),
     regattasInWeek(first.start, first.end, true),
     regattasInWeek(second.start, second.end, false),
+    siteTotals(),
   ])
   let a = firstRegattas
   let fallback = false
@@ -33,5 +34,5 @@ export default defineEventHandler(async () => {
     { label: first.label, saturday: first.saturday, sunday: first.sunday, withYear, regattas: a },
     { label: second.label, saturday: second.saturday, sunday: second.sunday, withYear: false, regattas: b.filter((r) => !shown.has(r.id)) },
   ]
-  return { season: season ? { slug: season.slug, name: season.name } : null, weeks }
+  return { season: season ? { slug: season.slug, name: season.name } : null, weeks, totals }
 })

@@ -5,7 +5,7 @@ import { NEARBY_KM } from '~~/shared/utils/geo'
 import { compass } from '~~/shared/utils/wind'
 
 const route = useRoute()
-const q = computed(() => (typeof route.query.q === 'string' ? route.query.q : ''))
+const q = computed(() => (typeof route.query.criteria === 'string' ? route.query.criteria : ''))
 
 // Places come from Open-Meteo's geocoding API; the rest is this site's own data.
 // If Open-Meteo is down, the page still shows local results.
@@ -94,10 +94,12 @@ useSeoMeta({ title: () => (q.value ? `Search: ${q.value}` : 'Search') })
             <thead class="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
               <tr>
                 <th scope="col" class="px-2 py-1">Place</th>
-                <th scope="col" class="px-2 py-1">Region</th>
+                <th scope="col" class="hidden px-2 py-1 sm:table-cell">Region</th>
                 <th scope="col" class="px-2 py-1 text-right">Wind now</th>
                 <th scope="col" class="px-2 py-1 text-right">Temp</th>
-                <th scope="col" class="px-2 py-1 text-right">Venues within {{ NEARBY_KM }} km</th>
+                <th scope="col" class="px-2 py-1 text-right">
+                  <span class="sm:hidden">Venues</span><span class="hidden sm:inline">Venues within {{ NEARBY_KM }} km</span>
+                </th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -105,8 +107,9 @@ useSeoMeta({ title: () => (q.value ? `Search: ${q.value}` : 'Search') })
                 <td class="px-2 py-1">
                   <RowLink :to="`/details/${p.id}`" />
                   <NuxtLink :to="`/details/${p.id}`" class="font-medium">{{ p.name }}</NuxtLink>
+                  <span class="block text-xs text-slate-500 sm:hidden">{{ region(p) }}</span>
                 </td>
-                <td class="px-2 py-1 text-slate-500">{{ region(p) }}</td>
+                <td class="hidden px-2 py-1 text-slate-500 sm:table-cell">{{ region(p) }}</td>
                 <td class="px-2 py-1 text-right whitespace-nowrap tabular-nums">{{ wind(i) }}</td>
                 <td class="px-2 py-1 text-right tabular-nums">{{ temp(i) }}</td>
                 <td class="px-2 py-1 text-right tabular-nums" :class="venues ? 'font-medium' : 'text-slate-400'">
@@ -119,7 +122,7 @@ useSeoMeta({ title: () => (q.value ? `Search: ${q.value}` : 'Search') })
         <OpenMeteoCredit class="mt-1" />
       </section>
 
-      <div v-if="data && localTotal" class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div v-if="data && localTotal" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
         <section v-if="data.regattas.length">
           <SectionHeading>Regattas</SectionHeading>
           <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">

@@ -2,13 +2,14 @@ import { connExec, connQuery, query, queryOne, withTransaction } from '../../uti
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
 import { seasonSlugFor } from '../../../shared/utils/format'
-import type { AccountOverview, ClaimToReview, Me, SeasonItem, TeamRef } from '../../../shared/types/api'
+import type { AccountOverview, ClaimToReview, Me, TeamRef } from '../../../shared/types/api'
 import { isSiteAdmin, managedTeams } from './access'
+import { ensureProfile } from './profiles'
 import { summariesByIds } from './regattas'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
 export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me> {
-  const [isAdmin, teams, sailor, claim] = await Promise.all([
+  const [isAdmin, teams, sailor, claim, ownSlug] = await Promise.all([
     isSiteAdmin(user.id),
     managedTeams(user.id),
     queryOne<{ slug: string; name: string }>(
@@ -22,9 +23,11 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me>
         ORDER BY c.created_at DESC LIMIT 1`,
       [user.id],
     ),
+    ensureProfile(user.id, user.name),
   ])
   return {
     user,
+    profileSlug: sailor?.slug ?? ownSlug,
     isAdmin,
     teams: teams.map(({ id: _id, ...t }) => t),
     sailor: sailor ?? null,
@@ -41,12 +44,8 @@ export async function accountOverview(userId: string, isAdmin: boolean): Promise
       ORDER BY r.start_date DESC LIMIT 60`,
     [userId, userId],
   )
-  const [summaries, claims, seasons] = await Promise.all([
-    summariesByIds(ids.map((r) => r.id)),
-    claimsToReview(userId, isAdmin),
-    isAdmin ? listSeasonItems() : Promise.resolve([]),
-  ])
-  return { regattas: ids.map((r) => summaries.get(r.id)!), claims, seasons }
+  const [summaries, claims] = await Promise.all([summariesByIds(ids.map((r) => r.id)), claimsToReview(userId, isAdmin)])
+  return { regattas: ids.map((r) => summaries.get(r.id)!), claims }
 }
 
 // ---------------------------------------------------------------- sailor claims
@@ -154,21 +153,6 @@ export function decideClaim(claimId: number, deciderId: string, approve: boolean
 }
 
 // ---------------------------------------------------------------- seasons (admins)
-
-async function listSeasonItems(): Promise<SeasonItem[]> {
-  const rows = await query<{ slug: string; name: string; start_date: string; end_date: string; regatta_count: number }>(
-    `SELECT s.slug, s.name, s.start_date, s.end_date, COUNT(r.id) AS regatta_count
-       FROM seasons s LEFT JOIN regattas r ON r.season_id = s.id
-      GROUP BY s.id ORDER BY s.start_date DESC`,
-  )
-  return rows.map((r) => ({
-    slug: r.slug,
-    name: r.name,
-    startDate: r.start_date,
-    endDate: r.end_date,
-    regattaCount: r.regatta_count,
-  }))
-}
 
 export function createSeason(input: { name: string; startDate: string; endDate: string }) {
   return withTransaction(async (conn) => {

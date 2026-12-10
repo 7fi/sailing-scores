@@ -15,6 +15,9 @@ export const pts = (n: number | null | undefined) => (n == null ? '' : Number.is
 
 const monthFmt = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
 
+/** "2026-12-10T…" -> "Dec 2026" */
+export const monthYear = (iso: string) => `${monthFmt.format(new Date(iso))} ${iso.slice(0, 4)}`
+
 /**
  * Compact date range: "Oct 3–4", "Oct 31–Nov 1", "Dec 30, 2025–Jan 2, 2026".
  * The year is added when asked, or always when the range crosses a year.

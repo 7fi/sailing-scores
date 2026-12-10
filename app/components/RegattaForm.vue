@@ -59,7 +59,15 @@ watch(
   <form class="space-y-2" @submit.prevent="emit('submit', { ...form, hostTeamIds: [...form.hostTeamIds] })">
     <div>
       <label for="rf-name" class="field-label">Name</label>
-      <input id="rf-name" v-model="form.name" required minlength="3" maxlength="160" class="input w-full max-w-md" />
+      <input
+        id="rf-name"
+        v-model="form.name"
+        required
+        minlength="3"
+        maxlength="160"
+        placeholder="Fall Open Regatta"
+        class="input w-full max-w-md"
+      />
     </div>
     <div class="flex flex-wrap gap-2">
       <div>

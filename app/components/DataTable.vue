@@ -22,8 +22,16 @@ const props = defineProps<{
 
 defineSlots<Record<string, (props: { row: T }) => unknown>>()
 
-const sortKey = ref<string | null>(props.initialSort?.key ?? null)
-const sortDir = ref<'asc' | 'desc'>(props.initialSort?.dir ?? 'asc')
+// The sort lives in the URL (?sort=date&dir=desc), so a reload shows the same order. Tables on
+// one page share it; a table without that column keeps its own default.
+const route = useRoute()
+const urlSort = computed(() => {
+  const key = typeof route.query.sort === 'string' ? route.query.sort : null
+  if (!key || !props.columns.some((c) => c.key === key && c.sort)) return null
+  return { key, dir: route.query.dir === 'desc' ? ('desc' as const) : ('asc' as const) }
+})
+const sortKey = computed(() => urlSort.value?.key ?? props.initialSort?.key ?? null)
+const sortDir = computed(() => urlSort.value?.dir ?? props.initialSort?.dir ?? 'asc')
 
 const sorted = computed(() => {
   const col = props.columns.find((c) => c.key === sortKey.value)
@@ -56,12 +64,15 @@ const sections = computed(() => {
 })
 
 function toggle(col: Column<T>) {
-  if (sortKey.value === col.key) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
-  else {
-    sortKey.value = col.key
-    sortDir.value = 'asc'
-  }
+  const dir = sortKey.value === col.key && sortDir.value === 'asc' ? 'desc' : 'asc'
+  navigateTo({ query: { ...route.query, sort: col.key, dir: dir === 'desc' ? 'desc' : undefined } }, { replace: true })
 }
+
+/** The header text: the short label on narrow screens when there is one. */
+const ColumnLabel = (p: { col: Column<T> }) =>
+  p.col.shortLabel
+    ? [h('span', { class: 'sm:hidden' }, p.col.shortLabel), h('span', { class: 'hidden sm:inline' }, p.col.label)]
+    : p.col.label
 
 const alignClass = (col: Column<T>) =>
   col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
@@ -76,7 +87,7 @@ const alignClass = (col: Column<T>) =>
             v-for="col in columns"
             :key="col.key"
             scope="col"
-            class="px-2 py-1 whitespace-nowrap"
+            class="px-1.5 py-1 whitespace-nowrap sm:px-2"
             :class="[alignClass(col), col.class]"
             :aria-sort="sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined"
           >
@@ -86,12 +97,12 @@ const alignClass = (col: Column<T>) =>
               class="inline-flex items-center gap-1 uppercase hover:text-slate-900"
               @click="toggle(col)"
             >
-              {{ col.label }}
+              <ColumnLabel :col="col" />
               <span class="w-2 text-[10px]" aria-hidden="true">{{
                 sortKey === col.key ? (sortDir === 'asc' ? '▲' : '▼') : ''
               }}</span>
             </button>
-            <template v-else>{{ col.label }}</template>
+            <ColumnLabel v-else :col="col" />
           </th>
         </tr>
       </thead>
@@ -110,7 +121,7 @@ const alignClass = (col: Column<T>) =>
             <td
               v-for="(col, i) in columns"
               :key="col.key"
-              :class="[comfortable ? 'px-2.5 py-2' : 'px-2 py-1', alignClass(col), col.class]"
+              :class="[comfortable ? 'px-2 py-2 sm:px-2.5' : 'px-1.5 py-1 sm:px-2', alignClass(col), col.class]"
             >
               <RowLink v-if="rowLink && i === 0" :to="rowLink(row)" />
               <slot :name="`cell-${col.key}`" :row="row">{{ (row as Record<string, unknown>)[col.key] }}</slot>

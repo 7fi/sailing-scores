@@ -26,6 +26,10 @@ export default defineNuxtConfig({
     },
   },
   routeRules: {
+    // Old addresses of the account pages.
+    '/sign-in': { redirect: '/login' },
+    '/sign-up': { redirect: '/register' },
+    '/account': { redirect: '/profile' },
     // Public read APIs are cached briefly (stale-while-revalidate) so live regattas stay fresh.
     '/api/**': { cache: { maxAge: 30, swr: true } },
     // Never cache auth or anything that depends on who is signed in: the route cache keys on the URL only.
@@ -33,6 +37,8 @@ export default defineNuxtConfig({
     '/api/me': { cache: false },
     '/api/me/**': { cache: false },
     '/api/manage/**': { cache: false },
+    // Followers change when someone follows; profiles are cheap to read.
+    '/api/profiles/**': { cache: false },
   },
   // In dev, always serve fresh API responses so schema and query changes show up immediately.
   $development: {

@@ -47,29 +47,30 @@ const regattaTo = (r: VenueRegattaRef) => `/${r.season}/${r.slug}`
         <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
           <tr>
             <th scope="col" class="px-2 py-1 text-left">Venue</th>
-            <th scope="col" class="px-2 py-1 text-left">Location</th>
+            <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Location</th>
             <th scope="col" class="px-2 py-1 text-right">Regattas</th>
-            <th scope="col" class="px-2 py-1 text-left">Hosted most by</th>
-            <th scope="col" class="px-2 py-1 text-left">Last regatta</th>
-            <th scope="col" class="px-2 py-1 text-left">Next</th>
+            <th scope="col" class="hidden px-2 py-1 text-left lg:table-cell">Hosted most by</th>
+            <th scope="col" class="hidden px-2 py-1 text-left md:table-cell">Last regatta</th>
+            <th scope="col" class="hidden px-2 py-1 text-left xl:table-cell">Next</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-for="v in venues" :key="v.slug" class="row">
-            <td class="px-2 py-1 whitespace-nowrap">
+            <td class="px-2 py-1">
               <RowLink :to="`/venue/${v.slug}`" />
               <NuxtLink :to="`/venue/${v.slug}`" class="font-medium">{{ v.name }}</NuxtLink>
+              <span class="block text-xs text-slate-500 sm:hidden">{{ place(v) }}</span>
             </td>
-            <td class="px-2 py-1 whitespace-nowrap text-slate-600">{{ place(v) }}</td>
+            <td class="hidden px-2 py-1 whitespace-nowrap text-slate-600 sm:table-cell">{{ place(v) }}</td>
             <td class="px-2 py-1 text-right tabular-nums">{{ v.regattaCount }}</td>
-            <td class="px-2 py-1 whitespace-nowrap"><TeamLink v-if="v.topHost" :team="v.topHost" /></td>
-            <td class="px-2 py-1 whitespace-nowrap">
+            <td class="hidden px-2 py-1 whitespace-nowrap lg:table-cell"><TeamLink v-if="v.topHost" :team="v.topHost" /></td>
+            <td class="hidden px-2 py-1 md:table-cell">
               <template v-if="v.last">
                 <NuxtLink :to="regattaTo(v.last)">{{ v.last.name }}</NuxtLink>
-                <span class="ml-1.5 text-xs text-slate-500">{{ dateRange(v.last.startDate, v.last.endDate, true) }}</span>
+                <span class="ml-1.5 text-xs whitespace-nowrap text-slate-500">{{ dateRange(v.last.startDate, v.last.endDate, true) }}</span>
               </template>
             </td>
-            <td class="px-2 py-1 whitespace-nowrap">
+            <td class="hidden px-2 py-1 whitespace-nowrap xl:table-cell">
               <template v-if="v.next">
                 <NuxtLink :to="regattaTo(v.next)">{{ v.next.name }}</NuxtLink>
                 <StatusLabel v-if="v.next.status === 'in_progress'" :status="v.next.status" class="ml-1.5 text-xs" />

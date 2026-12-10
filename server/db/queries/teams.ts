@@ -4,6 +4,10 @@ import type { SeasonRow } from '../types'
 import type { RosterRow, TeamListItem, TeamRegatta } from '../../../shared/types/api'
 import { divisionPlacements, summariesByIds } from './regattas'
 
+/**
+ * Every team, with whether it sailed in either of the two latest seasons that have had a
+ * regatta. A season with nothing sailed yet (e.g. spring in January) doesn't count.
+ */
 export async function listTeams(): Promise<TeamListItem[]> {
   const rows = await query<
     {
@@ -15,11 +19,24 @@ export async function listTeams(): Promise<TeamListItem[]> {
       conf_slug: string | null
       conf_abbr: string | null
       conf_name: string | null
+      recent: number
     }
   >(
-    `SELECT t.slug, t.school_name, t.nickname, t.city, t.state,
-            c.slug AS conf_slug, c.abbreviation AS conf_abbr, c.name AS conf_name
-       FROM teams t LEFT JOIN conferences c ON c.id = t.conference_id
+    `WITH sailed AS (
+       SELECT season_id, MAX(start_date) AS last FROM regattas WHERE start_date <= CURRENT_DATE() GROUP BY season_id
+     ),
+     recent_seasons AS (SELECT season_id FROM sailed ORDER BY last DESC LIMIT 2),
+     recent_teams AS (
+       SELECT DISTINCT e.team_id
+         FROM entries e JOIN regattas r ON r.id = e.regatta_id
+        WHERE r.season_id IN (SELECT season_id FROM recent_seasons) AND r.start_date <= CURRENT_DATE()
+     )
+     SELECT t.slug, t.school_name, t.nickname, t.city, t.state,
+            c.slug AS conf_slug, c.abbreviation AS conf_abbr, c.name AS conf_name,
+            rt.team_id IS NOT NULL AS recent
+       FROM teams t
+       LEFT JOIN conferences c ON c.id = t.conference_id
+       LEFT JOIN recent_teams rt ON rt.team_id = t.id
       ORDER BY c.abbreviation IS NULL, c.abbreviation, t.school_name`,
   )
   return rows.map((r) => ({
@@ -29,6 +46,7 @@ export async function listTeams(): Promise<TeamListItem[]> {
     city: r.city,
     state: r.state,
     conference: r.conf_slug ? { slug: r.conf_slug, abbreviation: r.conf_abbr!, name: r.conf_name! } : null,
+    recent: !!r.recent,
   }))
 }
 

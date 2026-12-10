@@ -50,7 +50,7 @@ const columns = computed<Column<RegattaSummary>[]>(() => [
     :group="groupByWeek ? byWeek : undefined"
   >
     <template #cell-name="{ row }">
-      <NuxtLink :to="`/${row.season}/${row.slug}`" class="font-medium whitespace-nowrap">{{ row.name }}</NuxtLink>
+      <NuxtLink :to="`/${row.season}/${row.slug}`" class="font-medium lg:whitespace-nowrap">{{ row.name }}</NuxtLink>
     </template>
     <template #cell-host="{ row }">
       <span class="flex max-w-48 items-center gap-1">

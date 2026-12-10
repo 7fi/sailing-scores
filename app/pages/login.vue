@@ -5,7 +5,7 @@ const route = useRoute()
 const next = computed(() => safeNext(route.query.next))
 const me = useMe()
 if (me.value.user) await navigateTo(next.value, { replace: true })
-useSeoMeta({ title: 'Sign in' })
+useSeoMeta({ title: 'Log in' })
 
 const email = ref('')
 const password = ref('')
@@ -28,21 +28,29 @@ async function submit() {
 
 <template>
   <div class="mx-auto max-w-xs py-6">
-    <h1 class="mb-3 text-xl font-bold tracking-tight">Sign in</h1>
+    <h1 class="mb-3 text-xl font-bold tracking-tight">Log in</h1>
     <form class="space-y-2" @submit.prevent="submit">
       <div>
         <label for="email" class="field-label">Email</label>
-        <input id="email" v-model="email" type="email" autocomplete="email" required class="input w-full" />
+        <input id="email" v-model="email" type="email" autocomplete="email" required placeholder="you@school.edu" class="input w-full" />
       </div>
       <div>
         <label for="password" class="field-label">Password</label>
-        <input id="password" v-model="password" type="password" autocomplete="current-password" required class="input w-full" />
+        <input
+          id="password"
+          v-model="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          placeholder="Your password"
+          class="input w-full"
+        />
       </div>
       <FormErrors :errors="error ? [error] : []" />
-      <button type="submit" class="btn btn-primary" :disabled="pending">Sign in</button>
+      <button type="submit" class="btn btn-primary" :disabled="pending">Log in</button>
     </form>
     <p class="mt-3 text-[13px] text-slate-600">
-      No account? <NuxtLink :to="{ path: '/sign-up', query: route.query }">Sign up</NuxtLink>
+      No account? <NuxtLink :to="{ path: '/register', query: route.query }">Register</NuxtLink>
     </p>
   </div>
 </template>

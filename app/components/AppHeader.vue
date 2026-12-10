@@ -8,12 +8,21 @@ watch(
   () => (open.value = false),
 )
 
-const links = [
-  { to: '/', label: 'Regattas' },
-  { to: '/seasons', label: 'Seasons' },
-  { to: '/teams', label: 'Teams' },
-  { to: '/venues', label: 'Venues' },
-]
+// "Regattas" opens the current season's schedule (the home page if there are no seasons yet).
+const { data: seasons } = useFetch('/api/seasons')
+const regattasTo = computed(() => {
+  const season = seasons.value?.find((s) => s.current) ?? seasons.value?.[0]
+  return season ? `/${season.slug}` : '/'
+})
+const links = computed(() => [
+  // Lit on any season or regatta page, not only the current season's.
+  { to: regattasTo.value, label: 'Regattas', active: !!route.params.season },
+  { to: '/seasons', label: 'Seasons', active: false },
+  { to: '/teams', label: 'Teams', active: false },
+  { to: '/venues', label: 'Venues', active: false },
+  // Site admins only.
+  ...(me.value.isAdmin ? [{ to: '/admin/users', label: 'Admin', active: route.path.startsWith('/admin') }] : []),
+])
 </script>
 
 <template>
@@ -31,19 +40,25 @@ const links = [
           :key="l.to"
           :to="l.to"
           class="rounded px-2.5 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline"
+          :class="{ 'bg-white/10 text-white': l.active }"
           active-class="bg-white/10 text-white"
           >{{ l.label }}</NuxtLink
         >
       </nav>
       <div class="ml-auto hidden w-64 sm:block">
-        <SearchBox :initial="typeof route.query.q === 'string' ? route.query.q : ''" />
+        <SearchBox :initial="typeof route.query.criteria === 'string' ? route.query.criteria : ''" />
       </div>
       <NuxtLink
-        :to="me.user ? '/account' : { path: '/sign-in', query: { next: route.fullPath } }"
-        class="hidden max-w-40 truncate rounded px-2 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline sm:block"
+        :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
+        class="hidden max-w-44 items-center gap-1.5 rounded px-2 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline sm:flex"
         active-class="bg-white/10 text-white"
-        >{{ me.user ? me.user.name : 'Sign in' }}</NuxtLink
+        :title="me.user ? 'Your profile' : undefined"
       >
+        <svg v-if="me.user" viewBox="0 0 20 20" class="size-4 shrink-0" fill="currentColor" aria-hidden="true">
+          <path d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0H3Z" />
+        </svg>
+        <span class="truncate">{{ me.user ? me.user.name : 'Log in' }}</span>
+      </NuxtLink>
       <button
         type="button"
         class="ml-auto rounded p-1 hover:bg-white/10 sm:hidden"
@@ -63,9 +78,9 @@ const links = [
         l.label
       }}</NuxtLink>
       <NuxtLink
-        :to="me.user ? '/account' : { path: '/sign-in', query: { next: route.fullPath } }"
+        :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
         class="block py-0.5 text-sm text-navy-100 hover:text-white"
-        >{{ me.user ? `Account (${me.user.name})` : 'Sign in' }}</NuxtLink
+        >{{ me.user ? `Your profile (${me.user.name})` : 'Log in' }}</NuxtLink
       >
     </div>
   </header>

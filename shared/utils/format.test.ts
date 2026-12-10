@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateRange, ordinal, pts, raceRanges, seasonName, seasonSlugFor } from './format'
+import { dateRange, monthYear, ordinal, pts, raceRanges, seasonName, seasonSlugFor } from './format'
 import { parseRaceList } from '../validation/rp'
 
 describe('format helpers', () => {
@@ -36,5 +36,9 @@ describe('season helpers', () => {
   })
   it('parses its own race ranges back', () => {
     expect(parseRaceList(raceRanges([1, 2, 3, 5, 6, 9]))).toEqual([1, 2, 3, 5, 6, 9])
+  })
+  it('formats a timestamp as month and year in UTC', () => {
+    expect(monthYear('2026-12-10T15:30:00.000Z')).toBe('Dec 2026')
+    expect(monthYear('2025-01-01T00:00:00.000Z')).toBe('Jan 2025')
   })
 })

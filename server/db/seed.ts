@@ -362,6 +362,8 @@ async function main() {
   const conn = await mysql.createConnection(poolOptions(db))
   try {
     await conn.query('SET FOREIGN_KEY_CHECKS = 0')
+    // Follows of the old sailors go with them; follows between accounts stay.
+    await conn.query('DELETE FROM follows WHERE sailor_id IS NOT NULL')
     for (const t of CORE_TABLES) await conn.query('TRUNCATE TABLE ??', [t])
     await conn.query('SET FOREIGN_KEY_CHECKS = 1')
 
@@ -374,6 +376,9 @@ async function main() {
       }
       console.log(`${name.padEnd(16)} ${t.rows.length}`)
     }
+    // Account and sailor profiles share one slug namespace: move any account a new sailor now clashes with.
+    await conn.query(`UPDATE profiles p JOIN sailors s ON s.slug = p.slug
+      SET p.slug = LEFT(CONCAT(p.slug, '-', LEFT(REPLACE(p.user_id, '-', ''), 6)), 96)`)
     await conn.commit()
 
     for (const [i, id] of regattaIds.entries()) {

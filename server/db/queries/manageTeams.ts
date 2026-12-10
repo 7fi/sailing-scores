@@ -4,6 +4,7 @@ import { nextSlug, slugify } from '../../../shared/utils/slug'
 import { connExec, connQuery, query, queryOne, withTransaction } from '../../utils/db'
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
+import { takenProfileSlugs } from './profiles'
 import type { SeasonRow } from '../types'
 
 export async function teamManagers(teamId: number): Promise<TeamManagers> {
@@ -88,8 +89,8 @@ export function createSailor(
 ) {
   return withTransaction(async (conn) => {
     const base = slugify(`${input.firstName} ${input.lastName}`) || 'sailor'
-    const taken = await connQuery<{ slug: string }>(conn, 'SELECT slug FROM sailors WHERE slug LIKE ? FOR UPDATE', [`${base}%`])
-    const slug = nextSlug(base, taken.map((t) => t.slug))
+    // Sailor and account profiles share one slug namespace.
+    const slug = nextSlug(base, await takenProfileSlugs(conn, base))
     const result = await connExec(
       conn,
       'INSERT INTO sailors (slug, first_name, last_name, grad_year, gender, team_id) VALUES (?, ?, ?, ?, ?, ?)',

@@ -32,7 +32,21 @@ function nextSlot(after: Slot): Slot {
   if (d !== undefined && !raceAt(d, after.number)) return { number: after.number, division: d }
   return firstOpenSlot()
 }
-const selected = ref<Slot>(firstOpenSlot())
+// The race being edited lives in the URL (?race=B3, or ?race=3 in combined scoring), so a reload
+// stays on it. Without one (or with one that doesn't fit), it's the first race not yet scored.
+const route = useRoute()
+const raceFromUrl = computed<Slot | null>(() => {
+  const m = typeof route.query.race === 'string' ? /^([A-D]?)(\d{1,3})$/.exec(route.query.race) : null
+  if (!m) return null
+  const slot = { number: Number(m[2]), division: (m[1] || null) as Division | null }
+  return gridRows.value.includes(slot.division) && slot.number >= 1 && slot.number <= maxNumber.value + 1 ? slot : null
+})
+const selected = computed<Slot>({
+  get: () => raceFromUrl.value ?? firstOpenSlot(),
+  set: (slot) => {
+    navigateTo({ query: { ...route.query, race: raceLabel(slot) } }, { replace: true })
+  },
+})
 const isSelected = (d: Division | null, n: number) => selected.value.number === n && selected.value.division === d
 const raceLabel = (s: Slot) => `${s.division ?? ''}${s.number}`
 const exists = computed(() => !!raceAt(selected.value.division, selected.value.number))
@@ -195,25 +209,25 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
               blank score DNC
             </span>
           </SectionHeading>
-          <fieldset :disabled="final" class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+          <fieldset :disabled="final" class="w-fit min-w-0 max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
             <table class="text-[13px] leading-5">
               <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
-                  <th v-if="combined" scope="col" class="px-1.5 py-1"><span class="sr-only">Division</span></th>
+                  <th v-if="combined" scope="col" class="px-1 py-1 sm:px-1.5"><span class="sr-only">Division</span></th>
                   <th scope="col" class="px-2 py-1 text-left">Team</th>
-                  <th scope="col" class="px-1.5 py-1 text-left">Place</th>
-                  <th scope="col" class="px-1.5 py-1 text-left">Code</th>
-                  <th scope="col" class="px-1.5 py-1 text-left" title="Points set by hand: for BKD, RDG or BYE instead of the average, for a penalty instead of fleet + 1">
-                    Assigned
+                  <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Place</th>
+                  <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Code</th>
+                  <th scope="col" class="px-1 py-1 sm:px-1.5 text-left" title="Points set by hand: for BKD, RDG or BYE instead of the average, for a penalty instead of fleet + 1">
+                    <span class="sm:hidden">Pts</span><span class="hidden sm:inline">Assigned</span>
                   </th>
-                  <th v-if="exists" scope="col" class="px-2 py-1 text-right">Pts</th>
+                  <th v-if="exists" scope="col" class="hidden px-2 py-1 text-right sm:table-cell">Pts</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="(r, i) in rows" :key="r.key">
-                  <td v-if="combined" class="px-1.5 py-0.5"><DivisionTag :division="r.division" /></td>
-                  <td class="px-2 py-0.5 whitespace-nowrap"><TeamLink :team="r.team" :suffix="r.entryName" plain /></td>
-                  <td class="px-1.5 py-0.5">
+                  <td v-if="combined" class="px-1 py-0.5 sm:px-1.5"><DivisionTag :division="r.division" /></td>
+                  <td class="px-2 py-0.5 sm:whitespace-nowrap"><TeamLink :team="r.team" :suffix="r.entryName" plain stack /></td>
+                  <td class="px-1 py-0.5 sm:px-1.5">
                     <input
                       :ref="(el) => (placeInputs[i] = el as HTMLInputElement | null)"
                       v-model="r.place"
@@ -221,18 +235,19 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
                       min="1"
                       :max="fleet"
                       inputmode="numeric"
+                      placeholder="–"
                       class="input w-14 tabular-nums"
                       :aria-label="`Place for ${r.team.schoolName} ${r.entryName}${combined ? ` ${r.division}` : ''}`"
                       @keydown.enter.prevent="nextPlace(i)"
                     />
                   </td>
-                  <td class="px-1.5 py-0.5">
+                  <td class="px-1 py-0.5 sm:px-1.5">
                     <select v-model="r.code" class="input" :aria-label="`Code for ${r.team.schoolName} ${r.entryName}`">
                       <option value="">–</option>
                       <option v-for="c in codes" :key="c" :value="c">{{ c }}</option>
                     </select>
                   </td>
-                  <td class="px-1.5 py-0.5">
+                  <td class="px-1 py-0.5 sm:px-1.5">
                     <input
                       v-if="r.code"
                       v-model="r.assigned"
@@ -240,11 +255,11 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
                       min="0.1"
                       step="0.1"
                       :placeholder="isRedressCode(r.code) ? 'avg' : 'n+1'"
-                      class="input w-16 tabular-nums"
+                      class="input w-14 tabular-nums sm:w-16"
                       :aria-label="`Assigned points for ${r.team.schoolName} ${r.entryName}`"
                     />
                   </td>
-                  <td v-if="exists" class="px-2 py-0.5 text-right text-slate-600 tabular-nums">{{ pts(r.points) }}</td>
+                  <td v-if="exists" class="hidden px-2 py-0.5 text-right text-slate-600 tabular-nums sm:table-cell">{{ pts(r.points) }}</td>
                 </tr>
               </tbody>
             </table>

@@ -97,11 +97,11 @@ async function remove(id: number) {
       </div>
       <div>
         <label for="pen-points" class="field-label">Points</label>
-        <input id="pen-points" v-model.number="form.points" type="number" min="0.1" step="0.1" required class="input w-16 tabular-nums" />
+        <input id="pen-points" v-model.number="form.points" type="number" min="0.1" step="0.1" required placeholder="20" class="input w-16 tabular-nums" />
       </div>
       <div>
         <label for="pen-comment" class="field-label">Comment</label>
-        <input id="pen-comment" v-model="form.comment" maxlength="255" class="input w-56" />
+        <input id="pen-comment" v-model="form.comment" maxlength="255" placeholder="Optional, e.g. RP late" class="input w-56" />
       </div>
       <button type="submit" class="btn btn-primary" :disabled="action.pending.value || form.entryId == null">Add penalty</button>
     </form>

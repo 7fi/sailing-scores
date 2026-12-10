@@ -8,7 +8,7 @@ watch(
 
 function submit() {
   const term = q.value.trim()
-  if (term) navigateTo({ path: '/search', query: { q: term } })
+  if (term) navigateTo({ path: '/search', query: { criteria: term } })
 }
 </script>
 

@@ -105,6 +105,8 @@ export interface TeamListItem {
   city: string | null
   state: string | null
   conference: { slug: string; abbreviation: string; name: string } | null
+  /** Sailed in either of the two latest seasons that have had a regatta. */
+  recent: boolean
 }
 
 export interface TeamRegatta {
@@ -143,6 +145,8 @@ export type ManagerRole = 'coach' | 'captain' | 'manager'
 /** The signed-in user and what they can manage. `user` is null when signed out. */
 export interface Me {
   user: { id: string; name: string; email: string } | null
+  /** Where this user's public profile lives: their claimed sailor's slug, else their own. */
+  profileSlug: string | null
   isAdmin: boolean
   teams: (TeamRef & { role: ManagerRole })[]
   /** The sailor record this user has claimed. */
@@ -158,20 +162,10 @@ export interface ClaimToReview {
   createdAt: string
 }
 
-export interface SeasonItem {
-  slug: string
-  name: string
-  startDate: string
-  endDate: string
-  regattaCount: number
-}
-
 export interface AccountOverview {
   /** Regattas this user scores or that a team they manage hosts, newest first. */
   regattas: RegattaSummary[]
   claims: ClaimToReview[]
-  /** Admins only. */
-  seasons: SeasonItem[]
 }
 
 /** Lists for the regatta form. */
@@ -305,4 +299,80 @@ export interface VenueDetails {
   latitude: number | null
   longitude: number | null
   placeId: number | null
+}
+
+// ---------------------------------------------------------------- profiles and following
+
+/** A person in a list: a sailor record or an account, linked by its profile slug. */
+export interface ProfileRef {
+  slug: string
+  name: string
+  team: TeamRef | null
+}
+
+/**
+ * /profile/{slug}: a sailor record (with results), or an account that hasn't claimed one.
+ * Nothing private: no email, and no indication of which account claimed a sailor beyond the
+ * account's own public details.
+ */
+export interface PublicProfile {
+  slug: string
+  kind: 'sailor' | 'account'
+  name: string
+  gradYear: number | null
+  team: TeamRef | null
+  /** Sailor records only: someone has linked it to an account. */
+  claimed: boolean
+  /** When the account joined; null for sailors nobody has claimed. */
+  memberSince: string | null
+  admin: boolean
+  manages: (TeamRef & { role: ManagerRole })[]
+  results: SailorResult[]
+  /** Regattas this account is a scorer of, newest first. */
+  scoring: RegattaSummary[]
+  following: ProfileRef[]
+  followers: ProfileRef[]
+  viewer: { signedIn: boolean; self: boolean; following: boolean }
+}
+
+/** /profile: the signed-in user's own details, including the private ones. */
+export interface MyProfile {
+  slug: string
+  email: string
+  firstName: string
+  lastName: string
+  gradYear: number | null
+  memberSince: string
+  /** Edits also rename the claimed sailor record and set its class year. */
+  hasSailor: boolean
+}
+
+/** A regatta sailed by someone the user follows. */
+export interface FollowedResult {
+  person: ProfileRef
+  regatta: { slug: string; season: string; name: string; startDate: string; endDate: string; status: RegattaStatus; entryCount: number }
+  team: TeamRef
+  position: number | null
+}
+
+/** The signed-in part of the home page. */
+export interface HomeFeed {
+  /** The user's own sailing, if they have claimed a sailor. */
+  results: SailorResult[]
+  following: FollowedResult[]
+  followingCount: number
+  /** Regattas they score or their team hosts: upcoming first, then the latest. */
+  scoring: RegattaSummary[]
+}
+
+/** /admin/users */
+export interface AdminUser {
+  id: string
+  name: string
+  email: string
+  createdAt: string
+  profileSlug: string | null
+  admin: boolean
+  teams: (TeamRef & { role: ManagerRole })[]
+  sailor: { slug: string; name: string } | null
 }

@@ -5,8 +5,11 @@ import type { CircleMarker, Map as LeafletMap } from 'leaflet'
 /**
  * A map with circle markers. The first marker marked `primary` is drawn solid;
  * markers with `to` open that page when clicked. Markers with `fit: false` are drawn but left out
- * of the initial view, e.g. Hawaii on a map of the whole country. Browser only (Leaflet needs the DOM), so the
- * parent reserves the height.
+ * of the initial view, e.g. Hawaii on a map of the whole country. Browser only (Leaflet needs the
+ * DOM), so the parent reserves the height.
+ *
+ * ⌘ or Ctrl + scroll zooms (so does a trackpad pinch, which arrives as Ctrl + wheel). A plain
+ * scroll keeps scrolling the page and briefly shows how to zoom.
  */
 const props = withDefaults(
   defineProps<{
@@ -21,11 +24,23 @@ const el = ref<HTMLElement>()
 let map: LeafletMap | undefined
 let layer: CircleMarker[] = []
 
+const zoomKey = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl'
+const hint = ref(false)
+let hintTimer: ReturnType<typeof setTimeout> | undefined
+// Runs in the capture phase, before Leaflet's own wheel handler on the map container.
+function onWheel(e: WheelEvent) {
+  if (e.ctrlKey || e.metaKey) return
+  e.stopPropagation()
+  hint.value = true
+  clearTimeout(hintTimer)
+  hintTimer = setTimeout(() => (hint.value = false), 1200)
+}
+
 async function draw() {
   const L = await import('leaflet')
   if (!el.value) return
   if (!map) {
-    map = L.map(el.value, { scrollWheelZoom: false }).setView([props.center.latitude, props.center.longitude], props.zoom)
+    map = L.map(el.value).setView([props.center.latitude, props.center.longitude], props.zoom)
     // Esri's light gray canvas plus its label layer: no API key, attribution required. OSM's own
     // tile servers block app traffic and CARTO's now want a key.
     const esri = (service: string) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${service}/MapServer/tile/{z}/{y}/{x}`
@@ -60,9 +75,21 @@ async function draw() {
 
 onMounted(draw)
 watch(() => [props.center, props.markers], draw, { deep: true })
-onBeforeUnmount(() => map?.remove())
+onBeforeUnmount(() => {
+  clearTimeout(hintTimer)
+  map?.remove()
+})
 </script>
 
 <template>
-  <div ref="el" class="size-full" role="region" aria-label="Map" />
+  <div class="relative size-full" @wheel.capture.passive="onWheel">
+    <div ref="el" class="size-full" role="region" aria-label="Map" />
+    <div
+      class="pointer-events-none absolute inset-0 z-[1001] flex items-center justify-center bg-slate-900/40 text-sm font-medium text-white transition-opacity duration-200"
+      :class="hint ? 'opacity-100' : 'opacity-0'"
+      aria-hidden="true"
+    >
+      Use {{ zoomKey }} + scroll to zoom the map
+    </div>
+  </div>
 </template>

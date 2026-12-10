@@ -41,7 +41,7 @@ export async function findSailor(slug: string) {
  * Every boat a sailor sailed in, newest first: one row per regatta, division and role,
  * joined to the division and overall placement of that entry.
  */
-export async function sailorResults(sailorId: number): Promise<SailorResult[]> {
+export async function sailorResults(sailorId: number, limit?: number): Promise<SailorResult[]> {
   const rows = await query<{
     regatta_slug: string
     season_slug: string
@@ -74,8 +74,9 @@ export async function sailorResults(sailorId: number): Promise<SailorResult[]> {
        LEFT JOIN entry_results er ON er.entry_id = e.id
       WHERE rp.sailor_id = ?
       GROUP BY e.id, ra.division, rp.role
-      ORDER BY start_date DESC, regatta_name, ra.division, rp.role`,
-    [sailorId],
+      ORDER BY start_date DESC, regatta_name, ra.division, rp.role
+      ${limit ? 'LIMIT ?' : ''}`,
+    limit ? [sailorId, limit] : [sailorId],
   )
   return rows.map((r) => ({
     regatta: {

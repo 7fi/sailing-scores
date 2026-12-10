@@ -87,3 +87,11 @@ export const venueLocationInput = z
   })
   .refine((v) => (v.latitude == null) === (v.longitude == null), { message: 'Give both latitude and longitude, or neither' })
 export type VenueLocationInput = z.infer<typeof venueLocationInput>
+
+/** The signed-in user's own details. A claimed sailor is renamed with the account. */
+export const myProfileInput = z.object({
+  firstName: z.string().trim().min(1, 'Enter a first name').max(64),
+  lastName: z.string().trim().max(64),
+  gradYear: z.number().int().min(1950, 'Class year is 1950–2100').max(2100, 'Class year is 1950–2100').nullable(),
+})
+export type MyProfileInput = z.infer<typeof myProfileInput>

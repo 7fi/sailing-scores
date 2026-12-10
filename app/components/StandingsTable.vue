@@ -35,8 +35,8 @@ const columns = computed<Column<StandingRow>[]>(() => [
         <span class="font-semibold tabular-nums">{{ row.position ?? '–' }}</span>
       </template>
       <template #cell-team="{ row }">
-        <span class="flex items-center pr-4 whitespace-nowrap">
-          <TeamLink :team="row.team" :suffix="row.entryName" />
+        <span class="flex items-center sm:pr-4 sm:whitespace-nowrap">
+          <TeamLink :team="row.team" :suffix="row.entryName" stack />
           <sup v-if="row.tiebreakNote" class="ml-0.5 text-navy-500" :title="row.tiebreakNote">*</sup>
         </span>
       </template>

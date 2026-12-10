@@ -63,7 +63,7 @@ async function removeScorer(userId: string) {
 const removal = useAction()
 async function deleteRegatta() {
   if (!confirm(`Delete ${data.value.regatta.name} with all its teams, races and RP? This can't be undone.`)) return
-  if (await removal.run(() => $fetch(api.value, { method: 'DELETE' }))) await navigateTo('/account')
+  if (await removal.run(() => $fetch(api.value, { method: 'DELETE' }))) await navigateTo('/profile')
 }
 </script>
 

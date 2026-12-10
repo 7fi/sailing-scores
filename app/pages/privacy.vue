@@ -1,0 +1,77 @@
+<script setup lang="ts">
+useSeoMeta({ title: 'Privacy policy' })
+const config = useRuntimeConfig()
+const site = config.public.siteName
+</script>
+
+<template>
+  <article class="max-w-2xl space-y-4 text-sm leading-6 text-slate-700">
+    <header>
+      <h1 class="text-xl font-bold tracking-tight text-slate-900">Privacy policy</h1>
+      <p class="text-[13px] text-slate-500">Last updated December 10, 2026</p>
+    </header>
+
+    <p>
+      {{ site }} publishes results of college sailing regattas. This page explains what it stores about you, who can see it,
+      and which other services your browser talks to while you use the site.
+    </p>
+
+    <section>
+      <h2 class="mb-1 text-base font-semibold text-slate-900">Sailing results</h2>
+      <p>
+        Regatta results are public records. For each sailor the site shows their name, team, class year and the races they
+        sailed, as published by the regattas' scorers. If a record is yours, you can link it to your account and correct your
+        name and class year from your profile.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="mb-1 text-base font-semibold text-slate-900">Your account</h2>
+      <ul class="list-disc space-y-1 pl-5">
+        <li>When you register we store your name, your email address and your password, which is kept only as a secure hash.</li>
+        <li>
+          While you are logged in, the site keeps a session: a cookie in your browser, and on our side the time it started,
+          your IP address and your browser's name, so the session can be checked and ended.
+        </li>
+        <li>
+          Your profile shows your name, class year, the teams you manage, the regattas you score, who you follow and who
+          follows you. Anyone can see it.
+        </li>
+        <li>
+          Your email address is not public. Only you and the site's admins can see it, and a team's managers see it when you
+          ask to link a sailor on their team or when they add you as a manager.
+        </li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="mb-1 text-base font-semibold text-slate-900">Cookies and storage</h2>
+      <p>
+        The only cookie is the session cookie, set when you log in and removed when you log out. Your browser also remembers
+        that you have seen the privacy notice (in local storage). There is no advertising and no analytics or tracking, and
+        nothing is sold or shared for marketing.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="mb-1 text-base font-semibold text-slate-900">Other services</h2>
+      <p>Some pages load data straight from other services, which see your IP address like any website you visit:</p>
+      <ul class="list-disc space-y-1 pl-5">
+        <li>
+          <a href="https://open-meteo.com" rel="noopener">Open-Meteo</a> for place search, weather and forecasts (search,
+          place, venue and regatta pages). What you type into the search is sent to it to find places.
+        </li>
+        <li><a href="https://www.esri.com" rel="noopener">Esri</a> for map tiles (venue and place pages).</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="mb-1 text-base font-semibold text-slate-900">Your choices</h2>
+      <p>
+        You can change your name and class year and stop following people at any time from your
+        <NuxtLink to="/profile">profile</NuxtLink>. To have your account deleted, ask a site admin. Deleting it removes your
+        profile, follows and sessions; regatta results stay, as part of the public record.
+      </p>
+    </section>
+  </article>
+</template>

@@ -1,0 +1,242 @@
+<script setup lang="ts">
+import type { AccountOverview, MyProfile, PublicProfile } from '~~/shared/types/api'
+import type { MyProfileInput } from '~~/shared/validation/schemas'
+import { dateRange } from '~~/shared/utils/format'
+
+/**
+ * The signed-in user's profile: the public profile, plus what only they see: their email, their
+ * details to edit, regattas to score, sailor claims to review, and their password.
+ */
+definePageMeta({ middleware: 'auth' })
+useSeoMeta({ title: 'Your profile' })
+
+const me = useMe()
+const { data: mine, refresh: refreshMine } = await useFetch<MyProfile>('/api/me/profile')
+const { data: overview, refresh: refreshOverview } = await useFetch<AccountOverview>('/api/me/overview')
+const { data: pub, refresh: refreshPublic } = await useFetch<{ profile: PublicProfile }>(
+  () => `/api/profiles/${mine.value?.slug ?? me.value.profileSlug}`,
+)
+const profile = computed(() => pub.value?.profile ?? null)
+
+async function logOut() {
+  await authClient.signOut()
+  await refreshMe()
+  await navigateTo('/')
+}
+
+// ---------------------------------------------------------------- details
+// A number input's v-model gives a number once typed in, and '' when empty.
+const details = reactive<{ firstName: string; lastName: string; gradYear: string | number }>({ firstName: '', lastName: '', gradYear: '' })
+const yearText = () => String(details.gradYear ?? '').trim()
+const reset = () =>
+  Object.assign(details, {
+    firstName: mine.value?.firstName ?? '',
+    lastName: mine.value?.lastName ?? '',
+    gradYear: mine.value?.gradYear?.toString() ?? '',
+  })
+watch(mine, reset, { immediate: true })
+const dirty = computed(
+  () =>
+    !!mine.value &&
+    (details.firstName !== mine.value.firstName ||
+      details.lastName !== mine.value.lastName ||
+      yearText() !== (mine.value.gradYear?.toString() ?? '')),
+)
+const saveAction = useAction()
+const saved = ref(false)
+async function save() {
+  saved.value = false
+  const body: MyProfileInput = {
+    firstName: details.firstName,
+    lastName: details.lastName,
+    gradYear: yearText() ? Number(yearText()) : null,
+  }
+  if (await saveAction.run(() => $fetch('/api/me/profile', { method: 'PUT', body }))) {
+    await Promise.all([refreshMine(), refreshPublic(), refreshMe()])
+    saved.value = true
+  }
+}
+
+// ---------------------------------------------------------------- claims
+const claimAction = useAction()
+async function withdraw() {
+  if (await claimAction.run(() => $fetch('/api/me/claim', { method: 'DELETE' }))) await refreshMe()
+}
+const decide = useAction()
+async function decideClaim(id: number, approve: boolean) {
+  if (await decide.run(() => $fetch(`/api/manage/claims/${id}`, { method: 'POST', body: { approve } }))) await refreshOverview()
+}
+
+// ---------------------------------------------------------------- password
+const passwords = reactive({ current: '', next: '' })
+const passwordState = reactive({ pending: false, error: '', done: false })
+async function changePassword() {
+  Object.assign(passwordState, { pending: true, error: '', done: false })
+  const { error } = await authClient.changePassword({
+    currentPassword: passwords.current,
+    newPassword: passwords.next,
+    revokeOtherSessions: true,
+  })
+  Object.assign(passwordState, { pending: false, error: error ? error.message || 'Could not change the password.' : '', done: !error })
+  if (!error) Object.assign(passwords, { current: '', next: '' })
+}
+</script>
+
+<template>
+  <ProfileView v-if="me.user && mine && profile && overview" :profile="profile" hide-scoring @changed="refreshPublic">
+    <template #details>
+      <p class="text-[13px] text-slate-600">
+        {{ mine.email }} <span class="text-xs text-slate-400">· only you can see your email</span>
+      </p>
+    </template>
+    <template #actions>
+      <NuxtLink :to="`/profile/${mine.slug}`" class="btn hover:no-underline">View public profile</NuxtLink>
+      <button type="button" class="btn" @click="logOut">Log out</button>
+    </template>
+
+    <template #top>
+      <section class="mb-4">
+        <SectionHeading>Your details</SectionHeading>
+        <form class="flex flex-wrap items-end gap-2" @submit.prevent="save">
+          <div>
+            <label for="me-first" class="field-label">First name</label>
+            <input id="me-first" v-model="details.firstName" required maxlength="64" autocomplete="given-name" placeholder="First name" class="input w-40" />
+          </div>
+          <div>
+            <label for="me-last" class="field-label">Last name</label>
+            <input id="me-last" v-model="details.lastName" maxlength="64" autocomplete="family-name" placeholder="Last name" class="input w-40" />
+          </div>
+          <div>
+            <label for="me-year" class="field-label">Class year</label>
+            <input
+              id="me-year"
+              v-model="details.gradYear"
+              type="number"
+              min="1950"
+              max="2100"
+              inputmode="numeric"
+              placeholder="2028"
+              class="input w-20 tabular-nums"
+            />
+          </div>
+          <button type="submit" class="btn btn-primary" :disabled="saveAction.pending.value || !dirty">Save</button>
+          <button v-if="dirty" type="button" class="btn" @click="reset">Cancel</button>
+          <p v-if="saved && !dirty" class="self-center text-[13px] text-slate-600">Saved.</p>
+        </form>
+        <p class="mt-1 text-xs text-slate-500">
+          {{
+            mine.hasSailor
+              ? 'Your name and class year also update your sailing record.'
+              : 'Your name shows on your public profile and to people you follow.'
+          }}
+        </p>
+        <FormErrors :errors="saveAction.errors.value" class="mt-1" />
+      </section>
+    </template>
+
+    <template #main>
+      <section>
+        <SectionHeading>
+          Regattas you score
+          <NuxtLink v-if="canCreateRegattas(me)" to="/regattas/new" class="ml-auto font-medium normal-case">New regatta</NuxtLink>
+        </SectionHeading>
+        <RegattaTable v-if="overview.regattas.length" :regattas="overview.regattas" show-year show-status />
+        <p v-else class="text-[13px] text-slate-500">
+          {{
+            canCreateRegattas(me)
+              ? 'None yet. Regattas you create, are added to as a scorer, or that your team hosts show up here.'
+              : 'None. A team manager or an admin can add you as a scorer.'
+          }}
+        </p>
+      </section>
+      <section v-if="overview.claims.length">
+        <SectionHeading>Sailor claims to review</SectionHeading>
+        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+          <table class="text-[13px] leading-5">
+            <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+              <tr>
+                <th scope="col" class="px-2 py-1 text-left">Sailor</th>
+                <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Team</th>
+                <th scope="col" class="px-2 py-1 text-left">Claimed by</th>
+                <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Asked</th>
+                <th scope="col" class="px-2 py-1"><span class="sr-only">Decision</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="c in overview.claims" :key="c.id">
+                <td class="px-2 py-1">
+                  <NuxtLink :to="`/profile/${c.sailor.slug}`" class="font-medium">{{ c.sailor.name }}</NuxtLink>
+                  <span v-if="c.sailor.gradYear" class="ml-1 text-xs text-slate-400">{{ c.sailor.gradYear }}</span>
+                </td>
+                <td class="hidden px-2 py-1 whitespace-nowrap sm:table-cell">
+                  <TeamLink v-if="c.sailor.team" :team="c.sailor.team" size="xs" />
+                  <span v-else class="text-slate-400">–</span>
+                </td>
+                <td class="px-2 py-1">
+                  {{ c.user.name }} <span class="block text-xs text-slate-500">{{ c.user.email }}</span>
+                </td>
+                <td class="hidden px-2 py-1 whitespace-nowrap text-slate-600 sm:table-cell">
+                  {{ dateRange(c.createdAt.slice(0, 10), c.createdAt.slice(0, 10)) }}
+                </td>
+                <td class="px-2 py-1 whitespace-nowrap">
+                  <span class="flex flex-wrap gap-1">
+                    <button type="button" class="btn" :disabled="decide.pending.value" @click="decideClaim(c.id, true)">Approve</button>
+                    <button type="button" class="btn btn-danger" :disabled="decide.pending.value" @click="decideClaim(c.id, false)">Reject</button>
+                  </span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <FormErrors :errors="decide.errors.value" class="mt-1" />
+      </section>
+    </template>
+
+    <template #aside>
+      <section v-if="!me.sailor">
+        <SectionHeading>Sailing record</SectionHeading>
+        <p v-if="me.claim" class="text-[13px] text-slate-600">
+          You claimed <NuxtLink :to="`/profile/${me.claim.sailor.slug}`">{{ me.claim.sailor.name }}</NuxtLink>. A manager of the
+          team will review it.
+          <button type="button" class="btn-link" :disabled="claimAction.pending.value" @click="withdraw">Withdraw</button>
+        </p>
+        <p v-else class="text-[13px] text-slate-600">
+          If you sail, <NuxtLink to="/search">search</NuxtLink> for yourself and choose “Link it to your account” on your
+          sailor profile. Your results then show here.
+        </p>
+        <FormErrors :errors="claimAction.errors.value" />
+      </section>
+      <section>
+        <SectionHeading>Change password</SectionHeading>
+        <form class="space-y-1.5" @submit.prevent="changePassword">
+          <label class="block">
+            <span class="field-label">Current password</span>
+            <input
+              v-model="passwords.current"
+              type="password"
+              autocomplete="current-password"
+              required
+              placeholder="Current password"
+              class="input w-full"
+            />
+          </label>
+          <label class="block">
+            <span class="field-label">New password</span>
+            <input
+              v-model="passwords.next"
+              type="password"
+              autocomplete="new-password"
+              required
+              minlength="8"
+              placeholder="At least 8 characters"
+              class="input w-full"
+            />
+          </label>
+          <FormErrors :errors="passwordState.error ? [passwordState.error] : []" />
+          <p v-if="passwordState.done" class="text-[13px] text-slate-600">Password changed. Other devices were logged out.</p>
+          <button type="submit" class="btn" :disabled="passwordState.pending">Change password</button>
+        </form>
+      </section>
+    </template>
+  </ProfileView>
+</template>

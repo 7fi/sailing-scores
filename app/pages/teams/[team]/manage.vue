@@ -80,16 +80,19 @@ async function removeManager(m: { userId: string; name: string }) {
                 <th scope="col" class="px-2 py-1 text-left">Sailor</th>
                 <th scope="col" class="px-2 py-1 text-right">Class</th>
                 <th scope="col" class="px-2 py-1 text-right" title="Races in this team's RP this season">Races</th>
-                <th scope="col" class="px-2 py-1 text-left">Account</th>
+                <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Account</th>
                 <th scope="col" class="px-2 py-1"><span class="sr-only">Remove</span></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-for="s in roster.roster" :key="s.id">
-                <td class="px-2 py-0.5 whitespace-nowrap"><NuxtLink :to="`/profile/${s.slug}`">{{ s.name }}</NuxtLink></td>
+                <td class="px-2 py-0.5 sm:whitespace-nowrap">
+                  <NuxtLink :to="`/profile/${s.slug}`">{{ s.name }}</NuxtLink>
+                  <span v-if="s.claimed" class="ml-1 text-xs text-slate-500 sm:hidden">linked</span>
+                </td>
                 <td class="px-2 py-0.5 text-right text-slate-600 tabular-nums">{{ s.gradYear ?? '–' }}</td>
                 <td class="px-2 py-0.5 text-right tabular-nums">{{ s.races || '–' }}</td>
-                <td class="px-2 py-0.5 text-slate-600">{{ s.claimed ? 'Linked' : '' }}</td>
+                <td class="hidden px-2 py-0.5 text-slate-600 sm:table-cell">{{ s.claimed ? 'Linked' : '' }}</td>
                 <td class="px-2 py-0.5">
                   <button
                     v-if="!s.races"

@@ -125,27 +125,34 @@ const regattaSections = computed(() => [
               <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
                   <th scope="col" class="px-2 py-1 text-left">Regatta</th>
-                  <th scope="col" class="px-2 py-1 text-left">Venue</th>
+                  <th scope="col" class="hidden px-2 py-1 text-left md:table-cell">Venue</th>
                   <th scope="col" class="px-2 py-1 text-left">Date</th>
                   <th scope="col" class="px-2 py-1 text-left">{{ s.wind }}</th>
-                  <th v-if="s.key === 'recent'" scope="col" class="px-2 py-1 text-left">First</th>
+                  <th v-if="s.key === 'recent'" scope="col" class="hidden px-2 py-1 text-left sm:table-cell">First</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="r in s.rows" :key="r.id" class="row">
-                  <td class="px-2 py-1 whitespace-nowrap">
+                  <td class="px-2 py-1 xl:whitespace-nowrap">
                     <RowLink :to="`/${r.season}/${r.slug}`" />
                     <NuxtLink :to="`/${r.season}/${r.slug}`" class="font-medium">{{ r.name }}</NuxtLink>
                     <StatusLabel v-if="r.status === 'in_progress'" :status="r.status" class="ml-1.5 text-xs" />
+                    <NuxtLink v-if="r.venue" :to="`/venue/${r.venue.slug}`" class="block text-xs md:hidden">{{ r.venue.name }}</NuxtLink>
                   </td>
-                  <td class="px-2 py-1 whitespace-nowrap">
+                  <td class="hidden px-2 py-1 whitespace-nowrap md:table-cell">
                     <NuxtLink v-if="r.venue" :to="`/venue/${r.venue.slug}`">{{ r.venue.name }}</NuxtLink>
                   </td>
-                  <td class="px-2 py-1 whitespace-nowrap text-slate-600">{{ dateRange(r.startDate, r.endDate, s.key === 'recent') }}</td>
-                  <td class="px-2 py-1 whitespace-nowrap text-slate-600 tabular-nums">
-                    {{ regattaWind ? regattaWind.get(r.id) || '–' : '…' }}
+                  <td class="px-2 py-1 text-slate-600 sm:whitespace-nowrap">{{ dateRange(r.startDate, r.endDate, s.key === 'recent') }}</td>
+                  <td class="px-2 py-1 text-slate-600 tabular-nums">
+                    <!-- One day per line until there's room for the whole regatta on one. -->
+                    <template v-if="regattaWind && regattaWind.get(r.id)">
+                      <span v-for="(day, i) in regattaWind.get(r.id)!.split(' · ')" :key="i" class="block sm:whitespace-nowrap xl:inline"
+                        ><span v-if="i" class="hidden xl:inline"> · </span>{{ day }}</span
+                      >
+                    </template>
+                    <template v-else>{{ regattaWind ? '–' : '…' }}</template>
                   </td>
-                  <td v-if="s.key === 'recent'" class="px-2 py-1">
+                  <td v-if="s.key === 'recent'" class="hidden px-2 py-1 sm:table-cell">
                     <TeamBurgee v-if="r.leader" :slug="r.leader.slug" :label="r.leader.schoolName" />
                   </td>
                 </tr>

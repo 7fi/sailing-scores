@@ -520,6 +520,9 @@ Scored here vs techscore's standings:
 
 // ---------------------------------------------------------------- write
 
+const PROFILE_CLASH_SQL = `UPDATE profiles p JOIN sailors s ON s.slug = p.slug
+  SET p.slug = LEFT(CONCAT(p.slug, '-', LEFT(REPLACE(p.user_id, '-', ''), 6)), 96)`
+
 const CORE_TABLES = [
   'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
   'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_managers', 'sailors', 'burgees', 'teams',
@@ -552,6 +555,8 @@ async function main() {
   const conn = await mysql.createConnection(poolOptions(db))
   try {
     await conn.query('SET FOREIGN_KEY_CHECKS = 0')
+    // Follows of the old sailors go with them; follows between accounts stay.
+    await conn.query('DELETE FROM follows WHERE sailor_id IS NOT NULL')
     for (const t of CORE_TABLES) await conn.query('TRUNCATE TABLE ??', [t])
     for (const name of INSERT_ORDER) {
       const t = tables[name]
@@ -563,6 +568,8 @@ async function main() {
       console.log(`${name.padEnd(16)} ${t.rows.length.toLocaleString().padStart(10)}  (${((Date.now() - started) / 1000).toFixed(1)} s)`)
     }
     await conn.query('SET FOREIGN_KEY_CHECKS = 1')
+    // Account and sailor profiles share one slug namespace: move any account a new sailor now clashes with.
+    await conn.query(PROFILE_CLASH_SQL)
 
     const started = Date.now()
     for (let i = 0; i < regattaIds.length; i += 50) {

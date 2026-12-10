@@ -12,9 +12,9 @@ useSeoMeta({ title: () => (data.value ? `${data.value.team.schoolName} roster` :
 const columns: Column<RosterRow>[] = [
   { key: 'name', label: 'Sailor', sort: (s) => s.name.split(' ').reverse().join(' ') },
   { key: 'gradYear', label: 'Class', sort: (s) => s.gradYear, align: 'right' },
-  { key: 'regattas', label: 'Regattas', sort: (s) => s.regattas, align: 'right' },
-  { key: 'skipperRaces', label: 'Skipper races', sort: (s) => s.skipperRaces, align: 'right' },
-  { key: 'crewRaces', label: 'Crew races', sort: (s) => s.crewRaces, align: 'right' },
+  { key: 'regattas', label: 'Regattas', shortLabel: 'Regs', sort: (s) => s.regattas, align: 'right' },
+  { key: 'skipperRaces', label: 'Skipper races', shortLabel: 'Skip', sort: (s) => s.skipperRaces, align: 'right' },
+  { key: 'crewRaces', label: 'Crew races', shortLabel: 'Crew', sort: (s) => s.crewRaces, align: 'right' },
 ]
 const dash = (n: number) => (n ? String(n) : '–')
 </script>
@@ -37,7 +37,7 @@ const dash = (n: number) => (n ? String(n) : '–')
         :row-link="(s) => `/profile/${s.slug}`"
       >
         <template #cell-name="{ row }">
-          <NuxtLink :to="`/profile/${row.slug}`" class="font-medium whitespace-nowrap">{{ row.name }}</NuxtLink>
+          <NuxtLink :to="`/profile/${row.slug}`" class="font-medium sm:whitespace-nowrap">{{ row.name }}</NuxtLink>
         </template>
         <template #cell-gradYear="{ row }"><span class="text-slate-600 tabular-nums">{{ row.gradYear ?? '–' }}</span></template>
         <template #cell-regattas="{ row }"><span class="tabular-nums">{{ dash(row.regattas) }}</span></template>
