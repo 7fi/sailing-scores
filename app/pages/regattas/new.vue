@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import type { ManageOptions } from '~~/shared/types/api'
 import type { RegattaInput } from '~~/shared/validation/schemas'
 import { addDays } from '~~/shared/utils/weekend'
+import { createRegatta, useManageOptions } from '~/services/scoring'
 
 definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'New regatta' })
 
 const me = useMe()
-const { data: options } = await useFetch<ManageOptions>('/api/manage/options')
+const { data: options } = await useManageOptions()
 
 const mine = computed(() => {
   const slugs = new Set(me.value.teams.map((t) => t.slug))
@@ -40,7 +40,7 @@ const { pending, errors, run } = useAction()
 async function create(value: RegattaInput) {
   let created: { season: string; slug: string } | undefined
   const ok = await run(async () => {
-    created = await $fetch('/api/manage/regattas', { method: 'POST', body: value })
+    created = await createRegatta(value)
   })
   if (ok && created) await navigateTo(`/${created.season}/${created.slug}/manage`)
 }

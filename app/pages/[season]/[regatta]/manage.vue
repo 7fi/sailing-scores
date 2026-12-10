@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import type { ManageRegatta } from '~~/shared/types/api'
 import { dateRange } from '~~/shared/utils/format'
+import { setRegattaFinal, useManagedRegatta } from '~/services/scoring'
 import { isSeasonSlug } from '~/utils/routes'
 
 definePageMeta({ middleware: 'auth', validate: (route) => isSeasonSlug(route.params.season) })
 
 const route = useRoute()
-const api = computed(() => `/api/manage/regattas/${route.params.season}/${route.params.regatta}`)
+const key = computed(() => ({ season: String(route.params.season), slug: String(route.params.regatta) }))
 const base = computed(() => `/${route.params.season}/${route.params.regatta}`)
-const { data, error, refresh } = await useFetch<ManageRegatta>(api)
+const { data, error, refresh } = await useManagedRegatta(key)
 if (error.value || !data.value) {
   throw createError({
     statusCode: error.value?.statusCode ?? 404,
@@ -17,7 +18,7 @@ if (error.value || !data.value) {
   })
 }
 const manage = data as Ref<ManageRegatta>
-provideManageRegatta({ data: manage, api, base, refresh })
+provideManageRegatta({ data: manage, key, base, refresh })
 useSeoMeta({ title: () => `Manage: ${manage.value.regatta.name}` })
 
 const access = computed(() => manage.value.access)
@@ -37,7 +38,7 @@ async function setFinal(value: boolean) {
     ? 'Finalize this regatta? Scores, teams, penalties and RP are locked until an admin reopens it.'
     : 'Reopen this regatta for changes?'
   if (!confirm(question)) return
-  if (await status.run(() => $fetch(`${api.value}/status`, { method: 'POST', body: { final: value } }))) await refresh()
+  if (await status.run(() => setRegattaFinal(key.value, value))) await refresh()
 }
 </script>
 

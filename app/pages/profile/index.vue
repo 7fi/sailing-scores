@@ -1,7 +1,17 @@
 <script setup lang="ts">
-import type { AccountOverview, MyProfile, PublicProfile } from '~~/shared/types/api'
 import type { MyProfileInput } from '~~/shared/validation/schemas'
 import { dateRange } from '~~/shared/utils/format'
+import { changePassword as changeAccountPassword, logOut as endSession } from '~/services/auth'
+import { removeSavedPlace, useSavedPlaces } from '~/services/places'
+import {
+  decideClaim as decideSailorClaim,
+  updateMyProfile,
+  useAccountOverview,
+  useMyProfile,
+  useProfile,
+  withdrawClaim,
+} from '~/services/profiles'
+import { placeRegion } from '~/services/weather'
 
 /**
  * The signed-in user's profile: the public profile, plus what only they see: their email, their
@@ -11,15 +21,13 @@ definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Your profile' })
 
 const me = useMe()
-const { data: mine, refresh: refreshMine } = await useFetch<MyProfile>('/api/me/profile')
-const { data: overview, refresh: refreshOverview } = await useFetch<AccountOverview>('/api/me/overview')
-const { data: pub, refresh: refreshPublic } = await useFetch<{ profile: PublicProfile }>(
-  () => `/api/profiles/${mine.value?.slug ?? me.value.profileSlug}`,
-)
-const profile = computed(() => pub.value?.profile ?? null)
+const [{ data: mine, refresh: refreshMine }, { data: overview, refresh: refreshOverview }, { data: places, refresh: refreshPlaces }] =
+  await Promise.all([useMyProfile(), useAccountOverview(), useSavedPlaces(true)])
+const { data: pub, refresh: refreshPublic } = await useProfile(() => mine.value?.slug ?? me.value.profileSlug ?? '')
+const profile = computed(() => (pub.value && 'profile' in pub.value ? pub.value.profile : null))
 
 async function logOut() {
-  await authClient.signOut()
+  await endSession()
   await refreshMe()
   await navigateTo('/')
 }
@@ -51,7 +59,7 @@ async function save() {
     lastName: details.lastName,
     gradYear: yearText() ? Number(yearText()) : null,
   }
-  if (await saveAction.run(() => $fetch('/api/me/profile', { method: 'PUT', body }))) {
+  if (await saveAction.run(() => updateMyProfile(body))) {
     await Promise.all([refreshMine(), refreshPublic(), refreshMe()])
     saved.value = true
   }
@@ -60,11 +68,17 @@ async function save() {
 // ---------------------------------------------------------------- claims
 const claimAction = useAction()
 async function withdraw() {
-  if (await claimAction.run(() => $fetch('/api/me/claim', { method: 'DELETE' }))) await refreshMe()
+  if (await claimAction.run(withdrawClaim)) await refreshMe()
 }
 const decide = useAction()
 async function decideClaim(id: number, approve: boolean) {
-  if (await decide.run(() => $fetch(`/api/manage/claims/${id}`, { method: 'POST', body: { approve } }))) await refreshOverview()
+  if (await decide.run(() => decideSailorClaim(id, approve))) await refreshOverview()
+}
+
+// ---------------------------------------------------------------- saved places
+const placeAction = useAction()
+async function unsave(id: number) {
+  if (await placeAction.run(() => removeSavedPlace(id))) await refreshPlaces()
 }
 
 // ---------------------------------------------------------------- password
@@ -72,12 +86,8 @@ const passwords = reactive({ current: '', next: '' })
 const passwordState = reactive({ pending: false, error: '', done: false })
 async function changePassword() {
   Object.assign(passwordState, { pending: true, error: '', done: false })
-  const { error } = await authClient.changePassword({
-    currentPassword: passwords.current,
-    newPassword: passwords.next,
-    revokeOtherSessions: true,
-  })
-  Object.assign(passwordState, { pending: false, error: error ? error.message || 'Could not change the password.' : '', done: !error })
+  const error = await changeAccountPassword(passwords.current, passwords.next)
+  Object.assign(passwordState, { pending: false, error: error ?? '', done: !error })
   if (!error) Object.assign(passwords, { current: '', next: '' })
 }
 </script>
@@ -193,6 +203,35 @@ async function changePassword() {
     </template>
 
     <template #aside>
+      <section>
+        <SectionHeading>
+          Saved places · {{ places?.length ?? 0 }}
+          <span class="ml-auto text-xs font-normal normal-case">only you can see these</span>
+        </SectionHeading>
+        <ul v-if="places?.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+          <li v-for="p in places" :key="p.id" class="row flex items-center gap-2 px-2 py-1">
+            <RowLink :to="`/details/${p.id}`" />
+            <span class="min-w-0 flex-1">
+              <NuxtLink :to="`/details/${p.id}`" class="block truncate font-medium">{{ p.name }}</NuxtLink>
+              <span class="block truncate text-xs text-slate-500">{{ placeRegion(p) }}</span>
+            </span>
+            <button
+              type="button"
+              class="grid size-7 place-items-center rounded text-slate-400 hover:bg-slate-100 hover:text-red-700"
+              :title="`Remove ${p.name}`"
+              :aria-label="`Remove ${p.name} from your saved places`"
+              :disabled="placeAction.pending.value"
+              @click="unsave(p.id)"
+            >
+              ×
+            </button>
+          </li>
+        </ul>
+        <p v-else class="text-[13px] text-slate-500">
+          <NuxtLink to="/search">Search</NuxtLink> for a town and choose “Save place” to keep it here and see its wind on the home page.
+        </p>
+        <FormErrors :errors="placeAction.errors.value" class="mt-1" />
+      </section>
       <section v-if="!me.sailor">
         <SectionHeading>Sailing record</SectionHeading>
         <p v-if="me.claim" class="text-[13px] text-slate-600">

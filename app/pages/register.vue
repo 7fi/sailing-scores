@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { register } from '~/services/auth'
 import { safeNext } from '~/utils/routes'
 
 const route = useRoute()
@@ -16,13 +17,9 @@ const error = ref('')
 async function submit() {
   pending.value = true
   error.value = ''
-  const { error: e } = await authClient.signUp.email({
-    name: name.value.trim(),
-    email: email.value.trim(),
-    password: password.value,
-  })
+  const e = await register({ name: name.value.trim(), email: email.value.trim(), password: password.value })
   if (e) {
-    error.value = e.message || 'Could not create the account.'
+    error.value = e
     pending.value = false
     return
   }

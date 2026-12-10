@@ -65,6 +65,10 @@ const toPlace = (p: RawPlace): Place => ({
   admin2: p.admin2 ?? null,
 })
 
+/** "Rhode Island", or "Ontario, Canada": the country only outside the US. */
+export const placeRegion = (p: Pick<Place, 'admin1' | 'country' | 'countryCode'>) =>
+  [p.admin1, p.countryCode?.toUpperCase() === 'US' ? null : p.country].filter(Boolean).join(', ')
+
 /** "Newport, Rhode Island, United States" */
 export const placeLabel = (p: Pick<Place, 'name' | 'admin1' | 'country'>) =>
   [p.name, p.admin1, p.country].filter((x, i, all) => x && all.indexOf(x) === i).join(', ')

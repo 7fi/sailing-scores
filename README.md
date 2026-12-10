@@ -74,18 +74,18 @@ Some older techscore regattas count every race a division sailed instead of appl
 
 | Route | |
 |---|---|
-| `/` | A one-line description of the site with its totals, then this weekend's regattas (plus anything in progress) and next weekend's, one table per weekend. On Monday and Tuesday the first section is the weekend just sailed. If the first week has no regattas (a weekend off, or the off season), the most recent week that had regattas takes its place. The full schedule lives on the season page. Signed-in users also get a "For you" column: their recent regattas (once they've linked a sailor record), recent results of the people they follow, and the regattas they score. |
+| `/` | A one-line description of the site with its totals, then this weekend's regattas (plus anything in progress) and next weekend's, one table per weekend. On Monday and Tuesday the first section is the weekend just sailed. If the first week has no regattas (a weekend off, or the off season), the most recent week that had regattas takes its place. The full schedule lives on the season page. Signed-in users also get a "For you" column: their recent regattas (once they've linked a sailor record), recent results of the people they follow, the regattas they score, and their saved places with the wind there now. |
 | `/seasons`, `/[season]` | Season list; regattas in one season, under a header row for each Monday–Sunday week (`f25`, `s26`, …; anything else is a 404) |
 | `/[season]/[regatta]` | Standings, with per-division points |
 | `/[season]/[regatta]/full-scores` | Every race for every boat in one table (a line per division under each team), with codes, penalties and races not yet counted. `?division=A` shows one division ranked by division place. |
 | `/[season]/[regatta]/sailors` | Record of participation: skipper and crew per boat, with the races they sailed |
 | `/teams`, `/teams/[team]`, `/teams/[team]/roster` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team); one team's regattas (grouped by week), and its roster, for a season (`?season=`, default current) |
-| `/profile/[slug]` | A public profile, for a sailor or for an account: name, team, class year, the regattas sailed (division and overall placement), the regattas scored, teams managed, and who they follow and are followed by. Signed-in users can follow it. An account that has claimed a sailor redirects to the sailor's profile. |
-| `/profile` | Your own profile: edit your name and class year, see the regattas you score and the sailor claims you can review, and change your password. Your email is only shown here. |
+| `/profile/[slug]` | A public profile, for a sailor or for an account: name, team, class year, the regattas sailed (division and overall placement), the regattas scored, teams managed, who they follow, and how many follow them (the followers themselves are listed only on the owner's own profile). Signed-in users can follow it. An account that has claimed a sailor redirects to the sailor's profile. |
+| `/profile` | Your own profile: edit your name and class year, see the regattas you score and the sailor claims you can review, and change your password. Your email and your saved places are only shown here. |
 | `/venues` | Every venue on a map (opening on the mainland; Hawaii is a pan away), then a table: location, regatta count, the team that has hosted there most, and the last and next regattas |
 | `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas |
 | `/search?criteria=` | US and Canadian places (Open-Meteo geocoding), then this site's regattas, teams, sailors and venues (MySQL FULLTEXT). Each place shows wind and temperature now and how many venues are within 25 km; places with venues are listed first. |
-| `/details/[id]` | A place, by its GeoNames id from the search: map, conditions and 7-day forecast, and from this site the venues within 25 km, upcoming and recent regattas there (with the wind forecast or the wind they sailed in), the teams that host there, and the sailors who race there most |
+| `/details/[id]` | A place, by its GeoNames id from the search, which a logged-in user can save ("Save place"; logged-out visitors are sent to log in first): map, conditions and 7-day forecast, and from this site the venues within 25 km, upcoming and recent regattas there (with the wind forecast or the wind they sailed in), the teams that host there, and the sailors who race there most |
 | `/login`, `/register` | Accounts. The old `/sign-in`, `/sign-up` and `/account` links redirect. |
 | `/admin/users`, `/admin/seasons` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; and the seasons. |
 | `/privacy` | The privacy policy. A notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
@@ -134,14 +134,31 @@ server/db/
 server/api/          Thin Nitro handlers
 server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers
 app/                 Pages, components and composables
-app/services/        weather.ts: every Open-Meteo call
+app/services/        Every web service call, one module per area (see below)
 ```
+
+### Services
+Pages and components never call `$fetch` or `useFetch` themselves. Every request goes through `app/services/`:
+
+| Module | Covers |
+|---|---|
+| `weather.ts` | Open-Meteo: place search, forecasts, past wind, water |
+| `search.ts` | The search page: places ranked by nearby venues, and this site's results |
+| `places.ts` | This site's data around a place, and saved places |
+| `auth.ts` | Register, log in, log out, change password, who is logged in |
+| `profiles.ts` | Public profiles, your own profile and home feed, following, sailor claims |
+| `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
+| `scoring.ts` | Running a regatta: details, teams, scorers, races, penalties, RP |
+| `admin.ts` | Accounts and site admins |
+
+Reads are `useX()` functions that wrap `useFetch`, so pages still render on the server with the visitor's cookies. Writes are plain functions that return the `$fetch` promise.
 
 ### Data model notes
 - **Teams vs entries.** A team is the organization (usually a school). An `entry` is that team's boats in one regatta. A team can have several entries, e.g. "Huskies" and "Huskies 2".
 - **Rosters.** `roster_entries` records which sailors were on which team each season. `sailors.team_id` is only the current team, so past rosters stay correct after transfers and graduation.
 - **Sailors and users.** Sailors are separate from login users. `sailors.user_id` is set once a user claims a sailor record, which keeps RP entry possible for sailors who never sign up.
 - **Profiles.** Every account gets a `profiles` row (created on first use) with its own slug and class year. Sailor slugs and profile slugs share one namespace under `/profile/`. Once an account has claimed a sailor, the sailor's slug, name and class year are the ones shown and edited.
+- **Saved places.** `saved_places` keeps the places a user saved from the weather search, by GeoNames id, with a copy of the name, region and position so lists don't need a geocoding call per place. They are private to their owner (at most 100 each).
 - **Follows.** A `follows` row points at exactly one of a sailor (`sailor_id`) or an account (`user_id`), so people who never registered can still be followed. The seed and the import delete follows of sailors (their ids change) and give any profile whose slug now belongs to a sailor a new one.
 - **Burgees.** Each team has one PNG burgee in the `burgees` table (one row per team, holding the image). It's served at `/burgees/{team-slug}`, with a plain grey pennant for teams that don't have one yet, and is shown next to the team name almost everywhere. The seed draws simple PNGs (`server/db/burgeePng.ts`); the import downloads techscore's (see Importing real results).
 - **Venues** have `latitude`, `longitude` and `place_id`, the GeoNames id of the venue's town. `place_id` gives the venue page its "Around {town}" link to `/details/{id}`. A venue without coordinates gets no map or weather.
@@ -189,7 +206,7 @@ Registering and logging in use Better Auth (email and password) at `/api/auth/**
 | Site admin (`site_admins`) | Everything below, for any team or regatta. Adds seasons, decides any sailor claim, and reopens final regattas. |
 | Team manager (`team_managers`: coach, captain or manager) | Edits the team's season rosters and managers, approves claims on the team's sailors, edits RP for the team's entries in any regatta, creates regattas, and scores the ones the team hosts. |
 | Regatta scorer (`regatta_scorers`) | Edits that regatta's details, teams, scorers, finishes and penalties, and finalizes it. Whoever creates a regatta becomes its scorer. |
-| Any signed-in user | Edits their own name and class year, follows sailors and other users, and claims one sailor profile ("Link it to your account"). A manager of the sailor's current team approves the claim, which sets `sailors.user_id`. |
+| Any signed-in user | Edits their own name and class year, saves places from the weather search, follows sailors and other users, and claims one sailor profile ("Link it to your account"). A manager of the sailor's current team approves the claim, which sets `sailors.user_id`. |
 
 The first admin is granted from the command line, after the person has registered. After that, admins can grant site admin and team roles at `/admin/users`:
 

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSeasons } from '~/services/seasons'
+
 const route = useRoute()
 const config = useRuntimeConfig()
 const me = useMe()
@@ -9,7 +11,7 @@ watch(
 )
 
 // "Regattas" opens the current season's schedule (the home page if there are no seasons yet).
-const { data: seasons } = useFetch('/api/seasons')
+const { data: seasons } = useSeasons()
 const regattasTo = computed(() => {
   const season = seasons.value?.find((s) => s.current) ?? seasons.value?.[0]
   return season ? `/${season.slug}` : '/'

@@ -1,4 +1,5 @@
 import type { Me } from '~~/shared/types/api'
+import { fetchMe } from '~/services/auth'
 
 const anonymous = (): Me => ({ user: null, profileSlug: null, isAdmin: false, teams: [], sailor: null, claim: null })
 
@@ -8,7 +9,7 @@ export const useMe = () => useState<Me>('me', anonymous)
 /** Re-read /api/me after signing in or out, or after a change to what the user manages. */
 export async function refreshMe() {
   const me = useMe()
-  me.value = await $fetch<Me>('/api/me').catch(anonymous)
+  me.value = await fetchMe().catch(anonymous)
 }
 
 /** Whether the user can create regattas: admins and team managers. */

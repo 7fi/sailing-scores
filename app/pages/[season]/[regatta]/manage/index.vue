@@ -1,12 +1,21 @@
 <script setup lang="ts">
 import type { ManageOptions } from '~~/shared/types/api'
 import type { RegattaInput } from '~~/shared/validation/schemas'
+import {
+  addEntry as addRegattaEntry,
+  addScorer as addRegattaScorer,
+  deleteRegatta as removeRegatta,
+  removeEntry as removeRegattaEntry,
+  removeScorer as removeRegattaScorer,
+  updateRegatta,
+  useManageOptions,
+} from '~/services/scoring'
 
-const { data, api, base, refresh } = useManageRegatta()
+const { data, key, base, refresh } = useManageRegatta()
 // People who can only edit RP have nothing on this tab.
 if (!data.value.access.score) await navigateTo(`${base.value}/manage/rp`, { replace: true })
 
-const { data: options } = await useFetch<ManageOptions>('/api/manage/options')
+const { data: options } = await useManageOptions()
 const me = useMe()
 const final = computed(() => data.value.regatta.status === 'final')
 
@@ -15,7 +24,7 @@ const details = useAction()
 const saved = ref(false)
 async function saveDetails(value: RegattaInput) {
   saved.value = false
-  if (await details.run(() => $fetch(api.value, { method: 'PUT', body: value }))) {
+  if (await details.run(() => updateRegatta(key.value, value))) {
     await refresh()
     saved.value = true
   }
@@ -35,14 +44,14 @@ const teamGroups = computed(() => {
 async function addEntry() {
   if (teamToAdd.value === '') return
   const teamId = teamToAdd.value
-  if (await entries.run(() => $fetch(`${api.value}/entries`, { method: 'POST', body: { teamId } }))) {
+  if (await entries.run(() => addRegattaEntry(key.value, teamId))) {
     teamToAdd.value = ''
     await refresh()
   }
 }
 async function removeEntry(entry: { id: number; name: string; team: { schoolName: string } }) {
   if (!confirm(`Remove ${entry.team.schoolName} ${entry.name}? Its finishes, penalties and RP are deleted too.`)) return
-  if (await entries.run(() => $fetch(`${api.value}/entries/${entry.id}`, { method: 'DELETE' }))) await refresh()
+  if (await entries.run(() => removeRegattaEntry(key.value, entry.id))) await refresh()
 }
 
 // ---------------------------------------------------------------- scorers
@@ -50,20 +59,20 @@ const scorers = useAction()
 const scorerEmail = ref('')
 async function addScorer() {
   const email = scorerEmail.value
-  if (await scorers.run(() => $fetch(`${api.value}/scorers`, { method: 'POST', body: { email } }))) {
+  if (await scorers.run(() => addRegattaScorer(key.value, email))) {
     scorerEmail.value = ''
     await refresh()
   }
 }
 async function removeScorer(userId: string) {
-  if (await scorers.run(() => $fetch(`${api.value}/scorers/${userId}`, { method: 'DELETE' }))) await refresh()
+  if (await scorers.run(() => removeRegattaScorer(key.value, userId))) await refresh()
 }
 
 // ---------------------------------------------------------------- delete
 const removal = useAction()
 async function deleteRegatta() {
   if (!confirm(`Delete ${data.value.regatta.name} with all its teams, races and RP? This can't be undone.`)) return
-  if (await removal.run(() => $fetch(api.value, { method: 'DELETE' }))) await navigateTo('/profile')
+  if (await removal.run(() => removeRegatta(key.value))) await navigateTo('/profile')
 }
 </script>
 

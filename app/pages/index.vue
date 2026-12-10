@@ -1,18 +1,26 @@
 <script setup lang="ts">
-import type { HomeFeed } from '~~/shared/types/api'
 import { dateRange } from '~~/shared/utils/format'
+import { useHomeFeed } from '~/services/profiles'
+import { useRecentRegattas } from '~/services/regattas'
+import { useSeasons } from '~/services/seasons'
+import { currentConditions, placeRegion } from '~/services/weather'
+import { windNowText } from '~/utils/conditions'
 
 const me = useMe()
-const { data, refresh } = await useFetch('/api/regattas/recent')
-const { data: seasons } = await useFetch('/api/seasons')
-// The signed-in part: the user's own regattas, people they follow, and regattas they score.
-const { data: feed } = await useFetch<HomeFeed>('/api/me/home', {
-  key: () => `home-feed-${me.value.user?.id ?? 'anon'}`,
-  immediate: !!me.value.user,
-  watch: [() => me.value.user?.id],
-})
+const { data, refresh } = await useRecentRegattas()
+const { data: seasons } = await useSeasons()
+// The signed-in part: the user's own regattas, people they follow, regattas they score, saved places.
+const { data: feed } = await useHomeFeed(() => me.value.user?.id)
 useLiveRefresh(refresh, () => !!data.value?.weeks.some((w) => w.regattas.some((r) => r.status === 'in_progress')))
 useSeoMeta({ title: 'Regattas' })
+
+// Wind now at the user's saved places, from Open-Meteo in the browser after the page renders.
+const placePoints = computed(() => (feed.value?.places ?? []).map((p) => `${p.latitude},${p.longitude}`).join(';'))
+const { data: placeWind } = useAsyncData(
+  () => `saved-place-wind-${placePoints.value}`,
+  () => (feed.value?.places.length ? currentConditions(feed.value.places).catch(() => null) : Promise.resolve(null)),
+  { server: false, lazy: true, watch: [placePoints] },
+)
 
 const n = (v: number) => v.toLocaleString('en-US')
 const signedIn = computed(() => !!me.value.user && !!feed.value)
@@ -113,6 +121,26 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
               <StatusLabel :status="r.status" class="text-xs" />
             </li>
           </ul>
+        </section>
+
+        <section>
+          <SectionHeading>
+            Your places
+            <NuxtLink v-if="feed.places.length" to="/profile" class="ml-auto font-medium normal-case">All</NuxtLink>
+          </SectionHeading>
+          <ul v-if="feed.places.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+            <li v-for="(p, i) in feed.places" :key="p.id" class="row flex items-center gap-2 px-2 py-1">
+              <RowLink :to="`/details/${p.id}`" />
+              <span class="min-w-0 flex-1">
+                <NuxtLink :to="`/details/${p.id}`" class="block truncate font-medium">{{ p.name }}</NuxtLink>
+                <span class="block truncate text-xs text-slate-500">{{ placeRegion(p) }}</span>
+              </span>
+              <span class="text-right text-xs whitespace-nowrap text-slate-600 tabular-nums">{{ windNowText(placeWind?.[i]) }}</span>
+            </li>
+          </ul>
+          <p v-else class="text-[13px] text-slate-500">
+            <NuxtLink to="/search">Search</NuxtLink> for a town and choose “Save place” to see its wind here.
+          </p>
         </section>
 
         <p v-if="!me.sailor && !me.claim" class="text-[13px] text-slate-500">

@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import type { PublicProfile } from '~~/shared/types/api'
+import { useProfile } from '~/services/profiles'
 
 const route = useRoute()
-const { data, error, refresh } = await useFetch<{ profile: PublicProfile } | { redirect: string }>(
-  () => `/api/profiles/${route.params.slug}`,
-)
+const { data, error, refresh } = await useProfile(() => String(route.params.slug))
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Profile not found', fatal: true })
 // An account that has claimed a sailor lives at the sailor's address.
 if (data.value && 'redirect' in data.value) await navigateTo(`/profile/${data.value.redirect}`, { replace: true, redirectCode: 301 })

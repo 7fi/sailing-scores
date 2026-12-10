@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { dateRange } from '~~/shared/utils/format'
+import { useSeasons } from '~/services/seasons'
 
-const { data: seasons } = await useFetch('/api/seasons')
+const { data: seasons } = await useSeasons()
 useSeoMeta({ title: 'Seasons' })
 </script>
 

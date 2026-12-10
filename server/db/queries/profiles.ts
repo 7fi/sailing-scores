@@ -14,6 +14,7 @@ import type {
 import { isSiteAdmin, managedTeams } from './access'
 import { summariesByIds } from './regattas'
 import { sailorResults } from './sailors'
+import { listSavedPlaces } from './savedPlaces'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
 /*
@@ -87,7 +88,16 @@ function following(userId: string): Promise<RefRow[]> {
   )
 }
 
-/** Accounts following a sailor record and/or an account. */
+/** How many accounts follow a sailor record and/or an account. */
+async function followerCount(sailorId: number | null, userId: string | null): Promise<number> {
+  const row = await queryOne<{ n: number }>(
+    'SELECT COUNT(DISTINCT follower_id) AS n FROM follows WHERE sailor_id = ? OR user_id = ?',
+    [sailorId, userId],
+  )
+  return Number(row?.n ?? 0)
+}
+
+/** Accounts following a sailor record and/or an account. Only the profile's owner sees this list. */
 function followers(sailorId: number | null, userId: string | null): Promise<RefRow[]> {
   return query<RefRow>(
     `SELECT ANY_VALUE(COALESCE(fs.slug, fp.slug)) AS slug,
@@ -98,7 +108,7 @@ function followers(sailorId: number | null, userId: string | null): Promise<RefR
        LEFT JOIN sailors fs ON fs.user_id = fu.id
        LEFT JOIN profiles fp ON fp.user_id = fu.id
        LEFT JOIN teams t ON t.id = fs.team_id
-      WHERE f.sailor_id <=> ? OR f.user_id <=> ?
+      WHERE f.sailor_id = ? OR f.user_id = ?
       GROUP BY fu.id
       ORDER BY name`,
     [sailorId, userId],
@@ -125,8 +135,9 @@ export async function publicProfile(
   const { target } = found
   const userId = target.userId
   const sailorId = target.kind === 'sailor' ? target.sailorId : null
+  const self = !!viewerId && viewerId === userId
 
-  const [sailor, account, results, admin, manages, scored, followingRows, followerRows, viewerFollows] = await Promise.all([
+  const [sailor, account, results, admin, manages, scored, followingRows, followerTotal, followerRows, viewerFollows] = await Promise.all([
     sailorId
       ? queryOne<{ first_name: string; last_name: string; grad_year: number | null; team: TeamRef | string | null }>(
           `SELECT s.first_name, s.last_name, s.grad_year, IF(t.id IS NULL, NULL, ${teamRefJson('t')}) AS team
@@ -145,7 +156,9 @@ export async function publicProfile(
     userId ? managedTeams(userId) : Promise.resolve([]),
     userId ? scoring(userId) : Promise.resolve([]),
     userId ? following(userId) : Promise.resolve([]),
-    followers(sailorId, userId),
+    followerCount(sailorId, userId),
+    // Who follows someone is theirs to see: everyone else gets the number only.
+    self ? followers(sailorId, userId) : Promise.resolve(null),
     viewerId ? isFollowing(viewerId, sailorId, userId) : Promise.resolve(false),
   ])
   if (target.kind === 'sailor' && !sailor) return undefined
@@ -165,15 +178,16 @@ export async function publicProfile(
       results,
       scoring: scored,
       following: toRefs(followingRows),
-      followers: toRefs(followerRows),
-      viewer: { signedIn: !!viewerId, self: !!viewerId && viewerId === userId, following: viewerFollows },
+      followerCount: followerTotal,
+      followers: followerRows && toRefs(followerRows),
+      viewer: { signedIn: !!viewerId, self, following: viewerFollows },
     },
   }
 }
 
 async function isFollowing(viewerId: string, sailorId: number | null, userId: string | null) {
   const row = await queryOne<{ n: number }>(
-    'SELECT COUNT(*) AS n FROM follows WHERE follower_id = ? AND (sailor_id <=> ? OR user_id <=> ?)',
+    'SELECT COUNT(*) AS n FROM follows WHERE follower_id = ? AND (sailor_id = ? OR user_id = ?)',
     [viewerId, sailorId, userId],
   )
   return row!.n > 0
@@ -203,7 +217,7 @@ export async function unfollow(followerId: string, slug: string) {
   const target = 'redirect' in found ? (await resolve(found.redirect))! : found
   if ('redirect' in target) fail(404, 'Profile not found.')
   const t = target.target
-  await query('DELETE FROM follows WHERE follower_id = ? AND (sailor_id <=> ? OR user_id <=> ?)', [
+  await query('DELETE FROM follows WHERE follower_id = ? AND (sailor_id = ? OR user_id = ?)', [
     followerId,
     t.kind === 'sailor' ? t.sailorId : null,
     t.userId,
@@ -264,7 +278,7 @@ export function updateMyProfile(userId: string, input: { firstName: string; last
 
 export async function homeFeed(userId: string): Promise<HomeFeed> {
   const sailor = await queryOne<{ id: number }>('SELECT id FROM sailors WHERE user_id = ?', [userId])
-  const [results, followed, followingCount, scoredIds] = await Promise.all([
+  const [results, followed, followingCount, scoredIds, places] = await Promise.all([
     sailor ? sailorResults(sailor.id, 6) : Promise.resolve([]),
     followedResults(userId, 8),
     queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?', [userId]),
@@ -278,6 +292,7 @@ export async function homeFeed(userId: string): Promise<HomeFeed> {
         LIMIT 5`,
       [userId, userId],
     ),
+    listSavedPlaces(userId, 6),
   ])
   const summaries = await summariesByIds(scoredIds.map((r) => r.id))
   return {
@@ -285,6 +300,7 @@ export async function homeFeed(userId: string): Promise<HomeFeed> {
     following: followed,
     followingCount: followingCount!.n,
     scoring: scoredIds.map((r) => summaries.get(r.id)!),
+    places,
   }
 }
 

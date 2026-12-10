@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { PlaceNearby } from '~~/shared/types/api'
 import { NEARBY_KM } from '~~/shared/utils/geo'
 import { dateRange } from '~~/shared/utils/format'
 import { addDays } from '~~/shared/utils/weekend'
+import { removeSavedPlace, savePlace, useNearby, useSavedPlaces } from '~/services/places'
 import { forecast, getPlace, placeLabel, todayAt, waterConditions, windOnDays } from '~/services/weather'
 import { regattaWindText } from '~/utils/regattaWind'
 
@@ -20,9 +20,17 @@ if (!place.value) throw createError({ statusCode: 404, statusMessage: 'Place not
 useSeoMeta({ title: () => (place.value ? placeLabel(place.value) : 'Place') })
 
 const center = computed(() => ({ latitude: place.value!.latitude, longitude: place.value!.longitude }))
-const { data: nearby } = await useFetch<PlaceNearby>('/api/places/nearby', {
-  query: { lat: place.value.latitude, lon: place.value.longitude },
-})
+const { data: nearby } = await useNearby(center)
+
+// Saving the place to the user's profile (logging in first if they aren't).
+const me = useMe()
+const loginTo = computed(() => ({ path: '/login', query: { next: route.fullPath } }))
+const { data: savedPlaces, refresh: refreshSaved } = await useSavedPlaces(!!me.value.user)
+const saved = computed(() => !!savedPlaces.value?.some((p) => p.id === id))
+const saveAction = useAction()
+async function toggleSaved() {
+  if (await saveAction.run(() => (saved.value ? removeSavedPlace(id) : savePlace(place.value!)))) await refreshSaved()
+}
 
 // Weather is fetched in the browser after the page renders.
 const { data: weather, error: weatherError } = useAsyncData(
@@ -81,15 +89,31 @@ const regattaSections = computed(() => [
 
 <template>
   <div v-if="place">
-    <header class="mb-2">
-      <h1 class="text-xl font-bold tracking-tight">{{ placeLabel(place) }}</h1>
-      <p class="text-[13px] text-slate-600">
-        <template v-for="(d, i) in details" :key="d">{{ i ? ' · ' : '' }}{{ d }}</template>
-        <template v-if="nearby">
-          · {{ nearby.venues.length || 'No' }} {{ nearby.venues.length === 1 ? 'venue' : 'venues' }} within {{ NEARBY_KM }} km
-        </template>
-        · <NuxtLink :to="{ path: '/search', query: { q: place.name } }">Search “{{ place.name }}”</NuxtLink>
-      </p>
+    <header class="mb-2 flex flex-wrap items-start gap-x-3 gap-y-2">
+      <div class="min-w-0 flex-1">
+        <h1 class="text-xl font-bold tracking-tight">{{ placeLabel(place) }}</h1>
+        <p class="text-[13px] text-slate-600">
+          <template v-for="(d, i) in details" :key="d">{{ i ? ' · ' : '' }}{{ d }}</template>
+          <template v-if="nearby">
+            · {{ nearby.venues.length || 'No' }} {{ nearby.venues.length === 1 ? 'venue' : 'venues' }} within {{ NEARBY_KM }} km
+          </template>
+          · <NuxtLink :to="{ path: '/search', query: { criteria: place.name } }">Search “{{ place.name }}”</NuxtLink>
+        </p>
+        <FormErrors :errors="saveAction.errors.value" />
+      </div>
+      <button
+        v-if="me.user"
+        type="button"
+        class="btn"
+        :class="{ 'btn-primary': !saved }"
+        :aria-pressed="saved"
+        :disabled="saveAction.pending.value"
+        :title="saved ? 'Remove from your saved places' : 'Save to your profile and home page'"
+        @click="toggleSaved"
+      >
+        {{ saved ? 'Saved' : 'Save place' }}
+      </button>
+      <NuxtLink v-else :to="loginTo" class="btn btn-primary hover:no-underline" title="Log in to save this place">Save place</NuxtLink>
     </header>
 
     <div class="mb-4 grid items-start gap-x-4 gap-y-3 lg:grid-cols-[minmax(0,1fr)_auto]">

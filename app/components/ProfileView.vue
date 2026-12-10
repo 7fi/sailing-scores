@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PublicProfile } from '~~/shared/types/api'
 import { monthYear } from '~~/shared/utils/format'
+import { claimSailor, follow, unfollow } from '~/services/profiles'
 
 /**
  * A public profile: who they are, their sailing, who they follow and who follows them, and the
@@ -25,8 +26,8 @@ const hasAccount = computed(() => props.profile.memberSince != null)
 // ---------------------------------------------------------------- following
 const followAction = useAction()
 async function toggleFollow() {
-  const method = props.profile.viewer.following ? 'DELETE' : 'PUT'
-  if (await followAction.run(() => $fetch(`/api/me/following/${props.profile.slug}`, { method }))) emit('changed')
+  const { slug, viewer } = props.profile
+  if (await followAction.run(() => (viewer.following ? unfollow(slug) : follow(slug)))) emit('changed')
 }
 
 // ---------------------------------------------------------------- linking a sailor record to your account
@@ -41,8 +42,7 @@ const claim = computed(() => {
 const claimAction = useAction()
 async function claimProfile() {
   if (!confirm(`Link ${props.profile.name} to your account? A manager of the team approves it.`)) return
-  const body = { sailor: props.profile.slug }
-  if (await claimAction.run(() => $fetch('/api/me/claim', { method: 'POST', body }))) {
+  if (await claimAction.run(() => claimSailor(props.profile.slug))) {
     await refreshMe()
     emit('changed')
   }
@@ -68,6 +68,10 @@ async function claimProfile() {
             {{ monthYear(profile.memberSince) }}
           </template>
           <template v-if="profile.admin"> · Site admin</template>
+          <template v-if="profile.followerCount && !profile.followers">
+            <span v-if="profile.team || profile.gradYear || profile.kind === 'sailor' || profile.memberSince"> · </span>
+            {{ profile.followerCount }} {{ profile.followerCount === 1 ? 'follower' : 'followers' }}
+          </template>
         </p>
         <slot name="details" />
         <p v-if="claim" class="text-[13px] text-slate-600">
@@ -137,8 +141,9 @@ async function claimProfile() {
           <SectionHeading>Following · {{ profile.following.length }}</SectionHeading>
           <ProfileList :people="profile.following" :empty="profile.viewer.self ? 'Follow sailors from their profiles to see their regattas on the home page.' : 'Not following anyone yet.'" />
         </section>
-        <section>
-          <SectionHeading>Followers · {{ profile.followers.length }}</SectionHeading>
+        <!-- Only the owner sees who follows them; everyone else sees the count in the header. -->
+        <section v-if="profile.followers">
+          <SectionHeading>Followers · {{ profile.followerCount }}</SectionHeading>
           <ProfileList :people="profile.followers" empty="No followers yet." />
         </section>
         <slot name="aside" />

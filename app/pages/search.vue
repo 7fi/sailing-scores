@@ -1,39 +1,23 @@
 <script setup lang="ts">
-import { currentConditions, searchPlaces, type Place } from '~/services/weather'
+import { pointList } from '~/services/places'
+import { findSailingPlaces, useSiteSearch } from '~/services/search'
+import { currentConditions, type Place } from '~/services/weather'
 import { dateRange, seasonName } from '~~/shared/utils/format'
 import { NEARBY_KM } from '~~/shared/utils/geo'
-import { compass } from '~~/shared/utils/wind'
+import { temperatureText, windNowText } from '~/utils/conditions'
 
 const route = useRoute()
 const q = computed(() => (typeof route.query.criteria === 'string' ? route.query.criteria : ''))
 
 // Places come from Open-Meteo's geocoding API; the rest is this site's own data.
 // If Open-Meteo is down, the page still shows local results.
-const PLACE_LIMIT = 10
-const at = (list: Place[]) => list.map((p) => `${p.latitude.toFixed(4)},${p.longitude.toFixed(4)}`).join(';')
-
-/**
- * Open-Meteo ranks matches by population, so "Newport" puts Newport, Wales ahead of Newport, RI.
- * Take its top 20, count this site's venues within 25 km of each, and list places people sail from
- * first, keeping Open-Meteo's order within each group.
- */
-async function findPlaces(term: string): Promise<{ place: Place; venues: number | null }[] | null> {
-  const found = await searchPlaces(term, 20).catch(() => null)
-  if (!found?.length) return found && []
-  const counts = await $fetch<number[]>('/api/places/venue-counts', { query: { at: at(found) } }).catch(() => null)
-  return found
-    .map((place, i) => ({ place, venues: counts?.[i] ?? null }))
-    .sort((a, b) => Number(!!b.venues) - Number(!!a.venues))
-    .slice(0, PLACE_LIMIT)
-}
-
 const [{ data: places, status: placesStatus }, { data, status }] = await Promise.all([
-  useAsyncData(() => `places-${q.value}`, () => findPlaces(q.value), { watch: [q] }),
-  useFetch('/api/search', { query: { q } }),
+  useAsyncData(() => `places-${q.value}`, () => findSailingPlaces(q.value), { watch: [q] }),
+  useSiteSearch(q),
 ])
 
 const placeList = computed(() => places.value ?? [])
-const points = computed(() => at(placeList.value.map((r) => r.place)))
+const points = computed(() => pointList(placeList.value.map((r) => r.place)))
 
 // Conditions now load after the page so they never hold up the results.
 const { data: conditions } = useAsyncData(
@@ -49,18 +33,8 @@ const { data: conditions } = useAsyncData(
 const region = (p: Place) =>
   [p.admin2, p.admin1, p.countryCode === 'US' ? null : p.country].filter((x, i, all) => x && all.indexOf(x) === i).join(', ')
 
-const wind = (i: number) => {
-  const c = conditions.value?.[i]
-  if (!c) return ''
-  const speed = Math.round(c.windSpeed)
-  const dir = c.windDirection != null && speed > 0 ? ` ${compass(c.windDirection)}` : ''
-  const gust = c.windGusts != null && c.windGusts > c.windSpeed + 2 ? `, g${Math.round(c.windGusts)}` : ''
-  return `${speed} kt${dir}${gust}`
-}
-const temp = (i: number) => {
-  const t = conditions.value?.[i]?.temperature
-  return t == null ? '' : `${Math.round(t)}°`
-}
+const wind = (i: number) => windNowText(conditions.value?.[i])
+const temp = (i: number) => temperatureText(conditions.value?.[i])
 
 const localTotal = computed(() =>
   data.value ? data.value.regattas.length + data.value.teams.length + data.value.sailors.length + data.value.venues.length : 0,

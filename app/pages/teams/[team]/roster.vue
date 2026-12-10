@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { RosterRow } from '~~/shared/types/api'
 import type { Column } from '~/types/table'
+import { useTeamRoster } from '~/services/teams'
 
 const route = useRoute()
-const { data, error } = await useFetch(() => `/api/teams/${route.params.team}/roster`, {
-  query: computed(() => (route.query.season ? { season: route.query.season } : {})),
-})
+const season = () => (typeof route.query.season === 'string' ? route.query.season : undefined)
+const { data, error } = await useTeamRoster(() => String(route.params.team), season)
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Team not found', fatal: true })
 useSeoMeta({ title: () => (data.value ? `${data.value.team.schoolName} roster` : 'Roster') })
 

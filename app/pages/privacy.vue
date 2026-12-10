@@ -34,12 +34,16 @@ const site = config.public.siteName
           your IP address and your browser's name, so the session can be checked and ended.
         </li>
         <li>
-          Your profile shows your name, class year, the teams you manage, the regattas you score, who you follow and who
-          follows you. Anyone can see it.
+          Your profile shows your name, class year, the teams you manage, the regattas you score, who you follow and how
+          many people follow you. Anyone can see it. Only you can see who your followers are.
         </li>
         <li>
           Your email address is not public. Only you and the site's admins can see it, and a team's managers see it when you
           ask to link a sailor on their team or when they add you as a manager.
+        </li>
+        <li>
+          Places you save from the weather search (the place's name, region and position) are private. Only you see them, on
+          your profile and home page.
         </li>
       </ul>
     </section>
@@ -68,9 +72,9 @@ const site = config.public.siteName
     <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Your choices</h2>
       <p>
-        You can change your name and class year and stop following people at any time from your
+        You can change your name and class year, remove saved places and stop following people at any time from your
         <NuxtLink to="/profile">profile</NuxtLink>. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows and sessions; regatta results stay, as part of the public record.
+        profile, follows, saved places and sessions; regatta results stay, as part of the public record.
       </p>
     </section>
   </article>

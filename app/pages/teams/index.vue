@@ -1,5 +1,7 @@
 <script setup lang="ts">
-const { data: teams } = await useFetch('/api/teams')
+import { useTeams } from '~/services/teams'
+
+const { data: teams } = await useTeams()
 const route = useRoute()
 // The filter and the checkbox live in the URL (?q=, ?all=1), so a reload shows the same list.
 const { input: filter, value: term } = useQueryText('q')

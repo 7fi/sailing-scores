@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { VenueListItem, VenueRegattaRef } from '~~/shared/types/api'
 import { dateRange } from '~~/shared/utils/format'
+import { useVenues } from '~/services/venues'
 
-const { data: venues } = await useFetch<VenueListItem[]>('/api/venues')
+const { data: venues } = await useVenues()
 useSeoMeta({ title: 'Venues' })
 
 const located = computed(() =>

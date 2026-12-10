@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import { useSeason, useSeasons } from '~/services/seasons'
 import { isSeasonSlug } from '~/utils/routes'
 
 definePageMeta({ validate: (route) => isSeasonSlug(route.params.season) })
 
 const route = useRoute()
 const season = computed(() => String(route.params.season))
-const { data, error } = await useFetch(() => `/api/seasons/${season.value}`)
+const { data, error } = await useSeason(season)
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Season not found', fatal: true })
-const { data: seasons } = await useFetch('/api/seasons')
+const { data: seasons } = await useSeasons()
 
 useSeoMeta({ title: () => data.value?.season.name ?? 'Season' })
 </script>

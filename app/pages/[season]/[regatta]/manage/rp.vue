@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { ManageRp } from '~~/shared/types/api'
 import { DIVISIONS, type Division } from '~~/shared/scoring/types'
 import { raceRanges } from '~~/shared/utils/format'
 import { parseRaceList, validateRp, type RpLineInput } from '~~/shared/validation/rp'
+import { saveEntryRp, useEntryRp } from '~/services/scoring'
 
-const { data, api } = useManageRegatta()
+const { data, key } = useManageRegatta()
 const route = useRoute()
 const router = useRouter()
 
@@ -16,9 +16,7 @@ const entryId = computed(() => {
 const final = computed(() => data.value.regatta.status === 'final')
 const divisions = computed(() => DIVISIONS.slice(0, data.value.details.divisionCount) as Division[])
 
-const { data: rp, refresh } = await useFetch<ManageRp>(() => `${api.value}/rp/${entryId.value}`, {
-  immediate: entryId.value != null,
-})
+const { data: rp, refresh } = await useEntryRp(key, entryId)
 
 interface Line {
   key: number
@@ -78,7 +76,7 @@ async function save() {
   if (parsed.value.errors.length || entryId.value == null) return
   saved.value = false
   const body = { divisions: parsed.value.body }
-  if (await action.run(() => $fetch(`${api.value}/rp/${entryId.value}`, { method: 'PUT', body }))) {
+  if (await action.run(() => saveEntryRp(key.value, entryId.value!, body))) {
     await refresh()
     saved.value = true
   }

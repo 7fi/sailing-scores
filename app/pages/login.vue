@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { logIn } from '~/services/auth'
 import { safeNext } from '~/utils/routes'
 
 const route = useRoute()
@@ -15,9 +16,9 @@ const error = ref('')
 async function submit() {
   pending.value = true
   error.value = ''
-  const { error: e } = await authClient.signIn.email({ email: email.value.trim(), password: password.value })
+  const e = await logIn(email.value.trim(), password.value)
   if (e) {
-    error.value = e.message || 'Email or password is incorrect.'
+    error.value = e
     pending.value = false
     return
   }

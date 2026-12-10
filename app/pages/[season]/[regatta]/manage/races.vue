@@ -2,8 +2,9 @@
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES, isRedressCode, type Division, type FinishCode } from '~~/shared/scoring/types'
 import { pts } from '~~/shared/utils/format'
 import { isBlankFinish, raceFleetSize, validateRaceFinishes, type FinishInput } from '~~/shared/validation/finishes'
+import { deleteRace as deleteRaceFinishes, saveRace as saveRaceFinishes } from '~/services/scoring'
 
-const { data, api, base, refresh } = useManageRegatta()
+const { data, key, base, refresh } = useManageRegatta()
 if (!data.value.access.score) await navigateTo(`${base.value}/manage/rp`, { replace: true })
 
 const final = computed(() => data.value.regatta.status === 'final')
@@ -134,10 +135,7 @@ async function saveRace() {
   if (liveErrors.value.length) return
   const slot = { ...selected.value }
   const ok = await save.run(() =>
-    $fetch(`${api.value}/races`, {
-      method: 'PUT',
-      body: { number: slot.number, division: slot.division, finishes: inputs.value.filter((f) => !isBlankFinish(f)) },
-    }),
+    saveRaceFinishes(key.value, { number: slot.number, division: slot.division, finishes: inputs.value.filter((f) => !isBlankFinish(f)) }),
   )
   if (ok) {
     await refresh()
@@ -148,7 +146,7 @@ async function deleteRace() {
   const slot = { ...selected.value }
   if (!confirm(`Delete race ${raceLabel(slot)}? Its finishes and the RP for it are deleted.`)) return
   const query = slot.division ? { number: slot.number, division: slot.division } : { number: slot.number }
-  if (await save.run(() => $fetch(`${api.value}/races`, { method: 'DELETE', query }))) {
+  if (await save.run(() => deleteRaceFinishes(key.value, query))) {
     await refresh()
     selected.value = slot
   }

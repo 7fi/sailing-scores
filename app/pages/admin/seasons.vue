@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { dateRange } from '~~/shared/utils/format'
+import { createSeason, useSeasons } from '~/services/seasons'
 
 definePageMeta({ middleware: 'admin' })
 useSeoMeta({ title: 'Seasons · Admin' })
 
-const { data: seasons, refresh } = await useFetch('/api/seasons')
+const { data: seasons, refresh } = await useSeasons()
 const season = reactive({ name: '', startDate: '', endDate: '' })
 const action = useAction()
 async function addSeason() {
-  if (await action.run(() => $fetch('/api/manage/seasons', { method: 'POST', body: season }))) {
+  if (await action.run(() => createSeason(season))) {
     Object.assign(season, { name: '', startDate: '', endDate: '' })
     await refresh()
   }

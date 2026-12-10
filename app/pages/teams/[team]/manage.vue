@@ -1,18 +1,16 @@
 <script setup lang="ts">
-import type { ManageRoster, ManagerRole, TeamManagers } from '~~/shared/types/api'
+import type { ManagerRole } from '~~/shared/types/api'
 import { MANAGER_ROLES } from '~~/shared/validation/constants'
+import { addTeamManager, addToRoster, removeFromRoster, removeTeamManager, useManagedRoster, useTeamManagers } from '~/services/teams'
 
 definePageMeta({ middleware: 'auth' })
 
 const route = useRoute()
-const api = computed(() => `/api/manage/teams/${route.params.team}`)
-const seasonQuery = computed(() => (typeof route.query.season === 'string' ? { season: route.query.season } : {}))
+const team = computed(() => String(route.params.team))
+const requestedSeason = () => (typeof route.query.season === 'string' ? route.query.season : undefined)
 const [{ data: roster, error, refresh: refreshRoster }, { data: managers, refresh: refreshManagers }] = await Promise.all([
-  useFetch<ManageRoster & { team: { slug: string; schoolName: string; nickname: string; city: string | null; state: string | null; conference: { abbreviation: string; name: string } | null } }>(
-    () => `${api.value}/roster`,
-    { query: seasonQuery },
-  ),
-  useFetch<TeamManagers>(() => `${api.value}/managers`),
+  useManagedRoster(team, requestedSeason),
+  useTeamManagers(team),
 ])
 if (error.value || !roster.value) {
   throw createError({ statusCode: error.value?.statusCode ?? 404, message: error.value ? apiErrors(error.value)[0] : 'Team not found', fatal: true })
@@ -26,7 +24,7 @@ const rosterAction = useAction()
 const picked = ref<number[]>([])
 async function addPicked() {
   const body = { season: season.value, sailorIds: picked.value }
-  if (await rosterAction.run(() => $fetch(`${api.value}/roster`, { method: 'POST', body }))) {
+  if (await rosterAction.run(() => addToRoster(team.value, body))) {
     picked.value = []
     await refreshRoster()
   }
@@ -34,22 +32,21 @@ async function addPicked() {
 const sailor = reactive({ firstName: '', lastName: '', gradYear: null as number | null, gender: null as 'M' | 'F' | 'X' | null })
 async function createSailor() {
   const body = { season: season.value, ...sailor, gradYear: sailor.gradYear || null }
-  if (await rosterAction.run(() => $fetch(`${api.value}/roster`, { method: 'POST', body }))) {
+  if (await rosterAction.run(() => addToRoster(team.value, body))) {
     Object.assign(sailor, { firstName: '', lastName: '', gradYear: null, gender: null })
     await refreshRoster()
   }
 }
 async function removeSailor(s: { id: number; name: string }) {
   if (!confirm(`Take ${s.name} off the ${roster.value!.season.name} roster?`)) return
-  const opts = { method: 'DELETE' as const, query: { season: season.value } }
-  if (await rosterAction.run(() => $fetch(`${api.value}/roster/${s.id}`, opts))) await refreshRoster()
+  if (await rosterAction.run(() => removeFromRoster(team.value, s.id, season.value))) await refreshRoster()
 }
 
 // ---------------------------------------------------------------- managers
 const managerAction = useAction()
 const manager = reactive({ email: '', role: 'manager' as ManagerRole })
 async function addManager() {
-  if (await managerAction.run(() => $fetch(`${api.value}/managers`, { method: 'POST', body: manager }))) {
+  if (await managerAction.run(() => addTeamManager(team.value, manager))) {
     manager.email = ''
     await Promise.all([refreshManagers(), refreshMe()])
   }
@@ -57,7 +54,7 @@ async function addManager() {
 async function removeManager(m: { userId: string; name: string }) {
   const self = m.userId === me.value.user?.id
   if (!confirm(self ? 'Remove yourself as a manager? You will lose access to this page.' : `Remove ${m.name} as a manager?`)) return
-  if (!(await managerAction.run(() => $fetch(`${api.value}/managers/${m.userId}`, { method: 'DELETE' })))) return
+  if (!(await managerAction.run(() => removeTeamManager(team.value, m.userId)))) return
   await refreshMe()
   if (self && !me.value.isAdmin) await navigateTo(`/teams/${route.params.team}`)
   else await refreshManagers()

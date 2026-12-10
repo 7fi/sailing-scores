@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RegattaSummary } from '~~/shared/types/api'
 import { dateRange, seasonName } from '~~/shared/utils/format'
+import { useRegattaAccess } from '~/services/scoring'
 import { regattaTypeLabels } from '~/utils/labels'
 
 /** `manage`: on a manage page, so the Manage tab shows without asking the server. */
@@ -9,12 +10,7 @@ const base = computed(() => `/${props.regatta.season}/${props.regatta.slug}`)
 
 // Whether to offer the Manage tab. Asked from the browser only, so public pages stay cacheable.
 const me = useMe()
-const { data: access } = useFetch<{ manage: boolean }>(() => `/api/manage/regattas/${props.regatta.season}/${props.regatta.slug}/access`, {
-  server: false,
-  lazy: true,
-  immediate: !!me.value.user && !props.manage,
-  watch: false,
-})
+const { data: access } = useRegattaAccess(() => props.regatta, !!me.value.user && !props.manage)
 const tabs = computed(() => [
   { to: base.value, label: 'Standings', exact: true },
   { to: `${base.value}/full-scores`, label: 'Full scores', exact: true },

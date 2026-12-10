@@ -2,11 +2,11 @@
 import { DIVISIONS } from '~~/shared/scoring/types'
 import { dateRange, ordinal, pts } from '~~/shared/utils/format'
 import { weekOf } from '~~/shared/utils/weekend'
+import { useTeam } from '~/services/teams'
 
 const route = useRoute()
-const { data, error } = await useFetch(() => `/api/teams/${route.params.team}`, {
-  query: computed(() => (route.query.season ? { season: route.query.season } : {})),
-})
+const season = () => (typeof route.query.season === 'string' ? route.query.season : undefined)
+const { data, error } = await useTeam(() => String(route.params.team), season)
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Team not found', fatal: true })
 useSeoMeta({ title: () => data.value?.team.schoolName ?? 'Team' })
 

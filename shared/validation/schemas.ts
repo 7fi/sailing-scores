@@ -63,6 +63,7 @@ const email = z.string().trim().toLowerCase().pipe(z.email('Enter an email addre
 export const emailInput = z.object({ email })
 
 export const managerInput = z.object({ email, role: z.enum(MANAGER_ROLES) })
+export type ManagerInput = z.infer<typeof managerInput>
 
 export const rosterAddInput = z.union([
   z.object({ season: z.string(), sailorIds: z.array(id).min(1).max(100) }),
@@ -74,10 +75,12 @@ export const rosterAddInput = z.union([
     gender: z.enum(['M', 'F', 'X']).nullable(),
   }),
 ])
+export type RosterAddInput = z.infer<typeof rosterAddInput>
 
 export const seasonInput = z
   .object({ name: z.string().trim().min(3).max(64), startDate: isoDate, endDate: isoDate })
   .refine((s) => s.endDate > s.startDate, { message: 'The end date is before the start date', path: ['endDate'] })
+export type SeasonInput = z.infer<typeof seasonInput>
 
 /** A venue's position, in decimal degrees. Both empty clears it (no map or weather). */
 export const venueLocationInput = z
@@ -95,3 +98,17 @@ export const myProfileInput = z.object({
   gradYear: z.number().int().min(1950, 'Class year is 1950–2100').max(2100, 'Class year is 1950–2100').nullable(),
 })
 export type MyProfileInput = z.infer<typeof myProfileInput>
+
+/** A place from the weather search, saved by its GeoNames id (the id is in the URL). */
+export const savedPlaceInput = z.object({
+  name: z.string().trim().min(1, 'The place needs a name').max(200),
+  admin1: z.string().trim().max(200).nullable(),
+  country: z.string().trim().max(100).nullable(),
+  countryCode: z
+    .string()
+    .regex(/^[A-Z]{2}$/, 'Use a two-letter country code')
+    .nullable(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+})
+export type SavedPlaceInput = z.infer<typeof savedPlaceInput>

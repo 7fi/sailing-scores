@@ -1,10 +1,11 @@
 import type { InjectionKey, Ref } from 'vue'
 import type { ManageRegatta } from '~~/shared/types/api'
+import type { RegattaKey } from '~/services/regattas'
 
 interface ManageContext {
   data: Ref<ManageRegatta>
-  /** Base API URL: /api/manage/regattas/{season}/{slug} */
-  api: Ref<string>
+  /** The regatta's season and slug, for the calls in services/scoring.ts */
+  key: Ref<RegattaKey>
   /** Base page URL: /{season}/{slug} */
   base: Ref<string>
   refresh: () => Promise<void>

@@ -331,7 +331,9 @@ export interface PublicProfile {
   /** Regattas this account is a scorer of, newest first. */
   scoring: RegattaSummary[]
   following: ProfileRef[]
-  followers: ProfileRef[]
+  followerCount: number
+  /** Who follows them: only sent to the profile's owner. */
+  followers: ProfileRef[] | null
   viewer: { signedIn: boolean; self: boolean; following: boolean }
 }
 
@@ -363,6 +365,22 @@ export interface HomeFeed {
   followingCount: number
   /** Regattas they score or their team hosts: upcoming first, then the latest. */
   scoring: RegattaSummary[]
+  /** Their newest saved places. */
+  places: SavedPlace[]
+}
+
+/** A place from the weather search that a user saved (private to them). */
+export interface SavedPlace {
+  /** GeoNames id: the place's page is /details/{id}. */
+  id: number
+  name: string
+  /** State or province. */
+  admin1: string | null
+  country: string | null
+  countryCode: string | null
+  latitude: number
+  longitude: number
+  savedAt: string
 }
 
 /** /admin/users */

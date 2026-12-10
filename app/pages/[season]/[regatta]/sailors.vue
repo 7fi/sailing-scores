@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useRegattaSailors } from '~/services/regattas'
 import { isSeasonSlug } from '~/utils/routes'
 
 definePageMeta({ validate: (route) => isSeasonSlug(route.params.season) })
 
 const route = useRoute()
-const { data, error } = await useFetch(() => `/api/regattas/${route.params.season}/${route.params.regatta}/sailors`)
+const regatta = computed(() => ({ season: String(route.params.season), slug: String(route.params.regatta) }))
+const { data, error } = await useRegattaSailors(regatta)
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Regatta not found', fatal: true })
 useSeoMeta({ title: () => (data.value ? `Sailors: ${data.value.regatta.name}` : 'Sailors') })
 </script>

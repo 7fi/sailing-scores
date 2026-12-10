@@ -2,8 +2,9 @@
 import { DIVISIONS, TEAM_PENALTY_POINTS, type Division } from '~~/shared/scoring/types'
 import { pts } from '~~/shared/utils/format'
 import { TEAM_PENALTY_TYPES } from '~~/shared/validation/constants'
+import { addPenalty, removePenalty } from '~/services/scoring'
 
-const { data, api, base, refresh } = useManageRegatta()
+const { data, key, base, refresh } = useManageRegatta()
 if (!data.value.access.score) await navigateTo(`${base.value}/manage/rp`, { replace: true })
 
 const final = computed(() => data.value.regatta.status === 'final')
@@ -19,15 +20,16 @@ const form = reactive({
 })
 const action = useAction()
 async function add() {
-  const body = { ...form, comment: form.comment.trim() || null }
-  if (await action.run(() => $fetch(`${api.value}/penalties`, { method: 'POST', body }))) {
+  if (form.entryId == null) return
+  const body = { ...form, entryId: form.entryId, comment: form.comment.trim() || null }
+  if (await action.run(() => addPenalty(key.value, body))) {
     Object.assign(form, { entryId: null, comment: '', points: TEAM_PENALTY_POINTS })
     await refresh()
   }
 }
 async function remove(id: number) {
   if (!confirm('Remove this penalty?')) return
-  if (await action.run(() => $fetch(`${api.value}/penalties/${id}`, { method: 'DELETE' }))) await refresh()
+  if (await action.run(() => removePenalty(key.value, id))) await refresh()
 }
 </script>
 

@@ -1,0 +1,37 @@
+/**
+ * Profiles: anyone's public profile, the logged-in user's own details and home page feed, following,
+ * and linking a sailing record to an account.
+ */
+import type { AccountOverview, HomeFeed, MyProfile, PublicProfile } from '~~/shared/types/api'
+import type { MyProfileInput } from '~~/shared/validation/schemas'
+
+/** An account that has claimed a sailor answers with `redirect`: the sailor's slug. */
+export const useProfile = (slug: MaybeRefOrGetter<string>) =>
+  useFetch<{ profile: PublicProfile } | { redirect: string }>(() => `/api/profiles/${toValue(slug)}`)
+
+export const useMyProfile = () => useFetch<MyProfile>('/api/me/profile')
+
+export const updateMyProfile = (body: MyProfileInput) => $fetch<MyProfile>('/api/me/profile', { method: 'PUT', body })
+
+/** Regattas the user scores and sailor claims they can decide. */
+export const useAccountOverview = () => useFetch<AccountOverview>('/api/me/overview')
+
+/** The home page's "For you" column. Keyed by user, so logging in or out loads the right one. */
+export const useHomeFeed = (userId: MaybeRefOrGetter<string | undefined>) =>
+  useFetch<HomeFeed>('/api/me/home', {
+    key: () => `home-feed-${toValue(userId) ?? 'anon'}`,
+    immediate: !!toValue(userId),
+    watch: [() => toValue(userId)],
+  })
+
+export const follow = (slug: string) => $fetch(`/api/me/following/${slug}`, { method: 'PUT' })
+
+export const unfollow = (slug: string) => $fetch(`/api/me/following/${slug}`, { method: 'DELETE' })
+
+/** Ask to link a sailor record to the account; a manager of the sailor's team decides. */
+export const claimSailor = (slug: string) => $fetch('/api/me/claim', { method: 'POST', body: { sailor: slug } })
+
+export const withdrawClaim = () => $fetch('/api/me/claim', { method: 'DELETE' })
+
+/** Team managers and site admins. */
+export const decideClaim = (id: number, approve: boolean) => $fetch(`/api/manage/claims/${id}`, { method: 'POST', body: { approve } })

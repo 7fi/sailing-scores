@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import type { AdminUser, ManageOptions, ManagerRole } from '~~/shared/types/api'
+import type { AdminUser, ManagerRole } from '~~/shared/types/api'
 import { dateRange } from '~~/shared/utils/format'
 import { MANAGER_ROLES } from '~~/shared/validation/constants'
+import { setSiteAdmin, useAdminUsers } from '~/services/admin'
+import { useManageOptions } from '~/services/scoring'
+import { addTeamManager, removeTeamManager } from '~/services/teams'
 
 /**
  * Every account and its roles. Admins grant or remove the site admin role, and make people
@@ -14,17 +17,16 @@ const me = useMe()
 // The filter lives in the URL (?q=) so a reload or a shared link shows the same list.
 const { input: filter, value: q } = useQueryText('q')
 
-const { data, refresh } = await useFetch<{ users: AdminUser[]; total: number }>('/api/manage/users', { query: { q } })
-const { data: options } = await useFetch<ManageOptions>('/api/manage/options')
+const [{ data, refresh }, { data: options }] = await Promise.all([useAdminUsers(q), useManageOptions()])
 
 const action = useAction()
 async function setAdmin(u: AdminUser, admin: boolean) {
   if (!admin && !confirm(`Remove ${u.name}'s site admin role?`)) return
-  if (await action.run(() => $fetch(`/api/manage/users/${u.id}/admin`, { method: admin ? 'PUT' : 'DELETE' }))) await refresh()
+  if (await action.run(() => setSiteAdmin(u.id, admin))) await refresh()
 }
 async function removeRole(u: AdminUser, team: { slug: string; schoolName: string }) {
   if (!confirm(`Remove ${u.name} as a manager of ${team.schoolName}?`)) return
-  if (await action.run(() => $fetch(`/api/manage/teams/${team.slug}/managers/${u.id}`, { method: 'DELETE' }))) await refresh()
+  if (await action.run(() => removeTeamManager(team.slug, u.id))) await refresh()
 }
 
 // Adding a team role, for one user at a time.
@@ -36,7 +38,7 @@ function startAdding(u: AdminUser) {
 }
 async function addRole(u: AdminUser) {
   const body = { email: u.email, role: role.role }
-  if (await action.run(() => $fetch(`/api/manage/teams/${role.team}/managers`, { method: 'POST', body }))) {
+  if (await action.run(() => addTeamManager(role.team, body))) {
     adding.value = null
     await refresh()
   }

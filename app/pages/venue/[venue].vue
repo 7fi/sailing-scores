@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import type { RegattaSummary, VenueDetails } from '~~/shared/types/api'
 import { addDays } from '~~/shared/utils/weekend'
 import type { VenueLocationInput } from '~~/shared/validation/schemas'
+import { setVenueLocation, useVenue } from '~/services/venues'
 import { forecast, waterConditions } from '~/services/weather'
 
 const route = useRoute()
-const { data, error } = await useFetch<{ venue: VenueDetails; regattas: RegattaSummary[] }>(
-  () => `/api/venues/${route.params.venue}`,
-)
+const { data, error } = await useVenue(() => String(route.params.venue))
 if (error.value || !data.value) throw createError({ statusCode: 404, statusMessage: 'Venue not found', fatal: true })
 useSeoMeta({ title: () => data.value?.venue.name ?? 'Venue' })
 
@@ -44,7 +42,7 @@ async function saveLocation() {
   const body: VenueLocationInput = { latitude: toNumber(form.latitude), longitude: toNumber(form.longitude) }
   let saved: VenueLocationInput | undefined
   const ok = await save.run(async () => {
-    saved = await $fetch<VenueLocationInput>(`/api/manage/venues/${route.params.venue}`, { method: 'PUT', body })
+    saved = await setVenueLocation(String(route.params.venue), body)
   })
   if (ok && saved && data.value) {
     data.value = { ...data.value, venue: { ...data.value.venue, ...saved } }
