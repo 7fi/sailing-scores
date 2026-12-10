@@ -10,11 +10,12 @@ if (error.value) throw createError({ statusCode: 404, statusMessage: 'Team not f
 useSeoMeta({ title: () => (data.value ? `${data.value.team.schoolName} roster` : 'Roster') })
 
 const columns: Column<RosterRow>[] = [
-  { key: 'name', label: 'Sailor', sort: (s) => s.name.split(' ').reverse().join(' ') },
+  // Sorted as shown (first name first), so the column reads A to Z.
+  { key: 'name', label: 'Sailor', sort: (s) => s.name },
   { key: 'gradYear', label: 'Class', sort: (s) => s.gradYear, align: 'right' },
-  { key: 'regattas', label: 'Regattas', shortLabel: 'Regs', sort: (s) => s.regattas, align: 'right' },
-  { key: 'skipperRaces', label: 'Skipper races', shortLabel: 'Skip', sort: (s) => s.skipperRaces, align: 'right' },
-  { key: 'crewRaces', label: 'Crew races', shortLabel: 'Crew', sort: (s) => s.crewRaces, align: 'right' },
+  { key: 'regattas', label: 'Regattas', shortLabel: 'Regs', sort: (s) => s.regattas, firstDir: 'desc', align: 'right' },
+  { key: 'skipperRaces', label: 'Skipper races', shortLabel: 'Skip', sort: (s) => s.skipperRaces, firstDir: 'desc', align: 'right' },
+  { key: 'crewRaces', label: 'Crew races', shortLabel: 'Crew', sort: (s) => s.crewRaces, firstDir: 'desc', align: 'right' },
 ]
 const dash = (n: number) => (n ? String(n) : '–')
 </script>

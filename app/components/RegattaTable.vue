@@ -31,7 +31,7 @@ const columns = computed<Column<RegattaSummary>[]>(() => [
   { key: 'name', label: 'Regatta', sort: (r) => r.name, class: 'w-[34%]' },
   { key: 'host', label: 'Host', sort: (r) => r.hosts[0]?.schoolName ?? null, class: 'hidden w-[26%] md:table-cell' },
   { key: 'type', label: 'Type', sort: (r) => r.type, class: 'hidden 2xl:table-cell' },
-  { key: 'teams', label: 'Teams', sort: (r) => r.entryCount, align: 'right', class: 'hidden w-16 lg:table-cell' },
+  { key: 'teams', label: 'Teams', sort: (r) => r.entryCount, firstDir: 'desc', align: 'right', class: 'hidden w-16 lg:table-cell' },
   { key: 'date', label: 'Date', sort: (r) => r.startDate, class: 'w-28 whitespace-nowrap' },
   ...(props.showStatus
     ? [{ key: 'status', label: 'Status', sort: (r: RegattaSummary) => r.status, class: 'hidden w-28 sm:table-cell' }]

@@ -21,8 +21,11 @@ definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Your profile' })
 
 const me = useMe()
+const route = useRoute()
+// The season of "Regattas you score" lives in the URL (?season=f24); without one the server picks the latest.
+const season = computed(() => (typeof route.query.season === 'string' ? route.query.season : undefined))
 const [{ data: mine, refresh: refreshMine }, { data: overview, refresh: refreshOverview }, { data: places, refresh: refreshPlaces }] =
-  await Promise.all([useMyProfile(), useAccountOverview(), useSavedPlaces(true)])
+  await Promise.all([useMyProfile(), useAccountOverview(season), useSavedPlaces(true)])
 const { data: pub, refresh: refreshPublic } = await useProfile(() => mine.value?.slug ?? me.value.profileSlug ?? '')
 const profile = computed(() => (pub.value && 'profile' in pub.value ? pub.value.profile : null))
 
@@ -150,7 +153,14 @@ async function changePassword() {
           Regattas you score
           <NuxtLink v-if="canCreateRegattas(me)" to="/regattas/new" class="ml-auto font-medium normal-case">New regatta</NuxtLink>
         </SectionHeading>
-        <RegattaTable v-if="overview.regattas.length" :regattas="overview.regattas" show-year show-status />
+        <div v-if="overview.seasons.length > 1 && overview.season" class="mb-1.5 flex flex-wrap items-center gap-2 text-[13px]">
+          <SeasonPicker :seasons="overview.seasons" :current="overview.season" :to="(slug) => `/profile?season=${slug}`" />
+          <span class="text-slate-500">
+            {{ overview.regattas.length }} {{ overview.regattas.length === 1 ? 'regatta' : 'regattas' }} ·
+            {{ overview.seasons.length }} seasons in all
+          </span>
+        </div>
+        <RegattaTable v-if="overview.regattas.length" :regattas="overview.regattas" show-status />
         <p v-else class="text-[13px] text-slate-500">
           {{
             canCreateRegattas(me)

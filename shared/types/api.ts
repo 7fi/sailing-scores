@@ -174,7 +174,11 @@ export interface ClaimToReview {
 }
 
 export interface AccountOverview {
-  /** Regattas this user scores or that a team they manage hosts, newest first. */
+  /** The season `regattas` is from: the one asked for, else the latest the user scores in (null if none). */
+  season: string | null
+  /** Seasons in which the user scores any regatta, newest first. */
+  seasons: { slug: string; name: string; regattaCount: number }[]
+  /** Regattas in `season` this user scores or that a team they manage hosts, newest first. */
   regattas: RegattaSummary[]
   claims: ClaimToReview[]
 }

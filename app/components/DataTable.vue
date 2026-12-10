@@ -22,17 +22,22 @@ const props = defineProps<{
 
 defineSlots<Record<string, (props: { row: T }) => unknown>>()
 
-// The sort lives in the URL (?sort=date&dir=desc), so a reload shows the same order. Tables on
-// one page share it; a table without that column keeps its own default.
+// The sort lives in the URL (?sort=date&dir=desc), so a reload shows the same order. `dir` is left
+// out when it's the column's first direction. Tables on one page share it; a table without that
+// column keeps its own default.
 const route = useRoute()
+const firstDir = (col: Column<T>) => col.firstDir ?? 'asc'
 const urlSort = computed(() => {
   const key = typeof route.query.sort === 'string' ? route.query.sort : null
-  if (!key || !props.columns.some((c) => c.key === key && c.sort)) return null
-  return { key, dir: route.query.dir === 'desc' ? ('desc' as const) : ('asc' as const) }
+  const col = key ? props.columns.find((c) => c.key === key && c.sort) : undefined
+  if (!key || !col) return null
+  const dir = route.query.dir === 'desc' || route.query.dir === 'asc' ? route.query.dir : firstDir(col)
+  return { key, dir }
 })
 const sortKey = computed(() => urlSort.value?.key ?? props.initialSort?.key ?? null)
 const sortDir = computed(() => urlSort.value?.dir ?? props.initialSort?.dir ?? 'asc')
 
+const text = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
 const sorted = computed(() => {
   const col = props.columns.find((c) => c.key === sortKey.value)
   const by = col?.sort
@@ -44,6 +49,8 @@ const sorted = computed(() => {
     if (x == null && y == null) return 0
     if (x == null) return 1
     if (y == null) return -1
+    // Text ignores case and accents ("de Vries" with the Ds, "Émile" with the Es); numbers compare as numbers.
+    if (typeof x === 'string' && typeof y === 'string') return text.compare(x, y) * dir
     return (x < y ? -1 : x > y ? 1 : 0) * dir
   })
 })
@@ -63,9 +70,11 @@ const sections = computed(() => {
   return out
 })
 
+/** A new column starts in its first direction (high to low for counts); the same column flips. */
 function toggle(col: Column<T>) {
-  const dir = sortKey.value === col.key && sortDir.value === 'asc' ? 'desc' : 'asc'
-  navigateTo({ query: { ...route.query, sort: col.key, dir: dir === 'desc' ? 'desc' : undefined } }, { replace: true })
+  const flip = (d: 'asc' | 'desc') => (d === 'asc' ? 'desc' : 'asc')
+  const dir = sortKey.value === col.key ? flip(sortDir.value) : firstDir(col)
+  navigateTo({ query: { ...route.query, sort: col.key, dir: dir === firstDir(col) ? undefined : dir } }, { replace: true })
 }
 
 /** The header text: the short label on narrow screens when there is one. */

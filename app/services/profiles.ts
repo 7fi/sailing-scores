@@ -14,7 +14,9 @@ export const useMyProfile = () => useFetch<MyProfile>('/api/me/profile')
 export const updateMyProfile = (body: MyProfileInput) => $fetch<MyProfile>('/api/me/profile', { method: 'PUT', body })
 
 /** Regattas the user scores and sailor claims they can decide. */
-export const useAccountOverview = () => useFetch<AccountOverview>('/api/me/overview')
+/** Regattas you score in one season (undefined: the latest you score in), and claims to review. */
+export const useAccountOverview = (season: MaybeRefOrGetter<string | undefined>) =>
+  useFetch<AccountOverview>('/api/me/overview', { query: computed(() => ({ season: toValue(season) })) })
 
 /** The home page's "For you" column. Keyed by user, so logging in or out loads the right one. */
 export const useHomeFeed = (userId: MaybeRefOrGetter<string | undefined>) =>

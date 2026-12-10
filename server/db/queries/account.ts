@@ -35,17 +35,37 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me>
   }
 }
 
-export async function accountOverview(userId: string, isAdmin: boolean): Promise<AccountOverview> {
-  const ids = await query<{ id: number }>(
-    `SELECT r.id FROM regattas r
-      WHERE EXISTS(SELECT 1 FROM regatta_scorers s WHERE s.regatta_id = r.id AND s.user_id = ?)
-         OR EXISTS(SELECT 1 FROM regatta_hosts h JOIN team_managers m ON m.team_id = h.team_id
-                    WHERE h.regatta_id = r.id AND m.user_id = ?)
-      ORDER BY r.start_date DESC LIMIT 60`,
-    [userId, userId],
-  )
-  const [summaries, claims] = await Promise.all([summariesByIds(ids.map((r) => r.id)), claimsToReview(userId, isAdmin)])
-  return { regattas: ids.map((r) => summaries.get(r.id)!), claims }
+/** Regattas a user scores: listed as a scorer, or hosted by a team they manage. Takes [userId, userId]. */
+const SCORES = `(EXISTS(SELECT 1 FROM regatta_scorers sc WHERE sc.regatta_id = r.id AND sc.user_id = ?)
+   OR EXISTS(SELECT 1 FROM regatta_hosts h JOIN team_managers m ON m.team_id = h.team_id
+              WHERE h.regatta_id = r.id AND m.user_id = ?))`
+
+/**
+ * The regattas a user scores in one season, and the seasons they score in. `season` defaults to
+ * the latest of those (an unknown one does too), so the list starts with what's current.
+ */
+export async function accountOverview(userId: string, isAdmin: boolean, season?: string): Promise<AccountOverview> {
+  const [seasons, claims] = await Promise.all([
+    query<{ slug: string; name: string; regattaCount: number }>(
+      `SELECT s.slug, s.name, COUNT(*) AS regattaCount
+         FROM regattas r JOIN seasons s ON s.id = r.season_id
+        WHERE ${SCORES}
+        GROUP BY s.id, s.slug, s.name, s.start_date ORDER BY s.start_date DESC`,
+      [userId, userId],
+    ),
+    claimsToReview(userId, isAdmin),
+  ])
+  const chosen = seasons.find((s) => s.slug === season) ?? seasons[0]
+  const ids = chosen
+    ? await query<{ id: number }>(
+        `SELECT r.id FROM regattas r JOIN seasons s ON s.id = r.season_id
+          WHERE s.slug = ? AND ${SCORES}
+          ORDER BY r.start_date DESC, r.name`,
+        [chosen.slug, userId, userId],
+      )
+    : []
+  const summaries = await summariesByIds(ids.map((r) => r.id))
+  return { season: chosen?.slug ?? null, seasons, regattas: ids.map((r) => summaries.get(r.id)!), claims }
 }
 
 // ---------------------------------------------------------------- sailor claims
