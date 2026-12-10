@@ -10,6 +10,11 @@ function createAuth() {
     database: getPool(),
     secret: useRuntimeConfig().betterAuthSecret || undefined,
     emailAndPassword: { enabled: true },
+    advanced: {
+      // Railway's edge proxy sets X-Real-IP to the client address. X-Forwarded-For arrives
+      // with more than one hop, which Better Auth won't trust without a proxy list.
+      ipAddress: { ipAddressHeaders: ['x-real-ip'] },
+    },
   })
 }
 
