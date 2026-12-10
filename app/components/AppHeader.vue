@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { logOut as endSession } from '~/services/auth'
 import { useSeasons } from '~/services/seasons'
 
 const route = useRoute()
@@ -25,6 +26,12 @@ const links = computed(() => [
   // Site admins only.
   ...(me.value.isAdmin ? [{ to: '/admin/users', label: 'Admin', active: route.path.startsWith('/admin') }] : []),
 ])
+
+async function logOut() {
+  await endSession()
+  await refreshMe()
+  await navigateTo('/')
+}
 </script>
 
 <template>
@@ -36,7 +43,7 @@ const links = computed(() => [
         </svg>
         {{ config.public.siteName }}
       </NuxtLink>
-      <nav class="hidden items-center sm:flex" aria-label="Main">
+      <nav class="hidden items-center md:flex" aria-label="Main">
         <NuxtLink
           v-for="l in links"
           :key="l.to"
@@ -47,12 +54,12 @@ const links = computed(() => [
           >{{ l.label }}</NuxtLink
         >
       </nav>
-      <div class="ml-auto hidden w-64 sm:block">
+      <div class="ml-auto hidden w-64 md:block">
         <SearchBox :initial="typeof route.query.criteria === 'string' ? route.query.criteria : ''" />
       </div>
       <NuxtLink
         :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
-        class="hidden max-w-44 items-center gap-1.5 rounded px-2 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline sm:flex"
+        class="hidden max-w-44 items-center gap-1.5 rounded px-2 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline md:flex"
         active-class="bg-white/10 text-white"
         :title="me.user ? 'Your profile' : undefined"
       >
@@ -62,8 +69,16 @@ const links = computed(() => [
         <span class="truncate">{{ me.user ? me.user.name : 'Log in' }}</span>
       </NuxtLink>
       <button
+        v-if="me.user"
         type="button"
-        class="ml-auto rounded p-1 hover:bg-white/10 sm:hidden"
+        class="hidden rounded px-2 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white md:block"
+        @click="logOut"
+      >
+        Log out
+      </button>
+      <button
+        type="button"
+        class="ml-auto rounded p-1 hover:bg-white/10 md:hidden"
         :aria-expanded="open"
         aria-controls="mobile-nav"
         @click="open = !open"
@@ -74,7 +89,7 @@ const links = computed(() => [
         </svg>
       </button>
     </div>
-    <div v-if="open" id="mobile-nav" class="space-y-1.5 border-t border-white/10 px-3 py-2 sm:hidden">
+    <div v-if="open" id="mobile-nav" class="space-y-1.5 border-t border-white/10 px-3 py-2 md:hidden">
       <SearchBox />
       <NuxtLink v-for="l in links" :key="l.to" :to="l.to" class="block py-0.5 text-sm text-navy-100 hover:text-white">{{
         l.label
@@ -84,6 +99,7 @@ const links = computed(() => [
         class="block py-0.5 text-sm text-navy-100 hover:text-white"
         >{{ me.user ? `Your profile (${me.user.name})` : 'Log in' }}</NuxtLink
       >
+      <button v-if="me.user" type="button" class="block py-0.5 text-sm text-navy-100 hover:text-white" @click="logOut">Log out</button>
     </div>
   </header>
 </template>
