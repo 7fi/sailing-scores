@@ -17,6 +17,7 @@ npm install
 npm run db:up             # MySQL 8.4 in Docker on :3306
 npm run db:migrate        # apply server/db/migrations/*.sql
 npm run db:import         # real techscore results from ../sailing-rating-calculation (or db:seed for fake data)
+npm run db:sync           # bring the current season up to date with techscore (optional)
 npm run dev               # http://localhost:3000
 ```
 
@@ -25,6 +26,7 @@ npm run dev               # http://localhost:3000
 | `npm test` | Unit tests: scoring engine, finish and RP validation, search query builder, format, wind and distance helpers |
 | `npm run typecheck` | `nuxt typecheck` |
 | `npm run db:import` | Replaces all regatta data with real techscore results (see Importing real results) |
+| `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore) |
 | `npm run db:reset` | Drops every table, re-migrates and re-seeds (local dev only) |
 | `npm run db:rotations` | Gives every regatta with teams but no sail rotation a made-up one (techscore's rotations aren't imported). The import and the seed run it too. |
 | `npm run db:user` | Grants site admin or team manager to an existing account (see Accounts) |
@@ -42,7 +44,7 @@ The seed is deterministic. Venues are 14 real sailing waters (e.g. Charles River
 
 ## Importing real results
 
-`npm run db:import` loads every fleet-racing regatta that the rating project (`../sailing-rating-calculation`) has scraped from techscore. Pass a folder to read from somewhere else. `--dry-run` builds and scores everything in memory without writing, and `--no-burgees` skips the burgee download. It needs these files from that folder:
+`npm run db:import` loads every fleet-racing regatta that the rating project (`../sailing-rating-calculation`) has scraped from techscore. Pass a folder to read from somewhere else. `--dry-run` builds and scores everything in memory without writing, and `--no-burgees` skips the burgee download. Once `npm run db:sync` has run against a database, the import refuses to run there unless you pass `--force`, because it would delete every claim, follow, team manager and scorer. It needs these files from that folder:
 
 | File | Gives |
 |---|---|
@@ -53,7 +55,9 @@ The seed is deterministic. Venues are 14 real sailing waters (e.g. Charles River
 | `whr_sailors.parquet` | Each team's conference (optional) |
 
 The import takes about 75 seconds and needs about 8 GB of heap (the script sets it). It truncates the core tables, inserts in batches and rescores every regatta with `recomputeRegatta`. Code lives in `server/db/import/`:
-- `fullScores.ts`: page parser
+- `build.ts`: one regatta's entries, races, finishes, penalties and RP, shared with the sync
+- `fullScores.ts`: full-scores page parser
+- `sailorsPage.ts`: sailors (RP) page parser, used by the sync
 - `names.ts`: names and slugs
 - `venueLocations.ts`: venue coordinates
 - `burgees.ts`: school codes and the burgee download
@@ -70,6 +74,90 @@ How the source maps onto this schema:
 Every imported regatta is scored by this app's engine and checked against the page. 98.5% of regattas match techscore exactly, and 99.9% of entries get the same place and total. The rest are mostly ties that techscore broke alphabetically.
 
 Some older techscore regattas count every race a division sailed instead of applying PR 22(c). Where divisions sailed different numbers of races and counting every race matches the page better, the import sets `regattas.count_all_races`. That flag applies to 56 regattas.
+
+## Keeping up with techscore
+
+`npm run db:sync` brings the database up to date with techscore. It reads techscore directly (it doesn't need the rating project) and changes only regattas that changed. It's built to run every few minutes on a server (see Running it on a server).
+
+Each run:
+1. Reads the current season's page on techscore (`/f26/`), plus the previous season's during the first month of a new one, and techscore's home page for its upcoming schedule.
+2. Picks the fleet regattas worth a look:
+   - ones it hasn't stored yet
+   - ones whose status on the season page changed
+   - ones that started between 3 days ago and tomorrow
+   - once an hour, the last 14 days'
+   - every 6 hours, upcoming ones
+3. Fetches each one's full-scores and sailors pages with the ETags saved last time. Techscore is a static site, so an unchanged page costs one 304. A run with nothing to do makes 2 requests.
+4. For a regatta that changed, rewrites its entries, races, finishes, team penalties and RP in one transaction, rescores it with `recomputeRegatta`, and saves the new ETags in the same transaction. Entries and races keep their ids when they're still on techscore. A regatta without scores yet is stored with its details as scheduled, so it shows on the home page.
+
+| Option | |
+|---|---|
+| `--dry-run` | Fetch and score, write nothing |
+| `--season f25` | Check these seasons instead of the current one (repeatable) |
+| `--all` | Check every fleet regatta in the seasons, not just recent ones (unchanged pages still cost a 304) |
+| `--regatta f26/oberg` | Fetch and store these regattas in full, ignoring saved ETags (repeatable) |
+
+What it changes and what it leaves:
+- **Regattas** are matched by `regattas.source_key` (`f26/oberg`). The first sync adopts regattas from an earlier import by season and slug. Regattas created on this site have no source key, and the sync never touches them. A synced regatta's results come from techscore, so edits made here to one (finishes, RP, penalties) are overwritten the next time it changes on techscore.
+- **Status.** A regatta techscore marks Official or Final is final. Techscore never marks some regattas finished, so one still "In progress" a day after its last day is treated as final.
+- **Teams** are matched by `teams.source_key`, the techscore school link. A new team gets the conference its opponents most often sail in, and its burgee is downloaded. Existing teams aren't changed.
+- **Sailors** are matched by `sailors.source_key`, as in the import. New sailors are added from the sailors page. A sailor's team becomes the one they sailed for most recently.
+- **Venues and boat classes** are matched by name. New ones are added, with positions from `venueLocations.ts`. Existing venues keep any position corrected here.
+- **Rotations.** A synced regatta gets a made-up rotation as in the import, remade if its teams change, unless someone set its rotation here.
+- `techscore_sync` holds what the sync last saw of each regatta: the season page status, the ETags, when it was checked, and why it was skipped if it was.
+
+Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. The User-Agent is `sailing-scores-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
+
+### Running it on a server
+
+These steps are for a Linux machine with systemd, such as Ubuntu Server. The sync runs as your user from a clone of this repo, and a timer starts it every 5 minutes Friday to Sunday from 8:00 to 22:00 Eastern, and hourly otherwise. Each run takes a few seconds and about 150 MB of memory (mostly Node itself), then exits.
+
+1. Install Node (current LTS) and git:
+   ```sh
+   curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
+   sudo apt-get install -y nodejs git
+   ```
+2. Clone the repo into your home directory and install it. Include the dev dependencies: the scripts run with `tsx`.
+   ```sh
+   git clone <this repo's URL> ~/sailing-scores
+   cd ~/sailing-scores
+   npm ci
+   ```
+3. Create `~/sailing-scores/.env` pointing at the database the site uses:
+   ```sh
+   DATABASE_URL='mysql://USER:PASSWORD@HOST:PORT/DATABASE'
+   NUXT_TIMEZONE=America/New_York
+   ```
+   Then `chmod 600 .env`. Check the connection and apply any pending migrations (the sync needs `011_techscore_sync.sql`):
+   ```sh
+   npm run db:migrate
+   ```
+4. Try it by hand. Start with a dry run, then do a real run. The first real run adopts the season's imported regattas and takes a few minutes. Later runs take seconds.
+   ```sh
+   npm run db:sync -- --dry-run
+   npm run db:sync
+   ```
+5. Install the timer as a user service, and let your user's services run without you being logged in:
+   ```sh
+   mkdir -p ~/.config/systemd/user
+   cp deploy/systemd/sailing-sync.service deploy/systemd/sailing-sync.timer ~/.config/systemd/user/
+   sudo loginctl enable-linger "$USER"
+   systemctl --user daemon-reload
+   systemctl --user enable --now sailing-sync.timer
+   ```
+   The service expects the clone at `~/sailing-scores` and Node at `/usr/bin/npm`. If yours are elsewhere, edit `WorkingDirectory` and `ExecStart` in the copied `sailing-sync.service`.
+
+Checking on it:
+
+| | |
+|---|---|
+| `systemctl --user list-timers sailing-sync.timer` | When it last ran and runs next |
+| `journalctl --user -u sailing-sync -n 50` | Recent output: one line per run, plus one per regatta that changed |
+| `journalctl --user -u sailing-sync -f` | Follow it live on a race day |
+| `systemctl --user start sailing-sync` | Run it now |
+| `systemctl --user status sailing-sync` | Whether the last run failed (a run exits non-zero if any regatta failed) |
+
+To update the server after changing the code: `cd ~/sailing-scores && git pull && npm ci && npm run db:migrate`. The next timer run uses the new code.
 
 ## Pages
 
@@ -132,7 +220,8 @@ server/db/
   recompute.ts       Loads a regatta, runs the engine, rewrites every derived column and table
   seed.ts            Fake data generator
   rotations.ts       Made-up sail rotations for regattas without one (npm run db:rotations)
-  import/            Real techscore results (npm run db:import)
+  import/            Real techscore results (npm run db:import) and the page parsers the sync shares
+  sync/              Keeping up with techscore (npm run db:sync)
   user.ts            Grants admin and team manager roles (npm run db:user)
 server/api/          Thin Nitro handlers
 server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers

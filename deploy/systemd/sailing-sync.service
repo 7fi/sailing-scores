@@ -1,0 +1,15 @@
+# Runs one techscore sync (npm run db:sync) and exits. Started by sailing-sync.timer.
+# A user unit: install in ~/.config/systemd/user/ (see "Keeping up with techscore" in the README).
+# Expects this repo at ~/sailing-scores, with a .env that has DATABASE_URL.
+[Unit]
+Description=Sync regattas from techscore into the sailing-scores database
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/sailing-scores
+ExecStart=/usr/bin/npm run --silent db:sync
+# A first sync of a whole season takes a few minutes; a routine one, seconds.
+TimeoutStartSec=20min
+# Stay out of the way of anything else on the machine.
+Nice=10
+MemoryMax=512M

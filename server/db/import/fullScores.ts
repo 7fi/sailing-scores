@@ -1,6 +1,7 @@
 /**
- * Read a cached techscore "full scores" page (pages/{season}/{regatta}-full-scores.html): the
- * regatta's details and every boat's score in every race, with codes and team penalties.
+ * Read a techscore "full scores" page (/{season}/{regatta}/full-scores/): the regatta's details
+ * and every boat's score in every race, with codes and team penalties. parseDetails reads just the
+ * details, which every page of a regatta has, including the main page of one not yet sailed.
  */
 import { parse, type HTMLElement } from 'node-html-parser'
 import { burgeeCode } from './burgees'
@@ -31,7 +32,7 @@ export interface PageEntry {
   total: number
 }
 
-export interface FullScores {
+export interface RegattaDetails {
   name: string
   /** Where it was sailed, as techscore names it (usually the host school). */
   location: string
@@ -42,6 +43,9 @@ export interface FullScores {
   type: string
   boat: string
   scoring: string
+}
+
+export interface FullScores extends RegattaDetails {
   divisions: string[]
   raceNumbers: number[]
   entries: PageEntry[]
@@ -76,10 +80,7 @@ function cell(td: HTMLElement): Cell | null {
   return { kind: 'code', code: value.toUpperCase(), points: points ? Number(points[1]) : null, how, comment }
 }
 
-export function parseFullScores(html: string): FullScores | null {
-  const doc = parse(html)
-  const table = doc.querySelector('table.results')
-  if (!table) return null
+function details(doc: HTMLElement): RegattaDetails {
   const info = new Map<string, string>()
   for (const key of doc.querySelectorAll('.page-info-key')) {
     const value = key.nextElementSibling
@@ -88,6 +89,29 @@ export function parseFullScores(html: string): FullScores | null {
   const itemprop = (name: string) => text(doc.querySelector(`[itemprop="${name}"]`))
   const dateText = itemprop('startDate') || info.get('Date') || ''
   const dates = parseDates(dateText)
+  return {
+    name: itemprop('name'),
+    location: itemprop('location') || info.get('Host') || '',
+    host: info.get('Host') || itemprop('location'),
+    dateText,
+    start: dates?.start ?? null,
+    end: dates?.end ?? null,
+    type: itemprop('description') || info.get('Type') || '',
+    boat: info.get('Boat') ?? '',
+    scoring: info.get('Scoring') ?? '',
+  }
+}
+
+/** The details of any regatta page; null if it has no name or dates (not a regatta page). */
+export function parseDetails(html: string): RegattaDetails | null {
+  const d = details(parse(html))
+  return d.name && d.start ? d : null
+}
+
+export function parseFullScores(html: string): FullScores | null {
+  const doc = parse(html)
+  const table = doc.querySelector('table.results')
+  if (!table) return null
 
   const headers = table.querySelectorAll('thead th')
   // Columns: tiebreak, place, team, division, one per race, team penalty, total.
@@ -139,15 +163,7 @@ export function parseFullScores(html: string): FullScores | null {
     })
   }
   return {
-    name: itemprop('name'),
-    location: itemprop('location') || info.get('Host') || '',
-    host: info.get('Host') || itemprop('location'),
-    dateText,
-    start: dates?.start ?? null,
-    end: dates?.end ?? null,
-    type: itemprop('description') || info.get('Type') || '',
-    boat: info.get('Boat') ?? '',
-    scoring: info.get('Scoring') ?? '',
+    ...details(doc),
     divisions: [...divisions].sort(),
     raceNumbers,
     entries,
