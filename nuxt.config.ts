@@ -40,6 +40,14 @@ export default defineNuxtConfig({
     // Followers change when someone follows; profiles are cheap to read.
     '/api/profiles/**': { cache: false },
   },
+  nitro: {
+    storage: {
+      // The route cache above. Nitro's production default is an unbounded in-memory store that never
+      // drops an entry, so every distinct URL ever requested (every regatta, every search string)
+      // stays in memory for the life of the process. LRU caps it: least recently used goes first.
+      cache: { driver: 'lru-cache', max: 2000, maxSize: 64 * 1024 * 1024 },
+    },
+  },
   // In dev, always serve fresh API responses so schema and query changes show up immediately.
   $development: {
     routeRules: { '/api/**': { cache: false } },

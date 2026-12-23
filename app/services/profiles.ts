@@ -2,7 +2,7 @@
  * Profiles: anyone's public profile, the logged-in user's own details and home page feed, following,
  * and linking a sailing record to an account.
  */
-import type { AccountOverview, HomeFeed, MyProfile, PublicProfile } from '~~/shared/types/api'
+import type { AccountOverview, HomeFeed, MyProfile, PublicProfile, SailorRacing } from '~~/shared/types/api'
 import type { MyProfileInput } from '~~/shared/validation/schemas'
 
 /** An account that has claimed a sailor answers with `redirect`: the sailor's slug. */
@@ -37,3 +37,7 @@ export const withdrawClaim = () => $fetch('/api/me/claim', { method: 'DELETE' })
 
 /** Team managers and site admins. */
 export const decideClaim = (id: number, approve: boolean) => $fetch(`/api/manage/claims/${id}`, { method: 'POST', body: { approve } })
+
+/** A sailor's current and recent regattas: who they sail with and how it's going. */
+export const useSailorRacing = (slug: MaybeRefOrGetter<string>, today?: MaybeRefOrGetter<string | undefined>) =>
+  useFetch<SailorRacing>(() => `/api/profiles/${toValue(slug)}/racing`, { query: computed(() => ({ today: toValue(today) })) })

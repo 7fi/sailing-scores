@@ -142,6 +142,61 @@ export interface SailorResult {
   overallPosition: number | null
 }
 
+/** A team next to another in the standings, and the points between them (always >= 0). */
+export interface StandingNeighbor {
+  team: TeamRef
+  entryName: string
+  position: number | null
+  points: number
+  gap: number
+}
+
+/** Where an entry stands, overall or in one division, with the teams just ahead and behind. */
+export interface Placing {
+  position: number | null
+  points: number | null
+  of: number
+  ahead: StandingNeighbor | null
+  behind: StandingNeighbor | null
+}
+
+/** The boat a sailor sailed in at a regatta, in one division. */
+export interface SailorBoat {
+  division: Division
+  /** Usually one role; a sailor who swapped mid-regatta has both, each with its races. */
+  roles: { role: 'skipper' | 'crew'; races: number[] }[]
+  /** Everyone else in the boat, with the races they sailed. */
+  boatmates: { slug: string; name: string; gradYear: number | null; role: 'skipper' | 'crew'; races: number[] }[]
+  /** Every race the boat has scored; `aboard` marks the ones this sailor sailed. */
+  races: { number: number; points: number | null; code: FinishCode | null; counted: boolean; aboard: boolean }[]
+  standing: Placing | null
+}
+
+/** A sailor's regatta as their profile tells it: who they sail with and how it's going. */
+export interface SailorRegatta {
+  regatta: RegattaSummary
+  /** "Racing now", "This weekend", … for the current ones; null for older ones. */
+  when: string | null
+  team: TeamRef
+  entryName: string
+  /** False when the team is entered but hasn't said who sails yet: `boats` is then empty. */
+  posted: boolean
+  /** How many boats the team entered (when more than one, unposted standings are its best). */
+  teamEntries: number
+  boats: SailorBoat[]
+  standing: Placing | null
+}
+
+/** /api/profiles/{slug}/racing */
+export interface SailorRacing {
+  /** The two weeks `current` covers, e.g. ["This weekend", "Next weekend"]. */
+  weeks: [string, string]
+  /** Regattas in those weeks: racing now first, then by date. */
+  current: SailorRegatta[]
+  /** The latest regattas sailed before those. */
+  recent: SailorRegatta[]
+}
+
 export interface SearchResults {
   regattas: { name: string; season: string; slug: string; startDate: string }[]
   teams: (TeamRef & { nickname: string })[]

@@ -109,6 +109,7 @@ async function claimProfile() {
 
     <div class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="min-w-0 space-y-4">
+        <SailorRacing v-if="profile.kind === 'sailor'" :slug="profile.slug" :name="profile.name" />
         <section v-if="profile.kind === 'sailor'">
           <SectionHeading>Regattas sailed</SectionHeading>
           <SailorResultsTable :results="profile.results" />

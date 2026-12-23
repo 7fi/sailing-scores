@@ -1,0 +1,353 @@
+/**
+ * Store one techscore regatta in the database, inside the caller's transaction, changing only
+ * what the regatta itself owns. Teams, sailors, venues, boat classes and seasons are found by
+ * their techscore identity (or name) and added when new; existing ones keep any edits made on
+ * this site (a venue's corrected position, a team's conference, a sailor's name). Entries and races
+ * keep their ids when they're still on techscore, so a made-up rotation survives a re-sync.
+ */
+import type mysql from 'mysql2/promise'
+import { seasonName } from '../../../shared/utils/format'
+import { nextSlug, slugify } from '../../../shared/utils/slug'
+import { fakeRotation } from '../fakeRotations'
+import { recomputeRegatta } from '../recompute'
+import { NWICSA, crewCount, hostLinks, regattaType, type BuiltRegatta } from '../import/build'
+import { SCHOOL_CODES } from '../import/burgees'
+import type { FullScores, RegattaDetails } from '../import/fullScores'
+import { baseNickname, cleanName, splitName } from '../import/names'
+import type { SailorsPage } from '../import/sailorsPage'
+import { VENUE_LOCATIONS } from '../import/venueLocations'
+
+type Conn = mysql.Connection
+type Row = mysql.RowDataPacket
+
+async function rows<T>(conn: Conn, sql: string, params: unknown[] = []): Promise<T[]> {
+  const [result] = await conn.query<Row[]>(sql, params)
+  return result as T[]
+}
+async function insert(conn: Conn, sql: string, params: unknown[]): Promise<number> {
+  const [result] = await conn.query<mysql.ResultSetHeader>(sql, params)
+  return result.insertId
+}
+
+/** A slug for `text` that `table` (and, for sailors, account profiles) doesn't have yet. */
+async function freeSlug(conn: Conn, table: 'teams' | 'venues' | 'boat_classes' | 'sailors', text: string, max = 88) {
+  const base = (slugify(text) || 'unnamed').slice(0, max).replace(/-+$/, '')
+  const like = `${base}-%`
+  const taken = await rows<{ slug: string }>(
+    conn,
+    table === 'sailors'
+      ? 'SELECT slug FROM sailors WHERE slug = ? OR slug LIKE ? UNION SELECT slug FROM profiles WHERE slug = ? OR slug LIKE ?'
+      : 'SELECT slug FROM ?? WHERE slug = ? OR slug LIKE ?',
+    table === 'sailors' ? [base, like, base, like] : [table, base, like],
+  )
+  return nextSlug(base, taken.map((t) => t.slug.toLowerCase()))
+}
+
+export interface SyncedRegatta {
+  key: string
+  season: string
+  slug: string
+  details: RegattaDetails
+  status: 'scheduled' | 'in_progress' | 'final'
+  /** null for a regatta without scores yet: only its details are stored. */
+  scores: { page: FullScores; built: BuiltRegatta; rp: SailorsPage } | null
+}
+
+export interface WriteResult {
+  regattaId: number
+  created: boolean
+  /** Teams added by this write, with techscore's school code for their burgee if known. */
+  newTeams: { id: number; code: string | null }[]
+  newSailors: number
+}
+
+async function seasonId(conn: Conn, slug: string, start: string, end: string): Promise<number> {
+  const [season] = await rows<{ id: number; start_date: string; end_date: string }>(
+    conn,
+    'SELECT id, start_date, end_date FROM seasons WHERE slug = ?',
+    [slug],
+  )
+  if (season) {
+    if (start < season.start_date || end > season.end_date) {
+      await conn.query('UPDATE seasons SET start_date = LEAST(start_date, ?), end_date = GREATEST(end_date, ?) WHERE id = ?', [start, end, season.id])
+    }
+    return season.id
+  }
+  // Fall is August–December, spring January–July, widened to cover every regatta in the season.
+  const year = 2000 + Number(slug.slice(1))
+  const from = slug[0] === 'f' ? `${year}-08-01` : `${year}-01-01`
+  const to = slug[0] === 'f' ? `${year}-12-31` : `${year}-07-31`
+  return insert(conn, 'INSERT INTO seasons (slug, name, start_date, end_date) VALUES (?, ?, ?, ?)', [
+    slug, seasonName(slug), start < from ? start : from, end > to ? end : to,
+  ])
+}
+
+async function venueId(conn: Conn, location: string): Promise<number | null> {
+  const name = cleanName(location).slice(0, 128)
+  if (!name) return null
+  const [venue] = await rows<{ id: number }>(conn, 'SELECT id FROM venues WHERE name = ? ORDER BY id LIMIT 1', [name])
+  if (venue) return venue.id
+  const loc = VENUE_LOCATIONS[name]
+  return insert(
+    conn,
+    'INSERT INTO venues (slug, name, address, city, state, latitude, longitude, place_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [await freeSlug(conn, 'venues', name), name, loc?.water ?? null, loc?.city ?? null, loc?.state ?? null,
+      loc?.latitude ?? null, loc?.longitude ?? null, loc?.placeId ?? null],
+  )
+}
+
+async function boatClassId(conn: Conn, boat: string): Promise<number | null> {
+  const name = cleanName(boat).slice(0, 64)
+  if (!name) return null
+  const [found] = await rows<{ id: number }>(conn, 'SELECT id FROM boat_classes WHERE name = ? ORDER BY id LIMIT 1', [name])
+  if (found) return found.id
+  return insert(conn, 'INSERT INTO boat_classes (slug, name, crew_count) VALUES (?, ?, ?)', [
+    await freeSlug(conn, 'boat_classes', name, 28), name, crewCount(name),
+  ])
+}
+
+/** Team ids by techscore link for every team in the regatta, adding the ones this site doesn't have. */
+async function teamIds(conn: Conn, page: FullScores, newTeams: WriteResult['newTeams']): Promise<Map<string, number>> {
+  const ids = new Map<string, number>()
+  const links = [...new Set(page.entries.map((e) => e.teamLink))]
+  for (const t of await rows<{ id: number; source_key: string }>(conn, 'SELECT id, source_key FROM teams WHERE source_key IN (?)', [links])) {
+    ids.set(t.source_key, t.id)
+  }
+  // Teams from an import made before teams had a source_key carry their link as their slug.
+  for (const link of links.filter((l) => !ids.has(l))) {
+    const [t] = await rows<{ id: number }>(conn, 'SELECT id FROM teams WHERE slug = ? AND source_key IS NULL', [link])
+    if (!t) continue
+    await conn.query('UPDATE teams SET source_key = ? WHERE id = ?', [link, t.id])
+    ids.set(link, t.id)
+  }
+  const missing = links.filter((l) => !ids.has(l))
+  if (!missing.length) return ids
+
+  // A new team takes the conference its opponents here most often sail in.
+  const known = [...ids.values()]
+  const [vote] = known.length
+    ? await rows<{ conference_id: number }>(
+        conn,
+        `SELECT conference_id FROM teams WHERE id IN (?) AND conference_id IS NOT NULL
+          GROUP BY conference_id ORDER BY COUNT(*) DESC, conference_id LIMIT 1`,
+        [known],
+      )
+    : []
+  const [nw] = await rows<{ id: number }>(conn, "SELECT id FROM conferences WHERE slug = 'nwicsa'")
+  for (const link of missing) {
+    const entries = page.entries.filter((e) => e.teamLink === link)
+    const school = entries[0]!.school || link
+    const id = await insert(conn, 'INSERT INTO teams (slug, source_key, school_name, nickname, conference_id) VALUES (?, ?, ?, ?, ?)', [
+      await freeSlug(conn, 'teams', link),
+      link,
+      school.slice(0, 128),
+      (baseNickname(entries[0]!.boatName) || school).slice(0, 64),
+      NWICSA.has(link) ? (nw?.id ?? null) : (vote?.conference_id ?? null),
+    ])
+    ids.set(link, id)
+    newTeams.push({ id, code: entries.find((e) => e.burgee)?.burgee ?? SCHOOL_CODES[school] ?? null })
+  }
+  return ids
+}
+
+/** Host teams from the host text ("Brown/Salve Regina"), matched by school name. */
+async function hostTeamIds(conn: Conn, host: string): Promise<number[]> {
+  const parts = host.split('/').map((p) => p.trim()).filter(Boolean)
+  if (!parts.length) return []
+  const named = await rows<{ school_name: string; source_key: string | null; slug: string }>(
+    conn,
+    'SELECT school_name, source_key, slug FROM teams WHERE school_name IN (?)',
+    [parts],
+  )
+  const links = hostLinks(host, (name) => {
+    const t = named.find((n) => n.school_name.toLowerCase() === name)
+    return t ? (t.source_key ?? t.slug) : undefined
+  })
+  if (!links.length) return []
+  const found = await rows<{ id: number }>(conn, 'SELECT id FROM teams WHERE source_key IN (?) OR (source_key IS NULL AND slug IN (?))', [links, links])
+  return found.map((t) => t.id)
+}
+
+/** Sailor ids by key, adding sailors this site doesn't have yet. */
+async function sailorIds(conn: Conn, rp: SailorsPage, keys: string[], teamOf: Map<string, number>) {
+  const ids = new Map<string, number>()
+  for (let i = 0; i < keys.length; i += 1000) {
+    const found = await rows<{ id: number; source_key: string }>(conn, 'SELECT id, source_key FROM sailors WHERE source_key IN (?)', [keys.slice(i, i + 1000)])
+    for (const s of found) ids.set(s.source_key, s.id)
+  }
+  let added = 0
+  for (const key of keys.filter((k) => !ids.has(k))) {
+    const s = rp.sailors.get(key)
+    const name = splitName(s?.name || key)
+    const id = await insert(
+      conn,
+      'INSERT INTO sailors (slug, first_name, last_name, grad_year, team_id, source_key) VALUES (?, ?, ?, ?, ?, ?)',
+      [await freeSlug(conn, 'sailors', s?.link ?? s?.name ?? key), name.first.slice(0, 64), name.last.slice(0, 64), s?.gradYear ?? null,
+        teamOf.get(key) ?? null, key.slice(0, 191)],
+    )
+    ids.set(key, id)
+    added++
+  }
+  return { ids, added }
+}
+
+/** Find the regatta this techscore key was stored as, or adopt one from an import made before regattas had a source_key. */
+async function existingRegatta(conn: Conn, key: string, season: number, slug: string) {
+  type Existing = { id: number; finalized_at: Date | null }
+  const [found] = await rows<Existing>(conn, 'SELECT id, finalized_at FROM regattas WHERE source_key = ?', [key])
+  if (found) return found
+  const [imported] = await rows<Existing>(
+    conn,
+    'SELECT id, finalized_at FROM regattas WHERE season_id = ? AND slug = ? AND source_key IS NULL AND created_by IS NULL',
+    [season, slug],
+  )
+  if (imported) await conn.query('UPDATE regattas SET source_key = ? WHERE id = ?', [key, imported.id])
+  return imported ?? null
+}
+
+export async function writeRegatta(conn: Conn, r: SyncedRegatta): Promise<WriteResult> {
+  const d = r.details
+  const start = d.start!
+  const end = d.end ?? start
+  const newTeams: WriteResult['newTeams'] = []
+  const season = await seasonId(conn, r.season, start, end)
+  const venue = await venueId(conn, d.location)
+  const boat = await boatClassId(conn, d.boat)
+
+  const built = r.scores?.built
+  const combined = built ? built.combined : d.scoring === 'Combined'
+  // Without scores, the division count comes from the scoring ("3 Divisions"); combined regattas don't say.
+  const divisionCount = built?.divisionCount ?? (Number(/^(\d)/.exec(d.scoring)?.[1]) || null)
+  const fields = {
+    name: built?.name ?? (cleanName(d.name) || r.slug).slice(0, 160),
+    start_date: start,
+    end_date: end,
+    venue_id: venue,
+    boat_class_id: boat,
+    scoring: combined ? 'combined' : 'standard',
+    participant: /\bwomen/i.test(d.name) ? 'women' : 'coed',
+    type: built?.type ?? regattaType(d.type),
+    status: r.status,
+    ...(divisionCount ? { division_count: Math.min(4, divisionCount) } : {}),
+    ...(built ? { count_all_races: built.countAllRaces } : {}),
+  }
+
+  const existing = await existingRegatta(conn, r.key, season, r.slug)
+  const finalizedAt = r.status === 'final' ? (existing?.finalized_at ?? `${end} 23:00:00`) : null
+  let regattaId: number
+  if (existing) {
+    regattaId = existing.id
+    await conn.query('UPDATE regattas SET ?, season_id = ?, finalized_at = ? WHERE id = ?', [fields, season, finalizedAt, regattaId])
+  } else {
+    const taken = await rows<{ slug: string }>(conn, 'SELECT slug FROM regattas WHERE season_id = ? AND (slug = ? OR slug LIKE ?)', [
+      season, r.slug, `${r.slug}-%`,
+    ])
+    regattaId = await insert(conn, 'INSERT INTO regattas SET ?, season_id = ?, slug = ?, source_key = ?, finalized_at = ?', [
+      fields, season, nextSlug(r.slug.slice(0, 90), taken.map((t) => t.slug.toLowerCase())), r.key, finalizedAt,
+    ])
+  }
+
+  await conn.query('DELETE FROM regatta_hosts WHERE regatta_id = ?', [regattaId])
+  const hosts = await hostTeamIds(conn, d.host)
+  if (hosts.length) await conn.query('INSERT IGNORE INTO regatta_hosts (regatta_id, team_id) VALUES ?', [hosts.map((t) => [regattaId, t])])
+
+  if (!r.scores || !built) return { regattaId, created: !existing, newTeams, newSailors: 0 }
+  const { page, rp } = r.scores
+
+  // ---------------------------------------------------------- entries and races, keeping ids
+  const teams = await teamIds(conn, page, newTeams)
+  const oldEntries = await rows<{ id: number; team_id: number; name: string }>(conn, 'SELECT id, team_id, name FROM entries WHERE regatta_id = ?', [regattaId])
+  const entryKey = (teamId: number, name: string) => `${teamId}|${name.toLowerCase()}`
+  const oldEntryIds = new Map(oldEntries.map((e) => [entryKey(e.team_id, e.name), e.id]))
+  let entriesChanged = false
+  const entryIds: number[] = []
+  for (const e of built.entries) {
+    const teamId = teams.get(e.teamLink)!
+    let id = oldEntryIds.get(entryKey(teamId, e.name))
+    if (id) oldEntryIds.delete(entryKey(teamId, e.name))
+    else {
+      id = await insert(conn, 'INSERT INTO entries (regatta_id, team_id, name) VALUES (?, ?, ?)', [regattaId, teamId, e.name])
+      entriesChanged = true
+    }
+    entryIds.push(id)
+  }
+  if (oldEntryIds.size) {
+    await conn.query('DELETE FROM entries WHERE id IN (?)', [[...oldEntryIds.values()]])
+    entriesChanged = true
+  }
+
+  const oldRaces = await rows<{ id: number; division: string; number: number }>(conn, 'SELECT id, division, number FROM races WHERE regatta_id = ?', [regattaId])
+  const oldRaceIds = new Map(oldRaces.map((x) => [`${x.division}${x.number}`, x.id]))
+  const raceIds: number[] = []
+  for (const race of built.races) {
+    let id = oldRaceIds.get(`${race.division}${race.number}`)
+    if (id) oldRaceIds.delete(`${race.division}${race.number}`)
+    else id = await insert(conn, 'INSERT INTO races (regatta_id, division, number, status) VALUES (?, ?, ?, ?)', [regattaId, race.division, race.number, 'sailed'])
+    raceIds.push(id)
+  }
+  if (oldRaceIds.size) await conn.query('DELETE FROM races WHERE id IN (?)', [[...oldRaceIds.values()]])
+  await conn.query("UPDATE races SET status = 'sailed' WHERE regatta_id = ? AND status <> 'sailed'", [regattaId])
+
+  // ---------------------------------------------------------- finishes, penalties, RP: replaced
+  await conn.query('DELETE f FROM finishes f JOIN races x ON x.id = f.race_id WHERE x.regatta_id = ?', [regattaId])
+  await conn.query('DELETE p FROM team_penalties p JOIN entries e ON e.id = p.entry_id WHERE e.regatta_id = ?', [regattaId])
+  await conn.query('DELETE rp FROM rp_entries rp JOIN entries e ON e.id = rp.entry_id WHERE e.regatta_id = ?', [regattaId])
+  if (built.finishes.length) {
+    await conn.query('INSERT INTO finishes (race_id, entry_id, place, code, assigned_points) VALUES ?', [
+      built.finishes.map((f) => [raceIds[f.race], entryIds[f.entry], f.place, f.code, f.assignedPoints]),
+    ])
+  }
+  if (built.penalties.length) {
+    await conn.query('INSERT INTO team_penalties (entry_id, division, type, points, comment) VALUES ?', [
+      built.penalties.map((p) => [entryIds[p.entry], p.division, p.type, p.points, p.comment]),
+    ])
+  }
+
+  const keys = [...new Set(built.rp.map((x) => x.sailorKey))]
+  const teamOf = new Map(built.rp.map((x) => [x.sailorKey, teams.get(built.entries[x.entry]!.teamLink)!]))
+  const sailors = keys.length ? await sailorIds(conn, rp, keys, teamOf) : { ids: new Map<string, number>(), added: 0 }
+  if (built.rp.length) {
+    await conn.query('INSERT INTO rp_entries (race_id, entry_id, sailor_id, role) VALUES ?', [
+      built.rp.map((x) => [raceIds[x.race], entryIds[x.entry], sailors.ids.get(x.sailorKey), x.role]),
+    ])
+    const roster = new Set(built.rp.map((x) => `${teams.get(built.entries[x.entry]!.teamLink)}:${sailors.ids.get(x.sailorKey)}`))
+    await conn.query('INSERT IGNORE INTO roster_entries (team_id, season_id, sailor_id) VALUES ?', [
+      [...roster].map((k) => [Number(k.split(':')[0]), season, Number(k.split(':')[1])]),
+    ])
+    // A sailor's team is the one they sailed for most recently.
+    await conn.query(
+      `UPDATE sailors s JOIN (
+         SELECT sailor_id, team_id FROM (
+           SELECT rp.sailor_id, e.team_id,
+                  ROW_NUMBER() OVER (PARTITION BY rp.sailor_id ORDER BY g.start_date DESC, g.id DESC) AS n
+             FROM rp_entries rp JOIN entries e ON e.id = rp.entry_id JOIN regattas g ON g.id = e.regatta_id
+            WHERE rp.sailor_id IN (?)
+         ) ranked WHERE n = 1
+       ) latest ON latest.sailor_id = s.id
+       SET s.team_id = latest.team_id`,
+      [[...sailors.ids.values()]],
+    )
+  }
+
+  await recomputeRegatta(conn, regattaId)
+
+  // Techscore's rotations aren't published: make one up, as the import does, unless a person set one here.
+  const [rotation] = await rows<{ updated_by: string | null }>(conn, 'SELECT updated_by FROM rotations WHERE regatta_id = ?', [regattaId])
+  if (!rotation || (entriesChanged && !rotation.updated_by)) {
+    await conn.query('DELETE FROM rotations WHERE regatta_id = ?', [regattaId])
+    const ordered = await rows<{ id: number }>(
+      conn,
+      'SELECT e.id FROM entries e JOIN teams t ON t.id = e.team_id WHERE e.regatta_id = ? ORDER BY t.school_name, e.name',
+      [regattaId],
+    )
+    if (ordered.length) {
+      const made = fakeRotation({ id: regattaId, division_count: built.divisionCount, scoring: fields.scoring as 'standard' | 'combined' }, ordered.map((e) => e.id))
+      await conn.query('INSERT INTO rotations (regatta_id, style, races_per_set) VALUES (?, ?, ?)', [regattaId, made.style, made.racesPerSet])
+      await conn.query('INSERT INTO rotation_sails (entry_id, division, regatta_id, sail) VALUES ?', [
+        made.sails.map(([entryId, division, sail]) => [entryId, division, regattaId, sail]),
+      ])
+    }
+  }
+
+  return { regattaId, created: !existing, newTeams, newSailors: sailors.added }
+}

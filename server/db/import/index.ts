@@ -5,6 +5,7 @@
  *   npm run db:import -- /path/to/folder   reads another folder
  *   npm run db:import -- --dry-run         builds and scores everything in memory, writes nothing
  *   npm run db:import -- --no-burgees      skips downloading burgees from techscore
+ *   npm run db:import -- --force           runs even on a database that npm run db:sync keeps up to date
  *
  * From that folder (the rating project's scrape):
  *   resultsfr.parquet                      which regattas to import (every fleet regatta scraped)
@@ -18,27 +19,19 @@
  * Burgees are downloaded from techscore by school code (see burgees.ts).
  *
  * Every core table is emptied first, as with the seed. Accounts and site admins are kept;
- * team managers, scorers and sailor claims go with the old teams and sailors.
+ * team managers, scorers and sailor claims go with the old teams and sailors. Once npm run db:sync
+ * has run against a database (a live site), the import refuses to run there without --force.
  */
 import 'dotenv/config'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { asyncBufferFromFile, parquetReadObjects } from 'hyparquet'
 import mysql from 'mysql2/promise'
-import {
-  DIVISIONS,
-  isPenaltyCode,
-  isRedressCode,
-  scoreRegatta,
-  type Division,
-  type FinishCode,
-  type ScoringInput,
-} from '../../../shared/scoring'
 import { seasonName } from '../../../shared/utils/format'
-import { TEAM_PENALTY_TYPES } from '../../../shared/validation/constants'
 import { dbConfigFromEnv, describeDb, poolOptions } from '../config'
 import { fillRotations } from '../fakeRotations'
 import { recomputeRegatta } from '../recompute'
+import { CONFERENCES, NWICSA, buildRegatta, crewCount, hostLinks, type RpLine } from './build'
 import { SCHOOL_CODES, fetchBurgees } from './burgees'
 import { parseFullScores, type FullScores } from './fullScores'
 import { baseNickname, cleanName, slugRegistry, splitName } from './names'
@@ -47,6 +40,7 @@ import { VENUE_LOCATIONS } from './venueLocations'
 const args = process.argv.slice(2)
 const DRY_RUN = args.includes('--dry-run')
 const NO_BURGEES = args.includes('--no-burgees')
+const FORCE = args.includes('--force')
 const SOURCE = path.resolve(args.find((a) => !a.startsWith('--')) ?? '../sailing-rating-calculation')
 
 // ---------------------------------------------------------------- source
@@ -100,51 +94,6 @@ const burgeeCodes = new Map<number, string>()
 
 const count = <K>(m: Map<K, number>, k: K) => m.set(k, (m.get(k) ?? 0) + 1)
 const top = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0]
-
-// ---------------------------------------------------------------- mappings
-
-const CONFERENCES = [
-  ['NEISA', 'New England Intercollegiate Sailing Association'],
-  ['MAISA', 'Middle Atlantic Intercollegiate Sailing Association'],
-  ['SAISA', 'South Atlantic Intercollegiate Sailing Association'],
-  ['SEISA', 'Southeastern Intercollegiate Sailing Association'],
-  ['MCSA', 'Midwest Collegiate Sailing Association'],
-  ['PCCSC', 'Pacific Coast Collegiate Sailing Conference'],
-  ['NWICSA', 'Northwest Intercollegiate Sailing Association'],
-] as const
-/** The rating data folds the Northwest into PCCSC; these teams sail in NWICSA. */
-const NWICSA = new Set([
-  'washington-nwicsa', 'western-washington', 'puget-sound', 'gonzaga', 'oregon', 'oregon-state', 'portland-state', 'lewis-clark',
-  'british-columbia', 'victoria',
-])
-/** Host names that don't match their team's school name. */
-const HOST_ALIASES: Record<string, string> = {
-  'cal maritime': 'cal-maritime',
-  'hobart & william sm': 'hobart-william-sm',
-  washington: 'washington-nwicsa',
-}
-
-/** Techscore's regatta type ("NOT ALLOWED  In-Conference Regatta") -> regattas.type. */
-function regattaType(text: string): string {
-  const t = text.replace(/^NOT ALLOWED\s*/i, '').replace(/\s*Regatta$/i, '').trim().toLowerCase()
-  if (t.startsWith('national championship')) return 'championship'
-  const types: Record<string, string> = {
-    'conference championship': 'conference_championship',
-    interconference: 'intersectional',
-    'two-conference': 'two_conference',
-    'in-conference': 'conference',
-    promotional: 'promotional',
-    personal: 'personal',
-    fundamental: 'fundamental',
-    regional: 'regional',
-    'cross regional': 'cross_regional',
-    showcase: 'showcase',
-    scrimmage: 'scrimmage',
-  }
-  return types[t] ?? 'conference'
-}
-
-const SINGLEHANDED = /laser|radial|ilca|sunfish|\(single\)/i
 
 // ---------------------------------------------------------------- build
 
@@ -231,8 +180,9 @@ async function build() {
   const teamSlug = slugRegistry()
   const teamByName = new Map<string, Team>()
   for (const t of [...teams.values()].sort((a, b) => a.link.localeCompare(b.link))) {
-    t.id = add('teams', ['id', 'slug', 'school_name', 'nickname', 'conference_id'], [
+    t.id = add('teams', ['id', 'slug', 'source_key', 'school_name', 'nickname', 'conference_id'], [
       teamSlug(t.link),
+      t.link.slice(0, 96),
       t.name.slice(0, 128),
       (top(t.nicknames) ?? t.name).slice(0, 64),
       t.conference ? conferenceIds.get(t.conference)! : null,
@@ -241,15 +191,8 @@ async function build() {
     const code = top(t.burgees) ?? SCHOOL_CODES[t.name]
     if (code) burgeeCodes.set(t.id, code)
   }
-  const hostsFor = (host: string): Team[] => {
-    const out: Team[] = []
-    for (const part of host.split('/').map((p) => p.trim().toLowerCase())) {
-      const alias = HOST_ALIASES[part]
-      const t = alias ? teams.get(alias) : teamByName.get(part)
-      if (t && !out.includes(t)) out.push(t)
-    }
-    return out
-  }
+  const hostsFor = (host: string): Team[] =>
+    hostLinks(host, (name) => teamByName.get(name)?.link).flatMap((link) => teams.get(link) ?? [])
 
   // ---------------------------------------------------------- venues, boats, seasons
   const venueSlug = slugRegistry()
@@ -270,8 +213,7 @@ async function build() {
   const boatIds = new Map<string, number>()
   const boatSlug = slugRegistry()
   for (const boat of [...new Set([...pages.values()].map((p) => cleanName(p.boat)))].sort()) {
-    const crew = boat.split('/').every((b) => SINGLEHANDED.test(b)) ? 0 : 1
-    boatIds.set(boat, add('boat_classes', ['id', 'slug', 'name', 'crew_count'], [boatSlug(boat), boat.slice(0, 64), crew]))
+    boatIds.set(boat, add('boat_classes', ['id', 'slug', 'name', 'crew_count'], [boatSlug(boat), boat.slice(0, 64), crewCount(boat)]))
   }
 
   // Fall is August–December, spring January–July, widened to cover every regatta in the season.
@@ -360,143 +302,67 @@ async function build() {
 
   for (const [key, page] of ordered) {
     const [season, slug] = key.split('/') as [string, string]
-    const combined = page.scoring === 'Combined'
-    const divisionCount = Math.min(4, Math.max(1, ...page.divisions.map((d) => DIVISIONS.indexOf(d as Division) + 1)))
-    const divisions = DIVISIONS.slice(0, divisionCount)
+    const rpRows = rpByRegatta.get(key) ?? []
+    if (!rpRows.length) stats.noRp++
+    const lines: RpLine[] = rpRows.map((row) => ({
+      teamLink: row.Teamlink,
+      teamName: row.TeamBoatName,
+      division: row.Div,
+      races: [Number(row.raceNum)],
+      role: row.Position === 'Crew' ? 'crew' : 'skipper',
+      sailorKey: row.key,
+    }))
+    const built = buildRegatta(page, slug, lines)
 
     const slugger = regattaSlugs.get(season) ?? slugRegistry()
     regattaSlugs.set(season, slugger)
     const regattaId = add(
       'regattas',
-      ['id', 'season_id', 'slug', 'name', 'start_date', 'end_date', 'venue_id', 'boat_class_id', 'scoring', 'division_count',
-        'count_all_races', 'participant', 'type', 'status', 'finalized_at'],
+      ['id', 'season_id', 'slug', 'source_key', 'name', 'start_date', 'end_date', 'venue_id', 'boat_class_id', 'scoring',
+        'division_count', 'count_all_races', 'participant', 'type', 'status', 'finalized_at'],
       [
-        seasonIds.get(season)!, slugger(slug), (cleanName(page.name) || slug).slice(0, 160), page.start, page.end,
-        venueIds.get(cleanName(page.location)) ?? null, boatIds.get(cleanName(page.boat)) ?? null, combined ? 'combined' : 'standard',
-        divisionCount, false, /\bwomen/i.test(page.name) ? 'women' : 'coed', regattaType(page.type), 'final', `${page.end} 23:00:00`,
+        seasonIds.get(season)!, slugger(slug), key.slice(0, 96), built.name, page.start, page.end,
+        venueIds.get(cleanName(page.location)) ?? null, boatIds.get(cleanName(page.boat)) ?? null,
+        built.combined ? 'combined' : 'standard', built.divisionCount, built.countAllRaces, built.participant, built.type,
+        'final', `${page.end} 23:00:00`,
       ],
     )
     regattaIds.push(regattaId)
     for (const t of hostsFor(page.host)) add('regatta_hosts', ['regatta_id', 'team_id'], [regattaId, t.id])
 
-    // Entry names are unique per team in a regatta; techscore occasionally repeats one.
-    const usedNames = new Set<string>()
-    const entryIds = page.entries.map((e) => {
-      let name = e.boatName.slice(0, 90)
-      for (let n = 2; usedNames.has(`${e.teamLink}|${name.toLowerCase()}`); n++) name = `${e.boatName.slice(0, 90)} ${n}`
-      usedNames.add(`${e.teamLink}|${name.toLowerCase()}`)
-      return add('entries', ['id', 'regatta_id', 'team_id', 'name'], [regattaId, teams.get(e.teamLink)!.id, name])
-    })
-
-    // A division race exists once any boat has a score in it; in combined scoring divisions start together.
-    const raceIds = new Map<string, number>()
-    for (const d of divisions) {
-      const sailed = page.raceNumbers.filter((n) =>
-        page.entries.some((e) => (combined ? [...e.races.values()].some((r) => r.has(n)) : e.races.get(d)?.has(n))),
-      )
-      for (const n of sailed) {
-        raceIds.set(`${d}${n}`, add('races', ['id', 'regatta_id', 'division', 'number', 'status'], [regattaId, d, n, 'sailed']))
-      }
-    }
-
-    const input: ScoringInput = {
-      format: combined ? 'combined' : 'standard',
-      divisions: [...divisions],
-      entryIds,
-      races: [...raceIds].map(([k, id]) => ({ id, division: k[0] as Division, number: Number(k.slice(1)), status: 'sailed' as const })),
-      finishes: [],
-      penalties: [],
-    }
-    page.entries.forEach((e, i) => {
-      for (const [d, scores] of e.races) {
-        for (const [n, c] of scores) {
-          const raceId = raceIds.get(`${d}${n}`)
-          if (!raceId) continue
-          let place: number | null = null
-          let code: FinishCode | null = null
-          let assigned: number | null = null
-          if (c.kind === 'place') place = c.place
-          else {
-            if (isPenaltyCode(c.code) || isRedressCode(c.code)) code = c.code
-            else {
-              count(unknownCodes, c.code)
-              code = 'DSQ'
-            }
-            // Averages and hand-set points are taken as techscore scored them.
-            if (c.how !== 'fleet' && c.points != null) assigned = c.points
-          }
-          add('finishes', ['id', 'race_id', 'entry_id', 'place', 'code', 'assigned_points'], [raceId, entryIds[i]!, place, code, assigned])
-          input.finishes.push({ raceId, entryId: entryIds[i]!, place, code, assignedPoints: assigned })
-          stats.finishes++
-        }
-      }
-      // PR 33(a) team penalties: 20 points each, per division.
-      const each = e.penalties.length ? e.penaltyPoints / e.penalties.length || 20 : 0
-      for (const p of e.penalties) {
-        const type = (TEAM_PENALTY_TYPES as readonly string[]).includes(p.type) ? p.type : 'OTHER'
-        const comment = type === 'OTHER' && p.type !== 'OTHER' ? [p.type, p.comment].filter(Boolean).join(': ') : p.comment
-        add('team_penalties', ['id', 'entry_id', 'division', 'type', 'points', 'comment'], [
-          entryIds[i]!, p.division, type, each, comment?.slice(0, 255) ?? null,
-        ])
-        input.penalties.push({ entryId: entryIds[i]!, division: p.division as Division, points: each })
-        stats.penalties++
-      }
-    })
-
-    // Record of participation from the race rows, matched to entries by team and boat name.
-    const byName = new Map(page.entries.map((e, i) => [`${e.teamLink}|${e.boatName}`, i]))
-    const byTeam = new Map<string, number | null>()
-    page.entries.forEach((e, i) => byTeam.set(e.teamLink, byTeam.has(e.teamLink) ? null : i))
-    const seen = new Set<string>()
-    const rpRows = rpByRegatta.get(key) ?? []
-    if (!rpRows.length) stats.noRp++
-    for (const row of rpRows) {
-      const i = byName.get(`${row.Teamlink}|${cleanName(row.TeamBoatName)}`) ?? byTeam.get(row.Teamlink)
-      const raceId = raceIds.get(`${row.Div}${Number(row.raceNum)}`)
-      if (i == null || !raceId) {
-        stats.rpUnmatched++
-        continue
-      }
-      const sailor = sailors.get(row.key)!
-      const k = `${raceId}:${i}:${sailor.id}`
-      if (seen.has(k)) continue
-      seen.add(k)
-      add('rp_entries', ['race_id', 'entry_id', 'sailor_id', 'role'], [
-        raceId, entryIds[i]!, sailor.id, row.Position === 'Crew' ? 'crew' : 'skipper',
+    const entryIds = built.entries.map((e) => add('entries', ['id', 'regatta_id', 'team_id', 'name'], [regattaId, teams.get(e.teamLink)!.id, e.name]))
+    const raceIds = built.races.map((r) => add('races', ['id', 'regatta_id', 'division', 'number', 'status'], [regattaId, r.division, r.number, 'sailed']))
+    for (const f of built.finishes) {
+      add('finishes', ['id', 'race_id', 'entry_id', 'place', 'code', 'assigned_points'], [
+        raceIds[f.race]!, entryIds[f.entry]!, f.place, f.code, f.assignedPoints,
       ])
-      rosters.add(`${teams.get(page.entries[i]!.teamLink)!.id}:${seasonIds.get(season)}:${sailor.id}`)
-      stats.rp++
     }
+    for (const p of built.penalties) {
+      add('team_penalties', ['id', 'entry_id', 'division', 'type', 'points', 'comment'], [entryIds[p.entry]!, p.division, p.type, p.points, p.comment])
+    }
+    for (const line of built.rp) {
+      const sailor = sailors.get(line.sailorKey)!
+      add('rp_entries', ['race_id', 'entry_id', 'sailor_id', 'role'], [raceIds[line.race]!, entryIds[line.entry]!, sailor.id, line.role])
+      rosters.add(`${teams.get(built.entries[line.entry]!.teamLink)!.id}:${seasonIds.get(season)}:${sailor.id}`)
+    }
+    for (const c of built.unknownCodes) count(unknownCodes, c)
 
-    // Check the engine against techscore's own standings.
-    const compare = (out: ReturnType<typeof scoreRegatta>) =>
-      out.entryResults.map((r) => {
-        const e = page.entries[entryIds.indexOf(r.entryId)]!
-        return { samePlace: r.rank === e.place, sameTotal: Math.abs(r.points - e.total) < 0.01 }
-      })
-    const matches = (c: ReturnType<typeof compare>) => c.filter((x) => x.samePlace && x.sameTotal).length
-    let result = compare(scoreRegatta(input))
-    // Older regattas counted every race even when divisions sailed different numbers (now PR 22(c)).
-    const perDivision = new Set(divisions.map((d) => input.races.filter((r) => r.division === d).length))
-    if (perDivision.size > 1 && matches(result) < result.length) {
-      const all = compare(scoreRegatta({ ...input, countAllRaces: true }))
-      if (matches(all) > matches(result)) {
-        result = all
-        tables.regattas!.rows[regattaId - 1]![10] = true
-        stats.countAll++
-      }
-    }
-    const exact = matches(result) === result.length
-    for (const r of result) {
+    const exact = built.comparison.every((r) => r.samePlace && r.sameTotal)
+    for (const r of built.comparison) {
       stats.officialEntries++
       if (r.samePlace) stats.samePlace++
       if (r.sameTotal) stats.sameTotal++
     }
     if (exact) stats.exact++
     else mismatched.push(key)
+    if (built.countAllRaces) stats.countAll++
     stats.regattas++
     stats.entries += entryIds.length
-    stats.races += raceIds.size
+    stats.races += raceIds.length
+    stats.finishes += built.finishes.length
+    stats.penalties += built.penalties.length
+    stats.rp += built.rp.length
+    stats.rpUnmatched += built.rpUnmatched
   }
   for (const r of rosters) {
     const [teamId, seasonId, sailorId] = r.split(':').map(Number)
@@ -525,7 +391,7 @@ const PROFILE_CLASH_SQL = `UPDATE profiles p JOIN sailors s ON s.slug = p.slug
   SET p.slug = LEFT(CONCAT(p.slug, '-', LEFT(REPLACE(p.user_id, '-', ''), 6)), 96)`
 
 const CORE_TABLES = [
-  'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
+  'techscore_sync', 'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
   'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_managers', 'sailors', 'burgees', 'teams',
   'boat_classes', 'venues', 'conferences',
 ]
@@ -534,7 +400,27 @@ const INSERT_ORDER = [
   'races', 'finishes', 'team_penalties', 'rp_entries', 'burgees',
 ]
 
+/** Refuse to wipe a database that the sync keeps up to date (a live site), unless --force. */
+async function checkNotSynced() {
+  const db = dbConfigFromEnv()
+  const conn = await mysql.createConnection(poolOptions(db))
+  try {
+    const [syncTable] = await conn.query<mysql.RowDataPacket[]>("SHOW TABLES LIKE 'techscore_sync'")
+    const [syncCount] = syncTable.length ? await conn.query<mysql.RowDataPacket[]>('SELECT COUNT(*) AS n FROM techscore_sync') : [[]]
+    const syncRows = Number(syncCount[0]?.n ?? 0)
+    if (syncRows && !FORCE) {
+      throw new Error(
+        `${describeDb(db)} is kept up to date by npm run db:sync (${syncRows} regattas synced). The import would delete every ` +
+          'regatta, team and sailor, with the claims, follows, team managers and scorers attached to them. Pass --force to do it anyway.',
+      )
+    }
+  } finally {
+    await conn.end()
+  }
+}
+
 async function main() {
+  if (!DRY_RUN) await checkNotSynced()
   console.log(`Source: ${SOURCE}`)
   const regattaIds = await build()
   console.log(`Burgee codes for ${burgeeCodes.size} of ${nextId.teams ?? 0} teams`)
