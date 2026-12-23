@@ -21,6 +21,7 @@ useSeoMeta({ title: () => (data.value ? `Full scores: ${data.value.regatta.name}
       :races="data.races"
       :finishes="data.finishes"
       :penalties="data.penalties"
+      :rp="data.rp"
     />
   </div>
 </template>

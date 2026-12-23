@@ -17,5 +17,17 @@ export const divisionColors: Record<string, string> = {
   A: 'bg-sky-100 text-sky-800',
   B: 'bg-amber-100 text-amber-800',
   C: 'bg-emerald-100 text-emerald-800',
-  D: 'bg-rose-100 text-rose-800',
+  D: 'bg-violet-100 text-violet-800',
+}
+
+/**
+ * Division colors for charts: the same hues as the tags, a step darker so they hold up as
+ * marks on white. Checked for colorblind separation; amber and emerald are close for
+ * red-blind readers, so charts also label or separate divisions by position.
+ */
+export const divisionFills: Record<string, string> = {
+  A: '#0284c7',
+  B: '#d97706',
+  C: '#059669',
+  D: '#7c3aed',
 }
