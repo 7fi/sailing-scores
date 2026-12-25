@@ -76,8 +76,7 @@ async function addRole(u: AdminUser) {
         <tbody class="divide-y divide-slate-100">
           <tr v-for="u in data.users" :key="u.id" class="align-top">
             <td class="px-2 py-1">
-              <NuxtLink v-if="u.profileSlug" :to="`/profile/${u.profileSlug}`" class="font-medium">{{ u.name }}</NuxtLink>
-              <span v-else class="font-medium">{{ u.name }}</span>
+              <span class="font-medium">{{ u.name }}</span>
               <span v-if="u.id === me.user?.id" class="ml-1 text-xs text-slate-400">you</span>
               <span class="block text-xs break-all text-slate-500">{{ u.email }}</span>
             </td>

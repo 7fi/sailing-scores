@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import type { PublicProfile } from '~~/shared/types/api'
-import { monthYear } from '~~/shared/utils/format'
 import { claimSailor, follow, unfollow } from '~/services/profiles'
 
 /**
- * A public profile: who they are, their sailing, who they follow and who follows them, and the
- * teams and regattas they look after. /profile adds the owner's private sections through slots.
+ * A sailor's public profile: who they are, their sailing, and the teams and regattas they look
+ * after. /profile adds the owner's private sections through slots (and is all that people who don't sail have).
  */
 const props = withDefaults(defineProps<{ profile: PublicProfile; hideScoring?: boolean }>(), { hideScoring: false })
 const emit = defineEmits<{ changed: [] }>()
@@ -21,7 +20,6 @@ const stats = computed(() => {
   const wins = results.reduce((n, r) => n + r.races.filter((x) => x.points === 1).length, 0)
   return { regattas: regattas.size, races, wins }
 })
-const hasAccount = computed(() => props.profile.memberSince != null)
 
 // ---------------------------------------------------------------- following
 const followAction = useAction()
@@ -63,15 +61,7 @@ async function claimProfile() {
             <span v-if="profile.team || profile.gradYear"> · </span>{{ stats.regattas }} regattas · {{ stats.races }} races ·
             {{ stats.wins }} race wins
           </template>
-          <template v-if="profile.memberSince">
-            <span v-if="profile.team || profile.gradYear || profile.kind === 'sailor'"> · </span>Member since
-            {{ monthYear(profile.memberSince) }}
-          </template>
-          <template v-if="profile.admin"> · Site admin</template>
-          <template v-if="profile.followerCount && !profile.followers">
-            <span v-if="profile.team || profile.gradYear || profile.kind === 'sailor' || profile.memberSince"> · </span>
-            {{ profile.followerCount }} {{ profile.followerCount === 1 ? 'follower' : 'followers' }}
-          </template>
+          <template v-if="profile.admin"><span v-if="profile.team || profile.gradYear || profile.kind === 'sailor'"> · </span>Site admin</template>
         </p>
         <slot name="details" />
         <p v-if="claim" class="text-[13px] text-slate-600">
@@ -119,12 +109,6 @@ async function claimProfile() {
           <SectionHeading>Regattas scored</SectionHeading>
           <RegattaTable :regattas="profile.scoring" show-year show-status />
         </section>
-        <p
-          v-if="profile.kind === 'account' && !profile.scoring.length && !profile.manages.length && !$slots.main"
-          class="text-[13px] text-slate-500"
-        >
-          {{ profile.name }} hasn't linked a sailing record or scored a regatta yet.
-        </p>
       </div>
       <aside class="min-w-0 space-y-4">
         <section v-if="profile.manages.length">
@@ -137,15 +121,6 @@ async function claimProfile() {
               <NuxtLink v-if="profile.viewer.self" :to="`/hub/${t.slug}/manage`" class="text-xs">Manage</NuxtLink>
             </li>
           </ul>
-        </section>
-        <section v-if="hasAccount">
-          <SectionHeading>Following · {{ profile.following.length }}</SectionHeading>
-          <ProfileList :people="profile.following" :empty="profile.viewer.self ? 'Follow sailors from their profiles to see their regattas on the home page.' : 'Not following anyone yet.'" />
-        </section>
-        <!-- Only the owner sees who follows them; everyone else sees the count in the header. -->
-        <section v-if="profile.followers">
-          <SectionHeading>Followers · {{ profile.followerCount }}</SectionHeading>
-          <ProfileList :people="profile.followers" empty="No followers yet." />
         </section>
         <slot name="aside" />
       </aside>

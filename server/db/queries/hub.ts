@@ -95,10 +95,9 @@ export async function hubPeople(teamId: number): Promise<HubPerson[]> {
       [teamId],
     ),
     query<{ user_id: string; role: ManagerRole; name: string; slug: string | null }>(
-      `SELECT m.user_id, m.role, u.name, COALESCE(s.slug, p.slug) AS slug
+      `SELECT m.user_id, m.role, u.name, s.slug
          FROM team_managers m JOIN \`user\` u ON u.id = m.user_id
          LEFT JOIN sailors s ON s.user_id = u.id
-         LEFT JOIN profiles p ON p.user_id = u.id
         WHERE m.team_id = ?`,
       [teamId],
     ),
@@ -201,12 +200,11 @@ export function matchPeople(rows: ListRow[], people: HubPerson[]): HubPerson[] {
 }
 
 /** A ListRow for each row `l` of a table with a sailor_id and a user_id. */
-export const LIST_ROW = `l.sailor_id, COALESCE(l.user_id, s.user_id) AS user_id, COALESCE(s.slug, p.slug) AS slug, s.grad_year,
+export const LIST_ROW = `l.sailor_id, COALESCE(l.user_id, s.user_id) AS user_id, s.slug, s.grad_year,
          COALESCE(CONCAT(s.first_name, ' ', s.last_name), u.name) AS name`
 export const LIST_ROW_JOINS = `
     LEFT JOIN sailors s ON s.id = l.sailor_id
-    LEFT JOIN \`user\` u ON u.id = l.user_id
-    LEFT JOIN profiles p ON p.user_id = l.user_id`
+    LEFT JOIN \`user\` u ON u.id = l.user_id`
 
 export async function listedPeople(table: ListTable, ownerId: number, people: HubPerson[]): Promise<HubPerson[]> {
   return matchPeople(await query<ListRow>(`SELECT ${LIST_ROW} FROM ${table} l ${LIST_ROW_JOINS} WHERE l.${LISTS[table]} = ?`, [ownerId]), people)

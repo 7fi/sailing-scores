@@ -1,35 +1,58 @@
 <script setup lang="ts">
-import { useRegattaRotation } from '~/services/regattas'
+import type { Division } from '~~/shared/scoring/types'
+import { useMyBoats, useRegattaRotation } from '~/services/regattas'
 import { isSeasonSlug } from '~/utils/routes'
 
 definePageMeta({ validate: (route) => isSeasonSlug(route.params.season) })
 
 const route = useRoute()
 const regatta = computed(() => ({ season: String(route.params.season), slug: String(route.params.regatta) }))
-const { data, error } = await useRegattaRotation(regatta)
+const me = useMe()
+const [{ data, error, refresh }, { data: boats, refresh: refreshBoats }] = await Promise.all([
+  useRegattaRotation(regatta),
+  useMyBoats(regatta, !!me.value.sailor),
+])
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Regatta not found', fatal: true })
 useSeoMeta({ title: () => (data.value ? `Rotation: ${data.value.regatta.name}` : 'Rotation') })
 
 const final = computed(() => data.value?.regatta.status === 'final')
-const races = computed(() =>
-  data.value ? racesToShow(data.value.lastRace, final.value, data.value.rotation.racesPerSet) : 0,
-)
+/** Hosts post rotations, and change them, up to and during racing. */
+useLiveRefresh(() => Promise.all([refresh(), ...(me.value.sailor ? [refreshBoats()] : [])]), () => !final.value)
+
+/** Without one set or posted there's nothing to show: the default would send people to the wrong boats. */
+const posted = computed(() => !!data.value?.entries.length && data.value.rotation.source !== 'default')
+const lastRace = computed(() => Math.max(0, ...Object.values(data.value?.lastRaces ?? {})))
+const races = computed(() => (data.value ? racesToShow(lastRace.value, final.value, data.value.rotation) : 0))
+/** The next race in each division, which may be a race apart. */
+const next = computed(() => {
+  const out: Partial<Record<Division, number>> = {}
+  if (!final.value) for (const d of data.value?.rotation.divisions ?? []) out[d.division] = (data.value!.lastRaces[d.division] ?? 0) + 1
+  return out
+})
+const summary = computed(() => {
+  const r = data.value!.rotation
+  return r.posted ? `${r.posted.description ?? ''} As posted on techscore.`.trim() : rotationSummary(r, data.value!.entries.length)
+})
+const mine = (entryId: number, division: Division) =>
+  boats.value.some((b) => b.entryId === entryId && (b.division ?? division) === division)
 </script>
 
 <template>
   <div v-if="data">
     <RegattaHeader :regatta="data.regatta" />
-    <p v-if="!data.entries.length" class="text-[13px] text-slate-600">No teams yet.</p>
+    <p v-if="!posted" class="text-[13px] text-slate-600">{{ final ? 'No rotation was posted for this regatta.' : 'No rotation has been posted yet.' }}</p>
     <template v-else>
+      <NextBoat v-if="!final && boats.length" :boats="boats" :entries="data.entries" :rotation="data.rotation" :next="next" />
       <p class="mb-2 text-[13px] text-slate-600">
-        {{ rotationSummary(data.rotation, data.entries.length) }}
-        <template v-if="!final && data.lastRace">Highlighted: the next race, {{ data.lastRace + 1 }}.</template>
+        {{ summary }}
+        <template v-if="!final && lastRace">Highlighted: the next race in each division.</template>
       </p>
       <RotationTable
         :entries="data.entries"
         :rotation="data.rotation"
         :races="races"
-        :next="final ? null : data.lastRace + 1"
+        :next="next"
+        :mine="mine"
       />
     </template>
   </div>

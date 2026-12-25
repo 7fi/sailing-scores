@@ -1,5 +1,5 @@
 /**
- * Profiles: anyone's public profile, the logged-in user's own details and home page feed, following,
+ * Profiles: a sailor's public profile, the logged-in user's own details and home page feed, following,
  * and linking a sailing record to an account.
  */
 import type { AccountOverview, HomeFeed, MyProfile, PublicProfile, SailorRacing } from '~~/shared/types/api'

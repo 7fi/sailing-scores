@@ -6,12 +6,16 @@
  *   npm run db:sync -- --all                 check every fleet regatta in those seasons, not just recent ones
  *   npm run db:sync -- --regatta f26/oberg   fetch and store these regattas in full, whatever changed (repeatable)
  *   npm run db:sync -- --dry-run             fetch and score, write nothing
+ *   npm run db:sync -- --rotations           only fetch rotations, for every stored regatta missing one (or --season f25)
  *
  * Each run reads the season pages and techscore's upcoming schedule, then picks the regattas
  * worth a look: new ones, ones whose status changed, ones sailing about now, and (hourly) the
  * last two weeks'. Their pages are fetched with the validators saved last time, so an unchanged
  * page costs a 304. A changed regatta is rewritten and rescored in one transaction, which also
  * saves its new validators. Regattas created on this site (no source_key) are never touched.
+ *
+ * A regatta's rotation is posted before racing, often that morning. It's stored as soon as it's up,
+ * with the teams it lists, and again whenever it changes.
  *
  * Meant to run every few minutes from a timer (see the README); a run that finds nothing to do
  * makes a handful of requests and prints one line. Exits non-zero if any regatta failed.
@@ -36,7 +40,10 @@ import {
   type Page,
   type Validators,
 } from './techscore'
+import { backfillRotations } from './backfillRotations'
+import { parseRotationsPage, type RotationsPage } from './rotationsPage'
 import { writeRegatta, type SyncedRegatta } from './write'
+import { writeRotation } from './writeRotation'
 
 const args = process.argv.slice(2)
 const many = (flag: string) => args.flatMap((a, i) => (a === flag && args[i + 1] ? [args[i + 1]!] : []))
@@ -69,7 +76,8 @@ function reason(r: ListedRegatta, s: State | undefined): string | null {
   if (!FLEET_SCORINGS.has(r.scoring)) return null
   if (ALL) return 'all'
   if (r.status == null) {
-    // On the upcoming schedule: details change rarely.
+    // On the upcoming schedule: details change rarely, but the rotation goes up just before racing.
+    if (r.start <= addDays(TODAY, 1)) return 'live'
     return !s || minutesSince(s.checked_at) > QUIET_EVERY_MINUTES ? 'upcoming' : null
   }
   if (!s?.synced_at) return !s || minutesSince(s.checked_at) > QUIET_EVERY_MINUTES ? 'new' : null
@@ -88,6 +96,12 @@ async function main() {
     const [[lock]] = await conn.query<mysql.RowDataPacket[]>("SELECT GET_LOCK('techscore_sync', 0) AS got")
     if (!lock?.got) {
       log('Another sync is running against this database; nothing to do.')
+      return
+    }
+
+    if (args.includes('--rotations')) {
+      const failed = await backfillRotations(conn, { seasons: many('--season'), dryRun: DRY_RUN, log })
+      if (failed) process.exitCode = 1
       return
     }
 
@@ -183,27 +197,49 @@ async function syncRegatta(
     if (page.status === 'changed') pages[name] = page.validators
   }
 
+  /** The posted rotation, or null if there's none; undefined if it's as it was last time. */
+  const rotationPage = async (validators?: Validators): Promise<RotationsPage | null | undefined> => {
+    const page = await getPage(`${key}/rotations/`, validators)
+    if (page.status === 'unchanged') return undefined
+    if (page.status === 'missing') {
+      const had = !!pages.rotations
+      delete pages.rotations
+      return had || !validators ? null : undefined
+    }
+    keep('rotations', page)
+    return parseRotationsPage(page.html)
+  }
+
   // ---------------------------------------------------------- scores and RP
   let scores = await getPage(`${key}/full-scores/`, old['full-scores'])
   let sailors: Page | null = null
   if (scores.status === 'unchanged') {
     sailors = await getPage(`${key}/sailors/`, old.sailors)
-    if (sailors.status === 'unchanged') return record('unchanged', null, false)
+    if (sailors.status === 'unchanged') {
+      const rotation = await rotationPage(old.rotations ?? {})
+      if (rotation === undefined) return record('unchanged', null, false)
+      return writeRotationOnly(conn, key, why, rotation, record)
+    }
     scores = await getPage(`${key}/full-scores/`)
   }
   const page = scores.status === 'changed' ? parseFullScores(scores.html) : null
 
   if (!page || !page.entries.length || !page.start) {
     // No scores yet: store the details of a regatta still to come, so it shows on the schedule.
-    const main = await getPage(`${key}/`, old.details)
-    if (main.status === 'unchanged') return record('unchanged', null, false)
+    let main = await getPage(`${key}/`, old.details)
     if (main.status === 'missing') return record('skipped', 'not on techscore', false)
+    const rotation = await rotationPage(old.rotations ?? {})
+    if (main.status === 'unchanged') {
+      if (rotation === undefined) return record('unchanged', null, false)
+      main = await getPage(`${key}/`)
+      if (main.status !== 'changed') return record('skipped', 'not on techscore', false)
+    }
     keep('details', main)
     const details = parseDetails(main.html)
     if (!details) return record('skipped', 'no details on the page', false)
     if ((details.end ?? details.start!) < TODAY) return record('skipped', 'no scores', false)
     if (!FLEET_SCORINGS.has(details.scoring)) return record('skipped', `not fleet racing (${details.scoring})`, false)
-    return write(conn, { key, season, slug, details, status: 'scheduled', scores: null }, why, record, burgees)
+    return write(conn, { key, season, slug, details, status: 'scheduled', scores: null, rotation }, why, record, burgees)
   }
 
   keep('full-scores', scores)
@@ -214,7 +250,7 @@ async function syncRegatta(
   const rp = parseSailorsPage(sailors.status === 'changed' ? sailors.html : '', (link) => schools.get(link))
   const built = buildRegatta(page, slug, rp.lines)
   const status = regattaStatus(listed?.status ?? null, page.end ?? page.start, TODAY)
-  return write(conn, { key, season, slug, details: page, status, scores: { page, built, rp } }, why, record, burgees)
+  return write(conn, { key, season, slug, details: page, status, scores: { page, built, rp }, rotation: await rotationPage() }, why, record, burgees)
 }
 
 async function write(
@@ -230,8 +266,9 @@ async function write(
       (b.comparison.every((c) => c.samePlace && c.sameTotal) ? '' : ' (standings differ from techscore)') +
       (b.unknownCodes.length ? ` (scored as DSQ: ${[...new Set(b.unknownCodes)].join(', ')})` : '')
     : 'no scores yet'
+  const boats = r.rotation ? `, rotation for ${r.rotation.rows.length} boats` : ''
   if (DRY_RUN) {
-    log(`${r.key} [${why}]: would store ${r.status}, ${summary}`)
+    log(`${r.key} [${why}]: would store ${r.status}, ${summary}${boats}`)
     return 'updated'
   }
   await conn.beginTransaction()
@@ -239,9 +276,32 @@ async function write(
   await record(result.created ? 'added' : 'updated', null, true)
   await conn.commit()
   for (const t of result.newTeams) if (t.code) burgees.push({ id: t.id, code: t.code })
-  const extras = [result.newTeams.length && `${result.newTeams.length} new teams`, result.newSailors && `${result.newSailors} new sailors`].filter(Boolean)
-  log(`${r.key} [${why}]: ${result.created ? 'added' : 'updated'} as ${r.status}, ${summary}${extras.length ? `; ${extras.join(', ')}` : ''}`)
+  const extras = [result.newTeams.length && `${result.newTeams.length} new teams`, result.newSailors && `${result.newSailors} new sailors`, result.rotation?.unmatched && `${result.rotation.unmatched} rotation rows match no team`].filter(Boolean)
+  log(`${r.key} [${why}]: ${result.created ? 'added' : 'updated'} as ${r.status}, ${summary}${boats}${extras.length ? `; ${extras.join(', ')}` : ''}`)
   return result.created ? 'added' : 'updated'
+}
+
+/** Store a rotation posted or changed after the scores and RP last did. */
+async function writeRotationOnly(
+  conn: mysql.Connection,
+  key: string,
+  why: string,
+  rotation: RotationsPage | null,
+  record: (outcome: Outcome, note: string | null, synced: boolean) => Promise<Outcome>,
+): Promise<Outcome> {
+  const [[regatta]] = await conn.query<mysql.RowDataPacket[]>('SELECT id FROM regattas WHERE source_key = ?', [key])
+  if (!regatta) return record('unchanged', null, false)
+  const summary = rotation ? `rotation for ${rotation.rows.length} boats` : 'no rotation'
+  if (DRY_RUN) {
+    log(`${key} [${why}]: would store ${summary}`)
+    return 'updated'
+  }
+  await conn.beginTransaction()
+  const { unmatched } = await writeRotation(conn, regatta.id, rotation)
+  await record('updated', null, false)
+  await conn.commit()
+  log(`${key} [${why}]: ${summary}${unmatched ? `; ${unmatched} rotation rows match no team` : ''}`)
+  return 'updated'
 }
 
 main().catch((err) => {

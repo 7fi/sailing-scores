@@ -86,8 +86,7 @@ export async function hubChannel(teamId: number, channelId: number, userId: stri
 export async function openChannel(teamSlug: string, channelId: number, userId: string) {
   const row = await queryOne<ChannelRow & { team_id: number; manager: 0 | 1; user_slug: string | null }>(
     `SELECT ${CHANNEL_COLUMNS}, 0 AS unread, c.team_id, ${isManager('c.team_id', 'u.id')} AS manager,
-            COALESCE((SELECT s.slug FROM sailors s WHERE s.user_id = u.id),
-                     (SELECT p.slug FROM profiles p WHERE p.user_id = u.id)) AS user_slug
+            (SELECT s.slug FROM sailors s WHERE s.user_id = u.id) AS user_slug
        FROM ${FROM}
        JOIN teams t ON t.id = c.team_id
        JOIN team_hubs h ON h.team_id = c.team_id AND h.enabled
@@ -167,12 +166,11 @@ interface MessageRow {
   deleted_at: Date | null
 }
 
-const MESSAGES = `SELECT m.id, m.channel_id, m.user_id, u.name AS author, COALESCE(s.slug, p.slug) AS slug,
+const MESSAGES = `SELECT m.id, m.channel_id, m.user_id, u.name AS author, s.slug,
          m.body, m.created_at, m.edited_at, m.deleted_at
     FROM hub_messages m
     LEFT JOIN \`user\` u ON u.id = m.user_id
-    LEFT JOIN sailors s ON s.user_id = m.user_id
-    LEFT JOIN profiles p ON p.user_id = m.user_id`
+    LEFT JOIN sailors s ON s.user_id = m.user_id`
 
 const toMessage = (m: MessageRow): HubMessage => ({
   id: m.id,

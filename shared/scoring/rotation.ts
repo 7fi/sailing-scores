@@ -8,6 +8,9 @@
  * - none: every team keeps its first boat.
  *
  * "Up one sail" means the next sail in the division's sorted list, so sails needn't be 1 to n.
+ *
+ * That is how a rotation set on this site works. One posted on techscore is kept as its sail for
+ * every race (`posted`) and never worked out, because the real ones don't all follow these rules.
  */
 import { DIVISIONS, type Division } from './types'
 
@@ -30,8 +33,25 @@ export interface Rotation {
   racesPerSet: number
   /** Each division's first-race sails, in sail order. */
   divisions: { division: Division; sails: SailAssignment[] }[]
-  /** False until a scorer saves one: then it's alphabetical order, standard, every two races. */
-  custom: boolean
+  /** `default`: nobody has set one, so it's alphabetical order, standard, every two races. */
+  source: 'default' | 'saved' | 'techscore'
+  /** Techscore's rotation, race by race. When it's here, style, racesPerSet and first sails don't decide anything. */
+  posted?: PostedRotation
+}
+
+export interface PostedRotation {
+  /** Techscore's sentence on how teams move. */
+  description: string | null
+  boats: PostedBoat[]
+}
+
+/** One team's boats in one division, by race: the first is race 1's. */
+export interface PostedBoat {
+  entryId: number
+  division: Division
+  sails: (string | null)[]
+  /** The sails' colors ("#080"), if the host set any. */
+  colors: (string | null)[] | null
 }
 
 /** Sails in natural order: 2 before 10, letters after numbers. */
@@ -64,6 +84,14 @@ export function sailsForRace(
 
 /** Sails for one race: by division, then entry. */
 export function raceSails(rotation: Rotation, race: number): Map<Division, Map<number, string>> {
+  if (rotation.posted) {
+    const out = new Map<Division, Map<number, string>>(rotation.divisions.map((d) => [d.division, new Map()]))
+    for (const b of rotation.posted.boats) {
+      const sail = b.sails[race - 1]
+      if (sail) out.get(b.division)?.set(b.entryId, sail)
+    }
+    return out
+  }
   return new Map(rotation.divisions.map((d) => [d.division, sailsForRace(rotation, d.sails, race)]))
 }
 
@@ -71,6 +99,11 @@ export function raceSails(rotation: Rotation, race: number): Map<Division, Map<n
 export function sameInEveryDivision(rotation: Rotation): boolean {
   const [first, ...rest] = rotation.divisions
   if (!first) return true
+  if (rotation.posted) {
+    const boats = rotation.posted.boats
+    const sails = (d: Division) => boats.filter((b) => b.division === d).map((b) => `${b.entryId}:${b.sails.join('|')}`).sort().join(',')
+    return rest.every((d) => sails(d.division) === sails(first.division))
+  }
   const key = (s: SailAssignment[]) => s.map((a) => `${a.entryId}:${a.sail}`).sort().join(',')
   return rest.every((d) => key(d.sails) === key(first.sails))
 }
@@ -125,6 +158,52 @@ export function effectiveRotation(
     style: stored?.style ?? DEFAULT_ROTATION.style,
     racesPerSet: stored?.racesPerSet ?? DEFAULT_ROTATION.racesPerSet,
     divisions: result,
-    custom: !!stored,
+    source: stored ? 'saved' : 'default',
   }
+}
+
+/** Techscore's rotation, with each team's first sail as its starting one (what the rotation editor starts from). */
+export function postedRotation(posted: PostedRotation, entryIds: number[], divisionCount: number, combined: boolean): Rotation {
+  const first = posted.boats.flatMap((b) => {
+    const sail = b.sails.find(Boolean)
+    return sail ? [{ entryId: b.entryId, division: b.division, sail }] : []
+  })
+  const text = posted.description ?? ''
+  const every = /every race\b/.test(text) ? 1 : Number(/every (\d+) races/.exec(text)?.[1]) || DEFAULT_ROTATION.racesPerSet
+  const style = /^remain/i.test(text) ? 'none' : /\(swap\)/i.test(text) && entryIds.length % 2 === 0 ? 'swap' : 'standard'
+  return {
+    ...effectiveRotation({ style, racesPerSet: every, sails: first }, entryIds, divisionCount, combined),
+    source: 'techscore',
+    posted,
+  }
+}
+
+/** How many races a posted rotation covers. */
+export const postedRaces = (posted: PostedRotation) => Math.max(0, ...posted.boats.map((b) => b.sails.length))
+
+/** The color of a team's sail in a race, where techscore gives one. */
+export const sailColor = (rotation: Rotation, division: Division, entryId: number, race: number): string | null =>
+  rotation.posted?.boats.find((b) => b.division === division && b.entryId === entryId)?.colors?.[race - 1] ?? null
+
+export interface BoatAhead {
+  race: number
+  sail: string
+  color: string | null
+  /** The boat after that and the first race in it; null if the team stays put, or the rotation ends. */
+  then: { race: number; sail: string } | null
+}
+
+/** The boat a team sails in `race` and the one it moves to next. Null if the rotation doesn't cover the race. */
+export function boatAhead(rotation: Rotation, division: Division, entryId: number, race: number): BoatAhead | null {
+  const sailIn = (n: number) => raceSails(rotation, n).get(division)?.get(entryId)
+  const sail = sailIn(race)
+  if (!sail) return null
+  // On this site's own rotations a boat is kept for one set at most, unless it's kept for good.
+  const last = rotation.posted ? postedRaces(rotation.posted) : race + rotation.racesPerSet
+  let then: BoatAhead['then'] = null
+  for (let n = race + 1; n <= last && !then; n++) {
+    const next = sailIn(n)
+    if (next && next !== sail) then = { race: n, sail: next }
+  }
+  return { race, sail, color: sailColor(rotation, division, entryId, race), then }
 }

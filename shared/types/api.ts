@@ -55,8 +55,17 @@ export interface RegattaRotation {
   /** Alphabetical, the default sail order. */
   entries: { id: number; name: string; team: TeamRef }[]
   rotation: Rotation
-  /** Highest race number scored in any division (0 before racing). */
-  lastRace: number
+  /** Highest race number scored in each division; a division that hasn't raced is absent. */
+  lastRaces: Partial<Record<Division, number>>
+}
+
+/** A boat the signed-in sailor sails at a regatta, for the top of its Rotation page. */
+export interface MyBoat {
+  entryId: number
+  /** Null if it isn't known which division they sail in. */
+  division: Division | null
+  /** They're on the record of participation; otherwise it's just one of their team's boats. */
+  confirmed: boolean
 }
 
 export interface HomeWeek {
@@ -211,8 +220,6 @@ export type ManagerRole = 'coach' | 'captain' | 'manager'
 /** The signed-in user and what they can manage. `user` is null when signed out. */
 export interface Me {
   user: { id: string; name: string; email: string } | null
-  /** Where this user's public profile lives: their claimed sailor's slug, else their own. */
-  profileSlug: string | null
   isAdmin: boolean
   teams: (TeamRef & { role: ManagerRole })[]
   /** The sailor record this user has claimed. */
@@ -359,9 +366,8 @@ export interface ProfileRef {
 }
 
 /**
- * /profile/{slug}: a sailor record (with results), or an account that hasn't claimed one.
- * Nothing private: no email, and no indication of which account claimed a sailor beyond the
- * account's own public details.
+ * /profile/{slug}: a sailor record, with results. For an account that hasn't claimed one, only its
+ * owner gets this (on /profile). Nothing private: no email, nor who follows whom.
  */
 export interface PublicProfile {
   slug: string
@@ -371,17 +377,11 @@ export interface PublicProfile {
   team: TeamRef | null
   /** Sailor records only: someone has linked it to an account. */
   claimed: boolean
-  /** When the account joined; null for sailors nobody has claimed. */
-  memberSince: string | null
   admin: boolean
   manages: (TeamRef & { role: ManagerRole })[]
   results: SailorResult[]
   /** Regattas this account is a scorer of, newest first. */
   scoring: RegattaSummary[]
-  following: ProfileRef[]
-  followerCount: number
-  /** Who follows them: only sent to the profile's owner. */
-  followers: ProfileRef[] | null
   viewer: { signedIn: boolean; self: boolean; following: boolean }
 }
 
@@ -392,9 +392,10 @@ export interface MyProfile {
   firstName: string
   lastName: string
   gradYear: number | null
-  memberSince: string
   /** Edits also rename the claimed sailor record and set its class year. */
   hasSailor: boolean
+  /** Sailors they follow. */
+  following: ProfileRef[]
 }
 
 /** A regatta sailed by someone the user follows. */
@@ -421,7 +422,6 @@ export interface AdminUser {
   name: string
   email: string
   createdAt: string
-  profileSlug: string | null
   admin: boolean
   teams: (TeamRef & { role: ManagerRole })[]
   sailor: { slug: string; name: string } | null

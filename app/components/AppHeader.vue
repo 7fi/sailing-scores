@@ -21,7 +21,6 @@ const regattasTo = computed(() => {
 const links = computed(() => [
   // Lit on any season or regatta page, not only the current season's.
   { to: regattasTo.value, label: 'Regattas', active: !!route.params.season },
-  { to: '/seasons', label: 'Seasons', active: false },
   { to: '/teams', label: 'Teams', active: false },
   { to: '/venues', label: 'Venues', active: false },
   // Site admins only.
@@ -76,26 +75,31 @@ async function logOut() {
         <TeamBurgee :slug="team.slug" size="sm" class="drop-shadow-[0_0_0.5px_white]" />
         <span class="truncate max-lg:sr-only">{{ team.schoolName }}</span>
       </NuxtLink>
-      <NuxtLink
-        :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
-        class="hidden max-w-24 items-center gap-1.5 rounded px-2 py-1 text-sm text-white/85 hover:bg-white/10 hover:text-white hover:no-underline md:flex lg:max-w-44"
-        active-class="bg-white/10 text-white"
-        :title="me.user ? 'Your profile' : undefined"
-      >
-        <svg v-if="me.user" viewBox="0 0 20 20" class="size-4 shrink-0" fill="currentColor" aria-hidden="true">
-          <path d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0H3Z" />
-        </svg>
-        <!-- Tablets have no room for the name beside every nav link: the icon stands alone there. -->
-        <span class="truncate" :class="{ 'max-lg:sr-only': me.user }">{{ me.user ? me.user.name : 'Log in' }}</span>
-      </NuxtLink>
-      <button
-        v-if="me.user"
-        type="button"
-        class="hidden rounded px-2 py-1 text-sm text-white/85 hover:bg-white/10 hover:text-white md:block"
-        @click="logOut"
-      >
-        Log out
-      </button>
+      <!-- Your name opens your profile; hovering it (or tabbing to it) shows Log out. Touch screens have Log out on the profile page. -->
+      <div class="group/user relative hidden md:block">
+        <NuxtLink
+          :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
+          class="flex max-w-24 items-center gap-1.5 rounded px-2 py-1 text-sm text-white/85 hover:bg-white/10 hover:text-white hover:no-underline lg:max-w-44"
+          active-class="bg-white/10 text-white"
+        >
+          <svg v-if="me.user" viewBox="0 0 20 20" class="size-4 shrink-0" fill="currentColor" aria-hidden="true">
+            <path d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0H3Z" />
+          </svg>
+          <!-- Tablets have no room for the name beside every nav link: the icon stands alone there. -->
+          <span class="truncate" :class="{ 'max-lg:sr-only': me.user }">{{ me.user ? me.user.name : 'Log in' }}</span>
+        </NuxtLink>
+        <!-- The gap above the menu is padding, so the pointer can cross it without closing the menu. -->
+        <div
+          v-if="me.user"
+          class="absolute top-full right-0 z-30 hidden min-w-full pt-1 group-hover/user:block group-has-[:focus-visible]/user:block"
+        >
+          <div class="rounded border border-slate-200 bg-surface py-1 shadow-lg">
+            <button type="button" class="block w-full px-3 py-1 text-left text-[13px] text-slate-700 hover:bg-navy-50" @click="logOut">
+              Log out
+            </button>
+          </div>
+        </div>
+      </div>
       <button
         type="button"
         class="ml-auto rounded p-1.5 text-white/85 hover:bg-white/10 hover:text-white md:ml-0"

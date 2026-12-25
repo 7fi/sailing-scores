@@ -5,12 +5,11 @@ import { seasonSlugFor } from '../../../shared/utils/format'
 import type { AccountOverview, ClaimToReview, Me, TeamRef } from '../../../shared/types/api'
 import { isSiteAdmin, managedTeams } from './access'
 import { hubsOf } from './hub'
-import { ensureProfile } from './profiles'
 import { summariesByIds } from './regattas'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
 export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me> {
-  const [isAdmin, teams, sailor, claim, ownSlug, hubs] = await Promise.all([
+  const [isAdmin, teams, sailor, claim, hubs] = await Promise.all([
     isSiteAdmin(user.id),
     managedTeams(user.id),
     queryOne<{ slug: string; name: string }>(
@@ -24,7 +23,6 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me>
         ORDER BY c.created_at DESC LIMIT 1`,
       [user.id],
     ),
-    ensureProfile(user.id, user.name),
     // The hub is an extra: if it can't be read, people are still signed in to the rest of the site.
     hubsOf(user.id).catch((err) => {
       console.error('Could not read team hubs:', err)
@@ -33,7 +31,6 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me>
   ])
   return {
     user,
-    profileSlug: sailor?.slug ?? ownSlug,
     isAdmin,
     teams: teams.map(({ id: _id, ...t }) => t),
     sailor: sailor ?? null,

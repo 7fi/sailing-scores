@@ -102,7 +102,7 @@ function send(body: string) {
   const message: HubMessage = {
     id: nextId--,
     channelId: props.channelId,
-    author: { userId: user.id, name: user.name, slug: me.value.profileSlug },
+    author: { userId: user.id, name: user.name, slug: me.value.sailor?.slug ?? null },
     body,
     createdAt: new Date().toISOString(),
     editedAt: null,

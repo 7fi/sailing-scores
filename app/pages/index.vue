@@ -43,7 +43,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
           <section v-if="feed.results.length">
             <SectionHeading>
               Your recent regattas
-              <NuxtLink :to="`/profile/${me.profileSlug}`" class="ml-auto font-medium normal-case">All</NuxtLink>
+              <NuxtLink to="/profile" class="ml-auto font-medium normal-case">All</NuxtLink>
             </SectionHeading>
             <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
               <li
@@ -65,7 +65,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
 
           <section>
             <SectionHeading>
-              People you follow
+              Sailors you follow
               <span v-if="feed.followingCount" class="font-normal normal-case">· {{ feed.followingCount }}</span>
             </SectionHeading>
             <ul v-if="feed.following.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
@@ -88,7 +88,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
               </li>
             </ul>
             <p v-else class="text-[13px] text-slate-500">
-              <template v-if="feed.followingCount">The people you follow haven't sailed a regatta yet.</template>
+              <template v-if="feed.followingCount">The sailors you follow haven't sailed a regatta yet.</template>
               <template v-else>
                 Follow sailors from their profiles (find them with the search or on a team's roster) and their latest regattas
                 show up here.

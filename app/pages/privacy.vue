@@ -34,8 +34,13 @@ const site = config.public.siteName
           your IP address and your browser's name, so the session can be checked and ended.
         </li>
         <li>
-          Your profile shows your name, class year, the teams you manage, the regattas you score, who you follow and how
-          many people follow you. Anyone can see it. Only you can see who your followers are.
+          You have a public profile only if you link a sailor to your account: the sailor's, which then also shows the
+          teams you manage and the regattas you score. Without one, no public page shows your name. Your team sees it in
+          its private pages, and the people you manage or score regattas with see it there.
+        </li>
+        <li>
+          Who you follow is only shown to you. It decides whose results are on your home page, and the people you follow
+          aren't told.
         </li>
         <li>
           Your email address is not public. Only you and the site's admins can see it, and a team's managers see it when you
@@ -80,7 +85,7 @@ const site = config.public.siteName
     <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Your choices</h2>
       <p>
-        You can change your name and class year and stop following people at any time from your
+        You can change your name and class year and stop following sailors at any time from your
         <NuxtLink to="/profile">profile</NuxtLink>. To have your account deleted, ask a site admin. Deleting it removes your
         profile, follows and sessions; regatta results stay, as part of the public record, and so do messages
         you wrote to your team, without your name. Delete those first if you want them gone.

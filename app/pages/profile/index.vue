@@ -12,8 +12,8 @@ import {
 } from '~/services/profiles'
 
 /**
- * The signed-in user's profile: the public profile, plus what only they see: their email, their
- * details to edit, regattas to score, sailor claims to review, and their password.
+ * The signed-in user's profile: their results as on their public profile, plus what only they see:
+ * their email, who they follow, their details to edit, regattas to score, sailor claims to review, and their password.
  */
 definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Your profile' })
@@ -26,7 +26,7 @@ const [{ data: mine, refresh: refreshMine }, { data: overview, refresh: refreshO
   useMyProfile(),
   useAccountOverview(season),
 ])
-const { data: pub, refresh: refreshPublic } = await useProfile(() => mine.value?.slug ?? me.value.profileSlug ?? '')
+const { data: pub, refresh: refreshPublic } = await useProfile(() => mine.value?.slug ?? '')
 const profile = computed(() => (pub.value && 'profile' in pub.value ? pub.value.profile : null))
 
 async function logOut() {
@@ -97,7 +97,7 @@ async function changePassword() {
       </p>
     </template>
     <template #actions>
-      <NuxtLink :to="`/profile/${mine.slug}`" class="btn hover:no-underline">View public profile</NuxtLink>
+      <NuxtLink v-if="mine.hasSailor" :to="`/profile/${mine.slug}`" class="btn hover:no-underline">View public profile</NuxtLink>
       <button type="button" class="btn" @click="logOut">Log out</button>
     </template>
 
@@ -134,7 +134,7 @@ async function changePassword() {
           {{
             mine.hasSailor
               ? 'Your name and class year also update your sailing record.'
-              : 'Your name shows on your public profile and to people you follow.'
+              : 'Your name shows to your team in its hub, and to managers and scorers you work with. You have no public profile.'
           }}
         </p>
         <FormErrors :errors="saveAction.errors.value" class="mt-1" />
@@ -207,6 +207,10 @@ async function changePassword() {
     </template>
 
     <template #aside>
+      <section>
+        <SectionHeading>Following</SectionHeading>
+        <ProfileList :people="mine.following" empty="Follow sailors from their profiles to see their regattas on the home page." />
+      </section>
       <section v-if="!me.sailor">
         <SectionHeading>Sailing record</SectionHeading>
         <p v-if="me.claim" class="text-[13px] text-slate-600">

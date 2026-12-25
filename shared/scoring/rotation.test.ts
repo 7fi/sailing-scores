@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareSails, effectiveRotation, rotatedIndex, sailsForRace, sameInEveryDivision, setIndex } from './rotation'
+import { boatAhead, compareSails, effectiveRotation, postedRotation, raceSails, rotatedIndex, sailsForRace, sameInEveryDivision, setIndex } from './rotation'
 import { validateRotation } from '../validation/rotation'
 import { rotationInput } from '../validation/schemas'
 
@@ -68,7 +68,7 @@ describe('no rotation', () => {
 describe('effectiveRotation', () => {
   it('defaults to sails 1 to n in the given (alphabetical) order, shared by divisions', () => {
     const r = effectiveRotation(null, [30, 10, 20], 2, false)
-    expect(r).toMatchObject({ style: 'standard', racesPerSet: 2, custom: false })
+    expect(r).toMatchObject({ style: 'standard', racesPerSet: 2, source: 'default' })
     expect(r.divisions[0]!.sails).toEqual([
       { entryId: 30, sail: '1' },
       { entryId: 10, sail: '2' },
@@ -96,7 +96,7 @@ describe('effectiveRotation', () => {
       ],
     }
     const r = effectiveRotation(stored, [1, 2, 3], 1, false)
-    expect(r).toMatchObject({ style: 'swap', racesPerSet: 3, custom: true })
+    expect(r).toMatchObject({ style: 'swap', racesPerSet: 3, source: 'saved' })
     expect(r.divisions[0]!.sails).toEqual([
       { entryId: 2, sail: '1' },
       { entryId: 3, sail: '2' },
@@ -137,5 +137,42 @@ describe('validateRotation', () => {
       combined: false,
     })
     expect(errors).toEqual(['Direct swap needs an even number of teams (there are 3).'])
+  })
+})
+
+describe('a rotation posted on techscore', () => {
+  // Boats change when the divisions switch, and entry 2 is given a spare boat for race 4.
+  const posted = {
+    description: 'Rotate into the next boat in the sequence every 2 races, and when switching divisions.',
+    boats: [
+      { entryId: 1, division: 'A' as const, sails: ['1', '1', '3', '3'], colors: ['#080', '#080', '#f80', '#f80'] },
+      { entryId: 2, division: 'A' as const, sails: ['2', '2', '4', 'UW11'], colors: null },
+      { entryId: 1, division: 'B' as const, sails: ['2', '2', '4', '4'], colors: null },
+      { entryId: 2, division: 'B' as const, sails: ['3', '3', null, '1'], colors: null },
+    ],
+  }
+  const r = postedRotation(posted, [1, 2], 2, false)
+
+  it('gives the sails as posted, not worked out', () => {
+    expect(r.source).toBe('techscore')
+    expect([...raceSails(r, 4).get('A')!]).toEqual([[1, '3'], [2, 'UW11']])
+    expect([...raceSails(r, 3).get('B')!]).toEqual([[1, '4']])
+    expect(raceSails(r, 5).get('A')!.size).toBe(0)
+    expect(sameInEveryDivision(r)).toBe(false)
+  })
+  it('finds the next boat and the one after', () => {
+    expect(boatAhead(r, 'A', 1, 1)).toEqual({ race: 1, sail: '1', color: '#080', then: { race: 3, sail: '3' } })
+    expect(boatAhead(r, 'A', 1, 3)).toEqual({ race: 3, sail: '3', color: '#f80', then: null })
+    expect(boatAhead(r, 'B', 2, 3)).toBeNull()
+    expect(boatAhead(r, 'A', 1, 5)).toBeNull()
+  })
+})
+
+describe('boatAhead on a rotation set here', () => {
+  const at = (style: 'standard' | 'none') =>
+    effectiveRotation({ style, racesPerSet: 2, sails: ['1', '2', '3'].map((sail, i) => ({ entryId: i + 1, division: 'A' as const, sail })) }, [1, 2, 3], 1, false)
+  it('looks one set ahead', () => {
+    expect(boatAhead(at('standard'), 'A', 3, 2)).toEqual({ race: 2, sail: '3', color: null, then: { race: 3, sail: '1' } })
+    expect(boatAhead(at('none'), 'A', 3, 2)).toEqual({ race: 2, sail: '3', color: null, then: null })
   })
 })

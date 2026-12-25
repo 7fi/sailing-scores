@@ -1,6 +1,6 @@
 /**
- * Made-up rotations for regattas that have none (the imported historical ones: techscore's
- * rotations aren't imported). Seeded by regatta id, so re-running gives the same rotations.
+ * Made-up rotations for the made-up regattas of npm run db:seed. Real regattas get techscore's
+ * (server/db/sync/rotationsPage.ts), or none. Seeded by regatta id, so re-running gives the same ones.
  */
 import type mysql from 'mysql2/promise'
 import { DIVISIONS, type Division } from '../../shared/scoring/types'

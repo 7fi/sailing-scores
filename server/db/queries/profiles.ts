@@ -18,9 +18,9 @@ import { sailorResults } from './sailors'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
 /*
- * Profiles. A profile slug names either a sailor record or an account (`profiles.slug`); the
- * two share one namespace. An account that has claimed a sailor shows the sailor's page, and
- * its own slug redirects there.
+ * Profiles. Only sailors have a public one. A slug names a sailor record or an account
+ * (`profiles.slug`); the two share one namespace. The slug of an account that has claimed a sailor
+ * redirects to the sailor; any other account's is only for its owner's /profile page.
  */
 
 /** Slugs starting with `base` already used by a sailor or an account. Pass `conn` inside a transaction. */
@@ -74,57 +74,18 @@ async function resolve(slug: string): Promise<{ target: Target } | { redirect: s
   return { target: { kind: 'account', userId: account.user_id } }
 }
 
-interface RefRow {
-  slug: string | null
-  name: string
-  team: TeamRef | string | null
-}
-const toRefs = (rows: RefRow[]): ProfileRef[] =>
-  rows.filter((r) => r.slug).map((r) => ({ slug: r.slug!, name: r.name, team: parseTeamRef(r.team) }))
-
-/** People this account follows: sailor records, and accounts (shown as their sailor if claimed). */
-function following(userId: string): Promise<RefRow[]> {
-  return query<RefRow>(
-    `SELECT COALESCE(ts.slug, us.slug, up.slug) AS slug,
-            COALESCE(CONCAT(ts.first_name, ' ', ts.last_name), CONCAT(us.first_name, ' ', us.last_name), uu.name) AS name,
-            IF(t.id IS NULL, NULL, ${teamRefJson('t')}) AS team
+/** The sailors an account follows. Theirs to see, nobody else's. */
+async function following(userId: string): Promise<ProfileRef[]> {
+  const rows = await query<{ slug: string; name: string; team: TeamRef | string | null }>(
+    `SELECT s.slug, CONCAT(s.first_name, ' ', s.last_name) AS name, IF(t.id IS NULL, NULL, ${teamRefJson('t')}) AS team
        FROM follows f
-       LEFT JOIN sailors ts ON ts.id = f.sailor_id
-       LEFT JOIN \`user\` uu ON uu.id = f.user_id
-       LEFT JOIN sailors us ON us.user_id = f.user_id
-       LEFT JOIN profiles up ON up.user_id = f.user_id
-       LEFT JOIN teams t ON t.id = COALESCE(ts.team_id, us.team_id)
+       JOIN sailors s ON s.id = f.sailor_id
+       LEFT JOIN teams t ON t.id = s.team_id
       WHERE f.follower_id = ?
       ORDER BY name`,
     [userId],
   )
-}
-
-/** How many accounts follow a sailor record and/or an account. */
-async function followerCount(sailorId: number | null, userId: string | null): Promise<number> {
-  const row = await queryOne<{ n: number }>(
-    'SELECT COUNT(DISTINCT follower_id) AS n FROM follows WHERE sailor_id = ? OR user_id = ?',
-    [sailorId, userId],
-  )
-  return Number(row?.n ?? 0)
-}
-
-/** Accounts following a sailor record and/or an account. Only the profile's owner sees this list. */
-function followers(sailorId: number | null, userId: string | null): Promise<RefRow[]> {
-  return query<RefRow>(
-    `SELECT ANY_VALUE(COALESCE(fs.slug, fp.slug)) AS slug,
-            ANY_VALUE(COALESCE(CONCAT(fs.first_name, ' ', fs.last_name), fu.name)) AS name,
-            ANY_VALUE(IF(t.id IS NULL, NULL, ${teamRefJson('t')})) AS team
-       FROM follows f
-       JOIN \`user\` fu ON fu.id = f.follower_id
-       LEFT JOIN sailors fs ON fs.user_id = fu.id
-       LEFT JOIN profiles fp ON fp.user_id = fu.id
-       LEFT JOIN teams t ON t.id = fs.team_id
-      WHERE f.sailor_id = ? OR f.user_id = ?
-      GROUP BY fu.id
-      ORDER BY name`,
-    [sailorId, userId],
-  )
+  return rows.map((r) => ({ slug: r.slug, name: r.name, team: parseTeamRef(r.team) }))
 }
 
 /** Regattas an account scores, newest first. */
@@ -148,8 +109,10 @@ export async function publicProfile(
   const userId = target.userId
   const sailorId = target.kind === 'sailor' ? target.sailorId : null
   const self = !!viewerId && viewerId === userId
+  // People who aren't sailors have no public page.
+  if (target.kind === 'account' && !self) return undefined
 
-  const [sailor, account, results, admin, manages, scored, followingRows, followerTotal, followerRows, viewerFollows] = await Promise.all([
+  const [sailor, account, results, admin, manages, scored, viewerFollows] = await Promise.all([
     sailorId
       ? queryOne<{ first_name: string; last_name: string; grad_year: number | null; team: TeamRef | string | null }>(
           `SELECT s.first_name, s.last_name, s.grad_year, IF(t.id IS NULL, NULL, ${teamRefJson('t')}) AS team
@@ -158,8 +121,8 @@ export async function publicProfile(
         )
       : undefined,
     userId
-      ? queryOne<{ name: string; created_at: Date; grad_year: number | null }>(
-          'SELECT u.name, u.createdAt AS created_at, p.grad_year FROM `user` u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?',
+      ? queryOne<{ name: string; grad_year: number | null }>(
+          'SELECT u.name, p.grad_year FROM `user` u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?',
           [userId],
         )
       : undefined,
@@ -167,11 +130,7 @@ export async function publicProfile(
     userId ? isSiteAdmin(userId) : Promise.resolve(false),
     userId ? managedTeams(userId) : Promise.resolve([]),
     userId ? scoring(userId) : Promise.resolve([]),
-    userId ? following(userId) : Promise.resolve([]),
-    followerCount(sailorId, userId),
-    // Who follows someone is theirs to see: everyone else gets the number only.
-    self ? followers(sailorId, userId) : Promise.resolve(null),
-    viewerId ? isFollowing(viewerId, sailorId, userId) : Promise.resolve(false),
+    viewerId && sailorId ? isFollowing(viewerId, sailorId) : Promise.resolve(false),
   ])
   if (target.kind === 'sailor' && !sailor) return undefined
   if (target.kind === 'account' && !account) return undefined
@@ -184,73 +143,55 @@ export async function publicProfile(
       gradYear: sailor ? sailor.grad_year : (account?.grad_year ?? null),
       team: sailor ? parseTeamRef(sailor.team) : null,
       claimed: target.kind === 'sailor' && !!userId,
-      memberSince: account ? new Date(account.created_at).toISOString() : null,
       admin,
       manages: manages.map(({ id: _id, ...t }) => t),
       results,
       scoring: scored,
-      following: toRefs(followingRows),
-      followerCount: followerTotal,
-      followers: followerRows && toRefs(followerRows),
       viewer: { signedIn: !!viewerId, self, following: viewerFollows },
     },
   }
 }
 
-async function isFollowing(viewerId: string, sailorId: number | null, userId: string | null) {
-  const row = await queryOne<{ n: number }>(
-    'SELECT COUNT(*) AS n FROM follows WHERE follower_id = ? AND (sailor_id = ? OR user_id = ?)',
-    [viewerId, sailorId, userId],
-  )
+async function isFollowing(viewerId: string, sailorId: number) {
+  const row = await queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM follows WHERE follower_id = ? AND sailor_id = ?', [viewerId, sailorId])
   return row!.n > 0
 }
 
 // ---------------------------------------------------------------- following
 
-/** Follow the person at `slug`. Following yourself is refused; following twice is a no-op. */
-export async function follow(followerId: string, slug: string) {
-  const found = await resolve(slug)
-  if (!found) fail(404, 'Profile not found.')
-  const target = 'redirect' in found ? (await resolve(found.redirect))! : found
-  if ('redirect' in target) fail(404, 'Profile not found.')
-  const t = target.target
-  if (t.userId === followerId) fail(400, "You can't follow yourself.")
-  if (t.kind === 'sailor') {
-    await query('INSERT IGNORE INTO follows (follower_id, sailor_id) VALUES (?, ?)', [followerId, t.sailorId])
-  } else {
-    await query('INSERT IGNORE INTO follows (follower_id, user_id) VALUES (?, ?)', [followerId, t.userId])
-  }
+/** The sailor at /profile/{slug}. Only sailors can be followed. */
+async function sailorAt(slug: string) {
+  const sailor = await queryOne<{ id: number; user_id: string | null }>('SELECT id, user_id FROM sailors WHERE slug = ?', [slug])
+  return sailor ?? fail(404, 'Sailor not found.')
 }
 
-/** Stop following the person at `slug`, whether the follow was of their sailor or their account. */
+/** Follow a sailor. Following yourself is refused; following twice is a no-op. */
+export async function follow(followerId: string, slug: string) {
+  const sailor = await sailorAt(slug)
+  if (sailor.user_id === followerId) fail(400, "You can't follow yourself.")
+  await query('INSERT IGNORE INTO follows (follower_id, sailor_id) VALUES (?, ?)', [followerId, sailor.id])
+}
+
 export async function unfollow(followerId: string, slug: string) {
-  const found = await resolve(slug)
-  if (!found) fail(404, 'Profile not found.')
-  const target = 'redirect' in found ? (await resolve(found.redirect))! : found
-  if ('redirect' in target) fail(404, 'Profile not found.')
-  const t = target.target
-  await query('DELETE FROM follows WHERE follower_id = ? AND (sailor_id = ? OR user_id = ?)', [
-    followerId,
-    t.kind === 'sailor' ? t.sailorId : null,
-    t.userId,
-  ])
+  const sailor = await sailorAt(slug)
+  await query('DELETE FROM follows WHERE follower_id = ? AND sailor_id = ?', [followerId, sailor.id])
 }
 
 // ---------------------------------------------------------------- the signed-in user's own profile
 
 export async function myProfile(userId: string, name: string): Promise<MyProfile> {
   const slug = await ensureProfile(userId, name)
+  const people = await following(userId)
   const row = await queryOne<{
     email: string
     name: string
-    created_at: Date
     grad_year: number | null
     sailor_slug: string | null
     first_name: string | null
     last_name: string | null
     sailor_grad_year: number | null
   }>(
-    `SELECT u.email, u.name, u.createdAt AS created_at, p.grad_year,
+    `SELECT u.email, u.name, p.grad_year,
             s.slug AS sailor_slug, s.first_name, s.last_name, s.grad_year AS sailor_grad_year
        FROM \`user\` u
        LEFT JOIN profiles p ON p.user_id = u.id
@@ -266,8 +207,8 @@ export async function myProfile(userId: string, name: string): Promise<MyProfile
     firstName: row.sailor_slug ? row.first_name! : (first ?? ''),
     lastName: row.sailor_slug ? row.last_name! : rest.join(' '),
     gradYear: row.sailor_slug ? row.sailor_grad_year : row.grad_year,
-    memberSince: new Date(row.created_at).toISOString(),
     hasSailor: !!row.sailor_slug,
+    following: people,
   }
 }
 
@@ -314,7 +255,7 @@ export async function homeFeed(userId: string): Promise<HomeFeed> {
   }
 }
 
-/** The latest regattas sailed by the sailors this user follows (directly, or through an account). */
+/** The latest regattas sailed by the sailors this user follows. */
 async function followedResults(userId: string, limit: number): Promise<FollowedResult[]> {
   const rows = await query<{
     sailor_slug: string
@@ -331,9 +272,7 @@ async function followedResults(userId: string, limit: number): Promise<FollowedR
     position: number | null
   }>(
     `WITH followed AS (
-       SELECT sailor_id AS id FROM follows WHERE follower_id = ? AND sailor_id IS NOT NULL
-       UNION
-       SELECT s.id FROM follows f JOIN sailors s ON s.user_id = f.user_id WHERE f.follower_id = ?
+       SELECT sailor_id AS id FROM follows WHERE follower_id = ?
      )
      SELECT ANY_VALUE(sa.slug) AS sailor_slug, ANY_VALUE(CONCAT(sa.first_name, ' ', sa.last_name)) AS sailor_name,
             ANY_VALUE(IF(st.id IS NULL, NULL, ${teamRefJson('st')})) AS sailor_team,
@@ -353,7 +292,7 @@ async function followedResults(userId: string, limit: number): Promise<FollowedR
       GROUP BY fo.id, e.id
       ORDER BY start_date DESC, regatta_name, sailor_name
       LIMIT ?`,
-    [userId, userId, limit],
+    [userId, limit],
   )
   return rows.map((r) => ({
     person: { slug: r.sailor_slug, name: r.sailor_name, team: parseTeamRef(r.sailor_team) },

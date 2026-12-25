@@ -14,15 +14,13 @@ export async function listUsers(search: string, limit = 200): Promise<{ users: A
       name: string
       email: string
       created_at: Date
-      profile_slug: string | null
       admin: 0 | 1
       sailor_slug: string | null
       sailor_name: string | null
     }>(
-      `SELECT u.id, u.name, u.email, u.createdAt AS created_at, COALESCE(s.slug, p.slug) AS profile_slug,
+      `SELECT u.id, u.name, u.email, u.createdAt AS created_at,
               sa.user_id IS NOT NULL AS admin, s.slug AS sailor_slug, CONCAT(s.first_name, ' ', s.last_name) AS sailor_name
          FROM \`user\` u
-         LEFT JOIN profiles p ON p.user_id = u.id
          LEFT JOIN sailors s ON s.user_id = u.id
          LEFT JOIN site_admins sa ON sa.user_id = u.id
         ${where}
@@ -47,7 +45,6 @@ export async function listUsers(search: string, limit = 200): Promise<{ users: A
       name: r.name,
       email: r.email,
       createdAt: new Date(r.created_at).toISOString(),
-      profileSlug: r.profile_slug,
       admin: !!r.admin,
       teams: roles.filter((m) => m.user_id === r.id).map((m) => ({ ...parseTeamRef(m.team)!, role: m.role })),
       sailor: r.sailor_slug ? { slug: r.sailor_slug, name: r.sailor_name! } : null,

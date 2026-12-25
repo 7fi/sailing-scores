@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ProfileRef } from '~~/shared/types/api'
 
-/** People (sailors and accounts) as a list of profile links, each with their team. */
+/** Sailors as a list of profile links, each with their team. */
 defineProps<{ people: ProfileRef[]; empty: string }>()
 </script>
 

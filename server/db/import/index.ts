@@ -29,7 +29,6 @@ import { asyncBufferFromFile, parquetReadObjects } from 'hyparquet'
 import mysql from 'mysql2/promise'
 import { seasonName } from '../../../shared/utils/format'
 import { dbConfigFromEnv, describeDb, poolOptions } from '../config'
-import { fillRotations } from '../fakeRotations'
 import { recomputeRegatta } from '../recompute'
 import { CONFERENCES, NWICSA, buildRegatta, crewCount, hostLinks, type RpLine } from './build'
 import { SCHOOL_CODES, fetchBurgees } from './burgees'
@@ -393,7 +392,7 @@ const PROFILE_CLASH_SQL = `UPDATE profiles p JOIN sailors s ON s.slug = p.slug
 const CORE_TABLES = [
   // Team hubs point at teams and sailors by id, and the ids are about to mean someone else.
   'hub_reads', 'hub_messages', 'hub_channel_members', 'hub_channels', 'hub_pairs', 'hub_rsvps', 'hub_event_roster', 'hub_events', 'hub_removed_sailors', 'team_hubs',
-  'techscore_sync', 'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
+  'techscore_sync', 'posted_sails', 'posted_rotations', 'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
   'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_managers', 'sailors', 'burgees', 'teams',
   'boat_classes', 'venues', 'conferences',
 ]
@@ -444,8 +443,8 @@ async function main() {
   const conn = await mysql.createConnection(poolOptions(db))
   try {
     await conn.query('SET FOREIGN_KEY_CHECKS = 0')
-    // Follows of the old sailors go with them; follows between accounts stay.
-    await conn.query('DELETE FROM follows WHERE sailor_id IS NOT NULL')
+    // Follows go with the old sailors.
+    await conn.query('DELETE FROM follows')
     for (const t of CORE_TABLES) await conn.query('TRUNCATE TABLE ??', [t])
     for (const name of INSERT_ORDER) {
       const t = tables[name]
@@ -468,8 +467,7 @@ async function main() {
       if ((i + 50) % 500 === 0) console.log(`Scored ${Math.min(i + 50, regattaIds.length)}/${regattaIds.length} regattas`)
     }
     console.log(`Scored ${regattaIds.length} regattas (${((Date.now() - started) / 1000).toFixed(0)} s)`)
-    // Techscore's rotations aren't in the source: make some up, so every regatta has sail numbers.
-    console.log(`Made up rotations for ${await fillRotations(conn)} regattas`)
+    console.log('Rotations are not in the source files. To fetch them from techscore: npm run db:sync -- --rotations')
   } catch (err) {
     await conn.rollback().catch(() => {})
     throw err
