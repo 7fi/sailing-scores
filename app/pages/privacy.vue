@@ -8,7 +8,7 @@ const site = config.public.siteName
   <article class="max-w-2xl space-y-4 text-sm leading-6 text-slate-700">
     <header>
       <h1 class="text-xl font-bold tracking-tight text-slate-900">Privacy policy</h1>
-      <p class="text-[13px] text-slate-500">Last updated December 10, 2026</p>
+      <p class="text-[13px] text-slate-500">Last updated December 24, 2026</p>
     </header>
 
     <p>
@@ -34,25 +34,38 @@ const site = config.public.siteName
           your IP address and your browser's name, so the session can be checked and ended.
         </li>
         <li>
-          Your profile shows your name, class year, the teams you manage, the regattas you score, who you follow and how
-          many people follow you. Anyone can see it. Only you can see who your followers are.
+          You have a public profile only if you link a sailor to your account: the sailor's, which then also shows the
+          teams you manage and the regattas you score. Without one, no public page shows your name. Your team sees it in
+          its private pages, and the people you manage or score regattas with see it there.
+        </li>
+        <li>
+          Who you follow is only shown to you. It decides whose results are on your home page, and the people you follow
+          aren't told.
         </li>
         <li>
           Your email address is not public. Only you and the site's admins can see it, and a team's managers see it when you
           ask to link a sailor on their team or when they add you as a manager.
         </li>
-        <li>
-          Places you save from the weather search (the place's name, region and position) are private. Only you see them, on
-          your profile and home page.
-        </li>
       </ul>
+    </section>
+
+    <section>
+      <h2 class="mb-1 text-base font-semibold text-slate-900">Private team pages</h2>
+      <p>
+        A team can turn on private pages for its own chat and events. We store the messages, the events with their notes
+        and rosters, whether you said you're going to a practice and who you're paired with there, and how far you have
+        read in each channel. Only the team's managers and the sailors on its roster can open them, and a private channel
+        only the people in it; none of it appears on the public site. The site's admins have no page for reading it, but
+        it is not encrypted from the people who run the database. When you delete a message its text is erased.
+      </p>
     </section>
 
     <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Cookies and storage</h2>
       <p>
-        The only cookie is the session cookie, set when you log in and removed when you log out. Your browser also remembers
-        that you have seen the privacy notice (in local storage). There is no advertising and no analytics or tracking, and
+        There are two cookies: the session cookie, set when you log in and removed when you log out, and one that remembers
+        whether you chose light or dark mode, set when you switch and kept for a year. Your browser also remembers that you
+        have seen the privacy notice (in local storage). There is no advertising and no analytics or tracking, and
         nothing is sold or shared for marketing.
       </p>
     </section>
@@ -62,19 +75,20 @@ const site = config.public.siteName
       <p>Some pages load data straight from other services, which see your IP address like any website you visit:</p>
       <ul class="list-disc space-y-1 pl-5">
         <li>
-          <a href="https://open-meteo.com" rel="noopener">Open-Meteo</a> for place search, weather and forecasts (search,
-          place, venue and regatta pages). What you type into the search is sent to it to find places.
+          <a href="https://open-meteo.com" rel="noopener">Open-Meteo</a> for weather and forecasts (venue and regatta
+          pages).
         </li>
-        <li><a href="https://www.esri.com" rel="noopener">Esri</a> for map tiles (venue and place pages).</li>
+        <li><a href="https://www.esri.com" rel="noopener">Esri</a> for map tiles (venue pages).</li>
       </ul>
     </section>
 
     <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Your choices</h2>
       <p>
-        You can change your name and class year, remove saved places and stop following people at any time from your
+        You can change your name and class year and stop following sailors at any time from your
         <NuxtLink to="/profile">profile</NuxtLink>. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows, saved places and sessions; regatta results stay, as part of the public record.
+        profile, follows and sessions; regatta results stay, as part of the public record, and so do messages
+        you wrote to your team, without your name. Delete those first if you want them gone.
       </p>
     </section>
   </article>

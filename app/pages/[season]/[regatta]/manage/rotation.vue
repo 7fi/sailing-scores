@@ -40,6 +40,8 @@ function load() {
   draft.shared = !combined.value && divisions.value.length > 1 && sameSails()
 }
 watch(data, load, { immediate: true })
+/** Techscore's rotation is shown as posted until the scorer changes something. */
+const posted = computed(() => data.value.rotation.source === 'techscore')
 
 /** Whether every division gives every team the same sail. */
 function sameSails() {
@@ -65,6 +67,10 @@ const input = computed(() => ({
     entries.value.map((e) => ({ entryId: e.id, division: d, sail: String(sailsFor(d)[e.id] ?? '').trim().toUpperCase() })),
   ),
 }))
+/** What the form held when it was loaded, to tell whether it has been changed. */
+const loaded = ref('')
+watch(data, () => (loaded.value = JSON.stringify(input.value)), { immediate: true })
+const asPosted = computed(() => posted.value && JSON.stringify(input.value) === loaded.value)
 const errors = computed(() => {
   const out: string[] = []
   const r = input.value.racesPerSet
@@ -79,13 +85,19 @@ const errors = computed(() => {
 const preview = computed<Rotation>(() => ({
   style: input.value.style,
   racesPerSet: input.value.racesPerSet || 1,
-  custom: true,
+  source: 'saved',
   divisions: divisions.value.map((d) => ({
     division: d,
     sails: input.value.sails.filter((s) => s.division === d).sort((a, b) => compareSails(a.sail, b.sail)),
   })),
 }))
+const shown = computed(() => (asPosted.value ? data.value.rotation : preview.value))
 const lastRace = computed(() => Math.max(0, ...data.value.races.map((r) => r.number)))
+const next = computed(() =>
+  final.value
+    ? null
+    : Object.fromEntries(divisions.value.map((d) => [d, Math.max(0, ...data.value.races.filter((r) => r.division === d).map((r) => r.number)) + 1])),
+)
 
 // ---------------------------------------------------------------- helpers
 /** Sails 1 to n in `order`, each division continuing after the last in combined scoring. */
@@ -126,7 +138,8 @@ async function submit() {
       <form @submit.prevent="submit">
         <SectionHeading>
           Rotation
-          <span v-if="!data.rotation.custom" class="font-normal normal-case">default, not saved yet</span>
+          <span v-if="data.rotation.source === 'default'" class="font-normal normal-case">default, not saved yet</span>
+          <span v-else-if="posted" class="font-normal normal-case">from techscore</span>
         </SectionHeading>
         <fieldset :disabled="final" class="space-y-2">
           <div class="flex flex-wrap items-end gap-2">
@@ -144,7 +157,10 @@ async function submit() {
               </span>
             </div>
           </div>
-          <p class="max-w-md text-xs text-slate-500">{{ rotationSummary(input, entries.length) }}</p>
+          <p v-if="posted" class="max-w-md text-xs text-slate-500">
+            {{ data.rotation.posted?.description }} Saving a change here replaces techscore's rotation with this one.
+          </p>
+          <p v-if="!asPosted" class="max-w-md text-xs text-slate-500">{{ rotationSummary(input, entries.length) }}</p>
           <label v-if="divisions.length > 1 && !combined" class="flex items-center gap-1.5 text-[13px]">
             <input v-model="draft.shared" type="checkbox" @change="splitDivisions" />
             Same boats in every division
@@ -153,7 +169,7 @@ async function submit() {
             Divisions race together in combined scoring, so each needs its own sails.
           </p>
 
-          <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+          <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
             <table class="text-[13px] leading-5">
               <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
@@ -178,9 +194,9 @@ async function submit() {
               </tbody>
             </table>
           </div>
-          <FormErrors :errors="[...errors, ...save.errors.value]" />
+          <FormErrors :errors="[...(asPosted ? [] : errors), ...save.errors.value]" />
           <div v-if="!final" class="flex flex-wrap items-center gap-2">
-            <button type="submit" class="btn btn-primary" :disabled="save.pending.value || !!errors.length">Save rotation</button>
+            <button type="submit" class="btn btn-primary" :disabled="save.pending.value || asPosted || !!errors.length">Save rotation</button>
             <button type="button" class="btn" @click="alphabetical">Number alphabetically</button>
             <button type="button" class="btn" @click="shuffle">Shuffle</button>
             <span v-if="saved && !save.errors.value.length" class="text-[13px] text-slate-600">Saved.</span>
@@ -194,11 +210,11 @@ async function submit() {
       <section class="min-w-0">
         <SectionHeading>Preview</SectionHeading>
         <RotationTable
-          v-if="!errors.length"
+          v-if="asPosted || !errors.length"
           :entries="entries"
-          :rotation="preview"
-          :races="racesToShow(lastRace, final, preview.racesPerSet)"
-          :next="final ? null : lastRace + 1"
+          :rotation="shown"
+          :races="racesToShow(lastRace, final, shown)"
+          :next="next"
         />
         <p v-else class="text-[13px] text-slate-500">Fix the problems on the left to see each race's boats.</p>
       </section>

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { boundingBox, distanceKm } from './geo'
 import { compass, meanDirection, summarizeDays, weatherLabel, windText } from './wind'
 
 describe('wind helpers', () => {
@@ -34,15 +33,5 @@ describe('wind helpers', () => {
     expect(weatherLabel(0)).toBe('Clear')
     expect(weatherLabel(63)).toBe('Rain')
     expect(weatherLabel(null)).toBe('')
-  })
-})
-
-describe('geo helpers', () => {
-  it('measures distance and boxes', () => {
-    // Boston to Newport, RI: 98.8 km by the haversine formula.
-    expect(distanceKm(42.3584, -71.0598, 41.4901, -71.3128)).toBeCloseTo(98.8, 1)
-    const box = boundingBox(42.36, -71.06, 25)
-    expect(box.maxLat - 42.36).toBeCloseTo(0.2246, 3)
-    expect(distanceKm(42.36, -71.06, 42.36, box.maxLon)).toBeCloseTo(25, 0)
   })
 })

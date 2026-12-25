@@ -14,7 +14,7 @@ const hours = `${SAILING_HOURS.from}:00–${SAILING_HOURS.to}:00`
 </script>
 
 <template>
-  <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+  <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
     <table class="text-[13px] leading-5">
       <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
         <tr>

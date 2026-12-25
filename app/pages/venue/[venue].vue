@@ -67,9 +67,6 @@ const events = computed(() => {
     <p class="mb-2 text-[13px] text-slate-600">
       {{ [venue.address, venue.city, venue.state].filter(Boolean).join(', ') }}
       · {{ data.regattas.length }} regattas
-      <template v-if="venue.placeId">
-        · <NuxtLink :to="`/details/${venue.placeId}`">Around {{ venue.city ?? 'here' }}</NuxtLink>
-      </template>
       <template v-if="me.isAdmin && !editing">
         · <button type="button" class="btn-link" @click="startEditing">Edit location</button>
       </template>

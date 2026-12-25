@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { raceProgression } from './progression'
+import { middleHalf, raceProgression } from './progression'
 
 const races = [
   { id: 1, division: 'A' as const, number: 1, counted: true },
@@ -52,5 +52,18 @@ describe('raceProgression', () => {
   it('leaves a gap where no finish is recorded', () => {
     const gap = raceProgression({ entryIds: [1], divisions: ['A'], races: races.slice(0, 2), finishes: [finish(1, 1, 1)], penalties: [] })
     expect(gap.entries[0]!.points).toEqual([1, null])
+  })
+})
+
+describe('middleHalf', () => {
+  it('drops the best and worst quarter', () => {
+    expect(middleHalf([9, 1, 2, 3, 4, 5, 6, 18])).toEqual([2, 6])
+  })
+  it('compares finishes as numbers', () => {
+    expect(middleHalf([10, 2, 9, 1])).toEqual([1, 9])
+  })
+  it('handles one finish and none', () => {
+    expect(middleHalf([4])).toEqual([4, 4])
+    expect(middleHalf([])).toBeNull()
   })
 })

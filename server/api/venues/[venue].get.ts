@@ -13,7 +13,6 @@ export default defineEventHandler(async (event) => {
     state: row.state,
     latitude: row.latitude,
     longitude: row.longitude,
-    placeId: row.place_id,
   }
   return { venue, regattas: await regattasAtVenue(row.id) }
 })

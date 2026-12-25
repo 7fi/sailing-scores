@@ -180,7 +180,7 @@ function onEscape(e: KeyboardEvent) {
         :id="listId"
         role="listbox"
         :aria-label="label"
-        class="fixed z-50 overflow-y-auto rounded border border-slate-300 bg-white py-0.5 text-[13px] leading-5 shadow-md"
+        class="fixed z-50 overflow-y-auto rounded border border-slate-300 bg-surface py-0.5 text-[13px] leading-5 shadow-md"
         :style="place"
       >
         <li

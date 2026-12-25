@@ -3,8 +3,6 @@ import { dateRange } from '~~/shared/utils/format'
 import { useHomeFeed } from '~/services/profiles'
 import { useRecentRegattas } from '~/services/regattas'
 import { useSeasons } from '~/services/seasons'
-import { currentConditions, placeRegion } from '~/services/weather'
-import { windNowText } from '~/utils/conditions'
 
 // The page fills the layout's hero slot itself, so it renders the layout rather than app.vue.
 definePageMeta({ layout: false })
@@ -12,21 +10,13 @@ definePageMeta({ layout: false })
 const me = useMe()
 const { data, refresh } = await useRecentRegattas()
 const { data: seasons } = await useSeasons()
-// The signed-in part: the user's own regattas, people they follow, regattas they score, saved places.
+// The signed-in part: the user's own regattas, people they follow, regattas they score.
 const { data: feed } = await useHomeFeed(() => me.value.user?.id)
 useLiveRefresh(refresh, () => !!data.value?.weeks.some((w) => w.regattas.some((r) => r.status === 'in_progress')))
 useSeoMeta({
   title: '',
   description: 'The best way to view college sailing scores: live standings, full scores, sail rotations and sailor records for ICSA fleet racing.',
 })
-
-// Wind now at the user's saved places, from Open-Meteo in the browser after the page renders.
-const placePoints = computed(() => (feed.value?.places ?? []).map((p) => `${p.latitude},${p.longitude}`).join(';'))
-const { data: placeWind } = useAsyncData(
-  () => `saved-place-wind-${placePoints.value}`,
-  () => (feed.value?.places.length ? currentConditions(feed.value.places).catch(() => null) : Promise.resolve(null)),
-  { server: false, lazy: true, watch: [placePoints] },
-)
 
 const signedIn = computed(() => !!me.value.user && !!feed.value)
 </script>
@@ -53,9 +43,9 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
           <section v-if="feed.results.length">
             <SectionHeading>
               Your recent regattas
-              <NuxtLink :to="`/profile/${me.profileSlug}`" class="ml-auto font-medium normal-case">All</NuxtLink>
+              <NuxtLink to="/profile" class="ml-auto font-medium normal-case">All</NuxtLink>
             </SectionHeading>
-            <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+            <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
               <li
                 v-for="r in feed.results"
                 :key="`${r.regatta.season}/${r.regatta.slug}/${r.division}/${r.role}`"
@@ -75,10 +65,10 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
 
           <section>
             <SectionHeading>
-              People you follow
+              Sailors you follow
               <span v-if="feed.followingCount" class="font-normal normal-case">· {{ feed.followingCount }}</span>
             </SectionHeading>
-            <ul v-if="feed.following.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+            <ul v-if="feed.following.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
               <li
                 v-for="f in feed.following"
                 :key="`${f.person.slug}/${f.regatta.season}/${f.regatta.slug}`"
@@ -98,7 +88,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
               </li>
             </ul>
             <p v-else class="text-[13px] text-slate-500">
-              <template v-if="feed.followingCount">The people you follow haven't sailed a regatta yet.</template>
+              <template v-if="feed.followingCount">The sailors you follow haven't sailed a regatta yet.</template>
               <template v-else>
                 Follow sailors from their profiles (find them with the search or on a team's roster) and their latest regattas
                 show up here.
@@ -111,7 +101,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
               Regattas you score
               <NuxtLink to="/profile" class="ml-auto font-medium normal-case">All</NuxtLink>
             </SectionHeading>
-            <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+            <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
               <li v-for="r in feed.scoring" :key="r.id" class="row flex items-center gap-2 px-2 py-1">
                 <RowLink :to="`/${r.season}/${r.slug}`" />
                 <span class="min-w-0 flex-1">
@@ -121,26 +111,6 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
                 <StatusLabel :status="r.status" class="text-xs" />
               </li>
             </ul>
-          </section>
-
-          <section>
-            <SectionHeading>
-              Your places
-              <NuxtLink v-if="feed.places.length" to="/profile" class="ml-auto font-medium normal-case">All</NuxtLink>
-            </SectionHeading>
-            <ul v-if="feed.places.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
-              <li v-for="(p, i) in feed.places" :key="p.id" class="row flex items-center gap-2 px-2 py-1">
-                <RowLink :to="`/details/${p.id}`" />
-                <span class="min-w-0 flex-1">
-                  <NuxtLink :to="`/details/${p.id}`" class="block truncate font-medium">{{ p.name }}</NuxtLink>
-                  <span class="block truncate text-xs text-slate-500">{{ placeRegion(p) }}</span>
-                </span>
-                <span class="text-right text-xs whitespace-nowrap text-slate-600 tabular-nums">{{ windNowText(placeWind?.[i]) }}</span>
-              </li>
-            </ul>
-            <p v-else class="text-[13px] text-slate-500">
-              <NuxtLink to="/search">Search</NuxtLink> for a town and choose “Save place” to see its wind here.
-            </p>
           </section>
 
           <p v-if="!me.sailor && !me.claim" class="text-[13px] text-slate-500">

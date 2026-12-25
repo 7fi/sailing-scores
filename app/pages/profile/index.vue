@@ -2,7 +2,6 @@
 import type { MyProfileInput } from '~~/shared/validation/schemas'
 import { dateRange } from '~~/shared/utils/format'
 import { changePassword as changeAccountPassword, logOut as endSession } from '~/services/auth'
-import { removeSavedPlace, useSavedPlaces } from '~/services/places'
 import {
   decideClaim as decideSailorClaim,
   updateMyProfile,
@@ -11,11 +10,10 @@ import {
   useProfile,
   withdrawClaim,
 } from '~/services/profiles'
-import { placeRegion } from '~/services/weather'
 
 /**
- * The signed-in user's profile: the public profile, plus what only they see: their email, their
- * details to edit, regattas to score, sailor claims to review, and their password.
+ * The signed-in user's profile: their results as on their public profile, plus what only they see:
+ * their email, who they follow, their details to edit, regattas to score, sailor claims to review, and their password.
  */
 definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Your profile' })
@@ -24,9 +22,11 @@ const me = useMe()
 const route = useRoute()
 // The season of "Regattas you score" lives in the URL (?season=f24); without one the server picks the latest.
 const season = computed(() => (typeof route.query.season === 'string' ? route.query.season : undefined))
-const [{ data: mine, refresh: refreshMine }, { data: overview, refresh: refreshOverview }, { data: places, refresh: refreshPlaces }] =
-  await Promise.all([useMyProfile(), useAccountOverview(season), useSavedPlaces(true)])
-const { data: pub, refresh: refreshPublic } = await useProfile(() => mine.value?.slug ?? me.value.profileSlug ?? '')
+const [{ data: mine, refresh: refreshMine }, { data: overview, refresh: refreshOverview }] = await Promise.all([
+  useMyProfile(),
+  useAccountOverview(season),
+])
+const { data: pub, refresh: refreshPublic } = await useProfile(() => mine.value?.slug ?? '')
 const profile = computed(() => (pub.value && 'profile' in pub.value ? pub.value.profile : null))
 
 async function logOut() {
@@ -78,12 +78,6 @@ async function decideClaim(id: number, approve: boolean) {
   if (await decide.run(() => decideSailorClaim(id, approve))) await refreshOverview()
 }
 
-// ---------------------------------------------------------------- saved places
-const placeAction = useAction()
-async function unsave(id: number) {
-  if (await placeAction.run(() => removeSavedPlace(id))) await refreshPlaces()
-}
-
 // ---------------------------------------------------------------- password
 const passwords = reactive({ current: '', next: '' })
 const passwordState = reactive({ pending: false, error: '', done: false })
@@ -103,7 +97,7 @@ async function changePassword() {
       </p>
     </template>
     <template #actions>
-      <NuxtLink :to="`/profile/${mine.slug}`" class="btn hover:no-underline">View public profile</NuxtLink>
+      <NuxtLink v-if="mine.hasSailor" :to="`/profile/${mine.slug}`" class="btn hover:no-underline">View public profile</NuxtLink>
       <button type="button" class="btn" @click="logOut">Log out</button>
     </template>
 
@@ -140,7 +134,7 @@ async function changePassword() {
           {{
             mine.hasSailor
               ? 'Your name and class year also update your sailing record.'
-              : 'Your name shows on your public profile and to people you follow.'
+              : 'Your name shows to your team in its hub, and to managers and scorers you work with. You have no public profile.'
           }}
         </p>
         <FormErrors :errors="saveAction.errors.value" class="mt-1" />
@@ -171,7 +165,7 @@ async function changePassword() {
       </section>
       <section v-if="overview.claims.length">
         <SectionHeading>Sailor claims to review</SectionHeading>
-        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
           <table class="text-[13px] leading-5">
             <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
               <tr>
@@ -214,33 +208,8 @@ async function changePassword() {
 
     <template #aside>
       <section>
-        <SectionHeading>
-          Saved places · {{ places?.length ?? 0 }}
-          <span class="ml-auto text-xs font-normal normal-case">only you can see these</span>
-        </SectionHeading>
-        <ul v-if="places?.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
-          <li v-for="p in places" :key="p.id" class="row flex items-center gap-2 px-2 py-1">
-            <RowLink :to="`/details/${p.id}`" />
-            <span class="min-w-0 flex-1">
-              <NuxtLink :to="`/details/${p.id}`" class="block truncate font-medium">{{ p.name }}</NuxtLink>
-              <span class="block truncate text-xs text-slate-500">{{ placeRegion(p) }}</span>
-            </span>
-            <button
-              type="button"
-              class="grid size-7 place-items-center rounded text-slate-400 hover:bg-slate-100 hover:text-red-700"
-              :title="`Remove ${p.name}`"
-              :aria-label="`Remove ${p.name} from your saved places`"
-              :disabled="placeAction.pending.value"
-              @click="unsave(p.id)"
-            >
-              ×
-            </button>
-          </li>
-        </ul>
-        <p v-else class="text-[13px] text-slate-500">
-          <NuxtLink to="/search">Search</NuxtLink> for a town and choose “Save place” to keep it here and see its wind on the home page.
-        </p>
-        <FormErrors :errors="placeAction.errors.value" class="mt-1" />
+        <SectionHeading>Following</SectionHeading>
+        <ProfileList :people="mine.following" empty="Follow sailors from their profiles to see their regattas on the home page." />
       </section>
       <section v-if="!me.sailor">
         <SectionHeading>Sailing record</SectionHeading>

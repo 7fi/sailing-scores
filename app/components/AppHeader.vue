@@ -5,6 +5,7 @@ import { useSeasons } from '~/services/seasons'
 const route = useRoute()
 const config = useRuntimeConfig()
 const me = useMe()
+const { dark, toggle } = useTheme()
 const open = ref(false)
 watch(
   () => route.fullPath,
@@ -20,12 +21,18 @@ const regattasTo = computed(() => {
 const links = computed(() => [
   // Lit on any season or regatta page, not only the current season's.
   { to: regattasTo.value, label: 'Regattas', active: !!route.params.season },
-  { to: '/seasons', label: 'Seasons', active: false },
   { to: '/teams', label: 'Teams', active: false },
   { to: '/venues', label: 'Venues', active: false },
   // Site admins only.
   ...(me.value.isAdmin ? [{ to: '/admin/users', label: 'Admin', active: route.path.startsWith('/admin') }] : []),
 ])
+
+// The way into your own team's private pages. With several teams it's the one you have open, else the first.
+const onHub = computed(() => route.path.startsWith('/hub/'))
+const team = computed(() => {
+  const teams = myTeams(me.value)
+  return (onHub.value && teams.find((t) => t.slug === route.params.team)) || teams[0]
+})
 
 async function logOut() {
   await endSession()
@@ -35,8 +42,8 @@ async function logOut() {
 </script>
 
 <template>
-  <header class="sticky top-0 z-20 bg-navy-900 text-white">
-    <div class="mx-auto flex h-11 max-w-7xl items-center gap-3 px-3">
+  <header class="sticky top-0 z-20 bg-banner text-white">
+    <div class="mx-auto flex h-11 max-w-7xl items-center gap-3 px-3 whitespace-nowrap md:gap-1.5 lg:gap-3">
       <NuxtLink to="/" class="flex items-center gap-1.5 text-sm font-semibold text-white hover:no-underline">
         <svg viewBox="0 0 24 24" class="size-5" fill="currentColor" aria-hidden="true">
           <path d="M11 2 4 16h7V2Zm2 3v11h6L13 5ZM3 18c2 2.5 16 2.5 18 0l-1.5 3h-15L3 18Z" />
@@ -48,37 +55,71 @@ async function logOut() {
           v-for="l in links"
           :key="l.to"
           :to="l.to"
-          class="rounded px-2.5 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline"
+          class="rounded px-1.5 py-1 text-sm text-white/85 hover:bg-white/10 hover:text-white hover:no-underline lg:px-2.5"
           :class="{ 'bg-white/10 text-white': l.active }"
           active-class="bg-white/10 text-white"
           >{{ l.label }}</NuxtLink
         >
       </nav>
-      <div class="ml-auto hidden w-64 md:block">
+      <div class="ml-auto hidden w-64 min-w-14 md:block">
         <SearchBox :initial="typeof route.query.criteria === 'string' ? route.query.criteria : ''" />
       </div>
       <NuxtLink
-        :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
-        class="hidden max-w-44 items-center gap-1.5 rounded px-2 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline md:flex"
-        active-class="bg-white/10 text-white"
-        :title="me.user ? 'Your profile' : undefined"
+        v-if="team"
+        :to="team.to"
+        class="hidden max-w-24 items-center gap-1.5 rounded px-2 py-1 text-sm text-white/85 hover:bg-white/10 hover:text-white hover:no-underline md:flex lg:max-w-52"
+        :class="{ 'bg-white/10 text-white': onHub }"
+        :title="`${team.schoolName} team hub`"
       >
-        <svg v-if="me.user" viewBox="0 0 20 20" class="size-4 shrink-0" fill="currentColor" aria-hidden="true">
-          <path d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0H3Z" />
-        </svg>
-        <span class="truncate">{{ me.user ? me.user.name : 'Log in' }}</span>
+        <!-- Navy and black burgees need an outline to show on the banner. -->
+        <TeamBurgee :slug="team.slug" size="sm" class="drop-shadow-[0_0_0.5px_white]" />
+        <span class="truncate max-lg:sr-only">{{ team.schoolName }}</span>
       </NuxtLink>
+      <!-- Your name opens your profile; hovering it (or tabbing to it) shows Log out. Touch screens have Log out on the profile page. -->
+      <div class="group/user relative hidden md:block">
+        <NuxtLink
+          :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
+          class="flex max-w-24 items-center gap-1.5 rounded px-2 py-1 text-sm text-white/85 hover:bg-white/10 hover:text-white hover:no-underline lg:max-w-44"
+          active-class="bg-white/10 text-white"
+        >
+          <svg v-if="me.user" viewBox="0 0 20 20" class="size-4 shrink-0" fill="currentColor" aria-hidden="true">
+            <path d="M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0H3Z" />
+          </svg>
+          <!-- Tablets have no room for the name beside every nav link: the icon stands alone there. -->
+          <span class="truncate" :class="{ 'max-lg:sr-only': me.user }">{{ me.user ? me.user.name : 'Log in' }}</span>
+        </NuxtLink>
+        <!-- The gap above the menu is padding, so the pointer can cross it without closing the menu. -->
+        <div
+          v-if="me.user"
+          class="absolute top-full right-0 z-30 hidden min-w-full pt-1 group-hover/user:block group-has-[:focus-visible]/user:block"
+        >
+          <div class="rounded border border-slate-200 bg-surface py-1 shadow-lg">
+            <button type="button" class="block w-full px-3 py-1 text-left text-[13px] text-slate-700 hover:bg-navy-50" @click="logOut">
+              Log out
+            </button>
+          </div>
+        </div>
+      </div>
       <button
-        v-if="me.user"
         type="button"
-        class="hidden rounded px-2 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white md:block"
-        @click="logOut"
+        class="ml-auto rounded p-1.5 text-white/85 hover:bg-white/10 hover:text-white md:ml-0"
+        :aria-pressed="dark"
+        aria-label="Dark mode"
+        :title="dark ? 'Switch to light mode' : 'Switch to dark mode'"
+        @click="toggle"
       >
-        Log out
+        <!-- The icon is what you get by clicking: a sun in dark mode, a moon in light. -->
+        <svg v-if="dark" viewBox="0 0 20 20" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="3.5" />
+          <path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6 16 16M4 16l1.4-1.4M14.6 5.4 16 4" />
+        </svg>
+        <svg v-else viewBox="0 0 20 20" class="size-4" fill="currentColor" aria-hidden="true">
+          <path d="M8 2.2a8 8 0 1 0 9.8 9.8A6.5 6.5 0 0 1 8 2.2Z" />
+        </svg>
       </button>
       <button
         type="button"
-        class="ml-auto rounded p-1 hover:bg-white/10 md:hidden"
+        class="rounded p-1 hover:bg-white/10 md:hidden"
         :aria-expanded="open"
         aria-controls="mobile-nav"
         @click="open = !open"
@@ -91,15 +132,16 @@ async function logOut() {
     </div>
     <div v-if="open" id="mobile-nav" class="space-y-1.5 border-t border-white/10 px-3 py-2 md:hidden">
       <SearchBox />
-      <NuxtLink v-for="l in links" :key="l.to" :to="l.to" class="block py-0.5 text-sm text-navy-100 hover:text-white">{{
+      <NuxtLink v-for="l in links" :key="l.to" :to="l.to" class="block py-0.5 text-sm text-white/85 hover:text-white">{{
         l.label
       }}</NuxtLink>
+      <NuxtLink v-if="team" :to="team.to" class="block py-0.5 text-sm text-white/85 hover:text-white">Your team ({{ team.schoolName }})</NuxtLink>
       <NuxtLink
         :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
-        class="block py-0.5 text-sm text-navy-100 hover:text-white"
+        class="block py-0.5 text-sm text-white/85 hover:text-white"
         >{{ me.user ? `Your profile (${me.user.name})` : 'Log in' }}</NuxtLink
       >
-      <button v-if="me.user" type="button" class="block py-0.5 text-sm text-navy-100 hover:text-white" @click="logOut">Log out</button>
+      <button v-if="me.user" type="button" class="block py-0.5 text-sm text-white/85 hover:text-white" @click="logOut">Log out</button>
     </div>
   </header>
 </template>

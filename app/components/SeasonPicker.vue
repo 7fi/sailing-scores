@@ -39,7 +39,7 @@ const closeOutside = (e: MouseEvent) => {
 onMounted(() => document.addEventListener('click', closeOutside))
 onBeforeUnmount(() => document.removeEventListener('click', closeOutside))
 
-const arrow = 'inline-flex size-6 items-center justify-center rounded border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 hover:no-underline'
+const arrow = 'inline-flex size-6 items-center justify-center rounded border border-slate-300 bg-surface text-slate-600 hover:bg-slate-50 hover:no-underline'
 </script>
 
 <template>
@@ -49,14 +49,14 @@ const arrow = 'inline-flex size-6 items-center justify-center rounded border bor
 
     <details ref="menu" class="relative">
       <summary
-        class="flex h-6 cursor-pointer list-none items-center gap-1 rounded border border-slate-300 bg-white px-2 text-slate-900 select-none hover:bg-slate-50 [&::-webkit-details-marker]:hidden"
+        class="flex h-6 cursor-pointer list-none items-center gap-1 rounded border border-slate-300 bg-surface px-2 text-slate-900 select-none hover:bg-slate-50 [&::-webkit-details-marker]:hidden"
       >
         {{ seasonName(current) }}
         <svg viewBox="0 0 20 20" class="size-3.5 text-slate-400" fill="currentColor" aria-hidden="true">
           <path d="M5.2 7.2a.75.75 0 0 1 1.06 0L10 10.94l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L5.2 8.26a.75.75 0 0 1 0-1.06Z" />
         </svg>
       </summary>
-      <div class="absolute right-0 z-30 mt-1 max-h-80 w-52 overflow-y-auto rounded border border-slate-200 bg-white py-1 shadow-lg">
+      <div class="absolute right-0 z-30 mt-1 max-h-80 w-52 overflow-y-auto rounded border border-slate-200 bg-surface py-1 shadow-lg">
         <table class="w-full text-[13px]">
           <tbody>
             <tr v-for="y in years" :key="y.label">
@@ -66,11 +66,11 @@ const arrow = 'inline-flex size-6 items-center justify-center rounded border bor
                   v-if="available.has(t.slug)"
                   :to="link(t.slug)"
                   class="block rounded px-1.5 text-center hover:bg-navy-50 hover:no-underline"
-                  :class="t.slug === current ? 'bg-navy-700 !text-white' : ''"
+                  :class="t.slug === current ? 'bg-brand !text-white' : ''"
                   :aria-current="t.slug === current ? 'page' : undefined"
                   >{{ t.label }}</NuxtLink
                 >
-                <span v-else class="block px-1.5 text-center text-slate-300">{{ t.label }}</span>
+                <span v-else class="block px-1.5 text-center text-faint">{{ t.label }}</span>
               </td>
             </tr>
           </tbody>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RegattaSummary } from '~~/shared/types/api'
-import { todayAt, windOnDays } from '~/services/weather'
+import { localToday, windOnDays } from '~/services/weather'
 import { regattaWindText } from '~/utils/regattaWind'
 
 /**
@@ -14,7 +14,7 @@ const { data } = useAsyncData(
   async () => {
     const v = props.regatta.venue
     if (v?.latitude == null || v.longitude == null) return null
-    const today = todayAt()
+    const today = localToday()
     const days = await windOnDays(v.latitude, v.longitude, props.regatta.startDate, props.regatta.endDate, today)
     const text = regattaWindText(days, props.regatta.startDate, props.regatta.endDate)
     return text ? { text, past: props.regatta.endDate < today } : null

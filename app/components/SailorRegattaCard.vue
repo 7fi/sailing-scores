@@ -42,7 +42,7 @@ const placingRows = computed(() => {
 </script>
 
 <template>
-  <article class="rounded border border-slate-200 bg-white text-[13px] leading-5">
+  <article class="rounded border border-slate-200 bg-surface text-[13px] leading-5">
     <!-- Where and when -->
     <header class="flex flex-wrap items-baseline gap-x-2 border-b border-slate-100 px-2.5 py-1.5" :class="{ 'bg-slate-50': !compact }">
       <span v-if="item.when" class="text-[11px] font-semibold tracking-wide uppercase" :class="item.when === 'Racing now' ? 'text-navy-700' : 'text-slate-500'">{{
@@ -123,7 +123,7 @@ const placingRows = computed(() => {
                   :key="x.number"
                   class="min-w-6 px-0.5"
                   :class="[
-                    !x.aboard ? 'text-slate-300' : x.code ? 'text-red-700' : x.points === 1 ? 'font-semibold' : '',
+                    !x.aboard ? 'text-faint' : x.code ? 'text-red-700' : x.points === 1 ? 'font-semibold' : '',
                     !x.counted && 'italic',
                   ]"
                   :title="`Race ${x.number}: ${x.code ? `${x.code}, ` : ''}${pts(x.points)} pts${x.aboard ? '' : ` (${firstName} sat out)`}${x.counted ? '' : ', not counted yet'}`"

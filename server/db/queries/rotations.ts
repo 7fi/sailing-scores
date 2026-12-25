@@ -1,7 +1,7 @@
 /** Sail rotations: read (public and manage pages) and save (scorers). See shared/scoring/rotation.ts. */
-import { effectiveRotation, type Rotation, type StoredRotation } from '../../../shared/scoring/rotation'
+import { effectiveRotation, postedRotation, type PostedBoat, type Rotation, type StoredRotation } from '../../../shared/scoring/rotation'
 import { DIVISIONS, type Division } from '../../../shared/scoring/types'
-import type { RegattaRotation, RegattaSummary } from '../../../shared/types/api'
+import type { MyBoat, RegattaRotation, RegattaSummary } from '../../../shared/types/api'
 import { validateRotation } from '../../../shared/validation/rotation'
 import type { RotationInput } from '../../../shared/validation/schemas'
 import { connExec, connQuery, query, queryOne, withTransaction } from '../../utils/db'
@@ -14,18 +14,39 @@ interface RotationShape {
   scoring: 'standard' | 'combined'
 }
 
-/** The regatta's rotation, with entries in alphabetical order (the default sail order). */
+/**
+ * The regatta's rotation, with entries in alphabetical order (the default sail order): the one
+ * saved on this site, or else the one posted on techscore.
+ */
 export async function loadRotation(regatta: RotationShape, entryIds: number[]): Promise<Rotation> {
-  const [row, sails] = await Promise.all([
-    queryOne<{ style: StoredRotation['style']; races_per_set: number }>(
-      'SELECT style, races_per_set FROM rotations WHERE regatta_id = ?',
+  const [row, sails, posted, boats] = await Promise.all([
+    queryOne<{ style: StoredRotation['style']; races_per_set: number; updated_by: string | null }>(
+      'SELECT style, races_per_set, updated_by FROM rotations WHERE regatta_id = ?',
       [regatta.id],
     ),
     query<{ entry_id: number; division: Division; sail: string }>(
       'SELECT entry_id, division, sail FROM rotation_sails WHERE regatta_id = ?',
       [regatta.id],
     ),
+    queryOne<{ description: string | null }>('SELECT description FROM posted_rotations WHERE regatta_id = ?', [regatta.id]),
+    query<{ entry_id: number; division: Division; sails: PostedBoat['sails']; colors: PostedBoat['colors'] }>(
+      'SELECT entry_id, division, sails, colors FROM posted_sails WHERE regatta_id = ? ORDER BY division, entry_id',
+      [regatta.id],
+    ),
   ])
+  const combined = regatta.scoring === 'combined'
+  // A stored rotation nobody saved is made-up seed data; a real one wins over it.
+  if (posted && !row?.updated_by) {
+    return postedRotation(
+      {
+        description: posted.description,
+        boats: boats.map((b) => ({ entryId: b.entry_id, division: b.division, sails: b.sails, colors: b.colors })),
+      },
+      entryIds,
+      regatta.divisionCount,
+      combined,
+    )
+  }
   const stored = row
     ? {
         style: row.style,
@@ -33,7 +54,7 @@ export async function loadRotation(regatta: RotationShape, entryIds: number[]): 
         sails: sails.map((s) => ({ entryId: s.entry_id, division: s.division, sail: s.sail })),
       }
     : null
-  return effectiveRotation(stored, entryIds, regatta.divisionCount, regatta.scoring === 'combined')
+  return effectiveRotation(stored, entryIds, regatta.divisionCount, combined)
 }
 
 /** The public Rotation page: every team's sail in every race. */
@@ -45,14 +66,37 @@ export async function regattaRotation(regatta: RegattaSummary): Promise<RegattaR
         WHERE e.regatta_id = ? ORDER BY t.school_name, e.name`,
       [regatta.id],
     ),
-    queryOne<{ n: number | null }>('SELECT MAX(number) AS n FROM races WHERE regatta_id = ?', [regatta.id]),
+    query<{ division: Division; n: number }>('SELECT division, MAX(number) AS n FROM races WHERE regatta_id = ? GROUP BY division', [regatta.id]),
   ])
   return {
     regatta,
     entries: entries.map((e) => ({ id: e.id, name: e.name, team: { slug: e.slug, schoolName: e.school_name } })),
     rotation: await loadRotation(regatta, entries.map((e) => e.id)),
-    lastRace: last?.n ?? 0,
+    lastRaces: Object.fromEntries(last.map((l) => [l.division, l.n])),
   }
+}
+
+/**
+ * The boats that are a sailor's at a regatta: the ones they're down to sail here, or else every
+ * boat their team has entered (`confirmed` is false), since crews usually go in after racing.
+ */
+export async function sailorBoats(regattaId: number, startDate: string, userId: string): Promise<MyBoat[]> {
+  const sailor = await queryOne<{ id: number }>('SELECT id FROM sailors WHERE user_id = ?', [userId])
+  if (!sailor) return []
+  const sailed = await query<{ entry_id: number; division: Division }>(
+    // The division they last sailed in: a sailor who changes divisions is in the newer one.
+    `SELECT rp.entry_id, r.division FROM rp_entries rp JOIN races r ON r.id = rp.race_id
+      WHERE r.regatta_id = ? AND rp.sailor_id = ? ORDER BY r.number DESC, r.division LIMIT 1`,
+    [regattaId, sailor.id],
+  )
+  if (sailed.length) return sailed.map((b) => ({ entryId: b.entry_id, division: b.division, confirmed: true }))
+  const entries = await query<{ id: number }>(
+    `SELECT e.id FROM entries e JOIN teams t ON t.id = e.team_id JOIN sailors s ON s.team_id = t.id
+      WHERE e.regatta_id = ? AND s.id = ? AND (s.grad_year IS NULL OR s.grad_year >= YEAR(?))
+      ORDER BY e.name`,
+    [regattaId, sailor.id, startDate],
+  )
+  return entries.map((e) => ({ entryId: e.id, division: null, confirmed: false }))
 }
 
 /** Replace the regatta's rotation. Scores don't change: finishes are stored by team, not sail. */

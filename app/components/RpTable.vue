@@ -41,7 +41,7 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
     <p v-if="!rp.length" class="text-slate-500">No record of participation entered yet.</p>
     <!-- Narrow screens: a card per team, one line per division. -->
     <ul v-if="rp.length" class="grid gap-2 md:grid-cols-2 xl:hidden">
-      <li v-for="row in rows" :key="row.standing.entryId" class="min-w-0 rounded border border-slate-200 bg-white text-[13px] leading-5">
+      <li v-for="row in rows" :key="row.standing.entryId" class="min-w-0 rounded border border-slate-200 bg-surface text-[13px] leading-5">
         <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-2 py-1">
           <span class="w-5 text-right font-semibold tabular-nums">{{ row.standing.position ?? '–' }}</span>
           <TeamLink :team="row.standing.team" :suffix="row.standing.entryName" />
@@ -63,14 +63,14 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
                   <span class="ml-1 text-xs text-slate-400">{{ year(p.sailor.gradYear) }}</span>
                   <span v-if="partial(p)" class="ml-1 text-xs text-slate-500 tabular-nums">{{ raceRanges(p.races) }}</span>
                 </div>
-                <span v-if="!(role === 'skipper' ? b.skippers : b.crews).length" class="text-slate-300">–</span>
+                <span v-if="!(role === 'skipper' ? b.skippers : b.crews).length" class="text-faint">–</span>
               </td>
             </tr>
           </tbody>
         </table>
       </li>
     </ul>
-    <div v-if="rp.length" class="hidden max-w-full overflow-x-auto rounded border border-slate-200 bg-white xl:block">
+    <div v-if="rp.length" class="hidden max-w-full overflow-x-auto rounded border border-slate-200 bg-surface xl:block">
       <table class="min-w-full text-[13px] leading-5">
         <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
           <tr>
@@ -106,7 +106,7 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
                   <span class="ml-1 text-xs text-slate-400">{{ year(p.sailor.gradYear) }}</span>
                   <span v-if="partial(p)" class="ml-1 text-xs text-slate-500 tabular-nums">{{ raceRanges(p.races) }}</span>
                 </div>
-                <span v-if="!(role === 'skipper' ? b.skippers : b.crews).length" class="text-slate-300">–</span>
+                <span v-if="!(role === 'skipper' ? b.skippers : b.crews).length" class="text-faint">–</span>
               </td>
             </template>
           </tr>

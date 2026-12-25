@@ -4,7 +4,7 @@ import type { VenueRow } from '../types'
 
 export function findVenue(slug: string) {
   return queryOne<VenueRow>(
-    'SELECT id, slug, name, address, city, state, latitude, longitude, place_id FROM venues WHERE slug = ?',
+    'SELECT id, slug, name, address, city, state, latitude, longitude FROM venues WHERE slug = ?',
     [slug],
   )
 }

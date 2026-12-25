@@ -1,0 +1,65 @@
+import type { H3Event } from 'h3'
+import type { HubMessage } from '../../shared/types/hub'
+import { hubMembership } from '../db/queries/hub'
+import { channelReaders, hubChannel, openChannel } from '../db/queries/hubChannels'
+import { findTeam } from '../db/queries/teams'
+
+/**
+ * The signed-in user and the team from /api/hub/[team], if its hub is on and they're on the team.
+ * Anyone else gets the same 404 whatever the reason, so nothing gives away which teams have a hub.
+ */
+export async function hubContext(event: H3Event) {
+  const user = await requireUser(event)
+  const team = await findTeam(requireParam(event, 'team'))
+  const membership = team && (await hubMembership(team.id, user.id))
+  if (!team || !membership) notFound('Page')
+  return { user, team, manager: membership.manager }
+}
+
+export async function hubManagerContext(event: H3Event) {
+  const ctx = await hubContext(event)
+  if (!ctx.manager) fail(403, "Only the team's managers can do that.")
+  return ctx
+}
+
+/** The signed-in user and the channel from [id], which they must be able to read. The same rules as hubContext, in one query. */
+export async function channelContext(event: H3Event) {
+  const user = await requireUser(event)
+  const open = await openChannel(requireParam(event, 'team'), requireIdParam(event, 'id'), user.id)
+  if (!open) notFound('Channel')
+  return { user, ...open }
+}
+
+/** hubManagerContext plus a named channel (not an event's chat) to edit, which the manager may not be in. */
+export async function channelManagerContext(event: H3Event) {
+  const ctx = await hubManagerContext(event)
+  const channel = await hubChannel(ctx.team.id, requireIdParam(event, 'id'), ctx.user.id)
+  if (channel.event) fail(409, "An event's chat follows the event.")
+  return { ...ctx, channel }
+}
+
+/**
+ * Finish saving a message, then show it to everyone who has the hub open and can read its channel.
+ * They are looked up while it saves, so nobody waits for one and then the other.
+ */
+export async function announceMessage(
+  teamId: number,
+  channelId: number,
+  change: 'new' | 'edited' | 'deleted',
+  saving: Promise<HubMessage>,
+): Promise<HubMessage> {
+  // The message is saved whatever happens here, so failing would only make people send it twice.
+  // Anyone missed gets it when their page next catches up.
+  const readersAmong = (userIds: string[]) =>
+    channelReaders(channelId, userIds).catch((err) => {
+      console.error('Could not look up who to send a message to:', err)
+      return []
+    })
+  const asked = hubListeners(teamId)
+  const [message, readers] = await Promise.all([saving, readersAmong(asked)])
+  sendToHub(teamId, { type: 'message', change, message }, readers)
+  // Someone who opened the hub meanwhile may have fetched the messages just before this one was saved.
+  const late = hubListeners(teamId).filter((id) => !asked.includes(id))
+  if (late.length) sendToHub(teamId, { type: 'message', change, message }, await readersAmong(late))
+  return message
+}

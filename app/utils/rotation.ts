@@ -1,4 +1,4 @@
-import type { Rotation } from '~~/shared/scoring/rotation'
+import { postedRaces, type Rotation } from '~~/shared/scoring/rotation'
 
 const every = (n: number) => (n === 1 ? 'every race' : `every ${n} races`)
 
@@ -12,11 +12,13 @@ export function rotationSummary(r: Pick<Rotation, 'style' | 'racesPerSet'>, team
 }
 
 /**
- * Races to list in a rotation table: the races sailed once a regatta is final, otherwise a couple
- * of sets past the last race sailed, and at least 12, ending on a whole set.
+ * Races to list in a rotation table: the races sailed once a regatta is final, otherwise all that
+ * techscore's rotation covers, or for one set here a couple of sets past the last race sailed, and
+ * at least 12, ending on a whole set.
  */
-export function racesToShow(lastRace: number, final: boolean, racesPerSet: number): number {
+export function racesToShow(lastRace: number, final: boolean, rotation: Pick<Rotation, 'racesPerSet' | 'posted'>): number {
   if (final && lastRace) return lastRace
-  const n = Math.max(lastRace + 2 * racesPerSet, 12)
-  return Math.ceil(n / racesPerSet) * racesPerSet
+  if (rotation.posted) return postedRaces(rotation.posted)
+  const per = rotation.racesPerSet
+  return Math.ceil(Math.max(lastRace + 2 * per, 12) / per) * per
 }

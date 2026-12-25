@@ -48,7 +48,7 @@ useSeoMeta({ title: 'Teams' })
             v-model="filter"
             type="search"
             placeholder="Filter teams…"
-            class="w-full rounded border border-slate-300 bg-white px-2 py-1 text-sm focus:border-navy-500 focus:outline-none"
+            class="w-full rounded border border-slate-300 bg-surface px-2 py-1 text-sm focus:border-navy-500 focus:outline-none"
           />
         </label>
       </div>
@@ -60,7 +60,7 @@ useSeoMeta({ title: 'Teams' })
         </SectionHeading>
         <!-- Each cell draws its own right and bottom rule; the list's border hides the outer ones. -->
         <ul
-          class="grid overflow-hidden rounded border border-slate-200 bg-white text-[13px] leading-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          class="grid overflow-hidden rounded border border-slate-200 bg-surface text-[13px] leading-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
         >
           <li
             v-for="t in g.teams"

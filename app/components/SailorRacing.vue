@@ -28,7 +28,7 @@ const nothingOn = computed(() => {
       <div v-if="data.current.length" class="space-y-2">
         <SailorRegattaCard v-for="r in data.current" :key="r.regatta.id" :item="r" :sailor="name" />
       </div>
-      <p v-else class="rounded border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] text-slate-600">{{ nothingOn }}</p>
+      <p v-else class="rounded border border-slate-200 bg-surface px-2.5 py-1.5 text-[13px] text-slate-600">{{ nothingOn }}</p>
     </section>
     <section v-if="data.recent.length">
       <SectionHeading>Recent races</SectionHeading>

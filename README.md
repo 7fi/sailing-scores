@@ -23,12 +23,12 @@ npm run dev               # http://localhost:3000
 
 | Script | What it does |
 |---|---|
-| `npm test` | Unit tests: scoring engine, finish and RP validation, search query builder, format, wind and distance helpers |
+| `npm test` | Unit tests: scoring engine, finish and RP validation, search query builder, sync page parsers, format and wind helpers |
 | `npm run typecheck` | `nuxt typecheck` |
 | `npm run db:import` | Replaces all regatta data with real techscore results (see Importing real results) |
 | `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore) |
 | `npm run db:reset` | Drops every table, re-migrates and re-seeds (local dev only) |
-| `npm run db:rotations` | Gives every regatta with teams but no sail rotation a made-up one (techscore's rotations aren't imported). The import and the seed run it too. |
+| `npm run db:sync -- --rotations` | Fetches techscore's sail rotations for regattas already stored that have none. Run it after an import. |
 | `npm run db:user` | Grants site admin or team manager to an existing account (see Accounts) |
 
 The db scripts connect using `DATABASE_URL` if it's set, otherwise the `NUXT_DB_*` variables. Each one prints the database it connected to before doing anything. To seed a hosted database, e.g. Railway's, pass its public URL for that one command:
@@ -40,11 +40,11 @@ DATABASE_URL='mysql://root:PASSWORD@HOST.proxy.rlwy.net:PORT/railway' npm run db
 
 The seed and the import both empty every table except the auth tables and `site_admins`, so never run either against a database whose data you want to keep.
 
-The seed is deterministic. Venues are 14 real sailing waters (e.g. Charles River Basin, Newport Harbor, Severn River, Lake Mendota), each with coordinates and the GeoNames id of its town. Each conference's regattas are held at venues in its own region. The seed holds regattas every weekend, and season rosters built from class year (a sailor is on the roster for the four academic years before graduating). Regatta status depends on today's date (`NUXT_TIMEZONE`, default America/New_York): past regattas are final, and future ones are scheduled. If today falls inside a seeded season, the seed also creates one live regatta that started yesterday. Its divisions have sailed different numbers of races, so the PR 22(c) counting shows up in the UI.
+The seed is deterministic. Venues are 14 real sailing waters (e.g. Charles River Basin, Newport Harbor, Severn River, Lake Mendota), each with coordinates. Each conference's regattas are held at venues in its own region. The seed holds regattas every weekend, and season rosters built from class year (a sailor is on the roster for the four academic years before graduating). Regatta status depends on today's date (`NUXT_TIMEZONE`, default America/New_York): past regattas are final, and future ones are scheduled. If today falls inside a seeded season, the seed also creates one live regatta that started yesterday. Its divisions have sailed different numbers of races, so the PR 22(c) counting shows up in the UI.
 
 ## Importing real results
 
-`npm run db:import` loads every fleet-racing regatta that the rating project (`../sailing-rating-calculation`) has scraped from techscore. Pass a folder to read from somewhere else. `--dry-run` builds and scores everything in memory without writing, and `--no-burgees` skips the burgee download. Once `npm run db:sync` has run against a database, the import refuses to run there unless you pass `--force`, because it would delete every claim, follow, team manager and scorer. It needs these files from that folder:
+`npm run db:import` loads every fleet-racing regatta that the rating project (`../sailing-rating-calculation`) has scraped from techscore. Pass a folder to read from somewhere else. `--dry-run` builds and scores everything in memory without writing, and `--no-burgees` skips the burgee download. Once `npm run db:sync` has run against a database, the import refuses to run there unless you pass `--force`, because it would delete every claim, follow, team manager, scorer and team hub. It needs these files from that folder:
 
 | File | Gives |
 |---|---|
@@ -84,11 +84,11 @@ Each run:
 2. Picks the fleet regattas worth a look:
    - ones it hasn't stored yet
    - ones whose status on the season page changed
-   - ones that started between 3 days ago and tomorrow
+   - ones that started between 3 days ago and tomorrow, or on the upcoming schedule that start by tomorrow (their rotation goes up just before racing)
    - once an hour, the last 14 days'
-   - every 6 hours, upcoming ones
-3. Fetches each one's full-scores and sailors pages with the ETags saved last time. Techscore is a static site, so an unchanged page costs one 304. A run with nothing to do makes 2 requests.
-4. For a regatta that changed, rewrites its entries, races, finishes, team penalties and RP in one transaction, rescores it with `recomputeRegatta`, and saves the new ETags in the same transaction. Entries and races keep their ids when they're still on techscore. A regatta without scores yet is stored with its details as scheduled, so it shows on the home page.
+   - every 6 hours, later upcoming ones
+3. Fetches each one's full-scores, sailors and rotations pages with the ETags saved last time. Techscore is a static site, so an unchanged page costs one 304. A run with nothing to do makes 2 requests.
+4. For a regatta that changed, rewrites its entries, races, finishes, team penalties and RP in one transaction, rescores it with `recomputeRegatta`, and saves the new ETags in the same transaction. Entries and races keep their ids when they're still on techscore. A regatta without scores yet is stored with its details as scheduled, so it shows on the home page. Once its rotation is posted, the teams listed there become its entries.
 
 | Option | |
 |---|---|
@@ -96,6 +96,7 @@ Each run:
 | `--season f25` | Check these seasons instead of the current one (repeatable) |
 | `--all` | Check every fleet regatta in the seasons, not just recent ones (unchanged pages still cost a 304) |
 | `--regatta f26/oberg` | Fetch and store these regattas in full, ignoring saved ETags (repeatable) |
+| `--rotations` | Only fetch rotations, for every stored regatta that isn't final or has none (every season, or the ones given with `--season`). It can be stopped and run again. |
 
 What it changes and what it leaves:
 - **Regattas** are matched by `regattas.source_key` (`f26/oberg`). The first sync adopts regattas from an earlier import by season and slug. Regattas created on this site have no source key, and the sync never touches them. A synced regatta's results come from techscore, so edits made here to one (finishes, RP, penalties) are overwritten the next time it changes on techscore.
@@ -103,7 +104,7 @@ What it changes and what it leaves:
 - **Teams** are matched by `teams.source_key`, the techscore school link. A new team gets the conference its opponents most often sail in, and its burgee is downloaded. Existing teams aren't changed.
 - **Sailors** are matched by `sailors.source_key`, as in the import. New sailors are added from the sailors page. A sailor's team becomes the one they sailed for most recently.
 - **Venues and boat classes** are matched by name. New ones are added, with positions from `venueLocations.ts`. Existing venues keep any position corrected here.
-- **Rotations.** A synced regatta gets a made-up rotation as in the import, remade if its teams change, unless someone set its rotation here.
+- **Rotations.** The rotation posted on techscore is stored race by race as it appears there, and again when it changes. A rotation someone saved here is used instead of it. Rows are matched to entries by team and boat name; a run says how many it couldn't match. Regattas without a posted rotation have none here either.
 - `techscore_sync` holds what the sync last saw of each regatta: the season page status, the ETags, when it was checked, and why it was skipped if it was.
 
 Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. The User-Agent is `sailing-scores-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
@@ -128,7 +129,7 @@ These steps are for a Linux machine with systemd, such as Ubuntu Server. The syn
    DATABASE_URL='mysql://USER:PASSWORD@HOST:PORT/DATABASE'
    NUXT_TIMEZONE=America/New_York
    ```
-   Then `chmod 600 .env`. Check the connection and apply any pending migrations (the sync needs `011_techscore_sync.sql`):
+   Then `chmod 600 .env`. Check the connection and apply any pending migrations (the sync needs `015_posted_rotations.sql`):
    ```sh
    npm run db:migrate
    ```
@@ -163,25 +164,25 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 
 | Route | |
 |---|---|
-| `/` | A one-line description of the site with its totals, then this weekend's regattas (plus anything in progress) and next weekend's, one table per weekend. On Monday and Tuesday the first section is the weekend just sailed. If the first week has no regattas (a weekend off, or the off season), the most recent week that had regattas takes its place. The full schedule lives on the season page. Signed-in users also get a "For you" column: their recent regattas (once they've linked a sailor record), recent results of the people they follow, the regattas they score, and their saved places with the wind there now. |
-| `/seasons`, `/[season]` | Season list; regattas in one season, under a header row for each Monday–Sunday week (`f25`, `s26`, …; anything else is a 404) |
+| `/` | A one-line description of the site with its totals, then this weekend's regattas (plus anything in progress) and next weekend's, one table per weekend. On Monday and Tuesday the first section is the weekend just sailed. If the first week has no regattas (a weekend off, or the off season), the most recent week that had regattas takes its place. The full schedule lives on the season page. Signed-in users also get a "For you" column: their recent regattas (once they've linked a sailor record), recent results of the sailors they follow, and the regattas they score. |
+| `/seasons`, `/[season]` | Season list (not in the nav); regattas in one season, under a header row for each Monday–Sunday week (`f25`, `s26`, …; anything else is a 404) |
 | `/[season]/[regatta]` | Standings, with per-division points |
 | `/[season]/[regatta]/full-scores` | Every race for every boat in one table (a line per division under each team), with codes, penalties and races not yet counted. `?division=A` shows one division ranked by division place. |
 | `/[season]/[regatta]/sailors` | Record of participation: skipper and crew per boat, with the races they sailed |
-| `/[season]/[regatta]/rotation` | The sail rotation: which boat each team sails in each race, one table per division (one when divisions share boats), with the next race highlighted |
+| `/[season]/[regatta]/rotation` | The sail rotation, as posted on techscore or set here: which boat each team sails in each race, one table per division (one when divisions share boats), with each division's next race highlighted. A signed-in sailor sees "Your next boat: 13" at the top and their row highlighted. Until they're on the record of participation (often not before the regatta ends) the site doesn't know which division they sail, so it lists their team's next boat in each. |
 | `/teams`, `/teams/[team]`, `/teams/[team]/roster` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team); one team's regattas (grouped by week), and its roster, for a season (`?season=`, default current) |
-| `/profile/[slug]` | A public profile, for a sailor or for an account: name, team, class year, the regattas sailed (division and overall placement), the regattas scored, teams managed, who they follow, and how many follow them (the followers themselves are listed only on the owner's own profile). Signed-in users can follow it. An account that has claimed a sailor redirects to the sailor's profile. |
-| `/profile` | Your own profile: edit your name and class year, see the regattas you score (one season at a time, `?season=`, starting with the latest you score in) and the sailor claims you can review, and change your password. Your email and your saved places are only shown here. |
+| `/profile/[slug]` | A sailor's public profile: name, team, class year, the regattas sailed (division and overall placement), the regattas scored and teams managed. Signed-in users can follow them. The slug of an account that has claimed a sailor redirects to the sailor. People who aren't sailors have no public profile (404). |
+| `/profile` | Your own profile: edit your name and class year, see the regattas you score (one season at a time, `?season=`, starting with the latest you score in) and the sailor claims you can review, and change your password. Your email and the sailors you follow are only shown here. |
 | `/venues` | Every venue on a map (opening on the mainland; Hawaii is a pan away), then a table: location, regatta count, the team that has hosted there most, and the last and next regattas |
 | `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas |
-| `/search?criteria=` | US and Canadian places (Open-Meteo geocoding), then this site's regattas, teams, sailors and venues (MySQL FULLTEXT). Each place shows wind and temperature now and how many venues are within 25 km; places with venues are listed first. |
-| `/details/[id]` | A place, by its GeoNames id from the search, which a logged-in user can save ("Save place"; logged-out visitors are sent to log in first): map, conditions and 7-day forecast, and from this site the venues within 25 km, upcoming and recent regattas there (with the wind forecast or the wind they sailed in), the teams that host there, and the sailors who race there most |
+| `/search?criteria=` | This site's regattas, teams, sailors and venues (MySQL FULLTEXT). |
 | `/login`, `/register` | Accounts. The old `/sign-in`, `/sign-up` and `/account` links redirect. |
 | `/admin/users`, `/admin/seasons` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; and the seasons. |
 | `/privacy` | The privacy policy. A notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
 | `/regattas/new` | Create a regatta (team managers and admins) |
 | `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp` | Scoring and RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. |
-| `/teams/[team]/manage` | Season roster and team managers |
+| `/hub/[team]` and under it | The team hub: private events, calendar and chat, for teams that turn it on (see Team hub). A 404 for everyone else. The team's name in the header opens it. |
+| `/hub/[team]/manage` | The hub's Manage tab: season roster, team managers, and the hub's switch and who gets in. Managers and site admins can open it whether or not the hub is on. `/teams/[team]/manage` redirects here. |
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
 
@@ -192,18 +193,15 @@ Every page is laid out for phones too. Wide tables drop their less important col
 Live regatta pages refresh every 60 seconds. Regatta pages also show a line of wind for the regatta's days: the forecast for upcoming regattas, or what it blew for past ones.
 
 ### Weather
-Weather and place search come from [Open-Meteo](https://open-meteo.com). It needs no key. Every call goes through `app/services/weather.ts`, straight from the page, not through this app's API:
+Weather comes from [Open-Meteo](https://open-meteo.com). It needs no key. Every call goes through `app/services/weather.ts`, straight from the page, not through this app's API:
 
 | API | Used for |
 |---|---|
-| Geocoding (`/v1/search`, `/v1/get`) | The Places search results and `/details/{id}` |
 | Forecast | Conditions now, the 7-day forecast, and wind for regattas from 80 days ago to 15 days ahead |
 | Archive | Wind for older regattas |
 | Marine | Water temperature and wave height (empty inland) |
 
-Units are knots and °F, in each place's local time. A day's wind is summarized over the hours 10:00–16:00: the range of hourly speeds, the strongest gust, and a speed-weighted mean direction (`shared/utils/wind.ts`). Place search runs while the page renders on the server. Weather loads in the browser afterwards, so a slow or failing Open-Meteo never blocks the page. If it fails, the page says so.
-
-"Nearby" means within 25 km (`NEARBY_KM` in `shared/utils/geo.ts`), measured from each venue's coordinates. The radius is searched with a bounding box on an index and then by exact distance. That lookup is this app's own API (`/api/places/nearby`, `/api/places/venue-counts`), and it's public and cached like the other public routes.
+Units are knots and °F, in each place's local time. A day's wind is summarized over the hours 10:00–16:00: the range of hourly speeds, the strongest gust, and a speed-weighted mean direction (`shared/utils/wind.ts`). Weather loads in the browser after the page renders, so a slow or failing Open-Meteo never blocks the page. If it fails, the page says so.
 
 Open-Meteo's free API is for non-commercial use, and its data is CC BY 4.0, so pages that show it link back to it. Maps are Leaflet, loaded only in the browser (`VenueMap.client.vue`), with Esri's Light Gray Canvas tiles and their label layer. They need no key and are credited on the map. OSM's own tile servers don't allow app traffic, and CARTO's basemaps now require an API key.
 
@@ -212,14 +210,14 @@ Open-Meteo's free API is for non-commercial use, and its data is CC BY 4.0, so p
 ```
 shared/scoring/      Pure TypeScript scoring engine (no DB) and its tests
 shared/types/api.ts  Response shapes shared by server and app
-shared/utils/        slug, format, wind and distance helpers
+shared/utils/        slug, format and wind helpers
 shared/validation/   Request schemas (zod) and the finish and RP rules, shared by the API and the editors
 server/db/
   migrations/        Numbered .sql files; migrate.ts records them in schema_migrations
   queries/           All SQL, one module per area; API handlers only call these
   recompute.ts       Loads a regatta, runs the engine, rewrites every derived column and table
   seed.ts            Fake data generator
-  rotations.ts       Made-up sail rotations for regattas without one (npm run db:rotations)
+  fakeRotations.ts   Made-up sail rotations for the seed's regattas
   import/            Real techscore results (npm run db:import) and the page parsers the sync shares
   sync/              Keeping up with techscore (npm run db:sync)
   user.ts            Grants admin and team manager roles (npm run db:user)
@@ -234,14 +232,14 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 
 | Module | Covers |
 |---|---|
-| `weather.ts` | Open-Meteo: place search, forecasts, past wind, water |
-| `search.ts` | The search page: places ranked by nearby venues, and this site's results |
-| `places.ts` | This site's data around a place, and saved places |
+| `weather.ts` | Open-Meteo: forecasts, past wind, water |
+| `search.ts` | The search page's results |
 | `auth.ts` | Register, log in, log out, change password, who is logged in |
-| `profiles.ts` | Public profiles, your own profile and home feed, following, sailor claims |
+| `profiles.ts` | Sailors' public profiles, your own profile and home feed, following, sailor claims |
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
 | `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
 | `admin.ts` | Accounts and site admins |
+| `hub.ts` | The team hub: channels, messages, events, and the live updates |
 
 Reads are `useX()` functions that wrap `useFetch`, so pages still render on the server with the visitor's cookies. Writes are plain functions that return the `$fetch` promise.
 
@@ -249,11 +247,11 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 - **Teams vs entries.** A team is the organization (usually a school). An `entry` is that team's boats in one regatta. A team can have several entries, e.g. "Huskies" and "Huskies 2".
 - **Rosters.** `roster_entries` records which sailors were on which team each season. `sailors.team_id` is only the current team, so past rosters stay correct after transfers and graduation.
 - **Sailors and users.** Sailors are separate from login users. `sailors.user_id` is set once a user claims a sailor record, which keeps RP entry possible for sailors who never sign up.
-- **Profiles.** Every account gets a `profiles` row (created on first use) with its own slug and class year. Sailor slugs and profile slugs share one namespace under `/profile/`. Once an account has claimed a sailor, the sailor's slug, name and class year are the ones shown and edited.
-- **Saved places.** `saved_places` keeps the places a user saved from the weather search, by GeoNames id, with a copy of the name, region and position so lists don't need a geocoding call per place. They are private to their owner (at most 100 each).
-- **Follows.** A `follows` row points at exactly one of a sailor (`sailor_id`) or an account (`user_id`), so people who never registered can still be followed. The seed and the import delete follows of sailors (their ids change) and give any profile whose slug now belongs to a sailor a new one.
+- **Profiles.** Every account gets a `profiles` row (created on first use) with its own slug and class year. It's private unless the account has claimed a sailor. Sailor slugs and profile slugs share one namespace under `/profile/`. Once an account has claimed a sailor, the sailor's slug, name and class year are the ones shown and edited.
+- **Follows.** A `follows` row is an account following a sailor (registered or not). Only sailors can be followed, and only the follower sees it. The seed and the import delete all follows (sailors get new ids) and give any profile whose slug now belongs to a sailor a new one.
+- **Dark mode.** The navbar's sun/moon button switches it and `useTheme()` keeps the choice in a `theme` cookie, so the server renders the right theme with no flash. `main.css` turns the slate and navy scales round under `html.dark`, so most components need nothing extra. Use `bg-surface` (not `bg-white`) for tables and cards, and `bg-brand` (not `bg-navy-700`) behind white text.
 - **Burgees.** Each team has one PNG burgee in the `burgees` table (one row per team, holding the image). It's served at `/burgees/{team-slug}`, with a plain grey pennant for teams that don't have one yet, and is shown next to the team name almost everywhere. The import downloads techscore's (see Importing real results). The seed adds none, so seeded teams show the pennant.
-- **Venues** have `latitude`, `longitude` and `place_id`, the GeoNames id of the venue's town. `place_id` gives the venue page its "Around {town}" link to `/details/{id}`. A venue without coordinates gets no map or weather.
+- **Venues** have `latitude` and `longitude`. A venue without coordinates gets no map or weather.
 - **Races** are stored per division. In combined scoring, one start is every division's race with the same number.
 - **Finishes** have one row per boat per race:
   - Inputs: `place`, `code`, `assigned_points`.
@@ -264,6 +262,8 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
   - `races.counted`
   - `regattas.entry_count` and `regattas.races_counted`
 - **Rotations.** `rotations` (one row per regatta: style and races per set) and `rotation_sails` (each entry's first sail in each division). The sail for any race is computed from these (`shared/scoring/rotation.ts`), not stored, and teams added later get the lowest free numbers. A regatta without a row uses the default: alphabetical order, sails 1 to n, up one sail every two races, with each division numbered on from the last in combined scoring (A 1–9, B 10–18). Finishes are stored by entry, so changing the rotation never changes scores.
+- **Posted rotations.** `posted_rotations` and `posted_sails` hold techscore's, with each boat's sail in every race, because real ones don't all follow a rule. `loadRotation` uses a rotation someone saved here first (`rotations.updated_by`), then techscore's, then the seed's. With none of them the public page says no rotation has been posted; only the Races and Rotation editors use the default.
+- **Team hub.** The `team_hubs` and `hub_*` tables, all private and separate from the ones above (see Team hub).
 - **Placements.** Lists and profiles read the two results tables. Only the full-scores page reads `finishes`.
 
 ### Scoring rules implemented (ICSA Procedural Rules, 8/7/26)
@@ -290,6 +290,26 @@ Interpretations the rule text leaves open:
 - An average leaves out the boat's other averaged scores.
 - The PR 22(c)(i) multi-day exception, which allows up to two extra races in a division, is not implemented yet.
 
+## Team hub
+
+A team's private side: chat, events and a calendar. A team manager (or a site admin) turns it on under Team hub on the team's manage page (`/hub/{team}/manage`), which they reach from Manage on the public team page or, for managers, from the team's name in the header. Until then nobody else sees any sign of it, and `/hub/{team}` is a 404. Turning it off hides everything and deletes nothing.
+
+**Who gets in.** The team's managers, plus sailors whose record is linked to an account and who are on the team's roster for the latest season (or one set up for a coming season), or were on the one before and haven't graduated. This is worked out on every request from `team_managers`, `roster_entries` and `sailors`, not stored, so access ends when someone leaves the team. A manager can also remove a sailor from the hub on the Manage tab (`hub_removed_sailors`). Site admins don't get in unless they're on the team. Everyone else gets the same 404 whether the team has a hub or not.
+
+**Chat.** Managers create, rename and archive channels. A channel is for everyone or for chosen people. A manager who isn't in a private channel sees its name and members and can edit it, but can't read it. People edit and delete their own messages; managers can delete anyone's in channels they can read. Archived channels stay readable.
+
+**Events.** Managers add practices, meetings and so on, optionally repeated on some weekdays (each copy is its own event). Regattas the team hosts or is entered in are added when someone opens the events (from the latest season on). Techscore doesn't list a regatta's teams until its rotation is posted, usually just before racing, so managers add other upcoming regattas with Add regatta. A regatta's name and dates always come from `regattas`; the hub only adds when and where to meet, notes and the roster. Everyone on the team sees every event. Each event has a roster (everyone, or chosen people, with or without accounts) and a chat for the roster and the team's managers. Dates and times are the team's local time, with no time zone.
+
+**Practices.** Two settings apply to practices only, both on for a new one and both changeable later:
+- *RSVP* (`hub_events.asks_rsvp`): everyone on the roster has to say going, maybe or not going, and can change it until the practice is over. Coaches (by their role on the Manage tab) count as going until they say otherwise; captains and managers have to answer like everyone else. Answers belong to accounts (`hub_rsvps`), so someone without one shows under No answer. Practices in the next 7 days that you haven't answered are counted on the Events tab. The whole team sees who answered what.
+- *Pairs* (`hub_events.has_pairs`): managers drag people from the roster into skipper/crew pairs (`hub_pairs`), or click a name and then a seat. Anyone but those who said they're not going can be placed, and people who said maybe or haven't answered look different. Someone who later says they're not going stays in their pair, crossed out, so the managers see the gap. Each move is saved on its own under a lock on the event, so two managers can work at once. `shared/utils/pairs.ts` has the rules, used by both the page and the server.
+
+**Live updates.** While a hub page is open, the browser holds one connection to `/api/hub/{team}/stream` (server-sent events). Everything is written with ordinary requests, then announced on the stream (`server/utils/hubStream.ts`). Who can read a channel is checked again for every message sent, so an open page stops getting messages as soon as its user loses access. The connection ends every 10 minutes and the browser reconnects, because Railway cuts any request at 15; after each reconnect the page fetches what it missed.
+
+The list of open connections is in the server's memory, so **run one instance of the site**. With more, messages would only arrive live for people on the instance that took them (others would see them on their next reconnect). To scale out, pass the events between instances in `sendToHub`, e.g. with Redis.
+
+Not built yet: notifications when the site isn't open (needs an email or web push provider), including reminders to RSVP, and file attachments (need object storage).
+
 ## Accounts and permissions
 
 Registering and logging in use Better Auth (email and password) at `/api/auth/**`, on the same MySQL pool. Anyone can register. What they can then do depends on their roles:
@@ -299,7 +319,7 @@ Registering and logging in use Better Auth (email and password) at `/api/auth/**
 | Site admin (`site_admins`) | Everything below, for any team or regatta. Adds seasons, decides any sailor claim, and reopens final regattas. |
 | Team manager (`team_managers`: coach, captain or manager) | Edits the team's season rosters and managers, approves claims on the team's sailors, edits RP for the team's entries in any regatta, creates regattas, and scores the ones the team hosts. |
 | Regatta scorer (`regatta_scorers`) | Edits that regatta's details, teams, scorers, finishes and penalties, and finalizes it. Whoever creates a regatta becomes its scorer. |
-| Any signed-in user | Edits their own name and class year, saves places from the weather search, follows sailors and other users, and claims one sailor profile ("Link it to your account"). A manager of the sailor's current team approves the claim, which sets `sailors.user_id`. |
+| Any signed-in user | Edits their own name and class year, follows sailors, and claims one sailor profile ("Link it to your account"). A manager of the sailor's current team approves the claim, which sets `sailors.user_id`. |
 
 The first admin is granted from the command line, after the person has registered. After that, admins can grant site admin and team roles at `/admin/users`:
 
@@ -309,7 +329,7 @@ npm run db:user -- manager someone@example.com TEAM-SLUG captain
 npm run db:user -- list
 ```
 
-The seed and the import empty `team_managers`, `regatta_scorers` and `sailor_claims` with the other core tables, but leave accounts, profiles, follows of accounts and `site_admins` alone. After a reseed or a re-import, grant team managers again.
+The seed and the import empty `team_managers`, `regatta_scorers` and `sailor_claims` with the other core tables, and all follows, but leave accounts, profiles and `site_admins` alone. They also empty every team hub, since teams and sailors get new ids. After a reseed or a re-import, grant team managers again.
 
 **Scoring a regatta.** Create it at `/regattas/new`. Its season comes from the start date, so an admin has to add the season first if none covers that date. Then open the regatta's Manage tab:
 - **Details:** name, dates, venue, boat, hosts, teams and scorers. Scoring format and division count are fixed once a race is scored.
@@ -319,7 +339,7 @@ The seed and the import empty `team_managers`, `regatta_scorers` and `sailor_cla
 
 **Finalizing** needs at least one counted race. It locks details, teams, finishes, penalties and RP until an admin reopens the regatta. Scorers can still be changed.
 
-**API.** Everything that depends on who is signed in lives under `/api/me/**`, `/api/manage/**` and `/api/profiles/**` (a profile shows whether you follow it). Those routes are never cached, because the route cache keys on the URL only. Writes there reject requests whose `Origin` is another site. Handlers check permissions in `server/utils/manage.ts` and `server/db/queries/access.ts`. Every write that changes results locks the regatta row (`SELECT … FOR UPDATE`) and refuses once the regatta is final. Request bodies are validated with zod (`shared/validation/schemas.ts`). The finish and RP rules live in `shared/validation/` so the editors can show the same messages before saving. Public pages are still cached for 30 seconds in production, so a saved score can take that long to show on the public Standings tab. The manage pages always read fresh data.
+**API.** Everything that depends on who is signed in lives under `/api/me/**`, `/api/manage/**`, `/api/hub/**` and `/api/profiles/**` (a profile shows whether you follow it). Those routes are never cached, because the route cache keys on the URL only. Writes there reject requests whose `Origin` is another site. Handlers check permissions in `server/utils/manage.ts` and `server/db/queries/access.ts`. Every write that changes results locks the regatta row (`SELECT … FOR UPDATE`) and refuses once the regatta is final. Request bodies are validated with zod (`shared/validation/schemas.ts`). The finish and RP rules live in `shared/validation/` so the editors can show the same messages before saving. Public pages are still cached for 30 seconds in production, so a saved score can take that long to show on the public Standings tab. The manage pages always read fresh data.
 
 Not built yet:
 - Email verification and password reset (these need an email provider).

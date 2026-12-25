@@ -194,7 +194,7 @@ const tip = computed(() => {
           :key="v.key"
           type="button"
           class="border-l border-slate-300 px-2 py-px first:border-l-0"
-          :class="v.key === view ? 'bg-navy-700 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'"
+          :class="v.key === view ? 'bg-brand text-white' : 'bg-surface text-slate-700 hover:bg-slate-50'"
           :aria-pressed="v.key === view"
           @click="view = v.key"
         >
@@ -204,7 +204,7 @@ const tip = computed(() => {
     </div>
     <p v-if="summary" class="mb-1.5 text-[13px] text-slate-700">{{ summary }}</p>
 
-    <div ref="root" class="relative overflow-hidden rounded border border-slate-200 bg-white" :style="{ height: `${height + 8}px` }">
+    <div ref="root" class="relative overflow-hidden rounded border border-slate-200 bg-surface" :style="{ height: `${height + 8}px` }">
       <svg
         :width="width"
         :height="height"
@@ -253,7 +253,7 @@ const tip = computed(() => {
               :cy="y(d)"
               :r="hover?.step === i ? 5 : 3.5"
               :fill="byId.get(activeId)!.color"
-              class="stroke-white"
+              class="stroke-surface"
               stroke-width="1.5"
             />
           </g>
@@ -303,7 +303,7 @@ const tip = computed(() => {
 
       <div
         v-if="tip"
-        class="pointer-events-none absolute z-10 w-max max-w-52 rounded border border-slate-200 bg-white px-2 py-1 text-xs leading-4 shadow-md"
+        class="pointer-events-none absolute z-10 w-max max-w-52 rounded border border-slate-200 bg-surface px-2 py-1 text-xs leading-4 shadow-md"
         :style="{ top: `${tip.top + 8}px`, left: tip.left != null ? `${tip.left}px` : undefined, right: tip.right != null ? `${tip.right}px` : undefined }"
       >
         <div class="text-[11px] font-semibold text-slate-500">After race {{ tip.race }}</div>

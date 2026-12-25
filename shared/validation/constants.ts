@@ -15,3 +15,9 @@ export const REGATTA_TYPES = [
 ] as const
 export const MANAGER_ROLES = ['coach', 'captain', 'manager'] as const
 export const TEAM_PENALTY_TYPES = ['MRP', 'PFD', 'LOP', 'GDQ', 'OTHER'] as const
+/** Kinds of event a team manager can add. Regattas are events too, but come from the site's regattas. */
+export const HUB_EVENT_KINDS = ['practice', 'workout', 'meeting', 'travel', 'social', 'other'] as const
+/** What people answer when a practice asks if they're going. */
+export const RSVP_ANSWERS = ['going', 'maybe', 'not_going'] as const
+export const PAIR_SEATS = ['skipper', 'crew'] as const
+export const MESSAGE_MAX = 4000
