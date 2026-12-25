@@ -53,3 +53,14 @@ export function raceProgression(input: {
   }
   return { steps: counted.map((r) => ({ number: r.number, division: r.division })), entries: [...entries.values()] }
 }
+
+/**
+ * The middle half of a set of finishes: drop the best and worst quarter, and these are the
+ * ends of what's left. Both ends are real finishes, never an average of two.
+ */
+export function middleHalf(points: number[]): [number, number] | null {
+  if (!points.length) return null
+  const sorted = [...points].sort((a, b) => a - b)
+  const at = (q: number) => sorted[Math.ceil(q * sorted.length) - 1]!
+  return [at(0.25), at(0.75)]
+}
