@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const tabs = [
   { to: '/admin/users', label: 'Users' },
+  { to: '/admin/sailors', label: 'Sailors' },
   { to: '/admin/seasons', label: 'Seasons' },
 ]
 </script>

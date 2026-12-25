@@ -19,13 +19,14 @@ import { parseTeamRef, teamRefJson } from './teamRef'
 /*
  * Profiles. Only sailors have a public one. A slug names a sailor record or an account
  * (`profiles.slug`); the two share one namespace. The slug of an account that has claimed a sailor
- * redirects to the sailor; any other account's is only for its owner's /profile page.
+ * redirects to the sailor, and that of a sailor merged into another to the one kept; any other account's is only for its owner's /profile page.
  */
 
-/** Slugs starting with `base` already used by a sailor or an account. Pass `conn` inside a transaction. */
+/** Slugs starting with `base` already used by a sailor (merged ones too) or an account. Pass `conn` inside a transaction. */
 export async function takenProfileSlugs(conn: Conn | null, base: string): Promise<string[]> {
-  const sql = 'SELECT slug FROM sailors WHERE slug LIKE ? UNION SELECT slug FROM profiles WHERE slug LIKE ?'
-  const params = [`${base}%`, `${base}%`]
+  const sql = `SELECT slug FROM sailors WHERE slug LIKE ? UNION SELECT slug FROM sailor_merges WHERE slug LIKE ?
+         UNION SELECT slug FROM profiles WHERE slug LIKE ?`
+  const params = [`${base}%`, `${base}%`, `${base}%`]
   const rows = await (conn ? connQuery<{ slug: string }>(conn, sql, params) : query<{ slug: string }>(sql, params))
   return rows.map((r) => r.slug)
 }
@@ -60,10 +61,12 @@ export async function ensureProfile(userId: string, name: string): Promise<strin
 
 type Target = { kind: 'sailor'; sailorId: number; userId: string | null } | { kind: 'account'; userId: string }
 
-/** What a slug names, or where it now lives (an account that has claimed a sailor). */
+/** What a slug names, or where it now lives (a merged sailor, or an account that has claimed one). */
 async function resolve(slug: string): Promise<{ target: Target } | { redirect: string } | undefined> {
   const sailor = await queryOne<{ id: number; user_id: string | null }>('SELECT id, user_id FROM sailors WHERE slug = ?', [slug])
   if (sailor) return { target: { kind: 'sailor', sailorId: sailor.id, userId: sailor.user_id } }
+  const merged = await queryOne<{ slug: string }>('SELECT s.slug FROM sailor_merges m JOIN sailors s ON s.id = m.into_id WHERE m.slug = ?', [slug])
+  if (merged) return { redirect: merged.slug }
   const account = await queryOne<{ user_id: string; sailor_slug: string | null }>(
     `SELECT p.user_id, s.slug AS sailor_slug FROM profiles p LEFT JOIN sailors s ON s.user_id = p.user_id WHERE p.slug = ?`,
     [slug],

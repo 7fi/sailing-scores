@@ -5,7 +5,7 @@
 import type { AccountOverview, FollowedRecent, FollowingFeed, HomeFeed, MyProfile, PublicProfile, SailorRacing } from '~~/shared/types/api'
 import type { MyProfileInput } from '~~/shared/validation/schemas'
 
-/** An account that has claimed a sailor answers with `redirect`: the sailor's slug. */
+/** An account that has claimed a sailor, or a sailor merged into another, answers with `redirect`: that sailor's slug. */
 export const useProfile = (slug: MaybeRefOrGetter<string>) =>
   useFetch<{ profile: PublicProfile } | { redirect: string }>(() => `/api/profiles/${toValue(slug)}`)
 

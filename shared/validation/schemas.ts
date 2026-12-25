@@ -115,6 +115,14 @@ export const venueLocationInput = z
   .refine((v) => (v.latitude == null) === (v.longitude == null), { message: 'Give both latitude and longitude, or neither' })
 export type VenueLocationInput = z.infer<typeof venueLocationInput>
 
+/** Sailors to merge, by id. A page sends long lists in parts. */
+export const mergeInput = z.object({ merges: z.array(z.object({ keep: id, merge: id })).min(1).max(20) })
+export type MergeInput = z.infer<typeof mergeInput>
+
+/** Sailors who are all different people, or no longer known to be. */
+export const distinctInput = z.object({ sailorIds: z.array(id).min(2).max(20), distinct: z.boolean() })
+export type DistinctInput = z.infer<typeof distinctInput>
+
 /** The signed-in user's own details. A claimed sailor is renamed with the account. */
 export const myProfileInput = z.object({
   firstName: z.string().trim().min(1, 'Enter a first name').max(64),

@@ -30,16 +30,17 @@ async function insert(conn: Conn, sql: string, params: unknown[]): Promise<numbe
   return result.insertId
 }
 
-/** A slug for `text` that `table` (and, for sailors, account profiles) doesn't have yet. */
+/** A slug for `text` that `table` (and, for sailors, merged sailors and account profiles) doesn't have yet. */
 async function freeSlug(conn: Conn, table: 'teams' | 'venues' | 'boat_classes' | 'sailors', text: string, max = 88) {
   const base = (slugify(text) || 'unnamed').slice(0, max).replace(/-+$/, '')
   const like = `${base}-%`
   const taken = await rows<{ slug: string }>(
     conn,
     table === 'sailors'
-      ? 'SELECT slug FROM sailors WHERE slug = ? OR slug LIKE ? UNION SELECT slug FROM profiles WHERE slug = ? OR slug LIKE ?'
+      ? `SELECT slug FROM sailors WHERE slug = ? OR slug LIKE ? UNION SELECT slug FROM sailor_merges WHERE slug = ? OR slug LIKE ?
+         UNION SELECT slug FROM profiles WHERE slug = ? OR slug LIKE ?`
       : 'SELECT slug FROM ?? WHERE slug = ? OR slug LIKE ?',
-    table === 'sailors' ? [base, like, base, like] : [table, base, like],
+    table === 'sailors' ? [base, like, base, like, base, like] : [table, base, like],
   )
   return nextSlug(base, taken.map((t) => t.slug.toLowerCase()))
 }
@@ -175,12 +176,25 @@ async function hostTeamIds(conn: Conn, host: string): Promise<number[]> {
   return found.map((t) => t.id)
 }
 
-/** Sailor ids by key, adding sailors this site doesn't have yet. */
+/**
+ * Sailor ids by key, adding sailors this site doesn't have yet. A record merged into another gives
+ * that one's id, and is in `mergedAs` with its own (see mergeSailors.ts).
+ */
 async function sailorIds(conn: Conn, rp: SailorsPage, keys: string[], teamOf: Map<string, number>) {
   const ids = new Map<string, number>()
+  const mergedAs = new Map<string, number>()
   for (let i = 0; i < keys.length; i += 1000) {
     const found = await rows<{ id: number; source_key: string }>(conn, 'SELECT id, source_key FROM sailors WHERE source_key IN (?)', [keys.slice(i, i + 1000)])
     for (const s of found) ids.set(s.source_key, s.id)
+    const merged = await rows<{ sailor_id: number; into_id: number; source_key: string }>(
+      conn,
+      'SELECT sailor_id, into_id, source_key FROM sailor_merges WHERE source_key IN (?)',
+      [keys.slice(i, i + 1000)],
+    )
+    for (const s of merged) {
+      ids.set(s.source_key, s.into_id)
+      mergedAs.set(s.source_key, s.sailor_id)
+    }
   }
   let added = 0
   for (const key of keys.filter((k) => !ids.has(k))) {
@@ -195,7 +209,7 @@ async function sailorIds(conn: Conn, rp: SailorsPage, keys: string[], teamOf: Ma
     ids.set(key, id)
     added++
   }
-  return { ids, added }
+  return { ids, mergedAs, added }
 }
 
 /** Find the regatta this techscore key was stored as, or adopt one from an import made before regattas had a source_key. */
@@ -324,11 +338,16 @@ export async function writeRegatta(conn: Conn, r: SyncedRegatta): Promise<WriteR
 
   const keys = [...new Set(built.rp.map((x) => x.sailorKey))]
   const teamOf = new Map(built.rp.map((x) => [x.sailorKey, teams.get(built.entries[x.entry]!.teamLink)!]))
-  const sailors = keys.length ? await sailorIds(conn, rp, keys, teamOf) : { ids: new Map<string, number>(), added: 0 }
+  const sailors = keys.length ? await sailorIds(conn, rp, keys, teamOf) : { ids: new Map<string, number>(), mergedAs: new Map<string, number>(), added: 0 }
   if (built.rp.length) {
-    await conn.query('INSERT INTO rp_entries (race_id, entry_id, sailor_id, role) VALUES ?', [
-      built.rp.map((x) => [raceIds[x.race], entryIds[x.entry], sailors.ids.get(x.sailorKey), x.role]),
-    ])
+    // One boat per race: two records of a merged sailor could both be down for the same one.
+    const lines = new Map<string, unknown[]>()
+    for (const x of built.rp) {
+      const sailor = sailors.ids.get(x.sailorKey)
+      const k = `${x.race}:${sailor}`
+      if (!lines.has(k)) lines.set(k, [raceIds[x.race], entryIds[x.entry], sailor, x.role, sailors.mergedAs.get(x.sailorKey) ?? null])
+    }
+    await conn.query('INSERT INTO rp_entries (race_id, entry_id, sailor_id, role, recorded_as) VALUES ?', [[...lines.values()]])
     const roster = new Set(built.rp.map((x) => `${teams.get(built.entries[x.entry]!.teamLink)}:${sailors.ids.get(x.sailorKey)}`))
     await conn.query('INSERT IGNORE INTO roster_entries (team_id, season_id, sailor_id) VALUES ?', [
       [...roster].map((k) => [Number(k.split(':')[0]), season, Number(k.split(':')[1])]),

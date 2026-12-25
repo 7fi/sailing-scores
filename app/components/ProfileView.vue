@@ -71,6 +71,7 @@ async function claimProfile() {
       </div>
       <div class="flex items-center gap-2">
         <slot name="actions" />
+        <NuxtLink v-if="me.isAdmin && profile.kind === 'sailor'" :to="`/admin/sailors?keep=${profile.slug}`" class="btn hover:no-underline">Merge</NuxtLink>
         <FollowButton v-if="profile.kind === 'sailor'" :slug="profile.slug" :name="profile.name" />
       </div>
     </header>

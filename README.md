@@ -29,6 +29,7 @@ npm run dev               # http://localhost:3000
 | `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore) |
 | `npm run db:reset` | Drops every table, re-migrates and re-seeds (local dev only) |
 | `npm run db:sync -- --rotations` | Fetches techscore's sail rotations for regattas already stored that have none. Run it after an import. |
+| `npm run db:merge` | Merges the sailors listed in `server/db/knownDuplicates.ts`, or two you name (see Merging sailors) |
 | `npm run db:user` | Grants site admin or team manager to an existing account (see Accounts) |
 
 The db scripts connect using `DATABASE_URL` if it's set, otherwise the `NUXT_DB_*` variables. Each one prints the database it connected to before doing anything. To seed a hosted database, e.g. Railway's, pass its public URL for that one command:
@@ -102,7 +103,7 @@ What it changes and what it leaves:
 - **Regattas** are matched by `regattas.source_key` (`f26/oberg`). The first sync adopts regattas from an earlier import by season and slug. Regattas created on this site have no source key, and the sync never touches them. A synced regatta's results come from techscore, so edits made here to one (finishes, RP, penalties) are overwritten the next time it changes on techscore.
 - **Status.** A regatta techscore marks Official or Final is final. Techscore never marks some regattas finished, so one still "In progress" a day after its last day is treated as final.
 - **Teams** are matched by `teams.source_key`, the techscore school link. A new team gets the conference its opponents most often sail in, and its burgee is downloaded. Existing teams aren't changed.
-- **Sailors** are matched by `sailors.source_key`, as in the import. New sailors are added from the sailors page. A sailor's team becomes the one they sailed for most recently.
+- **Sailors** are matched by `sailors.source_key`, as in the import. One merged into another is found in `sailor_merges`, and their results go to the sailor kept. New sailors are added from the sailors page. A sailor's team becomes the one they sailed for most recently.
 - **Venues and boat classes** are matched by name. New ones are added, with positions from `venueLocations.ts`. Existing venues keep any position corrected here.
 - **Rotations.** The rotation posted on techscore is stored race by race as it appears there, and again when it changes. A rotation someone saved here is used instead of it. Rows are matched to entries by team and boat name; a run says how many it couldn't match. Regattas without a posted rotation have none here either.
 - `techscore_sync` holds what the sync last saw of each regatta: the season page status, the ETags, when it was checked, and why it was skipped if it was.
@@ -129,7 +130,7 @@ These steps are for a Linux machine with systemd, such as Ubuntu Server. The syn
    DATABASE_URL='mysql://USER:PASSWORD@HOST:PORT/DATABASE'
    NUXT_TIMEZONE=America/New_York
    ```
-   Then `chmod 600 .env`. Check the connection and apply any pending migrations (the sync needs `015_posted_rotations.sql`):
+   Then `chmod 600 .env`. Check the connection and apply any pending migrations (the sync needs `016_sailor_merges.sql`):
    ```sh
    npm run db:migrate
    ```
@@ -178,7 +179,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas |
 | `/search?criteria=` | This site's regattas, teams, sailors and venues (MySQL FULLTEXT). |
 | `/login`, `/register` | Accounts. The old `/sign-in`, `/sign-up` and `/account` links redirect. |
-| `/admin/users`, `/admin/seasons` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; and the seasons. |
+| `/admin/users`, `/admin/sailors`, `/admin/seasons` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; sailors with more than one record, to merge (`?keep=slug&merge=slug` compares two); and the seasons. |
 | `/privacy` | The privacy policy. A notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
 | `/regattas/new` | Create a regatta (team managers and admins) |
 | `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp` | Scoring and RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. |
@@ -221,6 +222,7 @@ server/db/
   fakeRotations.ts   Made-up sail rotations for the seed's regattas
   import/            Real techscore results (npm run db:import) and the page parsers the sync shares
   sync/              Keeping up with techscore (npm run db:sync)
+  mergeSailors.ts    Merges two sailors and undoes it; merge.ts is npm run db:merge
   user.ts            Grants admin and team manager roles (npm run db:user)
 server/api/          Thin Nitro handlers
 server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers
@@ -240,6 +242,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
 | `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
 | `admin.ts` | Accounts and site admins |
+| `sailorMerges.ts` | Possible duplicate sailors, merging them and undoing it |
 | `hub.ts` | The team hub: channels, messages, events, and the live updates |
 
 Reads are `useX()` functions that wrap `useFetch`, so pages still render on the server with the visitor's cookies. Writes are plain functions that return the `$fetch` promise.
@@ -311,13 +314,25 @@ The list of open connections is in the server's memory, so **run one instance of
 
 Not built yet: notifications when the site isn't open (needs an email or web push provider), including reminders to RSVP, and file attachments (need object storage).
 
+## Merging sailors
+
+Techscore starts a new profile when a sailor transfers, and duplicate accounts make second profiles at the same school. In its database the profiles share a `student_profile`, but its public site doesn't show that: each sailor page has its own `id`, and `external_id` is empty on newer ones. So nothing can link them for certain, and an admin decides at `/admin/sailors`.
+
+**Suggestions** (`shared/utils/duplicates.ts`) are records with the same name (ignoring case, accents and punctuation) and the same class year, or one close to it: up to 4 years apart at one school, 1 across schools. Pairs that were at two regattas at once, are of different genders, are both linked to accounts, or raced more than 8 years apart are left out. In the results up to fall 2026, about 700 pairs share a name and class year, while names that match with class years 5 or more apart (chance) come to about 10 to 30 pairs per year of gap, so nearly all of the 700 are one person. "Different people" stops a pair being suggested (`distinct_sailors`).
+
+**Merging** (`server/db/mergeSailors.ts`) moves everything of one record to the other: races, rosters, followers, claims, a linked account, and places in team hubs. The merged record moves from `sailors` to `sailor_merges`, so nothing else has to know about merges: its address redirects, and the sync gives its new results to the sailor kept. The kept record's name and address stay. The class year is the one on the record raced under last, and the team is the latest. If one of the records is linked to an account, the name and class year its owner set win. Two records that sailed in the same race, or are linked to two accounts, can't be merged.
+
+**Undoing** gives each record its own back. `rp_entries.recorded_as` says which record a race came in under, including races synced after the merge. RP saved by hand on this site after the merge stays with the kept sailor.
+
+`npm run db:merge` does the same from the command line for the pairs in `server/db/knownDuplicates.ts`; it can be run again and skips ones already merged or not in the database. `npm run db:import` makes the merges again after replacing the sailors.
+
 ## Accounts and permissions
 
 Registering and logging in use Better Auth (email and password) at `/api/auth/**`, on the same MySQL pool. Anyone can register. What they can then do depends on their roles:
 
 | Who | Can |
 |---|---|
-| Site admin (`site_admins`) | Everything below, for any team or regatta. Adds seasons, decides any sailor claim, and reopens final regattas. |
+| Site admin (`site_admins`) | Everything below, for any team or regatta. Adds seasons, merges sailors, decides any sailor claim, and reopens final regattas. |
 | Team manager (`team_managers`: coach, captain or manager) | Edits the team's season rosters and managers, approves claims on the team's sailors, edits RP for the team's entries in any regatta, creates regattas, and scores the ones the team hosts. |
 | Regatta scorer (`regatta_scorers`) | Edits that regatta's details, teams, scorers, finishes and penalties, and finalizes it. Whoever creates a regatta becomes its scorer. |
 | Any signed-in user | Edits their own name and class year, follows sailors, and claims one sailor profile ("Link it to your account"). A manager of the sailor's current team approves the claim, which sets `sailors.user_id`. |

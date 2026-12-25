@@ -465,3 +465,61 @@ export interface AdminUser {
   teams: (TeamRef & { role: ManagerRole })[]
   sailor: { slug: string; name: string } | null
 }
+
+// ---------------------------------------------------------------- merging sailors (/admin/sailors)
+
+/** One sailor record, with enough to tell whether another is the same person. */
+export interface SailorRecord {
+  id: number
+  slug: string
+  name: string
+  gradYear: number | null
+  gender: 'M' | 'F' | 'X' | null
+  /** Linked to an account. */
+  claimed: boolean
+  team: TeamRef | null
+  regattaCount: number
+  /** Season slugs of their first and latest regattas; null if they haven't raced. */
+  firstSeason: string | null
+  lastSeason: string | null
+}
+
+/**
+ * Why records look like one person. All share a name; `school`: the same class year and a school in
+ * common, `transfer`: the same class year at different schools, `year`: class years that differ or are missing.
+ */
+export type DuplicateKind = 'school' | 'transfer' | 'year'
+
+export interface DuplicateGroup {
+  kind: DuplicateKind
+  /** The one to keep first, unless someone picks another. */
+  records: SailorRecord[]
+}
+
+export interface MergedSailor {
+  id: number
+  slug: string
+  name: string
+  gradYear: number | null
+  team: TeamRef | null
+  into: { slug: string; name: string; gradYear: number | null; team: TeamRef | null }
+  /** null: from the command line. */
+  mergedBy: string | null
+  mergedAt: string
+}
+
+export interface MergePreview {
+  keep: SailorRecord
+  merge: SailorRecord
+  /** The sailor they'd become. */
+  result: { name: string; gradYear: number | null }
+  /** Why they can't be merged. */
+  problems: string[]
+  /** Reasons to think twice. */
+  warnings: string[]
+}
+
+export interface MergeOutcome {
+  merged: number[]
+  failed: { id: number; error: string }[]
+}
