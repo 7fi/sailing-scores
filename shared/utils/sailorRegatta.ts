@@ -1,7 +1,14 @@
 import type { Division } from '../scoring'
-import type { FullScores, Placing, RegattaSummary, RpRow, SailorBoat, SailorRegatta, StandingRow } from '../types/api'
+import type { FollowedBoat, FollowedRegatta, FullScores, Placing, RegattaSummary, RpRow, SailorBoat, SailorRegatta, StandingRow } from '../types/api'
+import type { Week } from './weekend'
 
 const round1 = (x: number) => Math.round(x * 10) / 10
+
+/** What to call a regatta's time among the current `weeks`: "Racing now", "This weekend", …; null outside them. */
+export function regattaWhen(r: Pick<RegattaSummary, 'status' | 'startDate' | 'endDate'>, weeks: Week[]): string | null {
+  if (r.status === 'in_progress') return 'Racing now'
+  return weeks.find((w) => r.startDate <= w.end && r.endDate >= w.start)?.label ?? null
+}
 
 /**
  * Where `entryId` stands among `rows` (any order), with the entries just ahead and behind.
@@ -30,20 +37,20 @@ export function placing(
   return { position: me.position, points: me.points, of: rows.length, ahead: neighbor(ranked[i - 1]) ?? null, behind: neighbor(ranked[i + 1]) ?? null }
 }
 
-/**
- * One regatta from a sailor's point of view, built from the regatta's public data. When the
- * sailor isn't in the RP, `teamSlugs` are the teams they sail for: if one of those is entered
- * and hasn't posted any sailors, the regatta still shows, without boats.
- */
-export function sailorRegatta(input: {
-  slug: string
-  teamSlugs: string[]
+interface RegattaData {
   summary: RegattaSummary
   standings: StandingRow[]
   scores: FullScores
   rp: RpRow[]
   when: string | null
-}): SailorRegatta | null {
+}
+
+/**
+ * One regatta from a sailor's point of view, built from the regatta's public data. When the
+ * sailor isn't in the RP, `teamSlugs` are the teams they sail for: if one of those is entered
+ * and hasn't posted any sailors, the regatta still shows, without boats.
+ */
+export function sailorRegatta(input: RegattaData & { slug: string; teamSlugs: string[] }): SailorRegatta | null {
   const { slug, standings, scores, rp } = input
   const mine = rp.filter((r) => r.sailor.slug === slug)
 
@@ -103,4 +110,36 @@ export function sailorRegatta(input: {
     boats,
     standing: placing(standings, entryId, (s) => s),
   }
+}
+
+/**
+ * One regatta from the point of view of someone following several of its sailors: one item per entry
+ * with any of `slugs` aboard, best placed first. Followed sailors in the same boat share it.
+ */
+export function followedRegattas(slugs: Set<string>, data: RegattaData): FollowedRegatta[] {
+  const names = new Map(data.rp.filter((r) => slugs.has(r.sailor.slug)).map((r) => [r.sailor.slug, r.sailor.name]))
+  const entries = new Map<string, FollowedRegatta>()
+  for (const [slug, name] of names) {
+    const one = sailorRegatta({ ...data, slug, teamSlugs: [] })
+    if (!one) continue
+    const key = `${one.team.slug}/${one.entryName}`
+    const entry = entries.get(key) ?? { ...one, boats: [] }
+    entries.set(key, entry)
+    for (const { roles, ...boat } of one.boats) {
+      const shared = entry.boats.find((b) => b.division === boat.division)
+      if (shared) {
+        shared.followed.push({ slug, name, roles })
+        shared.races = shared.races.map((r, i) => ({ ...r, aboard: r.aboard || boat.races[i]!.aboard }))
+      } else {
+        entry.boats.push({ ...boat, boatmates: boat.boatmates.filter((m) => !slugs.has(m.slug)), followed: [{ slug, name, roles }] })
+      }
+    }
+  }
+  const skipperFirst = (a: FollowedBoat['followed'][number], b: typeof a) =>
+    Number(b.roles[0]!.role === 'skipper') - Number(a.roles[0]!.role === 'skipper')
+  for (const entry of entries.values()) {
+    entry.boats.sort((a, b) => a.division.localeCompare(b.division))
+    for (const b of entry.boats) b.followed.sort(skipperFirst)
+  }
+  return [...entries.values()].sort((a, b) => (a.standing?.position ?? Infinity) - (b.standing?.position ?? Infinity))
 }

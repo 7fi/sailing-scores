@@ -228,6 +228,8 @@ export interface Me {
   claim: { sailor: { slug: string; name: string } } | null
   /** Teams whose private hub (shared/types/hub.ts) this user can open. */
   hubs: TeamRef[]
+  /** Slugs of the sailors they follow, so any list of sailors can offer to follow or unfollow. */
+  following: string[]
 }
 
 export interface ClaimToReview {
@@ -382,7 +384,7 @@ export interface PublicProfile {
   results: SailorResult[]
   /** Regattas this account is a scorer of, newest first. */
   scoring: RegattaSummary[]
-  viewer: { signedIn: boolean; self: boolean; following: boolean }
+  viewer: { self: boolean }
 }
 
 /** /profile: the signed-in user's own details, including the private ones. */
@@ -398,20 +400,57 @@ export interface MyProfile {
   following: ProfileRef[]
 }
 
-/** A regatta sailed by someone the user follows. */
-export interface FollowedResult {
-  person: ProfileRef
-  regatta: { slug: string; season: string; name: string; startDate: string; endDate: string; status: RegattaStatus; entryCount: number }
+/** A boat with sailors the user follows aboard. `boatmates` are the others; `aboard` means any of `followed`. */
+export interface FollowedBoat extends Omit<SailorBoat, 'roles'> {
+  followed: { slug: string; name: string; roles: SailorBoat['roles'] }[]
+}
+
+/** One team's entry in a regatta with followed sailors aboard: a card on the Following page. */
+export interface FollowedRegatta extends Omit<SailorRegatta, 'boats'> {
+  boats: FollowedBoat[]
+}
+
+/**
+ * A team's regatta in one line, with the sailors the user follows: those who sailed it or, before
+ * the team has said who sails, those who might.
+ */
+export interface FollowedEntry {
+  regatta: RegattaSummary
+  /** "Racing now", "This weekend", … for the current ones; null for older ones. */
+  when: string | null
+  /** False when the team hasn't said who sails yet. */
+  posted: boolean
   team: TeamRef
+  /** The entry's place, or the team's best while `posted` is false. */
   position: number | null
+  sailors: { slug: string; name: string }[]
+}
+
+/** A page of regattas already sailed, newest first. */
+export interface FollowedRecent {
+  regattas: FollowedRegatta[]
+  /** `skip` for the next page; null on the last. */
+  next: number | null
+}
+
+/** /api/me/following */
+export interface FollowingFeed {
+  people: (ProfileRef & { gradYear: number | null; lastSailed: string | null })[]
+  /** The two weeks `current` and `unposted` cover, e.g. ["This weekend", "Next weekend"]. */
+  weeks: [string, string]
+  /** Regattas in those weeks they're sailing in: racing now first, then by date. */
+  current: FollowedRegatta[]
+  /** Regattas in those weeks their teams are entered in without having said who sails. */
+  unposted: FollowedEntry[]
+  recent: FollowedRecent
 }
 
 /** The signed-in part of the home page. */
 export interface HomeFeed {
   /** The user's own sailing, if they have claimed a sailor. */
   results: SailorResult[]
-  following: FollowedResult[]
-  followingCount: number
+  /** The latest regattas of the sailors they follow, this week's first. */
+  following: FollowedEntry[]
   /** Regattas they score or their team hosts: upcoming first, then the latest. */
   scoring: RegattaSummary[]
 }

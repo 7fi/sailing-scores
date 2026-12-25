@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import type { Placing, SailorBoat, SailorRegatta, StandingNeighbor } from '~~/shared/types/api'
+import type { FollowedBoat, FollowedRegatta, Placing, SailorBoat, SailorRegatta, StandingNeighbor } from '~~/shared/types/api'
 import { dateRange, ordinal, pts, raceRanges } from '~~/shared/utils/format'
 
 /**
  * One regatta from a sailor's side, for people following them: where and when, which boat
  * and who with, where the team stands and how far the teams either side are, and the boat's
  * race-by-race finishes. `compact` is the shorter form for the recent-races list.
+ *
+ * On a profile, `sailor` is whose it is. On the Following page the item is a FollowedRegatta, and
+ * each boat names the sailors in it that you follow.
  */
-const props = withDefaults(defineProps<{ item: SailorRegatta; sailor: string; compact?: boolean }>(), { compact: false })
+const props = withDefaults(defineProps<{ item: SailorRegatta | FollowedRegatta; sailor?: string; compact?: boolean }>(), {
+  sailor: '',
+  compact: false,
+})
+type Boat = SailorBoat | FollowedBoat
 
 const r = computed(() => props.item.regatta)
 const to = computed(() => `/${r.value.season}/${r.value.slug}`)
@@ -18,16 +25,23 @@ const scored = computed(() => props.item.standing?.points != null)
 const entryNumber = (name: string) => name.match(/\s(\d+)$/)?.[1]
 const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
 
-const mine = (b: SailorBoat) => b.races.filter((x) => x.aboard).map((x) => x.number)
+const mine = (b: Boat) => b.races.filter((x) => x.aboard).map((x) => x.number)
 /** A boatmate's races are worth saying only when they differ from the sailor's own. */
-const partial = (b: SailorBoat, races: number[]) => {
+const partial = (b: Boat, races: number[]) => {
   const own = mine(b)
   return races.length !== own.length || races.some((n, i) => n !== own[i])
 }
-const satOut = (b: SailorBoat) => b.races.some((x) => !x.aboard)
+const satOut = (b: Boat) => b.races.some((x) => !x.aboard)
+/** "Anna", or whoever you follow in the boat: "Anna and Ben". */
+const aboardNames = (b: Boat) => ('followed' in b ? b.followed.map((f) => f.name.split(' ')[0]).join(' and ') : firstName.value)
 /** "skipper", or "skipper (races 1–6) and crew (races 7–8)" for a sailor who swapped. */
-const roleText = (b: SailorBoat) =>
-  b.roles.length === 1 ? b.roles[0]!.role : b.roles.map((r) => `${r.role} (races ${raceRanges(r.races)})`).join(' and ')
+const roleText = (roles: SailorBoat['roles']) =>
+  roles.length === 1 ? roles[0]!.role : roles.map((r) => `${r.role} (races ${raceRanges(r.races)})`).join(' and ')
+/** The same for a named sailor: "skipper", "crew, races 1–6" if they sat some out, "skipper races 1–6, crew races 7–8". */
+const followedRole = (b: Boat, roles: SailorBoat['roles']) =>
+  roles.length === 1
+    ? `${roles[0]!.role}${roles[0]!.races.length < b.races.length ? `, races ${raceRanges(roles[0]!.races)}` : ''}`
+    : roles.map((r) => `${r.role} races ${raceRanges(r.races)}`).join(', ')
 const separator = (i: number, n: number) => (i === 0 ? '' : i === n - 1 ? ' and ' : ', ')
 
 const neighborText = (n: StandingNeighbor, side: 'ahead' | 'behind') =>
@@ -54,7 +68,10 @@ const placingRows = computed(() => {
         <template v-if="r.status === 'final'"> · Final</template>
       </span>
       <span v-if="compact && item.standing?.position" class="ml-auto text-xs whitespace-nowrap text-slate-600">
-        {{ ordinal(item.standing.position) }} of {{ item.standing.of }}
+        {{ ordinal(item.standing.position) }} of {{ item.standing.of
+        }}<template v-for="b in item.boats" :key="b.division"
+          ><template v-if="b.standing?.position"> · {{ ordinal(b.standing.position) }} in {{ b.division }}</template></template
+        >
       </span>
     </header>
 
@@ -68,7 +85,12 @@ const placingRows = computed(() => {
       <template v-else>
         <p v-for="b in item.boats" :key="b.division" class="text-slate-700">
           <span class="mr-1 inline-flex align-middle"><DivisionTag :division="b.division" /></span>
-          <span class="first-letter:uppercase">{{ roleText(b) }}</span>{{ ' for ' }}
+          <template v-if="'followed' in b"
+            ><span v-for="(f, i) in b.followed" :key="f.slug"
+              >{{ separator(i, b.followed.length) }}<NuxtLink :to="`/profile/${f.slug}`" class="font-semibold">{{ f.name }}</NuxtLink
+              ><span class="text-xs text-slate-500">{{ ` (${followedRole(b, f.roles)})` }}</span></span
+            ></template
+          ><span v-else class="first-letter:uppercase">{{ roleText(b.roles) }}</span>{{ ' for ' }}
           <TeamLink :team="item.team" :suffix="entryNumber(item.entryName)" size="xs" />
           <template v-if="b.boatmates.length">
             {{ ' with ' }}<span v-for="(m, i) in b.boatmates" :key="m.slug"
@@ -82,22 +104,23 @@ const placingRows = computed(() => {
 
       <!-- How it's going -->
       <p v-if="!scored && r.status !== 'final'" class="text-slate-500">No races scored yet.</p>
-      <div v-else-if="!compact && placingRows.length" class="grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5">
+      <div v-else-if="!compact && placingRows.length" class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 sm:grid-cols-[auto_auto_minmax(0,1fr)]">
         <template v-for="row in placingRows" :key="row.label">
           <span class="text-[11px] font-semibold text-slate-500">{{ row.label }}</span>
           <span class="whitespace-nowrap">
             <span class="font-semibold">{{ row.placing.position ? ordinal(row.placing.position) : '–' }}</span>
             <span class="text-slate-500"> of {{ row.placing.of }} · {{ pts(row.placing.points) }} pts</span>
           </span>
-          <span class="flex min-w-0 flex-wrap gap-x-3 text-xs text-slate-600">
+          <!-- Under the place on phones, beside it from there up. -->
+          <span class="col-start-2 flex min-w-0 flex-wrap gap-x-3 text-xs text-slate-600 sm:col-start-auto">
             <span v-if="row.placing.ahead" class="inline-flex min-w-0 items-center gap-1">
-              {{ neighborText(row.placing.ahead, 'ahead') }}
+              <span class="whitespace-nowrap">{{ neighborText(row.placing.ahead, 'ahead') }}</span>
               <TeamBurgee :slug="row.placing.ahead.team.slug" size="xs" />
               <span class="truncate">{{ row.placing.ahead.team.schoolName }} {{ entryNumber(row.placing.ahead.entryName) }}</span>
               <span class="text-slate-400">({{ row.placing.ahead.position ? ordinal(row.placing.ahead.position) : '–' }})</span>
             </span>
             <span v-if="row.placing.behind" class="inline-flex min-w-0 items-center gap-1">
-              {{ neighborText(row.placing.behind, 'behind') }}
+              <span class="whitespace-nowrap">{{ neighborText(row.placing.behind, 'behind') }}</span>
               <TeamBurgee :slug="row.placing.behind.team.slug" size="xs" />
               <span class="truncate">{{ row.placing.behind.team.schoolName }} {{ entryNumber(row.placing.behind.entryName) }}</span>
               <span class="text-slate-400">({{ row.placing.behind.position ? ordinal(row.placing.behind.position) : '–' }})</span>
@@ -126,7 +149,7 @@ const placingRows = computed(() => {
                     !x.aboard ? 'text-faint' : x.code ? 'text-red-700' : x.points === 1 ? 'font-semibold' : '',
                     !x.counted && 'italic',
                   ]"
-                  :title="`Race ${x.number}: ${x.code ? `${x.code}, ` : ''}${pts(x.points)} pts${x.aboard ? '' : ` (${firstName} sat out)`}${x.counted ? '' : ', not counted yet'}`"
+                  :title="`Race ${x.number}: ${x.code ? `${x.code}, ` : ''}${pts(x.points)} pts${x.aboard ? '' : ` (${aboardNames(b)} sat out)`}${x.counted ? '' : ', not counted yet'}`"
                 >
                   {{ pts(x.points) }}<sup v-if="x.code" class="ml-px text-[8px]">{{ x.code }}</sup>
                 </td>
@@ -135,7 +158,9 @@ const placingRows = computed(() => {
           </table>
         </div>
       </div>
-      <p v-if="!compact && item.boats.some(satOut)" class="text-xs text-slate-500">Faded races are ones {{ firstName }} sat out.</p>
+      <p v-if="!compact && item.boats.some(satOut)" class="text-xs text-slate-500">
+        Faded races are ones {{ [...new Set(item.boats.filter(satOut).map(aboardNames))].join(' or ') }} sat out.
+      </p>
       <p v-if="!compact" class="text-xs">
         <NuxtLink :to="to">Standings</NuxtLink> · <NuxtLink :to="`${to}/full-scores`">Full scores</NuxtLink>
       </p>

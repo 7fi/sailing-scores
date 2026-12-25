@@ -208,8 +208,11 @@ async function changePassword() {
 
     <template #aside>
       <section>
-        <SectionHeading>Following</SectionHeading>
-        <ProfileList :people="mine.following" empty="Follow sailors from their profiles to see their regattas on the home page." />
+        <SectionHeading>
+          Following
+          <NuxtLink v-if="mine.following.length" to="/following" class="ml-auto font-medium normal-case">Their regattas</NuxtLink>
+        </SectionHeading>
+        <ProfileList :people="mine.following" empty="Follow sailors from their profiles or a team's roster to see how they're doing." />
       </section>
       <section v-if="!me.sailor">
         <SectionHeading>Sailing record</SectionHeading>

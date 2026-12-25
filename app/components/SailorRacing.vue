@@ -32,7 +32,7 @@ const nothingOn = computed(() => {
     </section>
     <section v-if="data.recent.length">
       <SectionHeading>Recent races</SectionHeading>
-      <div class="grid gap-2 xl:grid-cols-2">
+      <div class="grid grid-cols-1 gap-2 xl:grid-cols-2">
         <SailorRegattaCard v-for="r in data.recent" :key="r.regatta.id" :item="r" :sailor="name" compact />
       </div>
     </section>

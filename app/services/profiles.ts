@@ -2,7 +2,7 @@
  * Profiles: a sailor's public profile, the logged-in user's own details and home page feed, following,
  * and linking a sailing record to an account.
  */
-import type { AccountOverview, HomeFeed, MyProfile, PublicProfile, SailorRacing } from '~~/shared/types/api'
+import type { AccountOverview, FollowedRecent, FollowingFeed, HomeFeed, MyProfile, PublicProfile, SailorRacing } from '~~/shared/types/api'
 import type { MyProfileInput } from '~~/shared/validation/schemas'
 
 /** An account that has claimed a sailor answers with `redirect`: the sailor's slug. */
@@ -25,6 +25,14 @@ export const useHomeFeed = (userId: MaybeRefOrGetter<string | undefined>) =>
     immediate: !!toValue(userId),
     watch: [() => toValue(userId)],
   })
+
+/** The Following page. */
+export const useFollowing = (today?: MaybeRefOrGetter<string | undefined>) =>
+  useFetch<FollowingFeed>('/api/me/following', { query: computed(() => ({ today: toValue(today) })) })
+
+/** Older regattas for the Following page: `skip` is the `next` of the page before. */
+export const moreFollowedRecent = (skip: number, today?: string) =>
+  $fetch<FollowedRecent>('/api/me/following/recent', { query: { skip, today } })
 
 export const follow = (slug: string) => $fetch(`/api/me/following/${slug}`, { method: 'PUT' })
 
