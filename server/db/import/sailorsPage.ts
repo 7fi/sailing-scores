@@ -8,6 +8,7 @@
  */
 import { parse, type HTMLElement } from 'node-html-parser'
 import type { RpLine } from './build'
+import { teamLinkFrom } from './names'
 
 export interface PageSailor {
   /** techscore's sailor link ("porter-bell"), or null for a sailor techscore never linked. */
@@ -73,7 +74,7 @@ export function parseSailorsPage(html: string, schoolName: (teamLink: string) =>
     if (row.classList.contains('reserves-row')) continue
     const schoolCell = row.querySelector('td.schoolname')
     if (schoolCell) {
-      teamLink = schoolCell.querySelector('a')?.getAttribute('href')?.split('/')[2] ?? ''
+      teamLink = teamLinkFrom(schoolCell.querySelector('a')?.getAttribute('href')) ?? ''
       school = schoolName(teamLink) ?? squash(schoolCell.text)
       teamName = squash(row.querySelector('td.teamname')?.text ?? '')
     }

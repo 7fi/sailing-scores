@@ -5,6 +5,7 @@
  */
 import { parse, type HTMLElement } from 'node-html-parser'
 import { burgeeCode } from './burgees'
+import { teamLinkFrom } from './names'
 
 export type Cell =
   | { kind: 'place'; place: number }
@@ -126,7 +127,7 @@ export function parseFullScores(html: string): FullScores | null {
     const group = rows.slice(i, i + perTeam)
     const first = group[0]!.querySelectorAll('td')
     const link = first[2]?.querySelector('a')
-    const teamLink = link?.getAttribute('href')?.split('/')[2] ?? ''
+    const teamLink = teamLinkFrom(link?.getAttribute('href')) ?? ''
     const boatName = divisionCount > 1 ? text(group[1]!.querySelectorAll('td')[2]) : text(first[2])
     const races = new Map<string, Map<number, Cell>>()
     const penalties: TeamPenalty[] = []

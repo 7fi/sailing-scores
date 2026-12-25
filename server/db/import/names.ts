@@ -8,6 +8,12 @@ export const baseNickname = (boatName: string) => cleanName(boatName).replace(/\
 
 export const cleanName = (s: string) => s.replace(/\s+/g, ' ').trim()
 
+/**
+ * A team's techscore link, from the address of one of its pages ("/schools/tufts/f25/" -> "tufts"), or
+ * undefined. In lowercase, since techscore has changed the case of one (HOSEI, then hosei).
+ */
+export const teamLinkFrom = (href: string | undefined) => href?.split('/')[2]?.toLowerCase() || undefined
+
 /** Split "Mary Kate Smith" into first "Mary Kate", last "Smith". */
 export function splitName(full: string): { first: string; last: string } {
   const parts = cleanName(full).split(' ')

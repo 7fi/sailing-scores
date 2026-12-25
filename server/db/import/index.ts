@@ -120,6 +120,7 @@ async function build() {
   const races = await read<RaceRow>('racesfr.parquet', [
     'Regatta', 'Div', 'raceNum', 'key', 'Link', 'Sailor', 'GradYear', 'Position', 'Teamlink', 'TeamBoatName',
   ])
+  for (const row of races) row.Teamlink = row.Teamlink.toLowerCase() // as teamLinkFrom does for the pages
   const sailorInfo = new Map(
     (await read<SailorRow>('sailor_data2.parquet', ['key', 'name', 'first_name', 'last_name', 'gender', 'year'])).map((s) => [s.key, s]),
   )

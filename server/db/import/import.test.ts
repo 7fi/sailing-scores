@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { burgeeCode } from './burgees'
 import { parseDates, parseFullScores } from './fullScores'
-import { baseNickname, slugRegistry, splitName } from './names'
+import { baseNickname, slugRegistry, splitName, teamLinkFrom } from './names'
 
 describe('names', () => {
   it('splits names', () => {
@@ -14,6 +14,15 @@ describe('names', () => {
   it('never repeats a slug', () => {
     const slug = slugRegistry()
     expect([slug('HOSEI'), slug('hosei'), slug('Hosei')]).toEqual(['hosei', 'hosei-2', 'hosei-3'])
+  })
+})
+
+describe('teamLinkFrom', () => {
+  it('reads the school from its address, whatever the case', () => {
+    expect(teamLinkFrom('/schools/HOSEI/s16/')).toBe('hosei')
+    expect(teamLinkFrom('/schools/hosei/f19/')).toBe('hosei')
+    expect(teamLinkFrom('/schools/')).toBeUndefined()
+    expect(teamLinkFrom(undefined)).toBeUndefined()
   })
 })
 
