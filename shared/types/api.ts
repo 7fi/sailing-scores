@@ -59,6 +59,23 @@ export interface RegattaRotation {
   lastRaces: Partial<Record<Division, number>>
 }
 
+/** The public Notice board page. */
+export interface RegattaNotices {
+  regatta: RegattaSummary
+  /** The board on techscore; null if nothing is posted. */
+  boardUrl: string | null
+  notices: RegattaNotice[]
+}
+
+export interface RegattaNotice {
+  title: string
+  /** The file on techscore; null if techscore no longer has it. */
+  url: string | null
+  /** The races it's about, if the host said: "Division A: 4". */
+  races: string | null
+  description: string | null
+}
+
 /** A boat the signed-in sailor sails at a regatta, for the top of its Rotation page. */
 export interface MyBoat {
   entryId: number

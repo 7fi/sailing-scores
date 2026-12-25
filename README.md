@@ -106,6 +106,7 @@ What it changes and what it leaves:
 - **Sailors** are matched by `sailors.source_key`, as in the import. One merged into another is found in `sailor_merges`, and their results go to the sailor kept. New sailors are added from the sailors page. A sailor's team becomes the one they sailed for most recently.
 - **Venues and boat classes** are matched by name. New ones are added, with positions from `venueLocations.ts`. Existing venues keep any position corrected here.
 - **Rotations.** The rotation posted on techscore is stored race by race as it appears there, and again when it changes. A rotation someone saved here is used instead of it. Rows are matched to entries by team and boat name; a run says how many it couldn't match. Regattas without a posted rotation have none here either.
+- **Notice boards.** The title, description and link of each document on a regatta's techscore notice board (sailing instructions, course diagrams, protest notices) are stored in `regatta_notices`. The files aren't copied: links open techscore's. Techscore still lists every file posted before October 29, 2026 but no longer has any of them, so the sync looks each file up when its board changes, and again while any is missing. One it can't find is shown without a link. To fill in the boards of a season's regattas already stored, or to check all their files again, run `npm run db:sync -- --all` (with `--season` for another season).
 - `techscore_sync` holds what the sync last saw of each regatta: the season page status, the ETags, when it was checked, and why it was skipped if it was.
 
 Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. The User-Agent is `sailing-scores-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
@@ -130,7 +131,7 @@ These steps are for a Linux machine with systemd, such as Ubuntu Server. The syn
    DATABASE_URL='mysql://USER:PASSWORD@HOST:PORT/DATABASE'
    NUXT_TIMEZONE=America/New_York
    ```
-   Then `chmod 600 .env`. Check the connection and apply any pending migrations (the sync needs `016_sailor_merges.sql`):
+   Then `chmod 600 .env`. Check the connection and apply any pending migrations (the sync needs `018_notices.sql`):
    ```sh
    npm run db:migrate
    ```
@@ -172,6 +173,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/[season]/[regatta]/full-scores` | Every race for every boat in one table (a line per division under each team), with codes, penalties and races not yet counted. `?division=A` shows one division ranked by division place. |
 | `/[season]/[regatta]/sailors` | Record of participation: skipper and crew per boat, with the races they sailed |
 | `/[season]/[regatta]/rotation` | The sail rotation, as posted on techscore or set here: which boat each team sails in each race, one table per division (one when divisions share boats), with each division's next race highlighted. A signed-in sailor sees "Your next boat: 13" at the top and their row highlighted. Until they're on the record of participation (often not before the regatta ends) the site doesn't know which division they sail, so it lists their team's next boat in each. |
+| `/[season]/[regatta]/notices` | Notice board: the documents the host posted on techscore, with links to them there. Ones techscore no longer has are listed without a link. |
 | `/teams`, `/teams/[team]`, `/teams/[team]/roster` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team); one team's regattas (grouped by week), and its roster, for a season (`?season=`, default current) |
 | `/profile/[slug]` | A sailor's public profile: name, team, class year, the regattas sailed (division and overall placement), the regattas scored and teams managed. Signed-in users can follow them, here or from search results and team rosters. The slug of an account that has claimed a sailor redirects to the sailor. People who aren't sailors have no public profile (404). |
 | `/profile` | Your own profile: edit your name and class year, see the regattas you score (one season at a time, `?season=`, starting with the latest you score in) and the sailor claims you can review, and change your password. Your email and the sailors you follow are only shown here. |
