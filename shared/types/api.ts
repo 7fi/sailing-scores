@@ -312,18 +312,7 @@ export interface ManageRoster {
   others: { id: number; slug: string; name: string; gradYear: number | null }[]
 }
 
-// ---------------------------------------------------------------- places (weather search and /details)
-
-export interface NearbyVenue {
-  slug: string
-  name: string
-  city: string | null
-  state: string | null
-  latitude: number
-  longitude: number
-  distanceKm: number
-  regattaCount: number
-}
+// ---------------------------------------------------------------- venues
 
 /** A regatta named in a venue row: the last one sailed there or the next one coming. */
 export interface VenueRegattaRef {
@@ -350,19 +339,6 @@ export interface VenueListItem {
   next: VenueRegattaRef | null
 }
 
-/** Local data within 25 km of a place: shown on /details/{placeId}. */
-export interface PlaceNearby {
-  venues: NearbyVenue[]
-  /** Scheduled and in-progress regattas at those venues, soonest first. */
-  upcoming: RegattaSummary[]
-  /** Final regattas at those venues, newest first. */
-  recent: RegattaSummary[]
-  /** Teams that have hosted there, most regattas first. */
-  teams: (TeamRef & { regattas: number })[]
-  /** Sailors with the most regattas there. */
-  sailors: { slug: string; name: string; team: TeamRef | null; regattas: number }[]
-}
-
 export interface VenueDetails {
   slug: string
   name: string
@@ -371,7 +347,6 @@ export interface VenueDetails {
   state: string | null
   latitude: number | null
   longitude: number | null
-  placeId: number | null
 }
 
 // ---------------------------------------------------------------- profiles and following
@@ -438,22 +413,6 @@ export interface HomeFeed {
   followingCount: number
   /** Regattas they score or their team hosts: upcoming first, then the latest. */
   scoring: RegattaSummary[]
-  /** Their newest saved places. */
-  places: SavedPlace[]
-}
-
-/** A place from the weather search that a user saved (private to them). */
-export interface SavedPlace {
-  /** GeoNames id: the place's page is /details/{id}. */
-  id: number
-  name: string
-  /** State or province. */
-  admin1: string | null
-  country: string | null
-  countryCode: string | null
-  latitude: number
-  longitude: number
-  savedAt: string
 }
 
 /** /admin/users */

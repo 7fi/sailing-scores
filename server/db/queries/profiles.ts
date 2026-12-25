@@ -15,7 +15,6 @@ import type {
 import { isSiteAdmin, managedTeams } from './access'
 import { summariesByIds } from './regattas'
 import { sailorResults } from './sailors'
-import { listSavedPlaces } from './savedPlaces'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
 /*
@@ -291,7 +290,7 @@ export function updateMyProfile(userId: string, input: { firstName: string; last
 
 export async function homeFeed(userId: string): Promise<HomeFeed> {
   const sailor = await queryOne<{ id: number }>('SELECT id FROM sailors WHERE user_id = ?', [userId])
-  const [results, followed, followingCount, scoredIds, places] = await Promise.all([
+  const [results, followed, followingCount, scoredIds] = await Promise.all([
     sailor ? sailorResults(sailor.id, 6) : Promise.resolve([]),
     followedResults(userId, 8),
     queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?', [userId]),
@@ -305,7 +304,6 @@ export async function homeFeed(userId: string): Promise<HomeFeed> {
         LIMIT 5`,
       [userId, userId],
     ),
-    listSavedPlaces(userId, 6),
   ])
   const summaries = await summariesByIds(scoredIds.map((r) => r.id))
   return {
@@ -313,7 +311,6 @@ export async function homeFeed(userId: string): Promise<HomeFeed> {
     following: followed,
     followingCount: followingCount!.n,
     scoring: scoredIds.map((r) => summaries.get(r.id)!),
-    places,
   }
 }
 

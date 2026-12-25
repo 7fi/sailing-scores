@@ -1,5 +1,5 @@
 /**
- * Open-Meteo (https://open-meteo.com): place search, forecasts, past weather and water conditions.
+ * Open-Meteo (https://open-meteo.com): forecasts, past weather and water conditions.
  * Every call to it goes through this module. It is called directly (from the browser, or the server
  * while rendering), not through this app's API. Free, no key; the data is CC BY 4.0, so pages that
  * show it credit Open-Meteo.
@@ -7,7 +7,6 @@
 import { addDays } from '~~/shared/utils/weekend'
 import { summarizeDays, type HourlyWind, type WindSummary } from '~~/shared/utils/wind'
 
-const GEOCODING = 'https://geocoding-api.open-meteo.com/v1'
 const FORECAST = 'https://api.open-meteo.com/v1/forecast'
 const ARCHIVE = 'https://archive-api.open-meteo.com/v1/archive'
 const MARINE = 'https://marine-api.open-meteo.com/v1/marine'
@@ -19,99 +18,6 @@ const CURRENT = 'wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m
 /** The forecast endpoint also serves recent past days; older dates come from the archive. */
 const FORECAST_PAST_DAYS = 80
 const FORECAST_AHEAD_DAYS = 15
-
-export interface Place {
-  /** GeoNames id: the identifier in /details/{id}. */
-  id: number
-  name: string
-  latitude: number
-  longitude: number
-  elevation: number | null
-  timezone: string | null
-  population: number | null
-  country: string | null
-  countryCode: string | null
-  /** State or province. */
-  admin1: string | null
-  /** County or district. */
-  admin2: string | null
-}
-
-interface RawPlace {
-  id: number
-  name: string
-  latitude: number
-  longitude: number
-  elevation?: number
-  timezone?: string
-  population?: number
-  country?: string
-  country_code?: string
-  admin1?: string
-  admin2?: string
-}
-
-const toPlace = (p: RawPlace): Place => ({
-  id: p.id,
-  name: p.name,
-  latitude: p.latitude,
-  longitude: p.longitude,
-  elevation: p.elevation ?? null,
-  timezone: p.timezone ?? null,
-  population: p.population ?? null,
-  country: p.country ?? null,
-  countryCode: p.country_code ?? null,
-  admin1: p.admin1 ?? null,
-  admin2: p.admin2 ?? null,
-})
-
-/** "Rhode Island", or "Ontario, Canada": the country only outside the US. */
-export const placeRegion = (p: Pick<Place, 'admin1' | 'country' | 'countryCode'>) =>
-  [p.admin1, p.countryCode?.toUpperCase() === 'US' ? null : p.country].filter(Boolean).join(', ')
-
-/** "Newport, Rhode Island, United States" */
-export const placeLabel = (p: Pick<Place, 'name' | 'admin1' | 'country'>) =>
-  [p.name, p.admin1, p.country].filter((x, i, all) => x && all.indexOf(x) === i).join(', ')
-
-/**
- * College sailing here is North American, so place search covers the US and Canada (ISO 3166-1
- * alpha-2). Open-Meteo filters by one country per request, so each gets its own.
- */
-const SEARCH_COUNTRIES = ['US', 'CA']
-
-/**
- * US and Canadian towns, cities and other named places matching `name`. Places whose name starts
- * with the search come first (Open-Meteo also matches old and alternate names), then the biggest.
- * Open-Meteo needs at least 2 characters.
- */
-export async function searchPlaces(name: string, count = 8): Promise<Place[]> {
-  const term = name.trim()
-  if (term.length < 2) return []
-  const lists = await Promise.all(
-    SEARCH_COUNTRIES.map((countryCode) =>
-      $fetch<{ results?: RawPlace[] }>(`${GEOCODING}/search`, {
-        query: { name: term, count, language: 'en', format: 'json', countryCode },
-      }),
-    ),
-  )
-  const lower = term.toLowerCase()
-  const direct = (p: Place) => Number(p.name.toLowerCase().startsWith(lower))
-  return lists
-    .flatMap((res) => res.results ?? [])
-    .map(toPlace)
-    .sort((a, b) => direct(b) - direct(a) || (b.population ?? 0) - (a.population ?? 0))
-    .slice(0, count)
-}
-
-/** One place by its id, or null if Open-Meteo doesn't know it. */
-export async function getPlace(id: number): Promise<Place | null> {
-  try {
-    return toPlace(await $fetch<RawPlace>(`${GEOCODING}/get`, { query: { id } }))
-  } catch (e) {
-    if ((e as { statusCode?: number }).statusCode === 400 || (e as { statusCode?: number }).statusCode === 404) return null
-    throw e
-  }
-}
 
 export interface Conditions {
   /** Local time of the reading, "2026-12-09T18:45". */
@@ -139,20 +45,6 @@ const toConditions = (c: RawCurrent): Conditions => ({
   temperature: c.temperature_2m ?? null,
   weatherCode: c.weather_code ?? null,
 })
-
-/** Conditions right now at several points, in one request. */
-export async function currentConditions(points: { latitude: number; longitude: number }[]): Promise<Conditions[]> {
-  if (!points.length) return []
-  const res = await $fetch<{ current: RawCurrent } | { current: RawCurrent }[]>(FORECAST, {
-    query: {
-      latitude: points.map((p) => p.latitude.toFixed(4)).join(','),
-      longitude: points.map((p) => p.longitude.toFixed(4)).join(','),
-      current: CURRENT,
-      ...UNITS,
-    },
-  })
-  return (Array.isArray(res) ? res : [res]).map((r) => toConditions(r.current))
-}
 
 export interface DayForecast {
   date: string
@@ -271,11 +163,5 @@ export async function windOnDays(
   return new Map(days.filter((d) => d.date >= start && d.date <= end).map((d) => [d.date, d]))
 }
 
-/** Today's date at a place, from its IANA time zone (falls back to the browser's). */
-export function todayAt(timeZone?: string | null): string {
-  try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? undefined }).format(new Date())
-  } catch {
-    return new Intl.DateTimeFormat('en-CA').format(new Date())
-  }
-}
+/** Today's date in the browser's time zone. */
+export const localToday = () => new Intl.DateTimeFormat('en-CA').format(new Date())

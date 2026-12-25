@@ -203,9 +203,9 @@ async function build() {
     if (!loc) unlocated.push(name)
     venueIds.set(
       name,
-      add('venues', ['id', 'slug', 'name', 'address', 'city', 'state', 'latitude', 'longitude', 'place_id'], [
+      add('venues', ['id', 'slug', 'name', 'address', 'city', 'state', 'latitude', 'longitude'], [
         venueSlug(name), name, loc?.water ?? null, loc?.city ?? null, loc?.state ?? null,
-        loc?.latitude ?? null, loc?.longitude ?? null, loc?.placeId ?? null,
+        loc?.latitude ?? null, loc?.longitude ?? null,
       ]),
     )
   }

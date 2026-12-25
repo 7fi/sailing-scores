@@ -24,8 +24,6 @@ export interface VenueRow {
   state: string | null
   latitude: number | null
   longitude: number | null
-  /** Open-Meteo geocoding (GeoNames) id of the venue's town. */
-  place_id: number | null
 }
 
 export interface SailorRow {

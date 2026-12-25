@@ -62,23 +62,22 @@ const boatClasses = [
   { slug: 'ilca', name: 'ILCA 7', crew: 0 },
 ].map((b) => ({ ...b, id: add('boat_classes', ['id', 'slug', 'name', 'crew_count'], [b.slug, b.name, b.crew]) }))
 
-// Real sailing waters in each of the seed's conference regions. Coordinates are on the water;
-// placeId is the Open-Meteo (GeoNames) id of the town, which links the venue to its /details page.
+// Real sailing waters in each of the seed's conference regions. Coordinates are on the water.
 const VENUES = [
-  { region: 'NEIC', name: 'Charles River Basin', city: 'Boston', state: 'MA', lat: 42.3567, lon: -71.084, placeId: 4930956 },
-  { region: 'NEIC', name: 'Upper Mystic Lake', city: 'Medford', state: 'MA', lat: 42.4385, lon: -71.1475, placeId: 4943629 },
-  { region: 'NEIC', name: 'Newport Harbor', city: 'Newport', state: 'RI', lat: 41.487, lon: -71.327, placeId: 5223593 },
-  { region: 'NEIC', name: 'Thames River', city: 'New London', state: 'CT', lat: 41.3555, lon: -72.088, placeId: 4839416 },
-  { region: 'NEIC', name: 'Casco Bay', city: 'Portland', state: 'ME', lat: 43.652, lon: -70.242, placeId: 4975802 },
-  { region: 'MAIC', name: 'Severn River', city: 'Annapolis', state: 'MD', lat: 38.981, lon: -76.478, placeId: 4347242 },
-  { region: 'MAIC', name: 'Manhasset Bay', city: 'Port Washington', state: 'NY', lat: 40.838, lon: -73.706, placeId: 5132029 },
-  { region: 'MAIC', name: 'Barnegat Bay', city: 'Toms River', state: 'NJ', lat: 39.942, lon: -74.115, placeId: 4504476 },
-  { region: 'SAIC', name: 'Charleston Harbor', city: 'Charleston', state: 'SC', lat: 32.77, lon: -79.915, placeId: 4574324 },
-  { region: 'SAIC', name: 'Biscayne Bay', city: 'Miami', state: 'FL', lat: 25.724, lon: -80.229, placeId: 4164138 },
-  { region: 'SAIC', name: 'Tampa Bay', city: 'St. Petersburg', state: 'FL', lat: 27.77, lon: -82.62, placeId: 4171563 },
-  { region: 'GLIC', name: 'Lake Mendota', city: 'Madison', state: 'WI', lat: 43.105, lon: -89.415, placeId: 5261457 },
-  { region: 'GLIC', name: 'Monroe Harbor', city: 'Chicago', state: 'IL', lat: 41.88, lon: -87.612, placeId: 4887398 },
-  { region: 'GLIC', name: 'Lake St. Clair', city: 'St. Clair Shores', state: 'MI', lat: 42.49, lon: -82.865, placeId: 5010978 },
+  { region: 'NEIC', name: 'Charles River Basin', city: 'Boston', state: 'MA', lat: 42.3567, lon: -71.084 },
+  { region: 'NEIC', name: 'Upper Mystic Lake', city: 'Medford', state: 'MA', lat: 42.4385, lon: -71.1475 },
+  { region: 'NEIC', name: 'Newport Harbor', city: 'Newport', state: 'RI', lat: 41.487, lon: -71.327 },
+  { region: 'NEIC', name: 'Thames River', city: 'New London', state: 'CT', lat: 41.3555, lon: -72.088 },
+  { region: 'NEIC', name: 'Casco Bay', city: 'Portland', state: 'ME', lat: 43.652, lon: -70.242 },
+  { region: 'MAIC', name: 'Severn River', city: 'Annapolis', state: 'MD', lat: 38.981, lon: -76.478 },
+  { region: 'MAIC', name: 'Manhasset Bay', city: 'Port Washington', state: 'NY', lat: 40.838, lon: -73.706 },
+  { region: 'MAIC', name: 'Barnegat Bay', city: 'Toms River', state: 'NJ', lat: 39.942, lon: -74.115 },
+  { region: 'SAIC', name: 'Charleston Harbor', city: 'Charleston', state: 'SC', lat: 32.77, lon: -79.915 },
+  { region: 'SAIC', name: 'Biscayne Bay', city: 'Miami', state: 'FL', lat: 25.724, lon: -80.229 },
+  { region: 'SAIC', name: 'Tampa Bay', city: 'St. Petersburg', state: 'FL', lat: 27.77, lon: -82.62 },
+  { region: 'GLIC', name: 'Lake Mendota', city: 'Madison', state: 'WI', lat: 43.105, lon: -89.415 },
+  { region: 'GLIC', name: 'Monroe Harbor', city: 'Chicago', state: 'IL', lat: 41.88, lon: -87.612 },
+  { region: 'GLIC', name: 'Lake St. Clair', city: 'St. Clair Shores', state: 'MI', lat: 42.49, lon: -82.865 },
 ] as const
 
 const venueSlug = uniqueSlugger()
@@ -91,7 +90,7 @@ const venues = VENUES.map((v) => {
   faker.location.state({ abbreviated: true })
   return {
     ...v,
-    id: add('venues', ['id', 'slug', 'name', 'address', 'city', 'state', 'latitude', 'longitude', 'place_id'], [
+    id: add('venues', ['id', 'slug', 'name', 'address', 'city', 'state', 'latitude', 'longitude'], [
       venueSlug(v.name),
       v.name,
       null,
@@ -99,7 +98,6 @@ const venues = VENUES.map((v) => {
       v.state,
       v.lat,
       v.lon,
-      v.placeId,
     ]),
   }
 })

@@ -123,20 +123,6 @@ export const myProfileInput = z.object({
 })
 export type MyProfileInput = z.infer<typeof myProfileInput>
 
-/** A place from the weather search, saved by its GeoNames id (the id is in the URL). */
-export const savedPlaceInput = z.object({
-  name: z.string().trim().min(1, 'The place needs a name').max(200),
-  admin1: z.string().trim().max(200).nullable(),
-  country: z.string().trim().max(100).nullable(),
-  countryCode: z
-    .string()
-    .regex(/^[A-Z]{2}$/, 'Use a two-letter country code')
-    .nullable(),
-  latitude: z.number().min(-90).max(90),
-  longitude: z.number().min(-180).max(180),
-})
-export type SavedPlaceInput = z.infer<typeof savedPlaceInput>
-
 // ---------------------------------------------------------------- team hub (/api/hub)
 
 /** A HubPerson's key. */

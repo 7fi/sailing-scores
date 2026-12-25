@@ -41,10 +41,6 @@ const site = config.public.siteName
           Your email address is not public. Only you and the site's admins can see it, and a team's managers see it when you
           ask to link a sailor on their team or when they add you as a manager.
         </li>
-        <li>
-          Places you save from the weather search (the place's name, region and position) are private. Only you see them, on
-          your profile and home page.
-        </li>
       </ul>
     </section>
 
@@ -74,19 +70,19 @@ const site = config.public.siteName
       <p>Some pages load data straight from other services, which see your IP address like any website you visit:</p>
       <ul class="list-disc space-y-1 pl-5">
         <li>
-          <a href="https://open-meteo.com" rel="noopener">Open-Meteo</a> for place search, weather and forecasts (search,
-          place, venue and regatta pages). What you type into the search is sent to it to find places.
+          <a href="https://open-meteo.com" rel="noopener">Open-Meteo</a> for weather and forecasts (venue and regatta
+          pages).
         </li>
-        <li><a href="https://www.esri.com" rel="noopener">Esri</a> for map tiles (venue and place pages).</li>
+        <li><a href="https://www.esri.com" rel="noopener">Esri</a> for map tiles (venue pages).</li>
       </ul>
     </section>
 
     <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Your choices</h2>
       <p>
-        You can change your name and class year, remove saved places and stop following people at any time from your
+        You can change your name and class year and stop following people at any time from your
         <NuxtLink to="/profile">profile</NuxtLink>. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows, saved places and sessions; regatta results stay, as part of the public record, and so do messages
+        profile, follows and sessions; regatta results stay, as part of the public record, and so do messages
         you wrote to your team, without your name. Delete those first if you want them gone.
       </p>
     </section>

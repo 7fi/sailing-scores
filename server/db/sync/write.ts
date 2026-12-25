@@ -90,9 +90,9 @@ async function venueId(conn: Conn, location: string): Promise<number | null> {
   const loc = VENUE_LOCATIONS[name]
   return insert(
     conn,
-    'INSERT INTO venues (slug, name, address, city, state, latitude, longitude, place_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO venues (slug, name, address, city, state, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [await freeSlug(conn, 'venues', name), name, loc?.water ?? null, loc?.city ?? null, loc?.state ?? null,
-      loc?.latitude ?? null, loc?.longitude ?? null, loc?.placeId ?? null],
+      loc?.latitude ?? null, loc?.longitude ?? null],
   )
 }
 
