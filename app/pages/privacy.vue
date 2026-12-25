@@ -51,11 +51,11 @@ const site = config.public.siteName
     <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Private team pages</h2>
       <p>
-        A team can turn on private pages for its own chat and events. We store the messages, the events with their notes and
-        rosters, and how far you have read in each channel. Only the team's managers and the sailors on its roster can open
-        them, and a private channel only the people in it; none of it appears on the public site. The site's admins have no
-        page for reading it, but it is not encrypted from the people who run the database. When you delete a message its text
-        is erased.
+        A team can turn on private pages for its own chat and events. We store the messages, the events with their notes
+        and rosters, whether you said you're going to a practice and who you're paired with there, and how far you have
+        read in each channel. Only the team's managers and the sailors on its roster can open them, and a private channel
+        only the people in it; none of it appears on the public site. The site's admins have no page for reading it, but
+        it is not encrypted from the people who run the database. When you delete a message its text is erased.
       </p>
     </section>
 

@@ -16,6 +16,8 @@ const props = defineProps<{
   seasons?: { slug: string; name: string }[]
   /** Unread chat messages, on the hub's own pages. */
   unread?: number
+  /** Practices this user still has to answer, on the hub's own pages. */
+  toAnswer?: number
 }>()
 
 const route = useRoute()
@@ -29,9 +31,8 @@ const tabs = computed<{ path: string; label: string; active?: boolean }[]>(() =>
   { path: `${base.value}/roster`, label: 'Roster' },
   ...(inHub.value
     ? [
-        { path: `${base.value}/hub`, label: 'Events', active: under(`${base.value}/hub/events`) },
+        { path: `${base.value}/hub`, label: props.toAnswer ? `Events (${props.toAnswer})` : 'Events', active: under(`${base.value}/hub/events`) },
         { path: `${base.value}/hub/chat`, label: props.unread ? `Chat (${props.unread})` : 'Chat', active: under(`${base.value}/hub/chat`) },
-        { path: `${base.value}/hub/people`, label: 'People' },
       ]
     : []),
   ...(canManageTeam(me.value, props.team.slug) ? [{ path: `${base.value}/manage`, label: 'Manage' }] : []),

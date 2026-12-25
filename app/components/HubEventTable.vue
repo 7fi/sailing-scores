@@ -4,11 +4,11 @@ import type { Column } from '~/types/table'
 import { eventDates, timeRange } from '~~/shared/utils/calendar'
 import { dateRange } from '~~/shared/utils/format'
 import { weekOf } from '~~/shared/utils/weekend'
-import { hubEventKinds } from '~/utils/labels'
+import { hubEventKinds, rsvpAnswers } from '~/utils/labels'
 
 /** The team's events in the order given, under a header for each Monday–Sunday week. */
 defineProps<{ events: HubEvent[]; empty: string }>()
-const { base } = useHub()
+const { data: hub, base } = useHub()
 
 const columns: Column<HubEvent>[] = [
   { key: 'date', label: 'Date', class: 'w-px whitespace-nowrap' },
@@ -36,11 +36,13 @@ const kind = (e: HubEvent) => {
   return e.regatta || e.kind === 'other' || e.title.toLowerCase().includes(label.toLowerCase()) ? null : label
 }
 function roster(e: HubEvent) {
+  if (e.asksRsvp) return `${e.goingCount} going${e.maybeCount ? `, ${e.maybeCount} maybe` : ''}`
   if (e.everyone) return 'Everyone'
-  const others = e.rosterCount - (e.going ? 1 : 0)
-  if (e.going) return others ? `You + ${others}` : 'You'
+  const others = e.rosterCount - (e.onRoster ? 1 : 0)
+  if (e.onRoster) return others ? `You + ${others}` : 'You'
   return others ? String(others) : '–'
 }
+const canAnswer = (e: HubEvent) => e.asksRsvp && e.onRoster && e.endDate >= hub.value.today
 </script>
 
 <template>
@@ -63,9 +65,13 @@ function roster(e: HubEvent) {
     <template #cell-where="{ row }"
       ><span class="text-slate-600">{{ where(row) }}</span></template
     >
-    <template #cell-roster="{ row }"
-      ><span :class="row.going ? 'font-medium' : 'text-slate-600'">{{ roster(row) }}</span></template
-    >
+    <template #cell-roster="{ row }">
+      <div class="flex flex-col gap-x-2 sm:flex-row sm:items-center">
+        <HubRsvp v-if="canAnswer(row)" :event="row" menu />
+        <span v-else-if="row.answer" class="font-medium">{{ rsvpAnswers[row.answer] }}</span>
+        <span :class="row.onRoster && !row.asksRsvp ? 'font-medium' : 'text-slate-600'">{{ roster(row) }}</span>
+      </div>
+    </template>
     <template #empty>{{ empty }}</template>
   </DataTable>
 </template>

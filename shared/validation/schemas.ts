@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { ROTATION_STYLES } from '../scoring/rotation'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate } from '../utils/calendar'
-import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, REGATTA_TYPES, TEAM_PENALTY_TYPES } from './constants'
+import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, PAIR_SEATS, REGATTA_TYPES, RSVP_ANSWERS, TEAM_PENALTY_TYPES } from './constants'
 
 const id = z.number().int().positive()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
@@ -139,10 +139,12 @@ export type SavedPlaceInput = z.infer<typeof savedPlaceInput>
 
 // ---------------------------------------------------------------- team hub (/api/hub)
 
-/** Who a channel or an event is for: the whole team, or the chosen people (HubPerson keys). */
+/** A HubPerson's key. */
+const personKey = z.string().regex(/^(s\d+|u[\w-]+)$/, 'Unknown person')
+/** Who a channel or an event is for: the whole team, or the chosen people. */
 const audience = {
   everyone: z.boolean(),
-  people: z.array(z.string().regex(/^(s\d+|u[\w-]+)$/, 'Unknown person')).max(500),
+  people: z.array(personKey).max(500),
 }
 export type AudienceInput = { everyone: boolean; people: string[] }
 
@@ -191,6 +193,9 @@ const ownEvent = z.object({
   title: z.string().trim().min(1, 'Give the event a name').max(160),
   startDate: realDate,
   endDate: realDate,
+  /** For practices only; ignored for other kinds. */
+  asksRsvp: z.boolean(),
+  hasPairs: z.boolean(),
   ...eventDetails,
 })
 type EventTimes = { startDate: string; endDate: string; startTime: string | null; endTime: string | null }
@@ -210,3 +215,11 @@ export const hubNewEventInput = ownEvent
   .refine(endsAfterStart, ENDS_FIRST)
   .refine((e) => !e.repeat || e.repeat.until >= e.startDate, { message: 'It repeats until a date before it starts', path: ['repeat'] })
 export type HubNewEventInput = z.infer<typeof hubNewEventInput>
+
+export const hubRsvpInput = z.object({ answer: z.enum(RSVP_ANSWERS) })
+/** Put someone in a pair's seat (in a new pair when `pair` is null), or take them out of theirs. */
+export const hubPairMoveInput = z.object({
+  person: personKey,
+  to: z.object({ pair: id.nullable(), seat: z.enum(PAIR_SEATS) }).nullable(),
+})
+export type HubPairMoveInput = z.infer<typeof hubPairMoveInput>

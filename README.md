@@ -181,8 +181,8 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/privacy` | The privacy policy. A notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
 | `/regattas/new` | Create a regatta (team managers and admins) |
 | `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp` | Scoring and RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. |
-| `/teams/[team]/manage` | Season roster, team managers, and the switch for the team hub |
-| `/teams/[team]/hub` and under it | The team hub: private events, calendar, chat and people, for teams that turn it on (see Team hub). A 404 for everyone else. |
+| `/teams/[team]/manage` | Season roster, team managers, and the team hub: its switch and who gets in |
+| `/teams/[team]/hub` and under it | The team hub: private events, calendar and chat, for teams that turn it on (see Team hub). A 404 for everyone else. |
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
 
@@ -297,17 +297,21 @@ Interpretations the rule text leaves open:
 
 A team's private side: chat, events and a calendar. A team manager (or a site admin) turns it on under Team hub on the team's Manage tab. Until then nobody sees any sign of it apart from that switch, and `/teams/{team}/hub` is a 404. Turning it off hides everything and deletes nothing.
 
-**Who gets in.** The team's managers, plus sailors whose record is linked to an account and who are on the team's roster for the latest season (or one set up for a coming season), or were on the one before and haven't graduated. This is worked out on every request from `team_managers`, `roster_entries` and `sailors`, not stored, so access ends when someone leaves the team. A manager can also remove a sailor from the hub on its People tab (`hub_removed_sailors`). Site admins don't get in unless they're on the team. Everyone else gets the same 404 whether the team has a hub or not.
+**Who gets in.** The team's managers, plus sailors whose record is linked to an account and who are on the team's roster for the latest season (or one set up for a coming season), or were on the one before and haven't graduated. This is worked out on every request from `team_managers`, `roster_entries` and `sailors`, not stored, so access ends when someone leaves the team. A manager can also remove a sailor from the hub on the Manage tab (`hub_removed_sailors`). Site admins don't get in unless they're on the team. Everyone else gets the same 404 whether the team has a hub or not.
 
 **Chat.** Managers create, rename and archive channels. A channel is for everyone or for chosen people. A manager who isn't in a private channel sees its name and members and can edit it, but can't read it. People edit and delete their own messages; managers can delete anyone's in channels they can read. Archived channels stay readable.
 
 **Events.** Managers add practices, meetings and so on, optionally repeated on some weekdays (each copy is its own event). Regattas the team hosts or is entered in are added when someone opens the events (from the latest season on). Techscore doesn't list a regatta's teams until it has scores, so managers add other upcoming regattas with Add regatta. A regatta's name and dates always come from `regattas`; the hub only adds when and where to meet, notes and the roster. Everyone on the team sees every event. Each event has a roster (everyone, or chosen people, with or without accounts) and a chat for the roster and the team's managers. Dates and times are the team's local time, with no time zone.
 
+**Practices.** Two settings apply to practices only, both on for a new one and both changeable later:
+- *RSVP* (`hub_events.asks_rsvp`): everyone on the roster has to say going, maybe or not going, and can change it until the practice is over. Coaches (by their role on the Manage tab) count as going until they say otherwise; captains and managers have to answer like everyone else. Answers belong to accounts (`hub_rsvps`), so someone without one shows under No answer. Practices in the next 7 days that you haven't answered are counted on the Events tab. The whole team sees who answered what.
+- *Pairs* (`hub_events.has_pairs`): managers drag people from the roster into skipper/crew pairs (`hub_pairs`), or click a name and then a seat. Anyone but those who said they're not going can be placed, and people who said maybe or haven't answered look different. Someone who later says they're not going stays in their pair, crossed out, so the managers see the gap. Each move is saved on its own under a lock on the event, so two managers can work at once. `shared/utils/pairs.ts` has the rules, used by both the page and the server.
+
 **Live updates.** While a hub page is open, the browser holds one connection to `/api/hub/{team}/stream` (server-sent events). Everything is written with ordinary requests, then announced on the stream (`server/utils/hubStream.ts`). Who can read a channel is checked again for every message sent, so an open page stops getting messages as soon as its user loses access. The connection ends every 10 minutes and the browser reconnects, because Railway cuts any request at 15; after each reconnect the page fetches what it missed.
 
 The list of open connections is in the server's memory, so **run one instance of the site**. With more, messages would only arrive live for people on the instance that took them (others would see them on their next reconnect). To scale out, pass the events between instances in `sendToHub`, e.g. with Redis.
 
-Not built yet: notifications when the site isn't open (needs an email or web push provider), file attachments (need object storage), and replies saying who can make an event.
+Not built yet: notifications when the site isn't open (needs an email or web push provider), including reminders to RSVP, and file attachments (need object storage).
 
 ## Accounts and permissions
 

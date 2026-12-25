@@ -38,6 +38,7 @@
   }
   .row a:not(.row-link),
   .row button,
+  .row select,
   .row summary {
     position: relative;
     z-index: 1;

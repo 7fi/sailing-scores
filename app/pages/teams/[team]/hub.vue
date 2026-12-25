@@ -3,7 +3,7 @@ import type { Hub, HubStreamEvent } from '~~/shared/types/hub'
 import { fetchHub, listenToHub, markChannelRead, useHubData } from '~/services/hub'
 
 /**
- * The team's private hub: events, chat and people, for the team's managers and sailors once a
+ * The team's private hub: events and chat, for the team's managers and sailors once a
  * manager has turned it on. Everyone else gets a plain "not found". This page loads what the pages
  * under it share, and keeps it up to date while any of them is open.
  */
@@ -49,7 +49,7 @@ function onUpdate(handler: (event: HubStreamEvent) => void) {
   onBeforeUnmount(() => handlers.delete(handler))
 }
 function receive(event: HubStreamEvent) {
-  if (event.type === 'ready' || event.type === 'channels') refresh()
+  if (event.type === 'ready' || event.type === 'channels' || event.type === 'events') refresh()
   if (event.type === 'message' && event.change === 'new' && event.message.author?.userId !== me.value.user?.id) {
     const id = event.message.channelId
     // An event's chat is listed from its first message on.
@@ -70,7 +70,7 @@ const otherHubs = computed(() => me.value.hubs.filter((h) => h.slug !== team.val
 
 <template>
   <div>
-    <TeamHeader :team="hub.team" :unread="unread" />
+    <TeamHeader :team="hub.team" :unread="unread" :to-answer="hub.toAnswer" />
     <p v-if="otherHubs.length" class="-mt-1 mb-2 flex flex-wrap items-center gap-x-3 text-[13px] text-slate-600">
       Your other teams:
       <NuxtLink v-for="h in otherHubs" :key="h.slug" :to="`/teams/${h.slug}/hub`" class="inline-flex items-center gap-1.5">

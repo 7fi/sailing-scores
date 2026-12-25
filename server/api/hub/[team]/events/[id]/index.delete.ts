@@ -6,6 +6,5 @@ export default defineEventHandler(async (event) => {
   const id = requireIdParam(event, 'id')
   await removeEvent(id, !!(await eventRegatta(team.id, id)))
   sendToHub(team.id, { type: 'events' })
-  sendToHub(team.id, { type: 'channels' })
   return { ok: true }
 })

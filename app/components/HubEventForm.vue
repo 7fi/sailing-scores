@@ -22,6 +22,8 @@ const form = reactive({
   endTime: e?.endTime ?? '',
   location: e?.location ?? '',
   notes: e?.notes ?? '',
+  asksRsvp: e?.asksRsvp ?? true,
+  hasPairs: e?.hasPairs ?? true,
 })
 const audience = ref({ everyone: e?.everyone ?? true, people: e?.roster.map((p) => p.key) ?? [] })
 
@@ -62,7 +64,7 @@ async function save() {
     notes: form.notes || null,
     ...audience.value,
   }
-  const own = { kind: form.kind, title: form.title, startDate: form.startDate, endDate: form.endDate || form.startDate, ...details }
+  const own = { kind: form.kind, title: form.title, startDate: form.startDate, endDate: form.endDate || form.startDate, asksRsvp: form.asksRsvp, hasPairs: form.hasPairs, ...details }
   await run(async () => {
     if (e) {
       await updateHubEvent(team.value, e.id, regatta ? details : own)
@@ -124,6 +126,16 @@ async function save() {
         <label class="flex items-center gap-1.5">until <input v-model="repeat.until" type="date" required :min="form.startDate" class="input" /></label>
         <span class="text-slate-500">{{ count ? `Adds ${count} ${count === 1 ? 'event' : 'events'}, each edited on its own.` : '' }}</span>
       </div>
+    </div>
+
+    <div v-if="!regatta && form.kind === 'practice'" class="space-y-0.5 text-[13px]">
+      <label class="flex flex-wrap items-center gap-x-1.5"
+        ><input v-model="form.asksRsvp" type="checkbox" /> Everyone on the roster has to RSVP
+        <span class="text-slate-500">Coaches count as going unless they say otherwise.</span></label
+      >
+      <label class="flex flex-wrap items-center gap-x-1.5"
+        ><input v-model="form.hasPairs" type="checkbox" /> Skipper/crew pairs <span class="text-slate-500">Turn off for singlehanded or keelboat practices.</span></label
+      >
     </div>
 
     <label class="block">

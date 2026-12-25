@@ -32,6 +32,8 @@ export const divisionFills: Record<string, string> = {
   D: '#7c3aed',
 }
 
+export const rsvpAnswers: Record<string, string> = { going: 'Going', maybe: 'Maybe', not_going: 'Not going' }
+
 /** Kinds of event in a team's hub. */
 export const hubEventKinds: Record<string, string> = {
   regatta: 'Regatta',

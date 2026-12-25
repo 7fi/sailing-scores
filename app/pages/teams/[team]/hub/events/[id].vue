@@ -5,7 +5,7 @@ import { linkParts } from '~~/shared/utils/chat'
 import { removeHubEvent, useHubEvent } from '~/services/hub'
 import { hubEventKinds } from '~/utils/labels'
 
-/** One event: its details, who's on the roster, and the roster's chat. */
+/** One event: its details, who's on the roster (and going, and in which pair, for a practice), and the roster's chat. */
 definePageMeta({ validate: (route) => /^\d+$/.test(String((route.params as { id: string }).id)) })
 const { data: hub, team, base, onUpdate } = useHub()
 const route = useRoute()
@@ -18,11 +18,13 @@ const gone = ref(false)
 watch(data, (d) => d && (event.value = d))
 watch(error, (e) => (gone.value = e?.statusCode === 404))
 onUpdate((e) => {
-  if (e.type === 'events' || e.type === 'ready') refresh()
+  if (e.type === 'events' || e.type === 'ready' || (e.type === 'practice' && e.eventId === id)) refresh()
 })
 useSeoMeta({ title: () => `${event.value.title} · ${hub.value.team.schoolName}` })
 
 const regatta = computed(() => event.value.regatta)
+const isLineup = computed(() => event.value.asksRsvp || event.value.hasPairs)
+const over = computed(() => event.value.endDate < hub.value.today)
 const editing = ref(false)
 async function saved() {
   editing.value = false
@@ -76,21 +78,27 @@ async function remove() {
         {{ [event.startTime && timeLabel(event.startTime), event.location].filter(Boolean).join(' · ') }}
       </p>
       <FormErrors :errors="action.errors.value" />
+      <HubRsvp v-if="event.asksRsvp && event.onRoster && !over" :event="event" class="mt-1.5" />
     </div>
 
     <HubEventForm v-if="editing" :event="event" @saved="saved" @cancel="editing = false" />
-    <div v-else class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+    <div v-else class="grid items-start gap-x-6 gap-y-4" :class="event.hasPairs ? 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]'">
       <div class="min-w-0 space-y-3">
         <section v-if="event.notes">
           <SectionHeading>Notes</SectionHeading>
           <p class="text-[13px] leading-5 break-words whitespace-pre-wrap"><template v-for="(part, i) in linkParts(event.notes)" :key="i"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
         </section>
-        <section>
+        <HubLineup v-if="isLineup" :event="event" @pairs="(pairs) => (event = { ...event, pairs })">
+          <template #nobody>
+            Nobody yet.<template v-if="hub.manager"> <button type="button" class="btn-link" @click="editing = true">Choose the roster</button></template>
+          </template>
+        </HubLineup>
+        <section v-else>
           <SectionHeading>
             Roster <span v-if="!event.everyone && event.roster.length" class="font-normal normal-case">{{ event.roster.length }}</span>
           </SectionHeading>
           <p v-if="event.everyone" class="text-[13px]">
-            Everyone on the team (<NuxtLink :to="`${base}/people`">{{ hub.people.length }} people</NuxtLink>).
+            Everyone on the team ({{ hub.people.length }} people).
           </p>
           <ul v-else-if="event.roster.length" class="columns-2 gap-x-4 rounded border border-slate-200 bg-white px-2 py-1 text-[13px] leading-5">
             <li v-for="p in event.roster" :key="p.key" class="truncate">

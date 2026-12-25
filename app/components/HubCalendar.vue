@@ -46,7 +46,7 @@ const time = (e: HubEvent, day: string) => (!e.regatta && e.startTime && e.start
                 <NuxtLink
                   :to="`${base}/events/${e.id}`"
                   class="block truncate rounded-sm px-1 hover:no-underline"
-                  :class="e.going ? 'bg-navy-700 text-white hover:bg-navy-900' : 'bg-navy-100 text-navy-900 hover:bg-navy-50'"
+                  :class="e.onRoster && e.answer !== 'not_going' ? 'bg-navy-700 text-white hover:bg-navy-900' : 'bg-navy-100 text-navy-900 hover:bg-navy-50'"
                   :title="e.title"
                 >
                   <TeamBurgee v-if="e.regatta?.hosts[0]" :slug="e.regatta.hosts[0].slug" size="xs" class="mr-0.5" />
@@ -59,6 +59,6 @@ const time = (e: HubEvent, day: string) => (!e.regatta && e.startTime && e.start
         </tr>
       </tbody>
     </table>
-    <p class="mt-1 text-xs text-slate-500">Dark: you're on the roster.</p>
+    <p class="mt-1 text-xs text-slate-500">Dark: you're on the roster, unless you said you're not going.</p>
   </div>
 </template>

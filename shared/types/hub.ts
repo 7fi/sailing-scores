@@ -1,5 +1,6 @@
 /** Shapes for the team hub (/api/hub): a team's private chat and events. */
-import type { HUB_EVENT_KINDS } from '../validation/constants'
+import type { Pair } from '../utils/pairs'
+import type { HUB_EVENT_KINDS, RSVP_ANSWERS } from '../validation/constants'
 import type { ManagerRole, RegattaSummary, TeamRef } from './api'
 
 /** Someone on the team: a sailor, with or without an account, or a manager who isn't one of its sailors. */
@@ -44,6 +45,8 @@ export interface Hub {
   /** Channels by name, then event chats by date: those with messages, unread or from recent and coming events. */
   channels: HubChannel[]
   people: HubPerson[]
+  /** Practices in the next week that this user hasn't answered. */
+  toAnswer: number
   /** Sailors a manager has shut out. Only sent to managers. */
   removed: { sailorId: number; name: string; slug: string }[]
 }
@@ -67,6 +70,7 @@ export interface HubMessagePage {
 }
 
 export type HubEventKind = 'regatta' | (typeof HUB_EVENT_KINDS)[number]
+export type RsvpAnswer = (typeof RSVP_ANSWERS)[number]
 
 export interface HubEvent {
   id: number
@@ -85,13 +89,25 @@ export interface HubEvent {
   /** How many people are on the roster, when it isn't everyone. */
   rosterCount: number
   /** The viewer is on the roster. */
-  going: boolean
+  onRoster: boolean
+  /** Practices only: everyone on the roster has to say if they're going. */
+  asksRsvp: boolean
+  /** The viewer's answer, which for a coach is going until they say otherwise. Null: none yet. */
+  answer: RsvpAnswer | null
+  /** How many people have said so. */
+  goingCount: number
+  maybeCount: number
+  /** Practices only: managers put people in skipper/crew pairs. */
+  hasPairs: boolean
 }
 
 export interface HubEventDetails extends HubEvent {
   notes: string | null
   /** Empty when it's everyone. */
   roster: HubPerson[]
+  /** What people on the roster answered (or going, for a coach who hasn't), by HubPerson key. */
+  answers: Record<string, RsvpAnswer>
+  pairs: Pair<HubPerson>[]
   channelId: number
   /** On the roster, or a manager. */
   canChat: boolean
@@ -117,4 +133,7 @@ export type HubStreamEvent =
   | { type: 'message'; change: 'new' | 'edited' | 'deleted'; message: HubMessage }
   /** Channels, who's in them, or the team's people changed. */
   | { type: 'channels' }
+  /** Events or their rosters changed, and with them who can read an event's chat. */
   | { type: 'events' }
+  /** Answers or pairs changed for one practice. */
+  | { type: 'practice'; eventId: number }

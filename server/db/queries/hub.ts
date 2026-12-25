@@ -32,6 +32,10 @@ const sailorOnTeam = (s: string) => `(
 export const isManager = (team: string, user: string) =>
   `EXISTS(SELECT 1 FROM team_managers tm WHERE tm.team_id = ${team} AND tm.user_id = ${user})`
 
+/** Coaches count as going to every practice until they say otherwise. */
+export const isCoach = (team: string, user: string) =>
+  `EXISTS(SELECT 1 FROM team_managers tc WHERE tc.team_id = ${team} AND tc.user_id = ${user} AND tc.role = 'coach')`
+
 export const isMember = (team: string, user: string) =>
   `(${isManager(team, user)}
     OR EXISTS(SELECT 1 FROM sailors ms WHERE ms.user_id = ${user} AND ms.team_id = ${team} AND ${sailorOnTeam('ms')}))`
@@ -156,6 +160,9 @@ export const isListed = (table: ListTable, owner: string, user: string) =>
   `EXISTS(SELECT 1 FROM ${table} l LEFT JOIN sailors ls ON ls.id = l.sailor_id
            WHERE l.${LISTS[table]} = ${owner} AND (l.user_id = ${user} OR ls.user_id = ${user}))`
 
+/** The user is on the event's roster. For an event for everyone, check isMember too unless it's known. */
+export const isOnRoster = (event: string, user: string) => `(${event}.everyone OR ${isListed('hub_event_roster', `${event}.id`, user)})`
+
 export interface ListRow {
   sailor_id: number | null
   /** The account on the row, or the one linked to its sailor. */
@@ -170,37 +177,39 @@ export interface ListRow {
  * the other: a manager added by account who later claims a sailor, or a sailor who has left the
  * rosters but still coaches. People no longer on the team stay listed, so past rosters read right.
  */
-export function matchPeople(rows: ListRow[], people: HubPerson[]): HubPerson[] {
+export function personFinder(people: HubPerson[]): (row: ListRow) => HubPerson {
   const bySailor = new Map(people.filter((p) => p.sailorId).map((p) => [p.sailorId, p]))
   const byUser = new Map(people.filter((p) => p.userId).map((p) => [p.userId, p]))
-  const found = new Map<string, HubPerson>()
-  for (const r of rows) {
-    const person = (r.sailor_id && bySailor.get(r.sailor_id)) ||
-      (r.user_id && byUser.get(r.user_id)) || {
-        key: r.sailor_id ? `s${r.sailor_id}` : `u${r.user_id}`,
-        sailorId: r.sailor_id,
-        userId: r.user_id,
-        name: r.name,
-        slug: r.slug,
-        gradYear: r.grad_year,
-        role: null,
-      }
-    found.set(person.key, person)
-  }
+  return (r) =>
+    (r.sailor_id && bySailor.get(r.sailor_id)) ||
+    (r.user_id && byUser.get(r.user_id)) || {
+      key: r.sailor_id ? `s${r.sailor_id}` : `u${r.user_id}`,
+      sailorId: r.sailor_id,
+      userId: r.user_id,
+      name: r.name,
+      slug: r.slug,
+      gradYear: r.grad_year,
+      role: null,
+    }
+}
+
+/** The people on these rows, once each, by name. */
+export function matchPeople(rows: ListRow[], people: HubPerson[]): HubPerson[] {
+  const find = personFinder(people)
+  const found = new Map(rows.map(find).map((p) => [p.key, p]))
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-const listSql = (table: ListTable) => `
-  SELECT l.sailor_id, COALESCE(l.user_id, s.user_id) AS user_id, COALESCE(s.slug, p.slug) AS slug, s.grad_year,
-         COALESCE(CONCAT(s.first_name, ' ', s.last_name), u.name) AS name
-    FROM ${table} l
+/** A ListRow for each row `l` of a table with a sailor_id and a user_id. */
+export const LIST_ROW = `l.sailor_id, COALESCE(l.user_id, s.user_id) AS user_id, COALESCE(s.slug, p.slug) AS slug, s.grad_year,
+         COALESCE(CONCAT(s.first_name, ' ', s.last_name), u.name) AS name`
+export const LIST_ROW_JOINS = `
     LEFT JOIN sailors s ON s.id = l.sailor_id
     LEFT JOIN \`user\` u ON u.id = l.user_id
-    LEFT JOIN profiles p ON p.user_id = l.user_id
-   WHERE l.${LISTS[table]} = ?`
+    LEFT JOIN profiles p ON p.user_id = l.user_id`
 
 export async function listedPeople(table: ListTable, ownerId: number, people: HubPerson[]): Promise<HubPerson[]> {
-  return matchPeople(await query<ListRow>(listSql(table), [ownerId]), people)
+  return matchPeople(await query<ListRow>(`SELECT ${LIST_ROW} FROM ${table} l ${LIST_ROW_JOINS} WHERE l.${LISTS[table]} = ?`, [ownerId]), people)
 }
 
 /** The people these keys stand for. They must be on the team, or `already` on the list being edited. */

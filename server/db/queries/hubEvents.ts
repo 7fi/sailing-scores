@@ -3,14 +3,15 @@
  * added by themselves (addTeamRegattas), and managers can add others it's going to, since
  * techscore doesn't list a regatta's teams until it has scores.
  */
-import type { HubEvent, HubEventDetails, HubEventKind, HubPerson, HubRegattaOption } from '../../../shared/types/hub'
+import type { HubEvent, HubEventDetails, HubEventKind, HubPerson, HubRegattaOption, RsvpAnswer } from '../../../shared/types/hub'
 import { repeatDates } from '../../../shared/utils/calendar'
 import { addDays } from '../../../shared/utils/weekend'
 import type { HubEventInput, HubNewEventInput, HubRegattaEventInput } from '../../../shared/validation/schemas'
 import { connExec, query, queryOne, withTransaction, type Conn } from '../../utils/db'
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
-import { isListed, isManager, listedPeople, peopleByKey, setPeople } from './hub'
+import { isCoach, isManager, isOnRoster, listedPeople, peopleByKey, setPeople } from './hub'
+import { answerCounts, eventAnswers, eventPairs, keepInPairs } from './hubPractices'
 import { summariesByIds } from './regattas'
 
 /** A year of practices three times a week. */
@@ -29,20 +30,22 @@ interface EventRow {
   notes: string | null
   everyone: 0 | 1
   roster_count: number
-  going: 0 | 1
+  asks_rsvp: 0 | 1
+  has_pairs: 0 | 1
+  on_roster: 0 | 1
+  answer: RsvpAnswer | null
   can_chat: 0 | 1
   channel_id: number
 }
-
-const GOING = `(e.everyone OR ${isListed('hub_event_roster', 'e.id', 'u.id')})`
 
 /** Events for the user `u`, whose id comes first in the parameters. */
 const EVENTS = `
   SELECT e.id, e.regatta_id, e.kind, COALESCE(e.title, r.name) AS title,
          COALESCE(e.start_date, r.start_date) AS start_date, COALESCE(e.end_date, r.end_date) AS end_date,
-         e.start_time, e.end_time, e.location, e.notes, e.everyone, c.id AS channel_id,
+         e.start_time, e.end_time, e.location, e.notes, e.everyone, e.asks_rsvp, e.has_pairs, c.id AS channel_id,
          (SELECT COUNT(*) FROM hub_event_roster n WHERE n.event_id = e.id) AS roster_count,
-         ${GOING} AS going, ${GOING} OR ${isManager('e.team_id', 'u.id')} AS can_chat
+         COALESCE((SELECT a.answer FROM hub_rsvps a WHERE a.event_id = e.id AND a.user_id = u.id), IF(${isCoach('e.team_id', 'u.id')}, 'going', NULL)) AS answer,
+         ${isOnRoster('e', 'u.id')} AS on_roster, ${isOnRoster('e', 'u.id')} OR ${isManager('e.team_id', 'u.id')} AS can_chat
     FROM hub_events e
     JOIN hub_channels c ON c.event_id = e.id
     JOIN \`user\` u ON u.id = ?
@@ -50,7 +53,10 @@ const EVENTS = `
    WHERE e.removed_at IS NULL`
 
 async function toEvents(rows: EventRow[]): Promise<HubEvent[]> {
-  const regattas = await summariesByIds(rows.flatMap((r) => r.regatta_id ?? []))
+  const [regattas, counts] = await Promise.all([
+    summariesByIds(rows.flatMap((r) => r.regatta_id ?? [])),
+    answerCounts(rows.filter((r) => r.asks_rsvp).map((r) => r.id)),
+  ])
   return rows.map((e) => ({
     id: e.id,
     kind: e.kind,
@@ -63,7 +69,12 @@ async function toEvents(rows: EventRow[]): Promise<HubEvent[]> {
     regatta: (e.regatta_id && regattas.get(e.regatta_id)) || null,
     everyone: !!e.everyone,
     rosterCount: e.roster_count,
-    going: !!e.going,
+    onRoster: !!e.on_roster,
+    asksRsvp: !!e.asks_rsvp,
+    answer: e.asks_rsvp && e.on_roster ? e.answer : null,
+    goingCount: counts.get(e.id)?.going ?? 0,
+    maybeCount: counts.get(e.id)?.maybe ?? 0,
+    hasPairs: !!e.has_pairs,
   }))
 }
 
@@ -82,8 +93,17 @@ export async function hubEvents(teamId: number, userId: string, from: string | n
 export async function hubEvent(teamId: number, eventId: number, userId: string, people: HubPerson[]): Promise<HubEventDetails> {
   const row = await queryOne<EventRow>(`${EVENTS} AND e.team_id = ? AND e.id = ?`, [userId, teamId, eventId])
   if (!row) notFound('Event')
-  const [[event], roster] = await Promise.all([toEvents([row]), row.everyone ? [] : listedPeople('hub_event_roster', row.id, people)])
-  return { ...event!, notes: row.notes, roster, channelId: row.channel_id, canChat: !!row.can_chat }
+  const [[event], roster, answers, pairs] = await Promise.all([
+    toEvents([row]),
+    row.everyone ? [] : listedPeople('hub_event_roster', row.id, people),
+    row.asks_rsvp ? eventAnswers(row.id) : new Map<string, RsvpAnswer>(),
+    row.has_pairs ? eventPairs(row.id, people) : [],
+  ])
+  const answered = (row.everyone ? people : roster).flatMap((p) => {
+    const answer = (p.userId && answers.get(p.userId)) || (row.asks_rsvp && p.role === 'coach' && 'going')
+    return answer ? [[p.key, answer] as const] : []
+  })
+  return { ...event!, notes: row.notes, roster, answers: Object.fromEntries(answered), pairs, channelId: row.channel_id, canChat: !!row.can_chat }
 }
 
 /** The event's regatta (null for the team's own events), or 404. */
@@ -108,6 +128,12 @@ const addChannels = (conn: Conn, teamId: number) =>
     [teamId],
   )
 
+/** The columns only practices use, off for any other kind. */
+const practiceParts = (input: HubEventInput) => ({
+  asks_rsvp: input.kind === 'practice' && input.asksRsvp,
+  has_pairs: input.kind === 'practice' && input.hasPairs,
+})
+
 /** Add an event, or one per date when it repeats. Returns the first. */
 export function createEvents(teamId: number, userId: string, input: HubNewEventInput, people: HubPerson[]) {
   const dates = input.repeat ? repeatDates(input.startDate, input.repeat.weekdays, input.repeat.until) : [input.startDate]
@@ -119,13 +145,12 @@ export function createEvents(teamId: number, userId: string, input: HubNewEventI
     for (const date of dates) {
       const { insertId } = await connExec(
         conn,
-        `INSERT INTO hub_events (team_id, kind, title, start_date, end_date, start_time, end_time, location, notes, everyone, created_by)
-         VALUES (?)`,
+        'INSERT INTO hub_events SET ?',
         [
-          [
-            teamId, input.kind, input.title, date, addDays(date, days), input.startTime, input.endTime, input.location, input.notes,
-            input.everyone, userId,
-          ],
+          {
+            team_id: teamId, kind: input.kind, title: input.title, start_date: date, end_date: addDays(date, days), start_time: input.startTime,
+            end_time: input.endTime, location: input.location, notes: input.notes, everyone: input.everyone, ...practiceParts(input), created_by: userId,
+          },
         ],
       )
       ids.push(insertId)
@@ -140,13 +165,17 @@ export function createEvents(teamId: number, userId: string, input: HubNewEventI
 export async function updateEvent(eventId: number, input: HubEventInput | HubRegattaEventInput, people: HubPerson[]) {
   const roster = input.everyone ? [] : peopleByKey(input.people, people, await listedPeople('hub_event_roster', eventId, people))
   const { startTime, endTime, location, notes, everyone } = input
-  const own = 'title' in input ? { kind: input.kind, title: input.title, start_date: input.startDate, end_date: input.endDate } : {}
+  const own =
+    'title' in input
+      ? { kind: input.kind, title: input.title, start_date: input.startDate, end_date: input.endDate, ...practiceParts(input) }
+      : {}
   await withTransaction(async (conn) => {
     await connExec(conn, 'UPDATE hub_events SET ? WHERE id = ?', [
       { ...own, start_time: startTime, end_time: endTime, location, notes, everyone },
       eventId,
     ])
     await setPeople(conn, 'hub_event_roster', [eventId], roster)
+    if (!everyone) await keepInPairs(conn, eventId, people, roster)
   })
 }
 

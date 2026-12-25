@@ -1,6 +1,7 @@
 /** A team's private hub: chat, events, and the live updates while it's open. */
-import type { Hub, HubEvent, HubEventDetails, HubMessage, HubMessagePage, HubPerson, HubRegattaOption, HubStreamEvent } from '~~/shared/types/hub'
-import type { HubChannelInput, HubEventInput, HubNewEventInput, HubRegattaEventInput } from '~~/shared/validation/schemas'
+import type { Hub, HubEvent, HubEventDetails, HubMessage, HubMessagePage, HubPerson, HubRegattaOption, HubStreamEvent, RsvpAnswer } from '~~/shared/types/hub'
+import type { Pair } from '~~/shared/utils/pairs'
+import type { HubChannelInput, HubEventInput, HubNewEventInput, HubPairMoveInput, HubRegattaEventInput } from '~~/shared/validation/schemas'
 
 const hubPath = (team: string) => `/api/hub/${team}`
 const channelPath = (team: string, id: number) => `${hubPath(team)}/channels/${id}`
@@ -99,6 +100,14 @@ export const updateHubEvent = (team: string, id: number, body: HubEventInput | H
 
 /** Deletes the event and its chat; a regatta only comes off the calendar. */
 export const removeHubEvent = (team: string, id: number) => $fetch(`${hubPath(team)}/events/${id}`, { method: 'DELETE' })
+
+/** Say whether you're going to a practice. */
+export const setRsvp = (team: string, id: number, answer: RsvpAnswer) =>
+  $fetch(`${hubPath(team)}/events/${id}/rsvp`, { method: 'PUT', body: { answer } })
+
+/** Move someone into, between or out of a practice's pairs. Returns the pairs as they are now. */
+export const moveInPairs = (team: string, id: number, body: HubPairMoveInput) =>
+  $fetch<{ pairs: Pair<HubPerson>[] }>(`${hubPath(team)}/events/${id}/pairs`, { method: 'PUT', body })
 
 /** Coming regattas that aren't on the calendar yet. */
 export const fetchRegattaOptions = (team: string) => $fetch<{ regattas: HubRegattaOption[] }>(`${hubPath(team)}/events/regattas`)

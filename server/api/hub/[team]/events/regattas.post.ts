@@ -7,6 +7,5 @@ export default defineEventHandler(async (event) => {
   const { regattaId } = await readInput(event, hubRegattaInput)
   const added = await addRegatta(team.id, regattaId)
   sendToHub(team.id, { type: 'events' })
-  sendToHub(team.id, { type: 'channels' })
   return added
 })

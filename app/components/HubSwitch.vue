@@ -27,5 +27,6 @@ async function set(enabled: boolean) {
     </p>
     <button type="button" class="btn mt-1" :disabled="pending" @click="set(!data.enabled)">{{ data.enabled ? 'Turn off' : 'Turn on' }}</button>
     <FormErrors :errors="errors" class="mt-1" />
+    <HubAccess v-if="data.enabled && canOpen" :team="team" />
   </section>
 </template>

@@ -23,7 +23,7 @@ const range = computed(() => {
 })
 const { data, error, refresh } = await useHubEvents(team, range)
 onUpdate((e) => {
-  if (e.type === 'events' || e.type === 'ready') refresh()
+  if (e.type === 'events' || e.type === 'practice' || e.type === 'ready') refresh()
 })
 const events = computed(() => {
   const all = data.value?.events ?? []
