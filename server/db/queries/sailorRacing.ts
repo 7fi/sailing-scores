@@ -1,8 +1,17 @@
 import type { SailorRacing } from '../../../shared/types/api'
-import { sailorRegatta } from '../../../shared/utils/sailorRegatta'
+import { regattaWhen, sailorRegatta } from '../../../shared/utils/sailorRegatta'
 import { homeWeeks } from '../../../shared/utils/weekend'
 import { query, queryOne } from '../../utils/db'
 import { fullScores, regattaRp, standings, summariesByIds } from './regattas'
+
+/**
+ * SQL: whether sailor `s` may be sailing for entry `e` at regatta `r`. That's the team whose roster
+ * they're on that season, or their current team unless they had graduated by then (a new season has
+ * no rosters until people have sailed).
+ */
+export const MAY_SAIL_FOR = `(
+  (e.team_id = s.team_id AND (s.grad_year IS NULL OR s.grad_year >= YEAR(r.start_date) + (MONTH(r.start_date) >= 8)))
+  OR EXISTS(SELECT 1 FROM roster_entries re WHERE re.sailor_id = s.id AND re.team_id = e.team_id AND re.season_id = r.season_id))`
 
 /**
  * A sailor's current and recent regattas for their profile. Current is the home page's two
@@ -23,15 +32,12 @@ export async function sailorRacing(slug: string, today: string, recentCount = 4)
         WHERE rp.sailor_id = ? AND r.start_date <= ? AND r.end_date >= ?`,
       [sailor.id, ...window],
     ),
-    // Teams they sail for: their current team, and the team whose roster they're on that season.
     query<{ id: number; team_slug: string }>(
       `SELECT DISTINCT r.id, t.slug AS team_slug FROM regattas r
          JOIN entries e ON e.regatta_id = r.id JOIN teams t ON t.id = e.team_id
-        WHERE r.start_date <= ? AND r.end_date >= ?
-          AND (e.team_id = (SELECT team_id FROM sailors WHERE id = ?)
-               OR EXISTS(SELECT 1 FROM roster_entries re
-                          WHERE re.sailor_id = ? AND re.team_id = e.team_id AND re.season_id = r.season_id))`,
-      [...window, sailor.id, sailor.id],
+         JOIN sailors s ON s.id = ?
+        WHERE r.start_date <= ? AND r.end_date >= ? AND ${MAY_SAIL_FOR}`,
+      [sailor.id, ...window],
     ),
   ])
   const current = [...new Set([...sailed, ...entered].map((r) => r.id))]
@@ -48,12 +54,6 @@ export async function sailorRacing(slug: string, today: string, recentCount = 4)
   const ids = [...current, ...recent.map((r) => r.id)]
   const summaries = await summariesByIds(ids)
   const teamSlugs = (id: number) => entered.filter((r) => r.id === id).map((r) => r.team_slug)
-  const when = (id: number) => {
-    const r = summaries.get(id)!
-    if (r.status === 'in_progress') return 'Racing now'
-    const week = [first, second].find((w) => r.startDate <= w.end && r.endDate >= w.start)
-    return week?.label ?? null
-  }
   const build = async (id: number, isCurrent: boolean) => {
     const [rows, scores, rp] = await Promise.all([standings(id), fullScores(id), regattaRp(id)])
     return sailorRegatta({
@@ -63,7 +63,7 @@ export async function sailorRacing(slug: string, today: string, recentCount = 4)
       standings: rows,
       scores,
       rp,
-      when: isCurrent ? when(id) : null,
+      when: isCurrent ? regattaWhen(summaries.get(id)!, [first, second]) : null,
     })
   }
   const [cur, rec] = await Promise.all([

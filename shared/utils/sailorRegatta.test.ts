@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FullScores, RegattaSummary, RpRow, StandingRow } from '../types/api'
-import { placing, sailorRegatta } from './sailorRegatta'
+import { followedRegattas, placing, regattaWhen, sailorRegatta } from './sailorRegatta'
+import { homeWeeks } from './weekend'
 
 const team = (slug: string) => ({ slug, schoolName: slug.toUpperCase() })
 const row = (entryId: number, slug: string, position: number, points: number, a: [number, number], b: [number, number]): StandingRow => ({
@@ -102,5 +103,50 @@ describe('sailorRegatta', () => {
 
   it("skips a regatta the sailor's team isn't in", () => {
     expect(sailorRegatta({ ...base, slug: 'new', rp: [], teamSlugs: ['mit'] })).toBeNull()
+  })
+})
+
+describe('followedRegattas', () => {
+  const data = { summary, standings, scores, rp, when: null }
+  const following = (...slugs: string[]) => followedRegattas(new Set(slugs), data)
+
+  it('puts followed boatmates in one boat, skipper first, and keeps the others as boatmates', () => {
+    const [entry, ...others] = following('cat', 'sam')
+    expect(others).toEqual([])
+    expect(entry!.boats).toHaveLength(1)
+    expect(entry!.boats[0]!.followed.map((f) => f.slug)).toEqual(['sam', 'cat'])
+    expect(entry!.boats[0]!.boatmates.map((m) => m.slug)).toEqual(['sub'])
+  })
+
+  it('counts a race as sailed when any of them was aboard', () => {
+    expect(following('sam')[0]!.boats[0]!.races.map((r) => r.aboard)).toEqual([true, false])
+    expect(following('sam', 'cat')[0]!.boats[0]!.races.map((r) => r.aboard)).toEqual([true, true])
+  })
+
+  it("puts one team's divisions on one card, in order", () => {
+    const [entry, ...others] = following('bo', 'sam')
+    expect(others).toEqual([])
+    expect(entry!.boats.map((b) => b.division)).toEqual(['A', 'B'])
+  })
+
+  it('gives each entry its own, best placed first', () => {
+    const more = [...rp, { entryId: 1, division: 'A' as const, role: 'skipper' as const, sailor: sailor('yara'), races: [1] }]
+    expect(followedRegattas(new Set(['sam', 'yara']), { ...data, rp: more }).map((r) => r.team.slug)).toEqual(['yale', 'harvard'])
+  })
+
+  it('leaves out regattas without any of them', () => {
+    expect(following('nobody')).toEqual([])
+  })
+})
+
+describe('regattaWhen', () => {
+  const weeks = homeWeeks('2026-10-31')
+  const on = (startDate: string, endDate: string, status: RegattaSummary['status'] = 'final') => regattaWhen({ startDate, endDate, status }, weeks)
+
+  it('names the weekend, unless it is being sailed', () => {
+    expect(on('2026-10-31', '2026-11-01')).toBe('This weekend')
+    expect(on('2026-11-07', '2026-11-08')).toBe('Next weekend')
+    expect(on('2026-10-24', '2026-10-25')).toBeNull()
+    expect(on('2026-10-31', '2026-11-01', 'in_progress')).toBe('Racing now')
   })
 })

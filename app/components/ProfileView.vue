@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PublicProfile } from '~~/shared/types/api'
-import { claimSailor, follow, unfollow } from '~/services/profiles'
+import { claimSailor } from '~/services/profiles'
 
 /**
  * A sailor's public profile: who they are, their sailing, and the teams and regattas they look
@@ -20,13 +20,6 @@ const stats = computed(() => {
   const wins = results.reduce((n, r) => n + r.races.filter((x) => x.points === 1).length, 0)
   return { regattas: regattas.size, races, wins }
 })
-
-// ---------------------------------------------------------------- following
-const followAction = useAction()
-async function toggleFollow() {
-  const { slug, viewer } = props.profile
-  if (await followAction.run(() => (viewer.following ? unfollow(slug) : follow(slug)))) emit('changed')
-}
 
 // ---------------------------------------------------------------- linking a sailor record to your account
 const claim = computed(() => {
@@ -74,24 +67,12 @@ async function claimProfile() {
           </template>
           <template v-else>Is this you? <NuxtLink :to="loginTo">Log in</NuxtLink> to link it to your account.</template>
         </p>
-        <FormErrors :errors="[...claimAction.errors.value, ...followAction.errors.value]" />
+        <FormErrors :errors="claimAction.errors.value" />
       </div>
       <div class="flex items-center gap-2">
         <slot name="actions" />
-        <template v-if="!profile.viewer.self">
-          <button
-            v-if="profile.viewer.signedIn"
-            type="button"
-            class="btn"
-            :class="{ 'btn-primary': !profile.viewer.following }"
-            :aria-pressed="profile.viewer.following"
-            :disabled="followAction.pending.value"
-            @click="toggleFollow"
-          >
-            {{ profile.viewer.following ? 'Following' : 'Follow' }}
-          </button>
-          <NuxtLink v-else :to="loginTo" class="btn btn-primary hover:no-underline">Follow</NuxtLink>
-        </template>
+        <NuxtLink v-if="me.isAdmin && profile.kind === 'sailor'" :to="`/admin/sailors?keep=${profile.slug}`" class="btn hover:no-underline">Merge</NuxtLink>
+        <FollowButton v-if="profile.kind === 'sailor'" :slug="profile.slug" :name="profile.name" />
       </div>
     </header>
 

@@ -19,7 +19,8 @@
  * Burgees are downloaded from techscore by school code (see burgees.ts).
  *
  * Every core table is emptied first, as with the seed. Accounts and site admins are kept;
- * team managers, scorers and sailor claims go with the old teams and sailors. Once npm run db:sync
+ * team managers, scorers and sailor claims go with the old teams and sailors. Sailors merged here
+ * are merged again after the import. Once npm run db:sync
  * has run against a database (a live site), the import refuses to run there without --force.
  */
 import 'dotenv/config'
@@ -29,6 +30,7 @@ import { asyncBufferFromFile, parquetReadObjects } from 'hyparquet'
 import mysql from 'mysql2/promise'
 import { seasonName } from '../../../shared/utils/format'
 import { dbConfigFromEnv, describeDb, poolOptions } from '../config'
+import { mergeByKey } from '../mergeByKey'
 import { recomputeRegatta } from '../recompute'
 import { CONFERENCES, NWICSA, buildRegatta, crewCount, hostLinks, type RpLine } from './build'
 import { SCHOOL_CODES, fetchBurgees } from './burgees'
@@ -118,6 +120,7 @@ async function build() {
   const races = await read<RaceRow>('racesfr.parquet', [
     'Regatta', 'Div', 'raceNum', 'key', 'Link', 'Sailor', 'GradYear', 'Position', 'Teamlink', 'TeamBoatName',
   ])
+  for (const row of races) row.Teamlink = row.Teamlink.toLowerCase() // as teamLinkFrom does for the pages
   const sailorInfo = new Map(
     (await read<SailorRow>('sailor_data2.parquet', ['key', 'name', 'first_name', 'last_name', 'gender', 'year'])).map((s) => [s.key, s]),
   )
@@ -393,7 +396,7 @@ const CORE_TABLES = [
   // Team hubs point at teams and sailors by id, and the ids are about to mean someone else.
   'hub_reads', 'hub_messages', 'hub_channel_members', 'hub_channels', 'hub_pairs', 'hub_rsvps', 'hub_event_roster', 'hub_events', 'hub_removed_sailors', 'team_hubs',
   'techscore_sync', 'posted_sails', 'posted_rotations', 'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
-  'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_managers', 'sailors', 'burgees', 'teams',
+  'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_managers', 'distinct_sailors', 'sailor_merges', 'sailors', 'burgees', 'teams',
   'boat_classes', 'venues', 'conferences',
 ]
 const INSERT_ORDER = [
@@ -442,6 +445,17 @@ async function main() {
   console.log(`\nDatabase: ${describeDb(db)}`)
   const conn = await mysql.createConnection(poolOptions(db))
   try {
+    // Merged sailors are separate records on techscore, so they come back with the import. Merge them again after it.
+    const [merges] = await conn.query<mysql.RowDataPacket[]>(
+      `SELECT m.source_key AS \`from\`, s.source_key AS \`into\`, m.merged_by FROM sailor_merges m JOIN sailors s ON s.id = m.into_id
+        WHERE m.source_key IS NOT NULL AND s.source_key IS NOT NULL ORDER BY m.merged_at, m.sailor_id`,
+    )
+    const [distinct] = await conn.query<mysql.RowDataPacket[]>(
+      `SELECT a.source_key AS a, b.source_key AS b, d.marked_by FROM distinct_sailors d
+         JOIN sailors a ON a.id = d.sailor_a JOIN sailors b ON b.id = d.sailor_b
+        WHERE a.source_key IS NOT NULL AND b.source_key IS NOT NULL`,
+    )
+
     await conn.query('SET FOREIGN_KEY_CHECKS = 0')
     // Follows go with the old sailors.
     await conn.query('DELETE FROM follows')
@@ -467,6 +481,18 @@ async function main() {
       if ((i + 50) % 500 === 0) console.log(`Scored ${Math.min(i + 50, regattaIds.length)}/${regattaIds.length} regattas`)
     }
     console.log(`Scored ${regattaIds.length} regattas (${((Date.now() - started) / 1000).toFixed(0)} s)`)
+
+    for (const d of distinct) {
+      await conn.query(
+        `INSERT INTO distinct_sailors (sailor_a, sailor_b, marked_by)
+         SELECT LEAST(a.id, b.id), GREATEST(a.id, b.id), ? FROM sailors a JOIN sailors b ON b.source_key = ? WHERE a.source_key = ?`,
+        [d.marked_by, d.b, d.a],
+      )
+    }
+    if (merges.length) {
+      const outcome = await mergeByKey(conn, merges.map((m) => ({ from: m.from, into: m.into, by: m.merged_by })), { log: console.log })
+      console.log(`Merged ${outcome.merged} of ${merges.length} sailors again`)
+    }
     console.log('Rotations are not in the source files. To fetch them from techscore: npm run db:sync -- --rotations')
   } catch (err) {
     await conn.rollback().catch(() => {})

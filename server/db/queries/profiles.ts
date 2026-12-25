@@ -4,15 +4,14 @@ import { connExec, connQuery, exec, query, queryOne, withTransaction } from '../
 import { fail } from '../../utils/http'
 import { nextSlug, slugify } from '../../../shared/utils/slug'
 import type {
-  FollowedResult,
   HomeFeed,
   MyProfile,
   ProfileRef,
   PublicProfile,
-  RegattaStatus,
   TeamRef,
 } from '../../../shared/types/api'
 import { isSiteAdmin, managedTeams } from './access'
+import { followedHighlights } from './following'
 import { summariesByIds } from './regattas'
 import { sailorResults } from './sailors'
 import { parseTeamRef, teamRefJson } from './teamRef'
@@ -20,13 +19,14 @@ import { parseTeamRef, teamRefJson } from './teamRef'
 /*
  * Profiles. Only sailors have a public one. A slug names a sailor record or an account
  * (`profiles.slug`); the two share one namespace. The slug of an account that has claimed a sailor
- * redirects to the sailor; any other account's is only for its owner's /profile page.
+ * redirects to the sailor, and that of a sailor merged into another to the one kept; any other account's is only for its owner's /profile page.
  */
 
-/** Slugs starting with `base` already used by a sailor or an account. Pass `conn` inside a transaction. */
+/** Slugs starting with `base` already used by a sailor (merged ones too) or an account. Pass `conn` inside a transaction. */
 export async function takenProfileSlugs(conn: Conn | null, base: string): Promise<string[]> {
-  const sql = 'SELECT slug FROM sailors WHERE slug LIKE ? UNION SELECT slug FROM profiles WHERE slug LIKE ?'
-  const params = [`${base}%`, `${base}%`]
+  const sql = `SELECT slug FROM sailors WHERE slug LIKE ? UNION SELECT slug FROM sailor_merges WHERE slug LIKE ?
+         UNION SELECT slug FROM profiles WHERE slug LIKE ?`
+  const params = [`${base}%`, `${base}%`, `${base}%`]
   const rows = await (conn ? connQuery<{ slug: string }>(conn, sql, params) : query<{ slug: string }>(sql, params))
   return rows.map((r) => r.slug)
 }
@@ -61,10 +61,12 @@ export async function ensureProfile(userId: string, name: string): Promise<strin
 
 type Target = { kind: 'sailor'; sailorId: number; userId: string | null } | { kind: 'account'; userId: string }
 
-/** What a slug names, or where it now lives (an account that has claimed a sailor). */
+/** What a slug names, or where it now lives (a merged sailor, or an account that has claimed one). */
 async function resolve(slug: string): Promise<{ target: Target } | { redirect: string } | undefined> {
   const sailor = await queryOne<{ id: number; user_id: string | null }>('SELECT id, user_id FROM sailors WHERE slug = ?', [slug])
   if (sailor) return { target: { kind: 'sailor', sailorId: sailor.id, userId: sailor.user_id } }
+  const merged = await queryOne<{ slug: string }>('SELECT s.slug FROM sailor_merges m JOIN sailors s ON s.id = m.into_id WHERE m.slug = ?', [slug])
+  if (merged) return { redirect: merged.slug }
   const account = await queryOne<{ user_id: string; sailor_slug: string | null }>(
     `SELECT p.user_id, s.slug AS sailor_slug FROM profiles p LEFT JOIN sailors s ON s.user_id = p.user_id WHERE p.slug = ?`,
     [slug],
@@ -112,7 +114,7 @@ export async function publicProfile(
   // People who aren't sailors have no public page.
   if (target.kind === 'account' && !self) return undefined
 
-  const [sailor, account, results, admin, manages, scored, viewerFollows] = await Promise.all([
+  const [sailor, account, results, admin, manages, scored] = await Promise.all([
     sailorId
       ? queryOne<{ first_name: string; last_name: string; grad_year: number | null; team: TeamRef | string | null }>(
           `SELECT s.first_name, s.last_name, s.grad_year, IF(t.id IS NULL, NULL, ${teamRefJson('t')}) AS team
@@ -130,7 +132,6 @@ export async function publicProfile(
     userId ? isSiteAdmin(userId) : Promise.resolve(false),
     userId ? managedTeams(userId) : Promise.resolve([]),
     userId ? scoring(userId) : Promise.resolve([]),
-    viewerId && sailorId ? isFollowing(viewerId, sailorId) : Promise.resolve(false),
   ])
   if (target.kind === 'sailor' && !sailor) return undefined
   if (target.kind === 'account' && !account) return undefined
@@ -147,14 +148,9 @@ export async function publicProfile(
       manages: manages.map(({ id: _id, ...t }) => t),
       results,
       scoring: scored,
-      viewer: { signedIn: !!viewerId, self, following: viewerFollows },
+      viewer: { self },
     },
   }
-}
-
-async function isFollowing(viewerId: string, sailorId: number) {
-  const row = await queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM follows WHERE follower_id = ? AND sailor_id = ?', [viewerId, sailorId])
-  return row!.n > 0
 }
 
 // ---------------------------------------------------------------- following
@@ -229,12 +225,11 @@ export function updateMyProfile(userId: string, input: { firstName: string; last
 
 // ---------------------------------------------------------------- home page
 
-export async function homeFeed(userId: string): Promise<HomeFeed> {
+export async function homeFeed(userId: string, today: string): Promise<HomeFeed> {
   const sailor = await queryOne<{ id: number }>('SELECT id FROM sailors WHERE user_id = ?', [userId])
-  const [results, followed, followingCount, scoredIds] = await Promise.all([
+  const [results, following, scoredIds] = await Promise.all([
     sailor ? sailorResults(sailor.id, 6) : Promise.resolve([]),
-    followedResults(userId, 8),
-    queryOne<{ n: number }>('SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?', [userId]),
+    followedHighlights(userId, today),
     // Upcoming and in-progress regattas first (soonest first), then the latest finished ones.
     query<{ id: number }>(
       `SELECT r.id FROM regattas r
@@ -249,64 +244,7 @@ export async function homeFeed(userId: string): Promise<HomeFeed> {
   const summaries = await summariesByIds(scoredIds.map((r) => r.id))
   return {
     results,
-    following: followed,
-    followingCount: followingCount!.n,
+    following,
     scoring: scoredIds.map((r) => summaries.get(r.id)!),
   }
 }
-
-/** The latest regattas sailed by the sailors this user follows. */
-async function followedResults(userId: string, limit: number): Promise<FollowedResult[]> {
-  const rows = await query<{
-    sailor_slug: string
-    sailor_name: string
-    sailor_team: TeamRef | string | null
-    regatta_slug: string
-    season: string
-    regatta_name: string
-    start_date: string
-    end_date: string
-    status: RegattaStatus
-    entry_count: number
-    team: TeamRef | string
-    position: number | null
-  }>(
-    `WITH followed AS (
-       SELECT sailor_id AS id FROM follows WHERE follower_id = ?
-     )
-     SELECT ANY_VALUE(sa.slug) AS sailor_slug, ANY_VALUE(CONCAT(sa.first_name, ' ', sa.last_name)) AS sailor_name,
-            ANY_VALUE(IF(st.id IS NULL, NULL, ${teamRefJson('st')})) AS sailor_team,
-            ANY_VALUE(r.slug) AS regatta_slug, ANY_VALUE(se.slug) AS season, ANY_VALUE(r.name) AS regatta_name,
-            ANY_VALUE(r.start_date) AS start_date, ANY_VALUE(r.end_date) AS end_date, ANY_VALUE(r.status) AS status,
-            ANY_VALUE(r.entry_count) AS entry_count, ANY_VALUE(${teamRefJson('t')}) AS team,
-            ANY_VALUE(er.position) AS position
-       FROM followed fo
-       JOIN sailors sa ON sa.id = fo.id
-       LEFT JOIN teams st ON st.id = sa.team_id
-       JOIN rp_entries rp ON rp.sailor_id = fo.id
-       JOIN entries e ON e.id = rp.entry_id
-       JOIN teams t ON t.id = e.team_id
-       JOIN regattas r ON r.id = e.regatta_id
-       JOIN seasons se ON se.id = r.season_id
-       LEFT JOIN entry_results er ON er.entry_id = e.id
-      GROUP BY fo.id, e.id
-      ORDER BY start_date DESC, regatta_name, sailor_name
-      LIMIT ?`,
-    [userId, limit],
-  )
-  return rows.map((r) => ({
-    person: { slug: r.sailor_slug, name: r.sailor_name, team: parseTeamRef(r.sailor_team) },
-    regatta: {
-      slug: r.regatta_slug,
-      season: r.season,
-      name: r.regatta_name,
-      startDate: r.start_date,
-      endDate: r.end_date,
-      status: r.status,
-      entryCount: r.entry_count,
-    },
-    team: parseTeamRef(r.team)!,
-    position: r.position,
-  }))
-}
-

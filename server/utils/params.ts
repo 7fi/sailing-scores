@@ -1,4 +1,5 @@
 import type { H3Event } from 'h3'
+import { todayIn } from '../../shared/utils/weekend'
 
 /** Read a required route param or throw 404. */
 export function requireParam(event: H3Event, name: string): string {
@@ -9,4 +10,11 @@ export function requireParam(event: H3Event, name: string): string {
 
 export function notFound(what: string): never {
   throw createError({ statusCode: 404, statusMessage: `${what} not found` })
+}
+
+/** Today in the site's timezone. In development `?today=yyyy-mm-dd` picks another day. */
+export function requestToday(event: H3Event): string {
+  const asked = getQuery(event).today
+  if (import.meta.dev && typeof asked === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(asked)) return asked
+  return todayIn(useRuntimeConfig().timezone)
 }

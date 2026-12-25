@@ -26,7 +26,8 @@ const props = withDefaults(
   { placeholder: 'Type to search…', label: undefined, inputId: undefined, suggested: () => [] },
 )
 const model = defineModel<K | null>({ default: null })
-const emit = defineEmits<{ pick: [item: PickItem<K>] }>()
+/** `search` is what was typed, for lists too long to load whole: put the matches in `items`. */
+const emit = defineEmits<{ pick: [item: PickItem<K>]; search: [text: string] }>()
 
 const uid = useId()
 const id = computed(() => props.inputId ?? `${uid}-input`)
@@ -95,6 +96,7 @@ function onFocus() {
 }
 function onInput() {
   typed.value = true
+  emit('search', query.value)
   show()
 }
 function onBlur() {

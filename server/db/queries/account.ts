@@ -9,7 +9,7 @@ import { summariesByIds } from './regattas'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
 export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me> {
-  const [isAdmin, teams, sailor, claim, hubs] = await Promise.all([
+  const [isAdmin, teams, sailor, claim, hubs, following] = await Promise.all([
     isSiteAdmin(user.id),
     managedTeams(user.id),
     queryOne<{ slug: string; name: string }>(
@@ -28,6 +28,7 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me>
       console.error('Could not read team hubs:', err)
       return []
     }),
+    query<{ slug: string }>('SELECT s.slug FROM follows f JOIN sailors s ON s.id = f.sailor_id WHERE f.follower_id = ?', [user.id]),
   ])
   return {
     user,
@@ -36,6 +37,7 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me>
     sailor: sailor ?? null,
     claim: claim ? { sailor: claim } : null,
     hubs,
+    following: following.map((f) => f.slug),
   }
 }
 

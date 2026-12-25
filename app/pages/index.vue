@@ -11,8 +11,9 @@ const me = useMe()
 const { data, refresh } = await useRecentRegattas()
 const { data: seasons } = await useSeasons()
 // The signed-in part: the user's own regattas, people they follow, regattas they score.
-const { data: feed } = await useHomeFeed(() => me.value.user?.id)
-useLiveRefresh(refresh, () => !!data.value?.weeks.some((w) => w.regattas.some((r) => r.status === 'in_progress')))
+const { data: feed, refresh: refreshFeed } = await useHomeFeed(() => me.value.user?.id)
+const refreshAll = () => Promise.all([refresh(), me.value.user ? refreshFeed() : null])
+useLiveRefresh(refreshAll, () => !!data.value?.weeks.some((w) => w.regattas.some((r) => r.status === 'in_progress')))
 useSeoMeta({
   title: '',
   description: 'The best way to view college sailing scores: live standings, full scores, sail rotations and sailor records for ICSA fleet racing.',
@@ -66,29 +67,11 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
           <section>
             <SectionHeading>
               Sailors you follow
-              <span v-if="feed.followingCount" class="font-normal normal-case">· {{ feed.followingCount }}</span>
+              <NuxtLink v-if="me.following.length" to="/following" class="ml-auto font-medium normal-case">All</NuxtLink>
             </SectionHeading>
-            <ul v-if="feed.following.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
-              <li
-                v-for="f in feed.following"
-                :key="`${f.person.slug}/${f.regatta.season}/${f.regatta.slug}`"
-                class="row flex items-center gap-2 px-2 py-1"
-              >
-                <RowLink :to="`/${f.regatta.season}/${f.regatta.slug}`" />
-                <TeamBurgee :slug="f.team.slug" size="xs" />
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate">
-                    <NuxtLink :to="`/profile/${f.person.slug}`" class="font-medium">{{ f.person.name }}</NuxtLink>
-                    <span class="text-slate-500"> at </span>
-                    <NuxtLink :to="`/${f.regatta.season}/${f.regatta.slug}`">{{ f.regatta.name }}</NuxtLink>
-                  </span>
-                  <span class="text-xs text-slate-500">{{ dateRange(f.regatta.startDate, f.regatta.endDate, true) }} · {{ f.team.schoolName }}</span>
-                </span>
-                <Placement :position="f.position" :of="f.regatta.entryCount" />
-              </li>
-            </ul>
+            <FollowedEntryList v-if="feed.following.length" :entries="feed.following" note-unposted />
             <p v-else class="text-[13px] text-slate-500">
-              <template v-if="feed.followingCount">The sailors you follow haven't sailed a regatta yet.</template>
+              <template v-if="me.following.length">The sailors you follow haven't sailed a regatta yet.</template>
               <template v-else>
                 Follow sailors from their profiles (find them with the search or on a team's roster) and their latest regattas
                 show up here.

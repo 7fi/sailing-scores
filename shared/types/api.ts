@@ -228,6 +228,8 @@ export interface Me {
   claim: { sailor: { slug: string; name: string } } | null
   /** Teams whose private hub (shared/types/hub.ts) this user can open. */
   hubs: TeamRef[]
+  /** Slugs of the sailors they follow, so any list of sailors can offer to follow or unfollow. */
+  following: string[]
 }
 
 export interface ClaimToReview {
@@ -382,7 +384,7 @@ export interface PublicProfile {
   results: SailorResult[]
   /** Regattas this account is a scorer of, newest first. */
   scoring: RegattaSummary[]
-  viewer: { signedIn: boolean; self: boolean; following: boolean }
+  viewer: { self: boolean }
 }
 
 /** /profile: the signed-in user's own details, including the private ones. */
@@ -398,20 +400,57 @@ export interface MyProfile {
   following: ProfileRef[]
 }
 
-/** A regatta sailed by someone the user follows. */
-export interface FollowedResult {
-  person: ProfileRef
-  regatta: { slug: string; season: string; name: string; startDate: string; endDate: string; status: RegattaStatus; entryCount: number }
+/** A boat with sailors the user follows aboard. `boatmates` are the others; `aboard` means any of `followed`. */
+export interface FollowedBoat extends Omit<SailorBoat, 'roles'> {
+  followed: { slug: string; name: string; roles: SailorBoat['roles'] }[]
+}
+
+/** One team's entry in a regatta with followed sailors aboard: a card on the Following page. */
+export interface FollowedRegatta extends Omit<SailorRegatta, 'boats'> {
+  boats: FollowedBoat[]
+}
+
+/**
+ * A team's regatta in one line, with the sailors the user follows: those who sailed it or, before
+ * the team has said who sails, those who might.
+ */
+export interface FollowedEntry {
+  regatta: RegattaSummary
+  /** "Racing now", "This weekend", … for the current ones; null for older ones. */
+  when: string | null
+  /** False when the team hasn't said who sails yet. */
+  posted: boolean
   team: TeamRef
+  /** The entry's place, or the team's best while `posted` is false. */
   position: number | null
+  sailors: { slug: string; name: string }[]
+}
+
+/** A page of regattas already sailed, newest first. */
+export interface FollowedRecent {
+  regattas: FollowedRegatta[]
+  /** `skip` for the next page; null on the last. */
+  next: number | null
+}
+
+/** /api/me/following */
+export interface FollowingFeed {
+  people: (ProfileRef & { gradYear: number | null; lastSailed: string | null })[]
+  /** The two weeks `current` and `unposted` cover, e.g. ["This weekend", "Next weekend"]. */
+  weeks: [string, string]
+  /** Regattas in those weeks they're sailing in: racing now first, then by date. */
+  current: FollowedRegatta[]
+  /** Regattas in those weeks their teams are entered in without having said who sails. */
+  unposted: FollowedEntry[]
+  recent: FollowedRecent
 }
 
 /** The signed-in part of the home page. */
 export interface HomeFeed {
   /** The user's own sailing, if they have claimed a sailor. */
   results: SailorResult[]
-  following: FollowedResult[]
-  followingCount: number
+  /** The latest regattas of the sailors they follow, this week's first. */
+  following: FollowedEntry[]
   /** Regattas they score or their team hosts: upcoming first, then the latest. */
   scoring: RegattaSummary[]
 }
@@ -425,4 +464,62 @@ export interface AdminUser {
   admin: boolean
   teams: (TeamRef & { role: ManagerRole })[]
   sailor: { slug: string; name: string } | null
+}
+
+// ---------------------------------------------------------------- merging sailors (/admin/sailors)
+
+/** One sailor record, with enough to tell whether another is the same person. */
+export interface SailorRecord {
+  id: number
+  slug: string
+  name: string
+  gradYear: number | null
+  gender: 'M' | 'F' | 'X' | null
+  /** Linked to an account. */
+  claimed: boolean
+  team: TeamRef | null
+  regattaCount: number
+  /** Season slugs of their first and latest regattas; null if they haven't raced. */
+  firstSeason: string | null
+  lastSeason: string | null
+}
+
+/**
+ * Why records look like one person. All share a name; `school`: the same class year and a school in
+ * common, `transfer`: the same class year at different schools, `year`: class years that differ or are missing.
+ */
+export type DuplicateKind = 'school' | 'transfer' | 'year'
+
+export interface DuplicateGroup {
+  kind: DuplicateKind
+  /** The one to keep first, unless someone picks another. */
+  records: SailorRecord[]
+}
+
+export interface MergedSailor {
+  id: number
+  slug: string
+  name: string
+  gradYear: number | null
+  team: TeamRef | null
+  into: { slug: string; name: string; gradYear: number | null; team: TeamRef | null }
+  /** null: from the command line. */
+  mergedBy: string | null
+  mergedAt: string
+}
+
+export interface MergePreview {
+  keep: SailorRecord
+  merge: SailorRecord
+  /** The sailor they'd become. */
+  result: { name: string; gradYear: number | null }
+  /** Why they can't be merged. */
+  problems: string[]
+  /** Reasons to think twice. */
+  warnings: string[]
+}
+
+export interface MergeOutcome {
+  merged: number[]
+  failed: { id: number; error: string }[]
 }

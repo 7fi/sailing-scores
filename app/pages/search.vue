@@ -57,6 +57,7 @@ useSeoMeta({ title: () => (q.value ? `Search: ${q.value}` : 'Search') })
               <TeamBurgee :slug="s.team.slug" size="xs" />
               <span class="truncate">{{ s.team.schoolName }}</span>
             </span>
+            <span class="shrink-0" :class="{ 'ml-auto': !s.team }"><FollowButton :slug="s.slug" :name="s.name" text /></span>
           </li>
         </ul>
       </section>

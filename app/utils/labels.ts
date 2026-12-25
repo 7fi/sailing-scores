@@ -1,3 +1,5 @@
+import { seasonName } from '~~/shared/utils/format'
+
 export const regattaTypeLabels: Record<string, string> = {
   championship: 'Championship',
   conference_championship: 'Conference Championship',
@@ -44,3 +46,11 @@ export const hubEventKinds: Record<string, string> = {
   social: 'Social',
   other: 'Other',
 }
+
+/** The seasons a sailor raced in: "Fall 2023 – Spring 2026". */
+export const careerSpan = (s: { firstSeason: string | null; lastSeason: string | null }) =>
+  !s.firstSeason || !s.lastSeason
+    ? 'No races'
+    : s.firstSeason === s.lastSeason
+      ? seasonName(s.firstSeason)
+      : `${seasonName(s.firstSeason)} – ${seasonName(s.lastSeason)}`

@@ -6,6 +6,7 @@
 import { parse, type HTMLElement } from 'node-html-parser'
 import { DIVISIONS, type Division } from '../../../shared/scoring/types'
 import { burgeeCode } from '../import/burgees'
+import { teamLinkFrom } from '../import/names'
 
 export interface RotationRow {
   teamLink: string
@@ -46,7 +47,7 @@ export function parseRotationsPage(html: string): RotationsPage | null {
     for (const tr of table.querySelectorAll('tbody tr')) {
       const team = tr.querySelector('td.teamname')
       const link = team?.querySelector('a')
-      const teamLink = link?.getAttribute('href')?.split('/')[2]
+      const teamLink = teamLinkFrom(link?.getAttribute('href'))
       if (!team || !link || !teamLink) continue
       const sails: (string | null)[] = []
       const colors: (string | null)[] = []
