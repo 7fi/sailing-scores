@@ -180,8 +180,8 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/privacy` | The privacy policy. A notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
 | `/regattas/new` | Create a regatta (team managers and admins) |
 | `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp` | Scoring and RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. |
-| `/teams/[team]/manage` | Season roster, team managers, and the team hub: its switch and who gets in |
-| `/teams/[team]/hub` and under it | The team hub: private events, calendar and chat, for teams that turn it on (see Team hub). A 404 for everyone else. |
+| `/hub/[team]` and under it | The team hub: private events, calendar and chat, for teams that turn it on (see Team hub). A 404 for everyone else. The team's name in the header opens it. |
+| `/hub/[team]/manage` | The hub's Manage tab: season roster, team managers, and the hub's switch and who gets in. Managers and site admins can open it whether or not the hub is on. `/teams/[team]/manage` redirects here. |
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
 
@@ -290,7 +290,7 @@ Interpretations the rule text leaves open:
 
 ## Team hub
 
-A team's private side: chat, events and a calendar. A team manager (or a site admin) turns it on under Team hub on the team's Manage tab. Until then nobody sees any sign of it apart from that switch, and `/teams/{team}/hub` is a 404. Turning it off hides everything and deletes nothing.
+A team's private side: chat, events and a calendar. A team manager (or a site admin) turns it on under Team hub on the team's manage page (`/hub/{team}/manage`), which they reach from Manage on the public team page or, for managers, from the team's name in the header. Until then nobody else sees any sign of it, and `/hub/{team}` is a 404. Turning it off hides everything and deletes nothing.
 
 **Who gets in.** The team's managers, plus sailors whose record is linked to an account and who are on the team's roster for the latest season (or one set up for a coming season), or were on the one before and haven't graduated. This is worked out on every request from `team_managers`, `roster_entries` and `sailors`, not stored, so access ends when someone leaves the team. A manager can also remove a sailor from the hub on the Manage tab (`hub_removed_sailors`). Site admins don't get in unless they're on the team. Everyone else gets the same 404 whether the team has a hub or not.
 

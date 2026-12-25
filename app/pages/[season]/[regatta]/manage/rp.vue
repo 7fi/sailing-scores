@@ -101,7 +101,7 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
           <TeamLink :team="rp.entry.team" :suffix="rp.entry.name" size="xs" class="normal-case" />
           <span class="font-normal normal-case">
             {{ rp.roster.length }} on the roster ·
-            <NuxtLink :to="`/teams/${rp.entry.team.slug}/manage?season=${data.regatta.season}`">edit roster</NuxtLink>
+            <NuxtLink :to="`/hub/${rp.entry.team.slug}/manage?season=${data.regatta.season}`">edit roster</NuxtLink>
           </span>
         </SectionHeading>
         <fieldset :disabled="final" class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">

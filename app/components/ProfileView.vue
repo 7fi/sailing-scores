@@ -134,7 +134,7 @@ async function claimProfile() {
               <RowLink :to="`/teams/${t.slug}`" />
               <TeamLink :team="t" />
               <span class="ml-auto text-xs text-slate-500 capitalize">{{ t.role }}</span>
-              <NuxtLink v-if="profile.viewer.self" :to="`/teams/${t.slug}/manage`" class="text-xs">Manage</NuxtLink>
+              <NuxtLink v-if="profile.viewer.self" :to="`/hub/${t.slug}/manage`" class="text-xs">Manage</NuxtLink>
             </li>
           </ul>
         </section>

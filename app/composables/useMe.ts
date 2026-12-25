@@ -15,5 +15,17 @@ export async function refreshMe() {
 /** Whether the user can create regattas: admins and team managers. */
 export const canCreateRegattas = (me: Me) => me.isAdmin || me.teams.length > 0
 
+/** Whether the user can open a team's hub (shared/types/hub.ts). */
+export const inHub = (me: Me, slug: string) => me.hubs.some((h) => h.slug === slug)
+
+/**
+ * The user's teams and where each one's private pages start: its hub, or for a manager whose hub is
+ * off, the manage page (where it's turned on). Teams with a hub come first.
+ */
+export const myTeams = (me: Me) => [
+  ...me.hubs.map((t) => ({ slug: t.slug, schoolName: t.schoolName, to: `/hub/${t.slug}` })),
+  ...me.teams.filter((t) => !inHub(me, t.slug)).map((t) => ({ slug: t.slug, schoolName: t.schoolName, to: `/hub/${t.slug}/manage` })),
+]
+
 /** Whether the user can open a team's manage page. */
 export const canManageTeam = (me: Me, slug: string) => me.isAdmin || me.teams.some((t) => t.slug === slug)

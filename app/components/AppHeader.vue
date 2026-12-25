@@ -24,13 +24,16 @@ const links = computed(() => [
   { to: '/seasons', label: 'Seasons', active: false },
   { to: '/teams', label: 'Teams', active: false },
   { to: '/venues', label: 'Venues', active: false },
-  // Only for people on a team that has turned its private hub on.
-  ...(me.value.hubs[0]
-    ? [{ to: `/teams/${me.value.hubs[0].slug}/hub`, label: 'Team hub', active: /^\/teams\/[^/]+\/hub(\/|$)/.test(route.path) }]
-    : []),
   // Site admins only.
   ...(me.value.isAdmin ? [{ to: '/admin/users', label: 'Admin', active: route.path.startsWith('/admin') }] : []),
 ])
+
+// The way into your own team's private pages. With several teams it's the one you have open, else the first.
+const onHub = computed(() => route.path.startsWith('/hub/'))
+const team = computed(() => {
+  const teams = myTeams(me.value)
+  return (onHub.value && teams.find((t) => t.slug === route.params.team)) || teams[0]
+})
 
 async function logOut() {
   await endSession()
@@ -62,6 +65,17 @@ async function logOut() {
       <div class="ml-auto hidden w-64 min-w-14 md:block">
         <SearchBox :initial="typeof route.query.criteria === 'string' ? route.query.criteria : ''" />
       </div>
+      <NuxtLink
+        v-if="team"
+        :to="team.to"
+        class="hidden max-w-24 items-center gap-1.5 rounded px-2 py-1 text-sm text-white/85 hover:bg-white/10 hover:text-white hover:no-underline md:flex lg:max-w-52"
+        :class="{ 'bg-white/10 text-white': onHub }"
+        :title="`${team.schoolName} team hub`"
+      >
+        <!-- Navy and black burgees need an outline to show on the banner. -->
+        <TeamBurgee :slug="team.slug" size="sm" class="drop-shadow-[0_0_0.5px_white]" />
+        <span class="truncate max-lg:sr-only">{{ team.schoolName }}</span>
+      </NuxtLink>
       <NuxtLink
         :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
         class="hidden max-w-24 items-center gap-1.5 rounded px-2 py-1 text-sm text-white/85 hover:bg-white/10 hover:text-white hover:no-underline md:flex lg:max-w-44"
@@ -117,6 +131,7 @@ async function logOut() {
       <NuxtLink v-for="l in links" :key="l.to" :to="l.to" class="block py-0.5 text-sm text-white/85 hover:text-white">{{
         l.label
       }}</NuxtLink>
+      <NuxtLink v-if="team" :to="team.to" class="block py-0.5 text-sm text-white/85 hover:text-white">Your team ({{ team.schoolName }})</NuxtLink>
       <NuxtLink
         :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
         class="block py-0.5 text-sm text-white/85 hover:text-white"

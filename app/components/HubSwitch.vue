@@ -6,7 +6,7 @@ const props = defineProps<{ team: string }>()
 const { data, refresh } = await useHubSwitch(() => props.team)
 const me = useMe()
 /** Site admins can turn it on for a team without being on the team themselves. */
-const canOpen = computed(() => me.value.hubs.some((h) => h.slug === props.team))
+const canOpen = computed(() => inHub(me.value, props.team))
 
 const { pending, errors, run } = useAction()
 async function set(enabled: boolean) {
@@ -20,8 +20,8 @@ async function set(enabled: boolean) {
     <SectionHeading>Team hub</SectionHeading>
     <p class="text-[13px] text-slate-600">
       <template v-if="data.enabled">
-        On: the team has private chat, events and a calendar<template v-if="canOpen">, in the <NuxtLink :to="`/teams/${team}/hub`">Events</NuxtLink> and
-          <NuxtLink :to="`/teams/${team}/hub/chat`">Chat</NuxtLink> tabs</template>.
+        On: the team has private chat, events and a calendar<template v-if="canOpen">, in the <NuxtLink :to="`/hub/${team}`">Events</NuxtLink> and
+          <NuxtLink :to="`/hub/${team}/chat`">Chat</NuxtLink> tabs</template>.
       </template>
       <template v-else>Private chat, events and a calendar for everyone on the roster. Only the team can see it.</template>
     </p>

@@ -5,14 +5,15 @@ import { fetchHub, listenToHub, markChannelRead, useHubData } from '~/services/h
 /**
  * The team's private hub: events and chat, for the team's managers and sailors once a
  * manager has turned it on. Everyone else gets a plain "not found". This page loads what the pages
- * under it share, and keeps it up to date while any of them is open.
+ * under it share, and keeps it up to date while any of them is open. The Manage tab is apart from it
+ * (pages/hub/manage.vue), because it also works while the hub is off.
  */
 definePageMeta({ middleware: 'auth' })
 
 const route = useRoute()
 const me = useMe()
 const team = computed(() => String(route.params.team))
-const base = computed(() => `/teams/${team.value}/hub`)
+const base = computed(() => `/hub/${team.value}`)
 const { data, error } = await useHubData(team)
 if (error.value || !data.value) {
   const statusCode = error.value?.statusCode ?? 404
@@ -64,16 +65,16 @@ onBeforeUnmount(() => stop?.())
 
 provideHub({ data: hub, team, base, refresh, markRead, onUpdate })
 
-const unread = computed(() => hub.value.channels.reduce((n, c) => n + (c.archived ? 0 : c.unread), 0))
+const unread = computed(() => unreadIn(hub.value.channels))
 const otherHubs = computed(() => me.value.hubs.filter((h) => h.slug !== team.value))
 </script>
 
 <template>
   <div>
-    <TeamHeader :team="hub.team" :unread="unread" :to-answer="hub.toAnswer" />
+    <HubHeader :team="hub.team" :unread="unread" :to-answer="hub.toAnswer" />
     <p v-if="otherHubs.length" class="-mt-1 mb-2 flex flex-wrap items-center gap-x-3 text-[13px] text-slate-600">
       Your other teams:
-      <NuxtLink v-for="h in otherHubs" :key="h.slug" :to="`/teams/${h.slug}/hub`" class="inline-flex items-center gap-1.5">
+      <NuxtLink v-for="h in otherHubs" :key="h.slug" :to="`/hub/${h.slug}`" class="inline-flex items-center gap-1.5">
         <TeamBurgee :slug="h.slug" size="xs" />{{ h.schoolName }}
       </NuxtLink>
     </p>
