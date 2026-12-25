@@ -7,11 +7,83 @@
   --color-navy-500: #2f5c94;
   --color-navy-700: #1d3c66;
   --color-navy-900: #0f2140;
+
+  /* Named by job, because one shade can't serve every use of it in both themes. */
+  --color-page: #f8fafc; /* behind everything */
+  --color-surface: #ffffff; /* tables, cards, inputs, menus */
+  --color-faint: #cbd5e1; /* text that is meant to recede, such as races not counted yet */
+  --color-brand: #1d3c66; /* fills that carry white text */
+  --color-brand-strong: #0f2140; /* the same, hovered */
+  --color-banner: #0f2140; /* the header and the home page's hero: navy, or dark gray in dark mode */
+}
+
+/* Division colors for charts (divisionFills in utils/labels.ts). */
+:root {
+  --division-a: #0284c7;
+  --division-b: #d97706;
+  --division-c: #059669;
+  --division-d: #7c3aed;
+  /* Added to the lightness of the team colors in the race by race chart. */
+  --team-lift: 0;
+}
+
+/*
+ * Dark mode: <html class="dark">, set by plugins/theme.ts from the theme cookie. The scales are
+ * turned round (50 is the darkest, 900 the lightest), so text-slate-600 or bg-navy-50 mean the
+ * same in both themes and components rarely need a dark: variant. White text needs a brand or
+ * banner fill behind it, not navy, which is light here. Backgrounds
+ * are neutral grays; blue is only for links and whatever is selected.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root.dark {
+  color-scheme: dark;
+
+  --color-page: #0d0d0e;
+  --color-surface: #18181a;
+  --color-faint: #737378;
+  --color-brand: #2f62a0;
+  --color-brand-strong: #3a70b6;
+  --color-banner: #18181a;
+
+  --color-slate-50: #202022;
+  --color-slate-100: #28282b;
+  --color-slate-200: #323235;
+  --color-slate-300: #4a4a4f;
+  --color-slate-400: #8e8e94;
+  --color-slate-500: #a1a1a7;
+  --color-slate-600: #b9b9be;
+  --color-slate-700: #cfcfd3;
+  --color-slate-800: #e1e1e4;
+  --color-slate-900: #f2f2f3;
+
+  --color-navy-50: #26282c;
+  --color-navy-100: #323a45;
+  --color-navy-500: #7aa7e0;
+  --color-navy-700: #96bdee;
+  --color-navy-900: #e3ecf7;
+
+  --color-red-50: #3a1b24;
+  --color-red-700: #f98f8f;
+  --color-amber-50: #2d2413;
+  --color-amber-100: #40310f;
+  --color-amber-500: #b9801f;
+  --color-amber-700: #f5bd58;
+  --color-amber-800: #fbd58a;
+  --color-sky-100: #12395a;
+  --color-sky-800: #a6dcfa;
+  --color-emerald-100: #0f4031;
+  --color-emerald-800: #95e6c3;
+  --color-violet-100: #37295f;
+  --color-violet-800: #d4c7fd;
+
+  --division-d: #8b5cf6;
+  --team-lift: 0.1;
 }
 
 @layer base {
   body {
-    @apply bg-slate-50 text-sm text-slate-900 antialiased;
+    @apply bg-page text-sm text-slate-900 antialiased;
   }
   a {
     @apply text-navy-700 hover:underline;
@@ -48,16 +120,16 @@
 /* Forms: small controls to match the 13px tables. */
 @layer components {
   .input {
-    @apply rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-navy-500 focus:ring-1 focus:ring-navy-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
+    @apply rounded border border-slate-300 bg-surface px-1.5 py-0.5 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-navy-500 focus:ring-1 focus:ring-navy-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
   }
   .field-label {
     @apply mb-0.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase;
   }
   .btn {
-    @apply inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[13px] font-medium whitespace-nowrap text-slate-700 hover:bg-slate-50 hover:no-underline disabled:cursor-default disabled:opacity-50;
+    @apply inline-flex items-center gap-1 rounded border border-slate-300 bg-surface px-2 py-0.5 text-[13px] font-medium whitespace-nowrap text-slate-700 hover:bg-slate-50 hover:no-underline disabled:cursor-default disabled:opacity-50;
   }
   .btn-primary {
-    @apply border-navy-700 bg-navy-700 text-white hover:bg-navy-900;
+    @apply border-brand bg-brand text-white hover:bg-brand-strong;
   }
   .btn-danger {
     @apply text-red-700 hover:bg-red-50;
@@ -65,4 +137,33 @@
   .btn-link {
     @apply text-[13px] text-navy-700 hover:underline disabled:opacity-50;
   }
+}
+
+/* Many burgees are navy or black at the edges; a thin light outline keeps their shape on dark. */
+.dark .burgee {
+  filter: drop-shadow(0 0 0.5px var(--color-slate-800)) drop-shadow(0 0 0.5px var(--color-slate-800));
+}
+
+/* Leaflet's own controls and tooltips are white; match the theme. */
+.dark .leaflet-container {
+  background: var(--color-slate-100);
+}
+.dark .leaflet-bar a,
+.dark .leaflet-tooltip,
+.dark .leaflet-container .leaflet-control-attribution {
+  border-color: var(--color-slate-300);
+  background: var(--color-surface);
+  color: var(--color-slate-700);
+}
+.dark .leaflet-bar a:hover {
+  background: var(--color-slate-100);
+}
+.dark .leaflet-bar a.leaflet-disabled {
+  color: var(--color-faint);
+}
+.dark .leaflet-tooltip-top::before {
+  border-top-color: var(--color-surface);
+}
+.dark .leaflet-container .leaflet-control-attribution a {
+  color: var(--color-navy-700);
 }

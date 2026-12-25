@@ -6,7 +6,7 @@ defineProps<{ people: ProfileRef[]; empty: string }>()
 </script>
 
 <template>
-  <ul v-if="people.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+  <ul v-if="people.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
     <li v-for="p in people" :key="p.slug" class="row flex items-center gap-2 px-2 py-1">
       <RowLink :to="`/profile/${p.slug}`" />
       <NuxtLink :to="`/profile/${p.slug}`" class="min-w-0 truncate font-medium">{{ p.name }}</NuxtLink>

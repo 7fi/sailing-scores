@@ -100,7 +100,7 @@ async function remove() {
           <p v-if="event.everyone" class="text-[13px]">
             Everyone on the team ({{ hub.people.length }} people).
           </p>
-          <ul v-else-if="event.roster.length" class="columns-2 gap-x-4 rounded border border-slate-200 bg-white px-2 py-1 text-[13px] leading-5">
+          <ul v-else-if="event.roster.length" class="columns-2 gap-x-4 rounded border border-slate-200 bg-surface px-2 py-1 text-[13px] leading-5">
             <li v-for="p in event.roster" :key="p.key" class="truncate">
               <NuxtLink v-if="p.slug" :to="`/profile/${p.slug}`">{{ p.name }}</NuxtLink>
               <template v-else>{{ p.name }}</template>

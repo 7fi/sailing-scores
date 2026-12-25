@@ -52,8 +52,8 @@ async function setFinal(value: boolean) {
           v-for="t in tabs"
           :key="t.to"
           :to="t.to"
-          class="border-l border-slate-300 bg-white px-2.5 py-0.5 text-slate-700 first:border-l-0 hover:bg-slate-50 hover:no-underline"
-          exact-active-class="!bg-navy-700 !text-white"
+          class="border-l border-slate-300 bg-surface px-2.5 py-0.5 text-slate-700 first:border-l-0 hover:bg-slate-50 hover:no-underline"
+          exact-active-class="!bg-brand !text-white"
           >{{ t.label }}</NuxtLink
         >
       </nav>

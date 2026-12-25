@@ -144,7 +144,7 @@ const regattaSections = computed(() => [
       <div class="min-w-0 space-y-4">
         <section v-for="s in regattaSections" :key="s.key">
           <SectionHeading>{{ s.title }}</SectionHeading>
-          <div v-if="s.rows.length" class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+          <div v-if="s.rows.length" class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
             <table class="text-[13px] leading-5">
               <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
@@ -190,7 +190,7 @@ const regattaSections = computed(() => [
       <aside class="space-y-4">
         <section>
           <SectionHeading>Venues within {{ NEARBY_KM }} km</SectionHeading>
-          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
             <li v-for="v in nearby.venues" :key="v.slug" class="row flex items-baseline gap-2 px-2 py-1">
               <RowLink :to="`/venue/${v.slug}`" />
               <NuxtLink :to="`/venue/${v.slug}`" class="font-medium">{{ v.name }}</NuxtLink>
@@ -201,7 +201,7 @@ const regattaSections = computed(() => [
         </section>
         <section v-if="nearby.teams.length">
           <SectionHeading>Teams that host here</SectionHeading>
-          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
             <li v-for="t in nearby.teams" :key="t.slug" class="row flex items-center gap-2 px-2 py-1">
               <RowLink :to="`/teams/${t.slug}`" />
               <TeamLink :team="t" />
@@ -211,7 +211,7 @@ const regattaSections = computed(() => [
         </section>
         <section v-if="nearby.sailors.length">
           <SectionHeading>Sailors who race here most</SectionHeading>
-          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
             <li v-for="s in nearby.sailors" :key="s.slug" class="row flex items-center gap-2 px-2 py-1">
               <RowLink :to="`/profile/${s.slug}`" />
               <NuxtLink :to="`/profile/${s.slug}`" class="font-medium">{{ s.name }}</NuxtLink>

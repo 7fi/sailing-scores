@@ -18,7 +18,7 @@ useSeoMeta({ title: () => (notFound.value ? 'Not found' : forbidden.value ? 'Not
       </p>
       <button
         type="button"
-        class="mt-4 rounded bg-navy-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-navy-900"
+        class="mt-4 rounded bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-strong"
         @click="clearError({ redirect: '/' })"
       >
         Back to regattas

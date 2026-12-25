@@ -46,7 +46,7 @@ function grid(sails: Rotation['divisions'][number]['sails']) {
         <template v-if="shared">All divisions</template>
         <template v-else>Division {{ d.division }}</template>
       </SectionHeading>
-      <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+      <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
         <table class="text-[13px] leading-5 tabular-nums">
           <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500">
             <tr>
@@ -65,7 +65,7 @@ function grid(sails: Rotation['divisions'][number]['sails']) {
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="r in grid(d.sails)" :key="r.entry?.id">
-              <td class="sticky left-0 bg-white px-2 py-0.5 whitespace-nowrap">
+              <td class="sticky left-0 bg-surface px-2 py-0.5 whitespace-nowrap">
                 <TeamLink v-if="r.entry" :team="r.entry.team" :suffix="r.entry.name" />
               </td>
               <td

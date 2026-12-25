@@ -183,7 +183,7 @@ function dayName(day: string) {
 </script>
 
 <template>
-  <div class="relative flex min-h-64 flex-col rounded border border-slate-200 bg-white text-[13px] leading-5">
+  <div class="relative flex min-h-64 flex-col rounded border border-slate-200 bg-surface text-[13px] leading-5">
     <div ref="list" class="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1.5" @scroll.passive="onScroll">
       <p v-if="failed" class="px-2.5 text-red-700">Could not load the messages. <button type="button" class="btn-link" @click="load">Try again</button></p>
       <p v-else-if="!loaded" class="px-2.5 text-slate-500">Loading…</p>
@@ -230,7 +230,7 @@ function dayName(day: string) {
               </p>
               <div
                 v-if="m.id > 0 && (mine(m) || hub.manager)"
-                class="absolute -top-2 right-2 gap-2 rounded border border-slate-200 bg-white px-1.5 group-focus-within:flex group-hover:flex"
+                class="absolute -top-2 right-2 gap-2 rounded border border-slate-200 bg-surface px-1.5 group-focus-within:flex group-hover:flex"
                 :class="tapped === m.id ? 'flex' : 'hidden'"
               >
                 <button v-if="mine(m) && !readonly" type="button" class="btn-link" @click="editing = { id: m.id, body: m.body }">Edit</button>

@@ -52,7 +52,7 @@ const note = (p: HubPerson) => p.role ?? (p.gradYear ? String(p.gradYear) : null
         <button type="button" class="btn-link" :disabled="!shown.length" @click="toggleShown">{{ allShown ? 'None' : 'All' }}</button>
         <span class="text-slate-500">{{ picked.length }} chosen</span>
       </div>
-      <div class="max-h-64 columns-2 gap-x-2 overflow-y-auto rounded border border-slate-200 bg-white p-1 leading-5 sm:columns-3">
+      <div class="max-h-64 columns-2 gap-x-2 overflow-y-auto rounded border border-slate-200 bg-surface p-1 leading-5 sm:columns-3">
         <label v-for="p in shown" :key="p.key" class="flex break-inside-avoid items-center gap-1.5 px-1 hover:bg-slate-50">
           <input v-model="picked" type="checkbox" :value="p.key" />
           <span class="truncate" :title="p.userId ? undefined : 'No account linked yet'"

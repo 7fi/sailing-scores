@@ -97,7 +97,7 @@ async function deleteRegatta() {
         <SectionHeading>
           Teams <span class="font-normal normal-case">{{ data.entries.length }}</span>
         </SectionHeading>
-        <ul v-if="data.entries.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+        <ul v-if="data.entries.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
           <li v-for="e in data.entries" :key="e.id" class="flex items-center gap-2 px-2 py-0.5">
             <TeamLink :team="e.team" :suffix="e.name" />
             <button
@@ -129,7 +129,7 @@ async function deleteRegatta() {
 
       <section>
         <SectionHeading>Scorers</SectionHeading>
-        <ul v-if="data.scorers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+        <ul v-if="data.scorers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
           <li v-for="s in data.scorers" :key="s.userId" class="flex items-center gap-2 px-2 py-0.5">
             <span class="truncate">{{ s.name }} <span class="text-slate-500">{{ s.email }}</span></span>
             <button

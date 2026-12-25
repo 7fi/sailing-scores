@@ -70,7 +70,7 @@ async function removeManager(m: { userId: string; name: string }) {
         <SectionHeading>
           {{ roster.season.name }} roster <span class="font-normal normal-case">{{ roster.roster.length }} sailors</span>
         </SectionHeading>
-        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
           <table class="text-[13px] leading-5">
             <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
               <tr>
@@ -114,7 +114,7 @@ async function removeManager(m: { userId: string; name: string }) {
         <div class="mt-3 grid gap-4 md:grid-cols-2">
           <form v-if="roster.others.length" @submit.prevent="addPicked">
             <SectionHeading>Add team sailors <span class="font-normal normal-case">not on this roster</span></SectionHeading>
-            <div class="max-h-64 overflow-y-auto rounded border border-slate-200 bg-white text-[13px] leading-5">
+            <div class="max-h-64 overflow-y-auto rounded border border-slate-200 bg-surface text-[13px] leading-5">
               <label v-for="s in roster.others" :key="s.id" class="flex items-center gap-1.5 px-2 py-0.5 hover:bg-slate-50">
                 <input v-model="picked" type="checkbox" :value="s.id" />
                 {{ s.name }} <span class="text-xs text-slate-400">{{ s.gradYear }}</span>
@@ -155,7 +155,7 @@ async function removeManager(m: { userId: string; name: string }) {
       <div class="space-y-4">
         <section v-if="managers">
           <SectionHeading>Managers</SectionHeading>
-          <ul v-if="managers.managers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+          <ul v-if="managers.managers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
             <li v-for="m in managers.managers" :key="m.userId" class="flex items-center gap-2 px-2 py-0.5">
               <span class="min-w-0 truncate">{{ m.name }} <span class="text-slate-500">{{ m.email }}</span></span>
               <span class="ml-auto text-xs text-slate-500 capitalize">{{ m.role }}</span>

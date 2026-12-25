@@ -55,7 +55,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
               Your recent regattas
               <NuxtLink :to="`/profile/${me.profileSlug}`" class="ml-auto font-medium normal-case">All</NuxtLink>
             </SectionHeading>
-            <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+            <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
               <li
                 v-for="r in feed.results"
                 :key="`${r.regatta.season}/${r.regatta.slug}/${r.division}/${r.role}`"
@@ -78,7 +78,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
               People you follow
               <span v-if="feed.followingCount" class="font-normal normal-case">· {{ feed.followingCount }}</span>
             </SectionHeading>
-            <ul v-if="feed.following.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+            <ul v-if="feed.following.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
               <li
                 v-for="f in feed.following"
                 :key="`${f.person.slug}/${f.regatta.season}/${f.regatta.slug}`"
@@ -111,7 +111,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
               Regattas you score
               <NuxtLink to="/profile" class="ml-auto font-medium normal-case">All</NuxtLink>
             </SectionHeading>
-            <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+            <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
               <li v-for="r in feed.scoring" :key="r.id" class="row flex items-center gap-2 px-2 py-1">
                 <RowLink :to="`/${r.season}/${r.slug}`" />
                 <span class="min-w-0 flex-1">
@@ -128,7 +128,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
               Your places
               <NuxtLink v-if="feed.places.length" to="/profile" class="ml-auto font-medium normal-case">All</NuxtLink>
             </SectionHeading>
-            <ul v-if="feed.places.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+            <ul v-if="feed.places.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
               <li v-for="(p, i) in feed.places" :key="p.id" class="row flex items-center gap-2 px-2 py-1">
                 <RowLink :to="`/details/${p.id}`" />
                 <span class="min-w-0 flex-1">

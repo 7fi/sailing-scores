@@ -171,7 +171,7 @@ async function changePassword() {
       </section>
       <section v-if="overview.claims.length">
         <SectionHeading>Sailor claims to review</SectionHeading>
-        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
           <table class="text-[13px] leading-5">
             <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
               <tr>
@@ -218,7 +218,7 @@ async function changePassword() {
           Saved places · {{ places?.length ?? 0 }}
           <span class="ml-auto text-xs font-normal normal-case">only you can see these</span>
         </SectionHeading>
-        <ul v-if="places?.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+        <ul v-if="places?.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
           <li v-for="p in places" :key="p.id" class="row flex items-center gap-2 px-2 py-1">
             <RowLink :to="`/details/${p.id}`" />
             <span class="min-w-0 flex-1">

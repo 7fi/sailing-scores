@@ -113,7 +113,7 @@ const describe = (r: (typeof rows.value)[number]) =>
           :key="v.key"
           type="button"
           class="border-l border-slate-300 px-2 py-px first:border-l-0"
-          :class="v.key === view ? 'bg-navy-700 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'"
+          :class="v.key === view ? 'bg-brand text-white' : 'bg-surface text-slate-700 hover:bg-slate-50'"
           :aria-pressed="v.key === view"
           @click="view = v.key"
         >
@@ -127,7 +127,7 @@ const describe = (r: (typeof rows.value)[number]) =>
       </span>
       <span class="inline-flex items-center gap-1"><span class="size-2.5 rounded-sm bg-slate-300" />Penalties</span>
     </div>
-    <div class="rounded border border-slate-200 bg-white px-2 pt-1 pb-1.5" role="list">
+    <div class="rounded border border-slate-200 bg-surface px-2 pt-1 pb-1.5" role="list">
       <div class="grid items-end gap-2 pb-0.5 text-[11px] text-slate-500" :class="cols" aria-hidden="true">
         <span />
         <span ref="plot" class="relative h-4">

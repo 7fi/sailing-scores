@@ -32,7 +32,7 @@ async function setArchived(archived: boolean) {
 </script>
 
 <template>
-  <form class="max-w-2xl space-y-2.5 rounded border border-slate-200 bg-white p-2.5" @submit.prevent="save">
+  <form class="max-w-2xl space-y-2.5 rounded border border-slate-200 bg-surface p-2.5" @submit.prevent="save">
     <label class="block">
       <span class="field-label">Name</span>
       <input v-model="name" required maxlength="80" class="input w-full max-w-72" />

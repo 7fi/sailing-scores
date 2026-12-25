@@ -33,9 +33,10 @@ export const stepLabel = (s: { number: number; division: Division }, view: Progr
  * A color per team, by finishing place. Hues step round the wheel by the golden angle and
  * lightness alternates, so teams that finish next to each other never look alike. Twenty
  * teams can't all be told apart by color alone: the labels and hover carry identity.
+ * Dark mode lifts the lightness (--team-lift in main.css).
  */
 export function teamColor(index: number): string {
   const hue = (index * 137.508 + 250) % 360
   const light = [0.56, 0.7, 0.48][index % 3]
-  return `oklch(${light} 0.13 ${hue.toFixed(1)})`
+  return `oklch(calc(${light} + var(--team-lift)) 0.13 ${hue.toFixed(1)})`
 }

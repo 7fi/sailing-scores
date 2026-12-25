@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import 'leaflet/dist/leaflet.css'
-import type { CircleMarker, Map as LeafletMap } from 'leaflet'
+import type { CircleMarker, Map as LeafletMap, TileLayer } from 'leaflet'
 
 /**
  * A map with circle markers. The first marker marked `primary` is drawn solid;
@@ -23,6 +23,8 @@ const props = withDefaults(
 const el = ref<HTMLElement>()
 let map: LeafletMap | undefined
 let layer: CircleMarker[] = []
+let tiles: TileLayer[] = []
+const { dark } = useTheme()
 
 const zoomKey = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl'
 const hint = ref(false)
@@ -36,28 +38,30 @@ function onWheel(e: WheelEvent) {
   hintTimer = setTimeout(() => (hint.value = false), 1200)
 }
 
-async function draw() {
-  const L = await import('leaflet')
-  if (!el.value) return
-  if (!map) {
-    map = L.map(el.value).setView([props.center.latitude, props.center.longitude], props.zoom)
-    // Esri's light gray canvas plus its label layer: no API key, attribution required. OSM's own
-    // tile servers block app traffic and CARTO's now want a key.
-    const esri = (service: string) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${service}/MapServer/tile/{z}/{y}/{x}`
-    const tiles = { maxZoom: 19, maxNativeZoom: 16 }
-    L.tileLayer(esri('World_Light_Gray_Base'), {
-      ...tiles,
+function addTiles(L: typeof import('leaflet')) {
+  // Esri's gray canvas (light or dark) plus its label layer: no API key, attribution required.
+  // OSM's own tile servers block app traffic and CARTO's now want a key.
+  const canvas = dark.value ? 'World_Dark_Gray' : 'World_Light_Gray'
+  const esri = (part: string) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${canvas}_${part}/MapServer/tile/{z}/{y}/{x}`
+  const options = { maxZoom: 19, maxNativeZoom: 16 }
+  tiles = [
+    L.tileLayer(esri('Base'), {
+      ...options,
       attribution: 'Tiles &copy; <a href="https://www.esri.com">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
-    }).addTo(map)
-    L.tileLayer(esri('World_Light_Gray_Reference'), tiles).addTo(map)
-  }
+    }).addTo(map!),
+    L.tileLayer(esri('Reference'), options).addTo(map!),
+  ]
+}
+
+function drawMarkers(L: typeof import('leaflet')) {
+  const line = dark.value ? '#96bdee' : '#1d3c66'
   for (const m of layer) m.remove()
   layer = props.markers.map((m) => {
     const marker = L.circleMarker([m.latitude, m.longitude], {
       radius: m.primary ? 8 : 6,
-      color: '#1d3c66',
+      color: line,
       weight: 2,
-      fillColor: m.primary ? '#1d3c66' : '#ffffff',
+      fillColor: m.primary ? line : dark.value ? '#18181a' : '#ffffff',
       fillOpacity: 1,
     })
       .bindTooltip(m.label, { direction: 'top', offset: [0, -6] })
@@ -65,6 +69,16 @@ async function draw() {
     if (m.to) marker.on('click', () => navigateTo(m.to!))
     return marker
   })
+}
+
+async function draw() {
+  const L = await import('leaflet')
+  if (!el.value) return
+  if (!map) {
+    map = L.map(el.value).setView([props.center.latitude, props.center.longitude], props.zoom)
+    addTiles(L)
+  }
+  drawMarkers(L)
   const points: [number, number][] = [
     [props.center.latitude, props.center.longitude],
     ...props.markers.filter((m) => m.fit !== false).map((m): [number, number] => [m.latitude, m.longitude]),
@@ -75,6 +89,14 @@ async function draw() {
 
 onMounted(draw)
 watch(() => [props.center, props.markers], draw, { deep: true })
+// A new theme only swaps the tiles and marker colors, so the visitor's pan and zoom stay.
+watch(dark, async () => {
+  const L = await import('leaflet')
+  if (!map) return
+  for (const t of tiles) t.remove()
+  addTiles(L)
+  drawMarkers(L)
+})
 onBeforeUnmount(() => {
   clearTimeout(hintTimer)
   map?.remove()
@@ -85,7 +107,7 @@ onBeforeUnmount(() => {
   <div class="relative size-full" @wheel.capture.passive="onWheel">
     <div ref="el" class="size-full" role="region" aria-label="Map" />
     <div
-      class="pointer-events-none absolute inset-0 z-[1001] flex items-center justify-center bg-slate-900/40 text-sm font-medium text-white transition-opacity duration-200"
+      class="pointer-events-none absolute inset-0 z-[1001] flex items-center justify-center bg-black/50 text-sm font-medium text-white transition-opacity duration-200"
       :class="hint ? 'opacity-100' : 'opacity-0'"
       aria-hidden="true"
     >

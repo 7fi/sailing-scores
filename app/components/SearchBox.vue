@@ -39,7 +39,7 @@ function submit() {
       :autofocus="autofocus"
       placeholder="Search places, regattas, teams, sailors…"
       :class="large ? 'py-2.5 pr-3 pl-10 text-base shadow-lg' : 'py-1 pr-2 pl-7 text-sm'"
-      class="w-full rounded border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-navy-500 focus:ring-1 focus:ring-navy-500 focus:outline-none"
+      class="w-full rounded border border-slate-300 bg-surface text-slate-900 placeholder:text-slate-400 focus:border-navy-500 focus:ring-1 focus:ring-navy-500 focus:outline-none"
     />
   </form>
 </template>

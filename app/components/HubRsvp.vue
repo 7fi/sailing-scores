@@ -53,7 +53,7 @@ async function choose(answer: RsvpAnswer) {
           :key="a"
           type="button"
           class="border-l border-slate-300 px-2.5 py-0.5 first:border-l-0"
-          :class="mine === a ? 'bg-navy-700 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'"
+          :class="mine === a ? 'bg-brand text-white' : 'bg-surface text-slate-700 hover:bg-slate-50'"
           :aria-pressed="mine === a"
           @click="choose(a)"
         >

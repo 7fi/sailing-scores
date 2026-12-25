@@ -62,8 +62,9 @@ const site = config.public.siteName
     <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Cookies and storage</h2>
       <p>
-        The only cookie is the session cookie, set when you log in and removed when you log out. Your browser also remembers
-        that you have seen the privacy notice (in local storage). There is no advertising and no analytics or tracking, and
+        There are two cookies: the session cookie, set when you log in and removed when you log out, and one that remembers
+        whether you chose light or dark mode, set when you switch and kept for a year. Your browser also remembers that you
+        have seen the privacy notice (in local storage). There is no advertising and no analytics or tracking, and
         nothing is sold or shared for marketing.
       </p>
     </section>

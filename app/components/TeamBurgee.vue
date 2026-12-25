@@ -15,7 +15,7 @@ const dims = { xs: [16, 11], sm: [20, 13], md: [32, 21], lg: [56, 37] } as const
     :width="dims[size][0]"
     :height="dims[size][1]"
     :alt="label ?? ''"
-    class="inline-block shrink-0 object-contain align-middle"
+    class="burgee inline-block shrink-0 object-contain align-middle"
     loading="lazy"
     decoding="async"
   />

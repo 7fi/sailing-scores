@@ -22,14 +22,14 @@ export const divisionColors: Record<string, string> = {
 
 /**
  * Division colors for charts: the same hues as the tags, a step darker so they hold up as
- * marks on white. Checked for colorblind separation; amber and emerald are close for
+ * marks on white. Defined in main.css, where dark mode adjusts them. Checked for colorblind separation; amber and emerald are close for
  * red-blind readers, so charts also label or separate divisions by position.
  */
 export const divisionFills: Record<string, string> = {
-  A: '#0284c7',
-  B: '#d97706',
-  C: '#059669',
-  D: '#7c3aed',
+  A: 'var(--division-a)',
+  B: 'var(--division-b)',
+  C: 'var(--division-c)',
+  D: 'var(--division-d)',
 }
 
 export const rsvpAnswers: Record<string, string> = { going: 'Going', maybe: 'Maybe', not_going: 'Not going' }

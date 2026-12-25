@@ -212,7 +212,7 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
     <div v-else class="grid items-start gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,1fr)_auto]">
       <div class="min-w-0">
         <SectionHeading>Races</SectionHeading>
-        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
           <table class="text-[13px] leading-5 tabular-nums">
             <tbody class="divide-y divide-slate-100">
               <tr v-for="d in gridRows" :key="d ?? 'all'">
@@ -226,12 +226,12 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
                     class="block w-9 py-0.5 text-center hover:bg-navy-50"
                     :class="[
                       isSelected(d, n)
-                        ? '!bg-navy-700 font-semibold text-white'
+                        ? '!bg-brand font-semibold text-white'
                         : raceAt(d, n)
                           ? raceAt(d, n)!.counted
                             ? 'font-medium text-slate-900'
                             : 'text-slate-400'
-                          : 'text-slate-300',
+                          : 'text-faint',
                     ]"
                     :aria-pressed="isSelected(d, n)"
                     :title="raceAt(d, n) ? (raceAt(d, n)!.counted ? `Race ${d ?? ''}${n}` : `Race ${d ?? ''}${n}: not counted yet`) : `Score race ${d ?? ''}${n}`"
@@ -271,7 +271,7 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
             <span class="text-xs text-slate-500">Enter gives it the next place, or press Finish beside the boat.</span>
           </div>
           <p v-if="sailError" class="mb-1 text-[13px] text-red-700" role="alert">{{ sailError }}</p>
-          <fieldset :disabled="final" class="w-fit min-w-0 max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+          <fieldset :disabled="final" class="w-fit min-w-0 max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
             <table class="text-[13px] leading-5">
               <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>

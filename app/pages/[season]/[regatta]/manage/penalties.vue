@@ -36,7 +36,7 @@ async function remove(id: number) {
 <template>
   <div v-if="data.access.score">
     <SectionHeading>Team penalties <span class="font-normal normal-case">PR 33(a): points added to one division</span></SectionHeading>
-    <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+    <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
       <table class="text-[13px] leading-5">
         <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
           <tr>

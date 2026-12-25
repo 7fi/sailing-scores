@@ -52,7 +52,7 @@ async function add(id: number) {
     await navigateTo(`${base.value}/events/${event.id}`)
   })
 }
-const arrow = 'inline-flex size-6 items-center justify-center rounded border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 hover:no-underline'
+const arrow = 'inline-flex size-6 items-center justify-center rounded border border-slate-300 bg-surface text-slate-600 hover:bg-slate-50 hover:no-underline'
 </script>
 
 <template>
@@ -64,7 +64,7 @@ const arrow = 'inline-flex size-6 items-center justify-center rounded border bor
           :key="v.label"
           :to="v.to"
           class="border-l border-slate-300 px-2.5 py-0.5 first:border-l-0 hover:no-underline"
-          :class="v.on ? 'bg-navy-700 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'"
+          :class="v.on ? 'bg-brand text-white' : 'bg-surface text-slate-700 hover:bg-slate-50'"
           :aria-current="v.on ? 'page' : undefined"
           >{{ v.label }}</NuxtLink
         >

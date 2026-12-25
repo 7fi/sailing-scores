@@ -129,7 +129,7 @@ async function claimProfile() {
       <aside class="min-w-0 space-y-4">
         <section v-if="profile.manages.length">
           <SectionHeading>Teams</SectionHeading>
-          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
             <li v-for="t in profile.manages" :key="t.slug" class="row flex items-center gap-2 px-2 py-1">
               <RowLink :to="`/teams/${t.slug}`" />
               <TeamLink :team="t" />

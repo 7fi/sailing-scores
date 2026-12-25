@@ -63,7 +63,7 @@ async function addRole(u: AdminUser) {
     </div>
     <FormErrors :errors="action.errors.value" class="mb-2" />
 
-    <div v-if="data" class="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+    <div v-if="data" class="max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
       <table class="min-w-full text-[13px] leading-5">
         <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
           <tr>

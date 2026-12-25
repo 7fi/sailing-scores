@@ -101,7 +101,7 @@ const hovered = ref<number | null>(null)
       <span class="inline-flex items-center gap-1"><span class="h-2.5 w-4 rounded-sm bg-slate-300" />Usual range</span>
       <span class="inline-flex items-center gap-1"><span class="h-2.5 w-0.5 bg-slate-800" />Average</span>
     </div>
-    <div class="rounded border border-slate-200 bg-white px-2 pt-1 pb-1.5">
+    <div class="rounded border border-slate-200 bg-surface px-2 pt-1 pb-1.5">
       <div class="grid items-end gap-x-2 pb-0.5 text-[11px] text-slate-500" :class="cols">
         <span>Finish in each race</span>
         <span class="relative mx-2 h-4 tabular-nums">
@@ -132,7 +132,7 @@ const hovered = ref<number | null>(null)
               :style="{ left: `calc(${x(r.usual[0])} - 7px)`, right: `calc(100% - ${x(r.usual[1])} - 7px)` }"
             />
             <!-- Scale marks cut into this track only, so no line joins one team to the next. -->
-            <span v-for="t in ticks" :key="t" class="absolute inset-y-0 w-px bg-white" :style="{ left: x(t) }" />
+            <span v-for="t in ticks" :key="t" class="absolute inset-y-0 w-px bg-surface" :style="{ left: x(t) }" />
             <span
               v-if="r.average != null"
               class="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-slate-800"
@@ -148,7 +148,7 @@ const hovered = ref<number | null>(null)
                 top: laneY(d.division),
                 width: `${dotSize(d.races.length)}px`,
                 height: `${dotSize(d.races.length)}px`,
-                background: d.hollow ? 'white' : divisionFills[d.division],
+                background: d.hollow ? 'var(--color-surface)' : divisionFills[d.division],
                 border: d.hollow ? `1.5px solid ${divisionFills[d.division]}` : undefined,
               }"
               :title="dotTitle(d)"

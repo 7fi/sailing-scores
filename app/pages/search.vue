@@ -63,7 +63,7 @@ useSeoMeta({ title: () => (q.value ? `Search: ${q.value}` : 'Search') })
       <section v-if="placeList.length || places === null" class="mb-3">
         <SectionHeading>Places</SectionHeading>
         <p v-if="places === null" class="text-[13px] text-slate-500">Place search is unavailable right now.</p>
-        <div v-else class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+        <div v-else class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
           <table class="text-[13px] leading-5">
             <thead class="border-b border-slate-200 bg-slate-50 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
               <tr>
@@ -99,7 +99,7 @@ useSeoMeta({ title: () => (q.value ? `Search: ${q.value}` : 'Search') })
       <div v-if="data && localTotal" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
         <section v-if="data.regattas.length">
           <SectionHeading>Regattas</SectionHeading>
-          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
             <li v-for="r in data.regattas" :key="`${r.season}/${r.slug}`" class="row flex items-baseline justify-between gap-2 px-2 py-1">
               <RowLink :to="`/${r.season}/${r.slug}`" />
               <NuxtLink :to="`/${r.season}/${r.slug}`" class="truncate font-medium">{{ r.name }}</NuxtLink>
@@ -109,7 +109,7 @@ useSeoMeta({ title: () => (q.value ? `Search: ${q.value}` : 'Search') })
         </section>
         <section v-if="data.teams.length">
           <SectionHeading>Teams</SectionHeading>
-          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
             <li v-for="t in data.teams" :key="t.slug" class="row flex items-center gap-2 px-2 py-1">
               <RowLink :to="`/teams/${t.slug}`" />
               <TeamLink :team="t" />
@@ -119,7 +119,7 @@ useSeoMeta({ title: () => (q.value ? `Search: ${q.value}` : 'Search') })
         </section>
         <section v-if="data.sailors.length">
           <SectionHeading>Sailors</SectionHeading>
-          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
             <li v-for="s in data.sailors" :key="s.slug" class="row flex items-center gap-2 px-2 py-1">
               <RowLink :to="`/profile/${s.slug}`" />
               <NuxtLink :to="`/profile/${s.slug}`" class="shrink-0 font-medium">{{ s.name }}</NuxtLink>
@@ -133,7 +133,7 @@ useSeoMeta({ title: () => (q.value ? `Search: ${q.value}` : 'Search') })
         </section>
         <section v-if="data.venues.length">
           <SectionHeading>Venues</SectionHeading>
-          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+          <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
             <li v-for="v in data.venues" :key="v.slug" class="row flex items-baseline justify-between gap-2 px-2 py-1">
               <RowLink :to="`/venue/${v.slug}`" />
               <NuxtLink :to="`/venue/${v.slug}`" class="truncate font-medium">{{ v.name }}</NuxtLink>

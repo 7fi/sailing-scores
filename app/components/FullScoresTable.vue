@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
     <template v-else>
       <div v-if="multi || canListSailors" class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <nav v-if="multi" class="inline-flex overflow-hidden rounded border border-slate-300 text-[13px]" aria-label="Division">
-          <NuxtLink v-for="f in filters" :key="f.label" :to="{ query: { ...route.query, division: f.division ?? undefined } }" replace class="border-l border-slate-300 px-2.5 py-0.5 first:border-l-0 hover:no-underline" :class="f.division === selected ? 'bg-navy-700 !text-white' : 'bg-white text-slate-700 hover:bg-slate-50'" :aria-current="f.division === selected ? 'true' : undefined">{{ f.label }}</NuxtLink>
+          <NuxtLink v-for="f in filters" :key="f.label" :to="{ query: { ...route.query, division: f.division ?? undefined } }" replace class="border-l border-slate-300 px-2.5 py-0.5 first:border-l-0 hover:no-underline" :class="f.division === selected ? 'bg-brand !text-white' : 'bg-surface text-slate-700 hover:bg-slate-50'" :aria-current="f.division === selected ? 'true' : undefined">{{ f.label }}</NuxtLink>
         </nav>
         <label v-if="canListSailors" class="flex items-center gap-1.5 text-[13px] text-slate-700">
           <input v-model="listSailors" type="checkbox" class="accent-navy-700" />
@@ -174,14 +174,14 @@ onBeforeUnmount(() => {
         </label>
       </div>
 
-      <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-white" @scroll="closeCard">
+      <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface" @scroll="closeCard">
         <table class="text-[13px] leading-5 tabular-nums">
           <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
             <tr>
               <th scope="col" class="w-8 px-1.5 py-1 text-right">#</th>
               <th scope="col" class="sticky left-0 z-10 bg-slate-50 px-2 py-1 text-left">Team</th>
               <th v-if="combined" scope="col" class="px-1.5 py-1 text-center"><span class="sr-only">Division</span></th>
-              <th v-for="n in numbers" :key="n" scope="col" class="min-w-9 px-0.5 py-1 text-center" :class="{ 'text-slate-300': !numberCounted(n) }" :title="numberCounted(n) ? `Race ${n}` : `Race ${n}: not counted yet (PR 22(c))`">
+              <th v-for="n in numbers" :key="n" scope="col" class="min-w-9 px-0.5 py-1 text-center" :class="{ 'text-faint': !numberCounted(n) }" :title="numberCounted(n) ? `Race ${n}` : `Race ${n}: not counted yet (PR 22(c))`">
                 {{ n }}
               </th>
               <th v-if="hasPenalties" scope="col" class="px-1.5 py-1 text-center">Pen</th>
@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
             </tr>
           </thead>
           <tbody v-for="(team, ti) in teams" :key="team.standing.entryId" class="border-t border-slate-200 first-of-type:border-t-0">
-            <tr v-for="(line, li) in team.lines" :key="line.division" class="align-top" :class="ti % 2 ? 'bg-slate-50' : 'bg-white'">
+            <tr v-for="(line, li) in team.lines" :key="line.division" class="align-top" :class="ti % 2 ? 'bg-slate-50' : 'bg-surface'">
               <template v-if="li === 0">
                 <td :rowspan="team.lines.length" :class="td" class="px-1.5 text-right align-top font-semibold">
                   {{ team.position ?? '–' }}
@@ -209,14 +209,14 @@ onBeforeUnmount(() => {
               <td v-if="combined" :class="td" class="px-1.5 text-center text-[11px] font-semibold text-slate-500">
                 {{ line.division }}
               </td>
-              <td v-for="cell in line.cells" :key="cell.number" :class="[td, { 'text-slate-300': cell.race && !cell.race.counted }, cell.finish && 'cursor-default hover:bg-navy-100', hovered?.cell === cell && 'bg-navy-100']" class="min-w-9 px-0.5 text-center whitespace-nowrap" :data-score="cell.finish ? '' : undefined" @pointerenter="openCard($event, team, line, cell)" @pointerleave="scheduleClose">
+              <td v-for="cell in line.cells" :key="cell.number" :class="[td, { 'text-faint': cell.race && !cell.race.counted }, cell.finish && 'cursor-default hover:bg-navy-100', hovered?.cell === cell && 'bg-navy-100']" class="min-w-9 px-0.5 text-center whitespace-nowrap" :data-score="cell.finish ? '' : undefined" @pointerenter="openCard($event, team, line, cell)" @pointerleave="scheduleClose">
                 <template v-if="cell.finish">
                   <span v-if="cell.finish.code" :class="cell.race!.counted ? 'text-red-700' : ''">
                     {{ pts(cell.finish.points) }}<sup class="ml-px text-[8px] font-medium">{{ cell.finish.code }}</sup>
                   </span>
                   <span v-else :class="{ 'font-semibold': cell.finish.points === 1 }">{{ pts(cell.finish.points) }}</span>
                 </template>
-                <span v-else class="text-slate-300">·</span>
+                <span v-else class="text-faint">·</span>
               </td>
               <td v-if="hasPenalties" :class="td" class="px-1.5 text-center text-red-700">
                 <span v-if="line.penalties.length" :title="line.penalties.map((p) => `${p.type}: ${pts(p.points)}${p.comment ? ` (${p.comment})` : ''}`).join('\n')"
@@ -238,7 +238,7 @@ onBeforeUnmount(() => {
 
       <ClientOnly>
         <Teleport to="body">
-          <div v-if="hovered" ref="card" data-score-card role="tooltip" class="absolute z-50 w-max max-w-64 rounded border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] leading-5 shadow-lg" :class="{ invisible: !cardPos }" :style="cardPos ? { top: `${cardPos.top}px`, left: `${cardPos.left}px` } : { top: '0', left: '0' }" @pointerenter="keepCard" @pointerleave="scheduleClose">
+          <div v-if="hovered" ref="card" data-score-card role="tooltip" class="absolute z-50 w-max max-w-64 rounded border border-slate-200 bg-surface px-2.5 py-1.5 text-[13px] leading-5 shadow-lg" :class="{ invisible: !cardPos }" :style="cardPos ? { top: `${cardPos.top}px`, left: `${cardPos.left}px` } : { top: '0', left: '0' }" @pointerenter="keepCard" @pointerleave="scheduleClose">
             <div class="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
               <DivisionTag v-if="multi" :division="hovered.division" />
               <span>Race {{ hovered.cell.number }}</span>

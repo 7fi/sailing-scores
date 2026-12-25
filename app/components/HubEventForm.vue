@@ -78,7 +78,7 @@ async function save() {
 </script>
 
 <template>
-  <form class="max-w-2xl space-y-2.5 rounded border border-slate-200 bg-white p-2.5" @submit.prevent="save">
+  <form class="max-w-2xl space-y-2.5 rounded border border-slate-200 bg-surface p-2.5" @submit.prevent="save">
     <div v-if="!regatta" class="flex flex-wrap gap-2">
       <label>
         <span class="field-label">Kind</span>
