@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FollowedBoat, FollowedRegatta, Placing, SailorBoat, SailorRegatta, StandingNeighbor } from '~~/shared/types/api'
+import type { Lineup, Placing, SailorBoat, SailorRegatta, StandingNeighbor } from '~~/shared/types/api'
 import { dateRange, ordinal, pts, raceRanges } from '~~/shared/utils/format'
 
 /**
@@ -7,14 +7,13 @@ import { dateRange, ordinal, pts, raceRanges } from '~~/shared/utils/format'
  * and who with, where the team stands and how far the teams either side are, and the boat's
  * race-by-race finishes. `compact` is the shorter form for the recent-races list.
  *
- * On a profile, `sailor` is whose it is. On the Following page the item is a FollowedRegatta, and
+ * On a profile, `sailor` is whose it is. On the Following page there's none, and
  * each boat names the sailors in it that you follow.
  */
-const props = withDefaults(defineProps<{ item: SailorRegatta | FollowedRegatta; sailor?: string; compact?: boolean }>(), {
+const props = withDefaults(defineProps<{ item: SailorRegatta; sailor?: string; compact?: boolean }>(), {
   sailor: '',
   compact: false,
 })
-type Boat = SailorBoat | FollowedBoat
 
 const r = computed(() => props.item.regatta)
 const to = computed(() => `/${r.value.season}/${r.value.slug}`)
@@ -23,26 +22,16 @@ const scored = computed(() => props.item.standing?.points != null)
 
 /** "Bruins 2" keeps its number; a lone entry is just the school. */
 const entryNumber = (name: string) => name.match(/\s(\d+)$/)?.[1]
-const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
 
-const mine = (b: Boat) => b.races.filter((x) => x.aboard).map((x) => x.number)
-/** A boatmate's races are worth saying only when they differ from the sailor's own. */
-const partial = (b: Boat, races: number[]) => {
-  const own = mine(b)
-  return races.length !== own.length || races.some((n, i) => n !== own[i])
-}
-const satOut = (b: Boat) => b.races.some((x) => !x.aboard)
+const satOut = (b: SailorBoat) => b.races.some((x) => !x.aboard)
+/** One line says it all when the same people sailed every race; otherwise each lineup gets its own, with its races. */
+const changed = (b: SailorBoat) => b.lineups.length > 1 || satOut(b)
+const own = (l: Lineup) => l.sailors.filter((s) => s.own)
+const others = (l: Lineup) => l.sailors.filter((s) => !s.own)
 /** "Anna", or whoever you follow in the boat: "Anna and Ben". */
-const aboardNames = (b: Boat) => ('followed' in b ? b.followed.map((f) => f.name.split(' ')[0]).join(' and ') : firstName.value)
-/** "skipper", or "skipper (races 1–6) and crew (races 7–8)" for a sailor who swapped. */
-const roleText = (roles: SailorBoat['roles']) =>
-  roles.length === 1 ? roles[0]!.role : roles.map((r) => `${r.role} (races ${raceRanges(r.races)})`).join(' and ')
-/** The same for a named sailor: "skipper", "crew, races 1–6" if they sat some out, "skipper races 1–6, crew races 7–8". */
-const followedRole = (b: Boat, roles: SailorBoat['roles']) =>
-  roles.length === 1
-    ? `${roles[0]!.role}${roles[0]!.races.length < b.races.length ? `, races ${raceRanges(roles[0]!.races)}` : ''}`
-    : roles.map((r) => `${r.role} races ${raceRanges(r.races)}`).join(', ')
-const separator = (i: number, n: number) => (i === 0 ? '' : i === n - 1 ? ' and ' : ', ')
+const aboardNames = (b: SailorBoat) => [...new Set(b.lineups.flatMap(own).map((s) => s.name.split(' ')[0]))].join(' and ')
+/** "skipper", or "skipper and crew" for a sailor who swapped. */
+const roleText = (b: SailorBoat) => [...new Set(b.lineups.flatMap(own).map((s) => s.role))].join(' and ')
 
 const neighborText = (n: StandingNeighbor, side: 'ahead' | 'behind') =>
   n.gap === 0 ? 'tied on points with' : side === 'ahead' ? `${pts(n.gap)} ${n.gap === 1 ? 'pt' : 'pts'} behind` : `${pts(n.gap)} ${n.gap === 1 ? 'pt' : 'pts'} ahead of`
@@ -83,23 +72,22 @@ const placingRows = computed(() => {
         <span class="text-slate-500">Sailors haven't been posted yet, so we don't know if {{ firstName }} is sailing.</span>
       </p>
       <template v-else>
-        <p v-for="b in item.boats" :key="b.division" class="text-slate-700">
-          <span class="mr-1 inline-flex align-middle"><DivisionTag :division="b.division" /></span>
-          <template v-if="'followed' in b"
-            ><span v-for="(f, i) in b.followed" :key="f.slug"
-              >{{ separator(i, b.followed.length) }}<NuxtLink :to="`/profile/${f.slug}`" class="font-semibold">{{ f.name }}</NuxtLink
-              ><span class="text-xs text-slate-500">{{ ` (${followedRole(b, f.roles)})` }}</span></span
-            ></template
-          ><span v-else class="first-letter:uppercase">{{ roleText(b.roles) }}</span>{{ ' for ' }}
-          <TeamLink :team="item.team" :suffix="entryNumber(item.entryName)" size="xs" />
-          <template v-if="b.boatmates.length">
-            {{ ' with ' }}<span v-for="(m, i) in b.boatmates" :key="m.slug"
-              >{{ separator(i, b.boatmates.length) }}<NuxtLink :to="`/profile/${m.slug}`">{{ m.name }}</NuxtLink
-              ><span class="text-xs text-slate-400">{{ m.gradYear ? ` ${year(m.gradYear)}` : '' }}</span
-              ><span class="text-xs text-slate-500">{{ ` (${m.role}${partial(b, m.races) ? `, races ${raceRanges(m.races)}` : ''})` }}</span></span
-            >
-          </template>
-        </p>
+        <div v-for="b in item.boats" :key="b.division" class="text-slate-700">
+          <p>
+            <span class="mr-1 inline-flex align-middle"><DivisionTag :division="b.division" /></span>
+            <template v-if="sailor"><span class="inline-block first-letter:uppercase">{{ roleText(b) }}</span>{{ ' for ' }}</template>
+            <template v-else-if="!changed(b)"><LineupNames :sailors="own(b.lineups[0]!)" />{{ ' for ' }}</template>
+            <TeamLink :team="item.team" :suffix="entryNumber(item.entryName)" size="xs" />
+            <template v-if="!changed(b) && others(b.lineups[0]!).length">{{ ' with ' }}<LineupNames :sailors="others(b.lineups[0]!)" /></template>
+          </p>
+          <!-- Who sailed with whom, when it changed during the regatta -->
+          <ul v-if="changed(b)" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
+            <li v-for="l in b.lineups" :key="l.races[0]" class="col-span-2 grid grid-cols-subgrid items-baseline">
+              <span class="text-xs text-slate-500 tabular-nums">{{ l.races.length === 1 ? 'Race' : 'Races' }} {{ raceRanges(l.races) }}</span>
+              <span><LineupNames :sailors="l.sailors" /></span>
+            </li>
+          </ul>
+        </div>
       </template>
 
       <!-- How it's going -->

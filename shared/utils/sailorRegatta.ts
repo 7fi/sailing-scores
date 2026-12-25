@@ -1,5 +1,5 @@
 import type { Division } from '../scoring'
-import type { FollowedBoat, FollowedRegatta, FullScores, Placing, RegattaSummary, RpRow, SailorBoat, SailorRegatta, StandingRow } from '../types/api'
+import type { FullScores, Lineup, Placing, RegattaSummary, RpRow, SailorBoat, SailorRegatta, StandingRow } from '../types/api'
 import type { Week } from './weekend'
 
 const round1 = (x: number) => Math.round(x * 10) / 10
@@ -46,15 +46,73 @@ interface RegattaData {
 }
 
 /**
+ * One boat's RP rows as lineups: races sailed by the same people in the same roles go together, so
+ * each lineup names only people who sailed with each other. Those with anyone in `own` come first.
+ */
+export function lineups(rows: RpRow[], own: Set<string>): Lineup[] {
+  const out = new Map<string, Lineup>()
+  for (const race of [...new Set(rows.flatMap((r) => r.races))].sort((a, b) => a - b)) {
+    const aboard = rows.filter((r) => r.races.includes(race)).sort((a, b) => Number(b.role === 'skipper') - Number(a.role === 'skipper'))
+    const key = aboard.map((r) => `${r.role}:${r.sailor.slug}`).join('/')
+    const lineup = out.get(key) ?? {
+      races: [],
+      sailors: aboard.map((r) => ({ ...r.sailor, role: r.role, own: own.has(r.sailor.slug) })),
+    }
+    lineup.races.push(race)
+    out.set(key, lineup)
+  }
+  const isOwn = (l: Lineup) => Number(l.sailors.some((s) => s.own))
+  return [...out.values()].sort((a, b) => isOwn(b) - isOwn(a))
+}
+
+/** One entry's regatta, for the sailors in `own`: the divisions they sailed, who with, and how it went. */
+function entryRegatta(data: RegattaData, entryId: number, own: Set<string>): SailorRegatta | null {
+  const { summary, standings, scores } = data
+  const entry = standings.find((s) => s.entryId === entryId)
+  if (!entry) return null
+  const rp = data.rp.filter((r) => r.entryId === entryId)
+  const finishByRace = new Map(scores.finishes.filter((f) => f.entryId === entryId).map((f) => [f.raceId, f]))
+
+  const divisions = [...new Set(rp.filter((r) => own.has(r.sailor.slug)).map((r) => r.division))].sort()
+  const boats: SailorBoat[] = divisions.map((division: Division) => {
+    const rows = rp.filter((r) => r.division === division)
+    const aboard = new Set(rows.filter((r) => own.has(r.sailor.slug)).flatMap((r) => r.races))
+    return {
+      division,
+      lineups: lineups(rows, own),
+      races: scores.races
+        .filter((r) => r.division === division)
+        .sort((a, b) => a.number - b.number)
+        .flatMap((r) => {
+          const f = finishByRace.get(r.id)
+          return f ? [{ number: r.number, points: f.points, code: f.code, counted: r.counted, aboard: aboard.has(r.number) }] : []
+        }),
+      standing: summary.divisionCount > 1 ? placing(standings, entryId, (s) => s.divisions[division]) : null,
+    }
+  })
+
+  return {
+    regatta: summary,
+    when: data.when,
+    team: entry.team,
+    entryName: entry.entryName,
+    posted: true,
+    teamEntries: standings.filter((s) => s.team.slug === entry.team.slug).length,
+    boats,
+    standing: placing(standings, entryId, (s) => s),
+  }
+}
+
+/**
  * One regatta from a sailor's point of view, built from the regatta's public data. When the
  * sailor isn't in the RP, `teamSlugs` are the teams they sail for: if one of those is entered
  * and hasn't posted any sailors, the regatta still shows, without boats.
  */
 export function sailorRegatta(input: RegattaData & { slug: string; teamSlugs: string[] }): SailorRegatta | null {
-  const { slug, standings, scores, rp } = input
-  const mine = rp.filter((r) => r.sailor.slug === slug)
+  const { slug, standings, rp } = input
+  const mine = rp.find((r) => r.sailor.slug === slug)
 
-  if (!mine.length) {
+  if (!mine) {
     const teamEntries = standings.filter((s) => input.teamSlugs.includes(s.team.slug))
     const team = teamEntries[0]?.team
     if (!team || rp.some((r) => teamEntries.some((s) => s.entryId === r.entryId))) return null
@@ -71,75 +129,17 @@ export function sailorRegatta(input: RegattaData & { slug: string; teamSlugs: st
     }
   }
 
-  const entryId = mine[0]!.entryId
-  const entry = standings.find((s) => s.entryId === entryId)
-  if (!entry) return null
-  const finishByRace = new Map(scores.finishes.filter((f) => f.entryId === entryId).map((f) => [f.raceId, f]))
-
-  const divisions = [...new Set(mine.map((r) => r.division))].sort()
-  const boats: SailorBoat[] = divisions.map((division: Division) => {
-    const roles = mine.filter((r) => r.division === division)
-    const aboard = new Set(roles.flatMap((r) => r.races))
-    return {
-      division,
-      roles: roles
-        .sort((a, b) => (a.role === b.role ? 0 : a.role === 'skipper' ? -1 : 1))
-        .map((r) => ({ role: r.role, races: r.races })),
-      boatmates: rp
-        .filter((r) => r.entryId === entryId && r.division === division && r.sailor.slug !== slug)
-        .sort((a, b) => (a.role === b.role ? 0 : a.role === 'skipper' ? -1 : 1))
-        .map((r) => ({ slug: r.sailor.slug, name: r.sailor.name, gradYear: r.sailor.gradYear, role: r.role, races: r.races })),
-      races: scores.races
-        .filter((r) => r.division === division)
-        .sort((a, b) => a.number - b.number)
-        .flatMap((r) => {
-          const f = finishByRace.get(r.id)
-          return f ? [{ number: r.number, points: f.points, code: f.code, counted: r.counted, aboard: aboard.has(r.number) }] : []
-        }),
-      standing: input.summary.divisionCount > 1 ? placing(standings, entryId, (s) => s.divisions[division]) : null,
-    }
-  })
-
-  return {
-    regatta: input.summary,
-    when: input.when,
-    team: entry.team,
-    entryName: entry.entryName,
-    posted: true,
-    teamEntries: standings.filter((s) => s.team.slug === entry.team.slug).length,
-    boats,
-    standing: placing(standings, entryId, (s) => s),
-  }
+  return entryRegatta(input, mine.entryId, new Set([slug]))
 }
 
 /**
  * One regatta from the point of view of someone following several of its sailors: one item per entry
  * with any of `slugs` aboard, best placed first. Followed sailors in the same boat share it.
  */
-export function followedRegattas(slugs: Set<string>, data: RegattaData): FollowedRegatta[] {
-  const names = new Map(data.rp.filter((r) => slugs.has(r.sailor.slug)).map((r) => [r.sailor.slug, r.sailor.name]))
-  const entries = new Map<string, FollowedRegatta>()
-  for (const [slug, name] of names) {
-    const one = sailorRegatta({ ...data, slug, teamSlugs: [] })
-    if (!one) continue
-    const key = `${one.team.slug}/${one.entryName}`
-    const entry = entries.get(key) ?? { ...one, boats: [] }
-    entries.set(key, entry)
-    for (const { roles, ...boat } of one.boats) {
-      const shared = entry.boats.find((b) => b.division === boat.division)
-      if (shared) {
-        shared.followed.push({ slug, name, roles })
-        shared.races = shared.races.map((r, i) => ({ ...r, aboard: r.aboard || boat.races[i]!.aboard }))
-      } else {
-        entry.boats.push({ ...boat, boatmates: boat.boatmates.filter((m) => !slugs.has(m.slug)), followed: [{ slug, name, roles }] })
-      }
-    }
-  }
-  const skipperFirst = (a: FollowedBoat['followed'][number], b: typeof a) =>
-    Number(b.roles[0]!.role === 'skipper') - Number(a.roles[0]!.role === 'skipper')
-  for (const entry of entries.values()) {
-    entry.boats.sort((a, b) => a.division.localeCompare(b.division))
-    for (const b of entry.boats) b.followed.sort(skipperFirst)
-  }
-  return [...entries.values()].sort((a, b) => (a.standing?.position ?? Infinity) - (b.standing?.position ?? Infinity))
+export function followedRegattas(slugs: Set<string>, data: RegattaData): SailorRegatta[] {
+  const entryIds = new Set(data.rp.filter((r) => slugs.has(r.sailor.slug)).map((r) => r.entryId))
+  return [...entryIds]
+    .map((id) => entryRegatta(data, id, slugs))
+    .filter((r) => r != null)
+    .sort((a, b) => (a.standing?.position ?? Infinity) - (b.standing?.position ?? Infinity))
 }
