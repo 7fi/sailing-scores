@@ -15,7 +15,8 @@
  * saves its new validators. Regattas created on this site (no source_key) are never touched.
  *
  * A regatta's rotation is posted before racing, often that morning. It's stored as soon as it's up,
- * with the teams it lists, and again whenever it changes.
+ * with the teams it lists, and again whenever it changes. So are the documents on its notice board, as
+ * links to techscore's copies.
  *
  * Meant to run every few minutes from a timer (see the README); a run that finds nothing to do
  * makes a handful of requests and prints one line. Exits non-zero if any regatta failed.
@@ -42,6 +43,7 @@ import {
 } from './techscore'
 import { backfillRotations } from './backfillRotations'
 import { parseRotationsPage, type RotationsPage } from './rotationsPage'
+import { syncNotices } from './syncNotices'
 import { writeRegatta, type SyncedRegatta } from './write'
 import { writeRotation } from './writeRotation'
 
@@ -133,7 +135,13 @@ async function main() {
     for (const item of todo) {
       try {
         const outcome = await syncRegatta(conn, item.key, item.listed, item.why, state.get(item.key), burgees)
-        counts[outcome]++
+        const notices = outcome === 'skipped' ? null : await syncNotices(conn, item.key, {
+          validators: item.why === 'requested' ? undefined : state.get(item.key)?.pages?.notices,
+          recheck: item.why === 'requested' || item.why === 'all',
+          dryRun: DRY_RUN,
+        })
+        if (notices) log(`${item.key} [${item.why}]: ${DRY_RUN ? 'would store ' : ''}${notices}`)
+        counts[notices && outcome === 'unchanged' ? 'updated' : outcome]++
       } catch (err) {
         await conn.rollback().catch(() => {})
         counts.failed++

@@ -16,6 +16,7 @@ const tabs = computed(() => [
   { to: `${base.value}/full-scores`, label: 'Full scores', exact: true },
   { to: `${base.value}/sailors`, label: 'Sailors', exact: true },
   { to: `${base.value}/rotation`, label: 'Rotation', exact: true },
+  { to: `${base.value}/notices`, label: 'Notice board', exact: true },
   ...(props.manage || access.value?.manage ? [{ to: `${base.value}/manage`, label: 'Manage', exact: false }] : []),
 ])
 /** Only what the page doesn't already show (team and race counts are visible in the tables). */

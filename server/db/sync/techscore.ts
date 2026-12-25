@@ -6,8 +6,8 @@
  * so asking again for a page that hasn't changed costs one 304 and no body.
  */
 import { parse } from 'node-html-parser'
+import { TECHSCORE } from '../../../shared/utils/techscore'
 
-export const TECHSCORE = 'https://scores.collegesailing.org/'
 const USER_AGENT = process.env.SYNC_USER_AGENT || 'sailing-scores-sync/1.0'
 
 export interface Validators {
@@ -26,29 +26,48 @@ export let requestCount = 0
 
 /**
  * GET a techscore page by path ("f26/oberg/full-scores/"). With validators, asks only for a page
- * that changed since. Retries timeouts, dropped connections, 429 and 5xx a few times.
+ * that changed since.
  */
-export async function getPage(path: string, validators: Validators = {}): Promise<Page> {
-  const headers: Record<string, string> = { 'user-agent': USER_AGENT, accept: 'text/html' }
+export function getPage(path: string, validators: Validators = {}): Promise<Page> {
+  const headers: Record<string, string> = { accept: 'text/html' }
   if (validators.etag) headers['if-none-match'] = validators.etag
   if (validators.lastModified) headers['if-modified-since'] = validators.lastModified
+  return request<Page>(path, { headers }, async (res) => {
+    if (res.status === 304) return { status: 'unchanged' }
+    if (isMissing(res)) return { status: 'missing' }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    return {
+      status: 'changed',
+      html: await res.text(),
+      validators: {
+        ...(res.headers.get('etag') ? { etag: res.headers.get('etag')! } : {}),
+        ...(res.headers.get('last-modified') ? { lastModified: res.headers.get('last-modified')! } : {}),
+      },
+    }
+  })
+}
+
+/** Whether techscore has a file, by its full address. One on another site isn't asked for, and is taken to exist. */
+export async function fileExists(url: string): Promise<boolean> {
+  if (!url.startsWith(TECHSCORE)) return true
+  return request(url.slice(TECHSCORE.length), { method: 'HEAD' }, async (res) => {
+    if (!res.ok && !isMissing(res)) throw new Error(`HTTP ${res.status}`)
+    return res.ok
+  })
+}
+
+/** S3 answers 403 for a key that doesn't exist. */
+const isMissing = (res: Response) => res.status === 404 || res.status === 403
+
+/** Retries timeouts, dropped connections, 429 and 5xx a few times. */
+async function request<T>(path: string, init: RequestInit, read: (res: Response) => Promise<T>): Promise<T> {
+  const headers = { ...(init.headers as Record<string, string>), 'user-agent': USER_AGENT }
   for (let attempt = 1; ; attempt++) {
     try {
       requestCount++
-      const res = await fetch(TECHSCORE + path, { headers, signal: AbortSignal.timeout(20_000), redirect: 'follow' })
-      if (res.status === 304) return { status: 'unchanged' }
-      // S3 answers 403 for a key that doesn't exist.
-      if (res.status === 404 || res.status === 403) return { status: 'missing' }
+      const res = await fetch(TECHSCORE + path, { ...init, headers, signal: AbortSignal.timeout(20_000), redirect: 'follow' })
       if (res.status === 429 || res.status >= 500) throw new RetryableError(`HTTP ${res.status}`)
-      if (!res.ok) throw new Error(`HTTP ${res.status} for ${path}`)
-      return {
-        status: 'changed',
-        html: await res.text(),
-        validators: {
-          ...(res.headers.get('etag') ? { etag: res.headers.get('etag')! } : {}),
-          ...(res.headers.get('last-modified') ? { lastModified: res.headers.get('last-modified')! } : {}),
-        },
-      }
+      return await read(res)
     } catch (err) {
       const retryable = err instanceof RetryableError || (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'TypeError'))
       if (!retryable || attempt >= 4) throw err instanceof Error ? new Error(`${path}: ${err.message}`) : err

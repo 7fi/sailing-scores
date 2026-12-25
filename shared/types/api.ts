@@ -59,6 +59,23 @@ export interface RegattaRotation {
   lastRaces: Partial<Record<Division, number>>
 }
 
+/** The public Notice board page. */
+export interface RegattaNotices {
+  regatta: RegattaSummary
+  /** The board on techscore; null if nothing is posted. */
+  boardUrl: string | null
+  notices: RegattaNotice[]
+}
+
+export interface RegattaNotice {
+  title: string
+  /** The file on techscore; null if techscore no longer has it. */
+  url: string | null
+  /** The races it's about, if the host said: "Division A: 4". */
+  races: string | null
+  description: string | null
+}
+
 /** A boat the signed-in sailor sails at a regatta, for the top of its Rotation page. */
 export interface MyBoat {
   entryId: number
@@ -169,14 +186,19 @@ export interface Placing {
   behind: StandingNeighbor | null
 }
 
+/** People who sailed a boat together, and the races they did it in. */
+export interface Lineup {
+  races: number[]
+  /** Skipper first. `own` marks the sailor this is about: whose profile it is, or anyone you follow. */
+  sailors: { slug: string; name: string; gradYear: number | null; role: 'skipper' | 'crew'; own: boolean }[]
+}
+
 /** The boat a sailor sailed in at a regatta, in one division. */
 export interface SailorBoat {
   division: Division
-  /** Usually one role; a sailor who swapped mid-regatta has both, each with its races. */
-  roles: { role: 'skipper' | 'crew'; races: number[] }[]
-  /** Everyone else in the boat, with the races they sailed. */
-  boatmates: { slug: string; name: string; gradYear: number | null; role: 'skipper' | 'crew'; races: number[] }[]
-  /** Every race the boat has scored; `aboard` marks the ones this sailor sailed. */
+  /** Everyone who sailed the boat, by who sailed together: the `own` sailors' lineups first, then by race. */
+  lineups: Lineup[]
+  /** Every race the boat has scored; `aboard` marks the ones an `own` sailor sailed. */
   races: { number: number; points: number | null; code: FinishCode | null; counted: boolean; aboard: boolean }[]
   standing: Placing | null
 }
@@ -400,16 +422,6 @@ export interface MyProfile {
   following: ProfileRef[]
 }
 
-/** A boat with sailors the user follows aboard. `boatmates` are the others; `aboard` means any of `followed`. */
-export interface FollowedBoat extends Omit<SailorBoat, 'roles'> {
-  followed: { slug: string; name: string; roles: SailorBoat['roles'] }[]
-}
-
-/** One team's entry in a regatta with followed sailors aboard: a card on the Following page. */
-export interface FollowedRegatta extends Omit<SailorRegatta, 'boats'> {
-  boats: FollowedBoat[]
-}
-
 /**
  * A team's regatta in one line, with the sailors the user follows: those who sailed it or, before
  * the team has said who sails, those who might.
@@ -428,7 +440,7 @@ export interface FollowedEntry {
 
 /** A page of regattas already sailed, newest first. */
 export interface FollowedRecent {
-  regattas: FollowedRegatta[]
+  regattas: SailorRegatta[]
   /** `skip` for the next page; null on the last. */
   next: number | null
 }
@@ -439,7 +451,7 @@ export interface FollowingFeed {
   /** The two weeks `current` and `unposted` cover, e.g. ["This weekend", "Next weekend"]. */
   weeks: [string, string]
   /** Regattas in those weeks they're sailing in: racing now first, then by date. */
-  current: FollowedRegatta[]
+  current: SailorRegatta[]
   /** Regattas in those weeks their teams are entered in without having said who sails. */
   unposted: FollowedEntry[]
   recent: FollowedRecent

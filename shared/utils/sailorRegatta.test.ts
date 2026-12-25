@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { FullScores, RegattaSummary, RpRow, StandingRow } from '../types/api'
-import { followedRegattas, placing, regattaWhen, sailorRegatta } from './sailorRegatta'
+import type { FullScores, Lineup, RegattaSummary, RpRow, StandingRow } from '../types/api'
+import { followedRegattas, lineups, placing, regattaWhen, sailorRegatta } from './sailorRegatta'
 import { homeWeeks } from './weekend'
 
 const team = (slug: string) => ({ slug, schoolName: slug.toUpperCase() })
@@ -43,6 +43,33 @@ const rp: RpRow[] = [
   { entryId: 2, division: 'B', role: 'skipper', sailor: sailor('bo'), races: [1] },
 ]
 
+/** "1-2 sam*+cat": races, then who sailed them, with * on the `own` ones. */
+const show = (ls: Lineup[]) => ls.map((l) => `${l.races.join(',')} ${l.sailors.map((s) => s.slug + (s.own ? '*' : '')).join('+')}`)
+
+describe('lineups', () => {
+  const boat = (...rows: [role: RpRow['role'], slug: string, races: number[]][]): RpRow[] =>
+    rows.map(([role, slug, races]) => ({ entryId: 1, division: 'A', role, sailor: sailor(slug), races }))
+
+  it('lists only people who sailed together, own lineup first', () => {
+    const urn = boat(['crew', 'nat', [1, 2, 5]], ['crew', 'win', [3, 4]], ['skipper', 'lyd', [1, 2, 5]], ['skipper', 'jac', [3, 4]])
+    expect(show(lineups(urn, new Set(['win'])))).toEqual(['3,4 jac+win*', '1,2,5 lyd+nat'])
+  })
+
+  it('splits a sailor who had two partners', () => {
+    const rows = boat(['skipper', 'sam', [1, 2, 3]], ['crew', 'cat', [1, 2]], ['crew', 'dan', [3]])
+    expect(show(lineups(rows, new Set(['sam'])))).toEqual(['1,2 sam*+cat', '3 sam*+dan'])
+  })
+
+  it('splits a pair who swapped roles', () => {
+    const rows = boat(['skipper', 'sam', [1]], ['crew', 'sam', [2]], ['crew', 'cat', [1]], ['skipper', 'cat', [2]])
+    expect(show(lineups(rows, new Set(['sam'])))).toEqual(['1 sam*+cat', '2 cat+sam*'])
+  })
+
+  it('keeps one lineup when nobody changed', () => {
+    expect(show(lineups(boat(['crew', 'cat', [1, 2]], ['skipper', 'sam', [1, 2]]), new Set(['cat'])))).toEqual(['1,2 sam+cat*'])
+  })
+})
+
 describe('placing', () => {
   it('finds the teams just ahead and behind, and the points between', () => {
     expect(placing(standings, 2, (s) => s)).toMatchObject({
@@ -65,29 +92,25 @@ describe('placing', () => {
 describe('sailorRegatta', () => {
   const base = { teamSlugs: ['harvard'], summary, standings, scores, rp, when: 'This weekend' }
 
-  it("tells the sailor's boat: boatmates, races aboard, and both standings", () => {
+  it("tells the sailor's boat: who with, races aboard, and both standings", () => {
     const out = sailorRegatta({ ...base, slug: 'sam' })!
     expect(out.posted).toBe(true)
     expect(out.standing?.position).toBe(2)
     expect(out.boats).toHaveLength(1)
     const [boat] = out.boats
-    expect(boat!.boatmates.map((m) => m.slug)).toEqual(['sub', 'cat'])
+    expect(show(boat!.lineups)).toEqual(['1 sam*+cat', '2 sub+cat'])
     expect(boat!.races).toEqual([
       { number: 1, points: 3, code: null, counted: true, aboard: true },
       { number: 2, points: 4, code: 'DNF', counted: false, aboard: false },
     ])
     expect(boat!.standing?.position).toBe(3)
-    expect(boat!.roles).toEqual([{ role: 'skipper', races: [1] }])
   })
 
   it('folds a sailor who swapped roles into one boat per division', () => {
     const swapped: RpRow[] = [...rp, { entryId: 2, division: 'A', role: 'crew', sailor: sailor('sam'), races: [2] }]
     const out = sailorRegatta({ ...base, rp: swapped, slug: 'sam' })!
     expect(out.boats).toHaveLength(1)
-    expect(out.boats[0]!.roles).toEqual([
-      { role: 'skipper', races: [1] },
-      { role: 'crew', races: [2] },
-    ])
+    expect(out.boats[0]!.lineups.map((l) => l.sailors.find((s) => s.own)?.role)).toEqual(['skipper', 'crew'])
     expect(out.boats[0]!.races.every((r) => r.aboard)).toBe(true)
   })
 
@@ -110,12 +133,11 @@ describe('followedRegattas', () => {
   const data = { summary, standings, scores, rp, when: null }
   const following = (...slugs: string[]) => followedRegattas(new Set(slugs), data)
 
-  it('puts followed boatmates in one boat, skipper first, and keeps the others as boatmates', () => {
+  it('puts followed boatmates in one boat, and marks them', () => {
     const [entry, ...others] = following('cat', 'sam')
     expect(others).toEqual([])
     expect(entry!.boats).toHaveLength(1)
-    expect(entry!.boats[0]!.followed.map((f) => f.slug)).toEqual(['sam', 'cat'])
-    expect(entry!.boats[0]!.boatmates.map((m) => m.slug)).toEqual(['sub'])
+    expect(show(entry!.boats[0]!.lineups)).toEqual(['1 sam*+cat*', '2 sub+cat*'])
   })
 
   it('counts a race as sailed when any of them was aboard', () => {

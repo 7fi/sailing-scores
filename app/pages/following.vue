@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FollowedRegatta } from '~~/shared/types/api'
+import type { SailorRegatta } from '~~/shared/types/api'
 import { dateRange } from '~~/shared/utils/format'
 import { moreFollowedRecent, useFollowing } from '~/services/profiles'
 
@@ -27,7 +27,7 @@ const nothingOn = computed(() => {
 
 // ---------------------------------------------------------------- older regattas
 // Pages after the first, which comes (and refreshes) with the feed.
-const older = ref<FollowedRegatta[]>([])
+const older = ref<SailorRegatta[]>([])
 const olderNext = ref<number | null>()
 const next = computed(() => (olderNext.value === undefined ? (data.value?.recent.next ?? null) : olderNext.value))
 const recent = computed(() => [...(data.value?.recent.regattas ?? []), ...older.value])
@@ -45,7 +45,7 @@ async function followChanged() {
   await refresh()
 }
 
-const cardKey = (r: FollowedRegatta) => `${r.regatta.id}/${r.team.slug}/${r.entryName}`
+const cardKey = (r: SailorRegatta) => `${r.regatta.id}/${r.team.slug}/${r.entryName}`
 </script>
 
 <template>

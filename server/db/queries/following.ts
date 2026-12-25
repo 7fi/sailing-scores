@@ -1,4 +1,4 @@
-import type { FollowedEntry, FollowedRecent, FollowedRegatta, FollowingFeed, RegattaSummary, TeamRef } from '../../../shared/types/api'
+import type { FollowedEntry, FollowedRecent, FollowingFeed, RegattaSummary, SailorRegatta, TeamRef } from '../../../shared/types/api'
 import { followedRegattas, regattaWhen } from '../../../shared/utils/sailorRegatta'
 import { homeWeeks, type Week } from '../../../shared/utils/weekend'
 import { query } from '../../utils/db'
@@ -118,7 +118,7 @@ async function followedPeople(userId: string): Promise<FollowingFeed['people']> 
 }
 
 /** A card for every entry with followed sailors aboard, in the order of `ids`. */
-async function cards(userId: string, ids: number[], weeks: Weeks | null): Promise<FollowedRegatta[]> {
+async function cards(userId: string, ids: number[], weeks: Weeks | null): Promise<SailorRegatta[]> {
   if (!ids.length) return []
   const [summaries, followed] = await Promise.all([
     summariesByIds(ids),
