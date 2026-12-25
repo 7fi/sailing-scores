@@ -1,0 +1,114 @@
+<script setup lang="ts">
+import type { HubEventDetails } from '~~/shared/types/hub'
+import { eventDates, timeLabel, timeRange } from '~~/shared/utils/calendar'
+import { linkParts } from '~~/shared/utils/chat'
+import { removeHubEvent, useHubEvent } from '~/services/hub'
+import { hubEventKinds } from '~/utils/labels'
+
+/** One event: its details, who's on the roster, and the roster's chat. */
+definePageMeta({ validate: (route) => /^\d+$/.test(String((route.params as { id: string }).id)) })
+const { data: hub, team, base, onUpdate } = useHub()
+const route = useRoute()
+const id = Number(route.params.id)
+const { data, error, refresh } = await useHubEvent(team, id)
+if (error.value || !data.value) throw createError({ statusCode: error.value?.statusCode ?? 404, statusMessage: 'Event not found', fatal: true })
+// Keep showing the event if a later refresh fails (useFetch empties `data` then), unless it's gone.
+const event = shallowRef<HubEventDetails>(data.value)
+const gone = ref(false)
+watch(data, (d) => d && (event.value = d))
+watch(error, (e) => (gone.value = e?.statusCode === 404))
+onUpdate((e) => {
+  if (e.type === 'events' || e.type === 'ready') refresh()
+})
+useSeoMeta({ title: () => `${event.value.title} · ${hub.value.team.schoolName}` })
+
+const regatta = computed(() => event.value.regatta)
+const editing = ref(false)
+async function saved() {
+  editing.value = false
+  await refresh()
+}
+const action = useAction()
+async function remove() {
+  const question = regatta.value
+    ? `Take ${event.value.title} off the team's calendar? You can add it again later, with its roster and chat.`
+    : `Delete ${event.value.title} and its chat? This can't be undone.`
+  if (!confirm(question)) return
+  if (await action.run(() => removeHubEvent(team.value, id))) await navigateTo(base.value)
+}
+</script>
+
+<template>
+  <p v-if="gone" class="text-[13px] text-slate-600">This event was removed. <NuxtLink :to="base">All events</NuxtLink></p>
+  <div v-else>
+    <div class="mb-2">
+      <div class="flex flex-wrap items-baseline gap-x-3">
+        <h2 class="text-lg font-bold tracking-tight">{{ event.title }}</h2>
+        <template v-if="hub.manager && !editing">
+          <button type="button" class="btn-link" @click="editing = true">Edit</button>
+          <button type="button" class="btn-link" :disabled="action.pending.value" @click="remove">{{ regatta ? 'Take off calendar' : 'Delete' }}</button>
+        </template>
+      </div>
+      <p class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-600">
+        <span>{{ eventDates(event) }}</span>
+        <template v-if="regatta">
+          <template v-if="regatta.venue">
+            <span aria-hidden="true">·</span>
+            <NuxtLink :to="`/venue/${regatta.venue.slug}`">{{ regatta.venue.name }}</NuxtLink>
+          </template>
+          <template v-if="regatta.hosts.length">
+            <span aria-hidden="true">·</span>
+            <span>Host</span>
+            <TeamLink v-for="h in regatta.hosts" :key="h.slug" :team="h" size="xs" />
+          </template>
+          <span aria-hidden="true">·</span>
+          <NuxtLink :to="`/${regatta.season}/${regatta.slug}`">Regatta page</NuxtLink>
+        </template>
+        <template v-else>
+          <span aria-hidden="true">·</span>
+          <span>{{ timeRange(event.startTime, event.endTime) ?? 'All day' }}</span>
+          <template v-if="event.location"><span aria-hidden="true">·</span> <span>{{ event.location }}</span></template>
+          <template v-if="!event.title.toLowerCase().includes(event.kind)"><span aria-hidden="true">·</span> <span>{{ hubEventKinds[event.kind] }}</span></template>
+        </template>
+      </p>
+      <p v-if="regatta && (event.startTime || event.location)" class="text-[13px]">
+        <span class="font-medium">Meet</span>
+        {{ [event.startTime && timeLabel(event.startTime), event.location].filter(Boolean).join(' · ') }}
+      </p>
+      <FormErrors :errors="action.errors.value" />
+    </div>
+
+    <HubEventForm v-if="editing" :event="event" @saved="saved" @cancel="editing = false" />
+    <div v-else class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div class="min-w-0 space-y-3">
+        <section v-if="event.notes">
+          <SectionHeading>Notes</SectionHeading>
+          <p class="text-[13px] leading-5 break-words whitespace-pre-wrap"><template v-for="(part, i) in linkParts(event.notes)" :key="i"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
+        </section>
+        <section>
+          <SectionHeading>
+            Roster <span v-if="!event.everyone && event.roster.length" class="font-normal normal-case">{{ event.roster.length }}</span>
+          </SectionHeading>
+          <p v-if="event.everyone" class="text-[13px]">
+            Everyone on the team (<NuxtLink :to="`${base}/people`">{{ hub.people.length }} people</NuxtLink>).
+          </p>
+          <ul v-else-if="event.roster.length" class="columns-2 gap-x-4 rounded border border-slate-200 bg-white px-2 py-1 text-[13px] leading-5">
+            <li v-for="p in event.roster" :key="p.key" class="truncate">
+              <NuxtLink v-if="p.slug" :to="`/profile/${p.slug}`">{{ p.name }}</NuxtLink>
+              <template v-else>{{ p.name }}</template>
+              <span class="ml-1 text-xs text-slate-500">{{ p.role ?? p.gradYear }}</span>
+            </li>
+          </ul>
+          <p v-else class="text-[13px] text-slate-500">
+            Nobody yet.<template v-if="hub.manager"> <button type="button" class="btn-link" @click="editing = true">Choose the roster</button></template>
+          </p>
+        </section>
+      </div>
+      <section class="min-w-0">
+        <SectionHeading>Chat <span class="font-normal normal-case">for the roster and managers</span></SectionHeading>
+        <HubChat v-if="event.canChat" :key="event.channelId" :channel-id="event.channelId" class="h-[min(32rem,70dvh)]" />
+        <p v-else class="text-[13px] text-slate-500">You're not on the roster, so you can't see this chat.</p>
+      </section>
+    </div>
+  </div>
+</template>

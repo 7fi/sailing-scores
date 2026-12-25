@@ -219,6 +219,8 @@ export interface Me {
   sailor: { slug: string; name: string } | null
   /** A claim waiting for a team manager. */
   claim: { sailor: { slug: string; name: string } } | null
+  /** Teams whose private hub (shared/types/hub.ts) this user can open. */
+  hubs: TeamRef[]
 }
 
 export interface ClaimToReview {

@@ -37,6 +37,8 @@ export default defineNuxtConfig({
     '/api/me': { cache: false },
     '/api/me/**': { cache: false },
     '/api/manage/**': { cache: false },
+    // A team's private chat and events.
+    '/api/hub/**': { cache: false },
     // Followers change when someone follows; profiles are cheap to read.
     '/api/profiles/**': { cache: false },
   },

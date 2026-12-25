@@ -152,37 +152,40 @@ async function removeManager(m: { userId: string; name: string }) {
         </div>
       </section>
 
-      <section v-if="managers">
-        <SectionHeading>Managers</SectionHeading>
-        <ul v-if="managers.managers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
-          <li v-for="m in managers.managers" :key="m.userId" class="flex items-center gap-2 px-2 py-0.5">
-            <span class="min-w-0 truncate">{{ m.name }} <span class="text-slate-500">{{ m.email }}</span></span>
-            <span class="ml-auto text-xs text-slate-500 capitalize">{{ m.role }}</span>
-            <button
-              type="button"
-              class="px-1 text-slate-400 hover:text-red-700"
-              :aria-label="`Remove ${m.name}`"
-              :disabled="managerAction.pending.value"
-              @click="removeManager(m)"
-            >
-              ×
-            </button>
-          </li>
-        </ul>
-        <p v-else class="text-[13px] text-slate-500">No managers yet.</p>
-        <form class="mt-1.5 flex gap-1.5" @submit.prevent="addManager">
-          <input v-model="manager.email" type="email" required placeholder="Email of an account" aria-label="Manager email" class="input min-w-0 flex-1" />
-          <select v-model="manager.role" class="input" aria-label="Role">
-            <option v-for="r in MANAGER_ROLES" :key="r" :value="r" class="capitalize">{{ r[0]!.toUpperCase() + r.slice(1) }}</option>
-          </select>
-          <button type="submit" class="btn" :disabled="managerAction.pending.value">Add</button>
-        </form>
-        <p class="mt-1 text-xs text-slate-500">
-          Managers edit the roster and RP, approve sailor claims, create regattas and score the ones the team hosts. Adding an
-          existing manager changes their role.
-        </p>
-        <FormErrors :errors="managerAction.errors.value" class="mt-1" />
-      </section>
+      <div class="space-y-4">
+        <section v-if="managers">
+          <SectionHeading>Managers</SectionHeading>
+          <ul v-if="managers.managers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-white text-[13px] leading-5">
+            <li v-for="m in managers.managers" :key="m.userId" class="flex items-center gap-2 px-2 py-0.5">
+              <span class="min-w-0 truncate">{{ m.name }} <span class="text-slate-500">{{ m.email }}</span></span>
+              <span class="ml-auto text-xs text-slate-500 capitalize">{{ m.role }}</span>
+              <button
+                type="button"
+                class="px-1 text-slate-400 hover:text-red-700"
+                :aria-label="`Remove ${m.name}`"
+                :disabled="managerAction.pending.value"
+                @click="removeManager(m)"
+              >
+                ×
+              </button>
+            </li>
+          </ul>
+          <p v-else class="text-[13px] text-slate-500">No managers yet.</p>
+          <form class="mt-1.5 flex gap-1.5" @submit.prevent="addManager">
+            <input v-model="manager.email" type="email" required placeholder="Email of an account" aria-label="Manager email" class="input min-w-0 flex-1" />
+            <select v-model="manager.role" class="input" aria-label="Role">
+              <option v-for="r in MANAGER_ROLES" :key="r" :value="r" class="capitalize">{{ r[0]!.toUpperCase() + r.slice(1) }}</option>
+            </select>
+            <button type="submit" class="btn" :disabled="managerAction.pending.value">Add</button>
+          </form>
+          <p class="mt-1 text-xs text-slate-500">
+            Managers edit the roster and RP, approve sailor claims, create regattas and score the ones the team hosts. Adding an
+            existing manager changes their role.
+          </p>
+          <FormErrors :errors="managerAction.errors.value" class="mt-1" />
+        </section>
+        <HubSwitch :team="roster.team.slug" />
+      </div>
     </div>
   </div>
 </template>

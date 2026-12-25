@@ -23,6 +23,10 @@ const links = computed(() => [
   { to: '/seasons', label: 'Seasons', active: false },
   { to: '/teams', label: 'Teams', active: false },
   { to: '/venues', label: 'Venues', active: false },
+  // Only for people on a team that has turned its private hub on.
+  ...(me.value.hubs[0]
+    ? [{ to: `/teams/${me.value.hubs[0].slug}/hub`, label: 'Team hub', active: /^\/teams\/[^/]+\/hub(\/|$)/.test(route.path) }]
+    : []),
   // Site admins only.
   ...(me.value.isAdmin ? [{ to: '/admin/users', label: 'Admin', active: route.path.startsWith('/admin') }] : []),
 ])
@@ -36,7 +40,7 @@ async function logOut() {
 
 <template>
   <header class="sticky top-0 z-20 bg-navy-900 text-white">
-    <div class="mx-auto flex h-11 max-w-7xl items-center gap-3 px-3">
+    <div class="mx-auto flex h-11 max-w-7xl items-center gap-3 px-3 whitespace-nowrap md:gap-1.5 lg:gap-3">
       <NuxtLink to="/" class="flex items-center gap-1.5 text-sm font-semibold text-white hover:no-underline">
         <svg viewBox="0 0 24 24" class="size-5" fill="currentColor" aria-hidden="true">
           <path d="M11 2 4 16h7V2Zm2 3v11h6L13 5ZM3 18c2 2.5 16 2.5 18 0l-1.5 3h-15L3 18Z" />
@@ -48,18 +52,18 @@ async function logOut() {
           v-for="l in links"
           :key="l.to"
           :to="l.to"
-          class="rounded px-2.5 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline"
+          class="rounded px-1.5 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline lg:px-2.5"
           :class="{ 'bg-white/10 text-white': l.active }"
           active-class="bg-white/10 text-white"
           >{{ l.label }}</NuxtLink
         >
       </nav>
-      <div class="ml-auto hidden w-64 md:block">
+      <div class="ml-auto hidden w-64 min-w-14 md:block">
         <SearchBox :initial="typeof route.query.criteria === 'string' ? route.query.criteria : ''" />
       </div>
       <NuxtLink
         :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
-        class="hidden max-w-44 items-center gap-1.5 rounded px-2 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline md:flex"
+        class="hidden max-w-24 items-center gap-1.5 rounded px-2 py-1 text-sm text-navy-100 hover:bg-white/10 hover:text-white hover:no-underline md:flex lg:max-w-44"
         active-class="bg-white/10 text-white"
         :title="me.user ? 'Your profile' : undefined"
       >

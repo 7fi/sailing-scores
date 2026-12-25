@@ -18,6 +18,12 @@ export async function queryOne<T>(sql: string, params: unknown[] = []): Promise<
   return (await query<T>(sql, params))[0]
 }
 
+/** Run one INSERT/UPDATE/DELETE that needs no transaction. */
+export async function exec(sql: string, params: unknown[] = []): Promise<mysql.ResultSetHeader> {
+  const [result] = await getPool().query(sql, params)
+  return result as mysql.ResultSetHeader
+}
+
 export type Conn = mysql.PoolConnection
 
 /** `query` on a transaction's connection. */

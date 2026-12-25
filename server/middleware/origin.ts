@@ -1,11 +1,13 @@
 /**
- * Writes to /api/me and /api/manage are authorized by the session cookie, so refuse ones a browser
+ * Writes to /api/me, /api/manage and /api/hub are authorized by the session cookie, so refuse ones a browser
  * sent from another site. Better Auth checks its own endpoints. Requests with no Origin header
  * (curl, scripts) carry no cross-site risk and pass.
  */
+const PROTECTED = ['/api/me', '/api/manage', '/api/hub']
+
 export default defineEventHandler((event) => {
   if (event.method === 'GET' || event.method === 'HEAD' || event.method === 'OPTIONS') return
-  if (!event.path.startsWith('/api/me') && !event.path.startsWith('/api/manage')) return
+  if (!PROTECTED.some((p) => event.path.startsWith(p))) return
   const origin = getHeader(event, 'origin')
   if (!origin) return
   let host: string

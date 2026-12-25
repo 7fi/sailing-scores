@@ -391,6 +391,8 @@ const PROFILE_CLASH_SQL = `UPDATE profiles p JOIN sailors s ON s.slug = p.slug
   SET p.slug = LEFT(CONCAT(p.slug, '-', LEFT(REPLACE(p.user_id, '-', ''), 6)), 96)`
 
 const CORE_TABLES = [
+  // Team hubs point at teams and sailors by id, and the ids are about to mean someone else.
+  'hub_reads', 'hub_messages', 'hub_channel_members', 'hub_channels', 'hub_event_roster', 'hub_events', 'hub_removed_sailors', 'team_hubs',
   'techscore_sync', 'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
   'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_managers', 'sailors', 'burgees', 'teams',
   'boat_classes', 'venues', 'conferences',
@@ -411,7 +413,7 @@ async function checkNotSynced() {
     if (syncRows && !FORCE) {
       throw new Error(
         `${describeDb(db)} is kept up to date by npm run db:sync (${syncRows} regattas synced). The import would delete every ` +
-          'regatta, team and sailor, with the claims, follows, team managers and scorers attached to them. Pass --force to do it anyway.',
+          'regatta, team and sailor, with the claims, follows, team managers, scorers and team hubs (chat and events) attached to them. Pass --force to do it anyway.',
       )
     }
   } finally {

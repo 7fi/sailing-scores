@@ -31,3 +31,14 @@ export const divisionFills: Record<string, string> = {
   C: '#059669',
   D: '#7c3aed',
 }
+
+/** Kinds of event in a team's hub. */
+export const hubEventKinds: Record<string, string> = {
+  regatta: 'Regatta',
+  practice: 'Practice',
+  workout: 'Workout',
+  meeting: 'Meeting',
+  travel: 'Travel',
+  social: 'Social',
+  other: 'Other',
+}

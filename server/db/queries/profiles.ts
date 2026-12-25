@@ -1,5 +1,6 @@
+import { randomInt } from 'node:crypto'
 import type { Conn } from '../../utils/db'
-import { connExec, connQuery, query, queryOne, withTransaction } from '../../utils/db'
+import { connExec, connQuery, exec, query, queryOne, withTransaction } from '../../utils/db'
 import { fail } from '../../utils/http'
 import { nextSlug, slugify } from '../../../shared/utils/slug'
 import type {
@@ -23,28 +24,40 @@ import { parseTeamRef, teamRefJson } from './teamRef'
  * its own slug redirects there.
  */
 
-/** Slugs starting with `base` already used by a sailor or an account. */
-export async function takenProfileSlugs(conn: Conn, base: string): Promise<string[]> {
-  const rows = await connQuery<{ slug: string }>(
-    conn,
-    'SELECT slug FROM sailors WHERE slug LIKE ? UNION SELECT slug FROM profiles WHERE slug LIKE ?',
-    [`${base}%`, `${base}%`],
-  )
+/** Slugs starting with `base` already used by a sailor or an account. Pass `conn` inside a transaction. */
+export async function takenProfileSlugs(conn: Conn | null, base: string): Promise<string[]> {
+  const sql = 'SELECT slug FROM sailors WHERE slug LIKE ? UNION SELECT slug FROM profiles WHERE slug LIKE ?'
+  const params = [`${base}%`, `${base}%`]
+  const rows = await (conn ? connQuery<{ slug: string }>(conn, sql, params) : query<{ slug: string }>(sql, params))
   return rows.map((r) => r.slug)
 }
 
-/** The account's profile slug, creating the profile the first time. */
+/** The profile or its slug was just taken by another request, or MySQL picked this one to give way. */
+const RACE_CODES = new Set(['ER_DUP_ENTRY', 'ER_LOCK_DEADLOCK'])
+const PROFILE_TRIES = 10
+/** Tries that ask for the next free number. After that, a random one, so people who share a name stop colliding. */
+const NUMBERED_TRIES = 3
+
+/**
+ * The account's profile slug, creating the profile the first time. New accounts often arrive
+ * together, and one account's first page makes several requests, so nothing is locked: the table's
+ * unique keys decide who was first, and the others look again.
+ */
 export async function ensureProfile(userId: string, name: string): Promise<string> {
-  const row = await queryOne<{ slug: string }>('SELECT slug FROM profiles WHERE user_id = ?', [userId])
-  if (row) return row.slug
-  return withTransaction(async (conn) => {
-    const [again] = await connQuery<{ slug: string }>(conn, 'SELECT slug FROM profiles WHERE user_id = ? FOR UPDATE', [userId])
-    if (again) return again.slug
-    const base = (slugify(name) || 'member').slice(0, 88)
-    const slug = nextSlug(base, await takenProfileSlugs(conn, base))
-    await connExec(conn, 'INSERT INTO profiles (user_id, slug) VALUES (?, ?)', [userId, slug])
-    return slug
-  })
+  const base = (slugify(name) || 'member').slice(0, 88)
+  for (let tries = 1; ; tries++) {
+    const row = await queryOne<{ slug: string }>('SELECT slug FROM profiles WHERE user_id = ?', [userId])
+    if (row) return row.slug
+    const slug = tries <= NUMBERED_TRIES
+      ? nextSlug(base, await takenProfileSlugs(null, base))
+      : `${base}-${randomInt(1000, 1_000_000)}`
+    try {
+      await exec('INSERT INTO profiles (user_id, slug) VALUES (?, ?)', [userId, slug])
+      return slug
+    } catch (err) {
+      if (!RACE_CODES.has((err as { code?: string }).code ?? '') || tries >= PROFILE_TRIES) throw err
+    }
+  }
 }
 
 type Target = { kind: 'sailor'; sailorId: number; userId: string | null } | { kind: 'account'; userId: string }

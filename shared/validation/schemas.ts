@@ -5,7 +5,8 @@
 import { z } from 'zod'
 import { ROTATION_STYLES } from '../scoring/rotation'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
-import { MANAGER_ROLES, REGATTA_TYPES, TEAM_PENALTY_TYPES } from './constants'
+import { isIsoDate } from '../utils/calendar'
+import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, REGATTA_TYPES, TEAM_PENALTY_TYPES } from './constants'
 
 const id = z.number().int().positive()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
@@ -135,3 +136,77 @@ export const savedPlaceInput = z.object({
   longitude: z.number().min(-180).max(180),
 })
 export type SavedPlaceInput = z.infer<typeof savedPlaceInput>
+
+// ---------------------------------------------------------------- team hub (/api/hub)
+
+/** Who a channel or an event is for: the whole team, or the chosen people (HubPerson keys). */
+const audience = {
+  everyone: z.boolean(),
+  people: z.array(z.string().regex(/^(s\d+|u[\w-]+)$/, 'Unknown person')).max(500),
+}
+export type AudienceInput = { everyone: boolean; people: string[] }
+
+export const hubSwitchInput = z.object({ enabled: z.boolean() })
+
+export const hubChannelInput = z.object({
+  name: z.string().trim().min(1, 'Give the channel a name').max(80, 'Names are at most 80 characters'),
+  ...audience,
+})
+export type HubChannelInput = z.infer<typeof hubChannelInput>
+
+export const hubArchiveInput = z.object({ archived: z.boolean() })
+export const hubMessageInput = z.object({
+  body: z.string().trim().min(1, 'Write a message first').max(MESSAGE_MAX, `Messages are at most ${MESSAGE_MAX} characters`),
+})
+export const hubReadInput = z.object({ messageId: id })
+export const hubRemovedInput = z.object({ removed: z.boolean() })
+export const hubRegattaInput = z.object({ regattaId: id })
+
+const realDate = z.string().refine(isIsoDate, 'Enter a date')
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM')
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .transform((s) => s || null)
+
+/** The parts of an event a regatta has too: the rest of a regatta comes from the public site. */
+const eventDetails = {
+  startTime: time.nullable(),
+  endTime: time.nullable(),
+  location: optionalText(255),
+  notes: optionalText(5000),
+  ...audience,
+}
+const needsStart = (e: { startTime: string | null; endTime: string | null }) => !e.endTime || !!e.startTime
+const START_FIRST = { message: 'Give a start time too', path: ['startTime'] }
+
+export const hubRegattaEventInput = z.object(eventDetails).refine(needsStart, START_FIRST)
+export type HubRegattaEventInput = z.infer<typeof hubRegattaEventInput>
+
+const ownEvent = z.object({
+  kind: z.enum(HUB_EVENT_KINDS),
+  title: z.string().trim().min(1, 'Give the event a name').max(160),
+  startDate: realDate,
+  endDate: realDate,
+  ...eventDetails,
+})
+type EventTimes = { startDate: string; endDate: string; startTime: string | null; endTime: string | null }
+const endsAfterStart = (e: EventTimes) =>
+  e.endDate > e.startDate || (e.endDate === e.startDate && (!e.startTime || !e.endTime || e.endTime > e.startTime))
+const ENDS_FIRST = { message: 'The event ends before it starts', path: ['endDate'] }
+
+export const hubEventInput = ownEvent.refine(needsStart, START_FIRST).refine(endsAfterStart, ENDS_FIRST)
+export type HubEventInput = z.infer<typeof hubEventInput>
+
+/** A new event, optionally repeated on some weekdays (0 = Sunday). Each copy is its own event. */
+export const hubNewEventInput = ownEvent
+  .extend({
+    repeat: z.object({ weekdays: z.array(z.number().int().min(0).max(6)).min(1, 'Choose the days it repeats on').max(7), until: realDate }).nullable(),
+  })
+  .refine(needsStart, START_FIRST)
+  .refine(endsAfterStart, ENDS_FIRST)
+  .refine((e) => !e.repeat || e.repeat.until >= e.startDate, { message: 'It repeats until a date before it starts', path: ['repeat'] })
+export type HubNewEventInput = z.infer<typeof hubNewEventInput>

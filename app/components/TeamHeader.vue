@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** Team name, burgee and details, then the Regattas / Roster tabs with a season picker that stays on the current tab. */
+/**
+ * Team name, burgee and details, then the Regattas / Roster tabs with a season picker that stays on
+ * the current tab. People on a team with a hub also get its tabs, which have no season.
+ */
 const props = defineProps<{
   team: {
     slug: string
@@ -9,17 +12,28 @@ const props = defineProps<{
     state: string | null
     conference: { abbreviation: string; name: string } | null
   }
-  season: { slug: string; name: string }
-  seasons: { slug: string; name: string }[]
+  season?: { slug: string; name: string }
+  seasons?: { slug: string; name: string }[]
+  /** Unread chat messages, on the hub's own pages. */
+  unread?: number
 }>()
 
 const route = useRoute()
 const base = computed(() => `/teams/${props.team.slug}`)
 const query = computed(() => (typeof route.query.season === 'string' ? { season: route.query.season } : {}))
 const me = useMe()
-const tabs = computed(() => [
+const inHub = computed(() => me.value.hubs.some((h) => h.slug === props.team.slug))
+const under = (path: string) => route.path === path || route.path.startsWith(`${path}/`)
+const tabs = computed<{ path: string; label: string; active?: boolean }[]>(() => [
   { path: base.value, label: 'Regattas' },
   { path: `${base.value}/roster`, label: 'Roster' },
+  ...(inHub.value
+    ? [
+        { path: `${base.value}/hub`, label: 'Events', active: under(`${base.value}/hub/events`) },
+        { path: `${base.value}/hub/chat`, label: props.unread ? `Chat (${props.unread})` : 'Chat', active: under(`${base.value}/hub/chat`) },
+        { path: `${base.value}/hub/people`, label: 'People' },
+      ]
+    : []),
   ...(canManageTeam(me.value, props.team.slug) ? [{ path: `${base.value}/manage`, label: 'Manage' }] : []),
 ])
 </script>
@@ -37,18 +51,19 @@ const tabs = computed(() => [
       </div>
     </header>
     <div class="mt-2 flex flex-wrap items-end justify-between gap-2 border-b border-slate-200">
-      <nav class="flex gap-0.5" aria-label="Team pages">
+      <nav class="-mb-px flex max-w-full gap-0.5 overflow-x-auto whitespace-nowrap" aria-label="Team pages">
         <NuxtLink
           v-for="t in tabs"
           :key="t.path"
           :to="{ path: t.path, query }"
-          class="-mb-px border-b-2 border-transparent px-2.5 py-1 text-[13px] font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:no-underline"
+          class="border-b-2 border-transparent px-2.5 py-1 text-[13px] font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900 hover:no-underline"
+          :class="{ '!border-navy-700 !text-navy-900': t.active }"
           exact-active-class="!border-navy-700 !text-navy-900"
           >{{ t.label }}</NuxtLink
         >
       </nav>
       <SeasonPicker
-        v-if="seasons.length"
+        v-if="season && seasons?.length"
         class="mb-1"
         :seasons="seasons"
         :current="season.slug"

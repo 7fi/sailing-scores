@@ -8,7 +8,7 @@ const site = config.public.siteName
   <article class="max-w-2xl space-y-4 text-sm leading-6 text-slate-700">
     <header>
       <h1 class="text-xl font-bold tracking-tight text-slate-900">Privacy policy</h1>
-      <p class="text-[13px] text-slate-500">Last updated December 10, 2026</p>
+      <p class="text-[13px] text-slate-500">Last updated December 24, 2026</p>
     </header>
 
     <p>
@@ -49,6 +49,17 @@ const site = config.public.siteName
     </section>
 
     <section>
+      <h2 class="mb-1 text-base font-semibold text-slate-900">Private team pages</h2>
+      <p>
+        A team can turn on private pages for its own chat and events. We store the messages, the events with their notes and
+        rosters, and how far you have read in each channel. Only the team's managers and the sailors on its roster can open
+        them, and a private channel only the people in it; none of it appears on the public site. The site's admins have no
+        page for reading it, but it is not encrypted from the people who run the database. When you delete a message its text
+        is erased.
+      </p>
+    </section>
+
+    <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Cookies and storage</h2>
       <p>
         The only cookie is the session cookie, set when you log in and removed when you log out. Your browser also remembers
@@ -74,7 +85,8 @@ const site = config.public.siteName
       <p>
         You can change your name and class year, remove saved places and stop following people at any time from your
         <NuxtLink to="/profile">profile</NuxtLink>. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows, saved places and sessions; regatta results stay, as part of the public record.
+        profile, follows, saved places and sessions; regatta results stay, as part of the public record, and so do messages
+        you wrote to your team, without your name. Delete those first if you want them gone.
       </p>
     </section>
   </article>

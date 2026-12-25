@@ -1,7 +1,7 @@
 import type { Me } from '~~/shared/types/api'
 import { fetchMe } from '~/services/auth'
 
-const anonymous = (): Me => ({ user: null, profileSlug: null, isAdmin: false, teams: [], sailor: null, claim: null })
+const anonymous = (): Me => ({ user: null, profileSlug: null, isAdmin: false, teams: [], sailor: null, claim: null, hubs: [] })
 
 /** The signed-in user (user is null when signed out). Loaded once per page load by plugins/me.ts. */
 export const useMe = () => useState<Me>('me', anonymous)

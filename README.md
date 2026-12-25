@@ -44,7 +44,7 @@ The seed is deterministic. Venues are 14 real sailing waters (e.g. Charles River
 
 ## Importing real results
 
-`npm run db:import` loads every fleet-racing regatta that the rating project (`../sailing-rating-calculation`) has scraped from techscore. Pass a folder to read from somewhere else. `--dry-run` builds and scores everything in memory without writing, and `--no-burgees` skips the burgee download. Once `npm run db:sync` has run against a database, the import refuses to run there unless you pass `--force`, because it would delete every claim, follow, team manager and scorer. It needs these files from that folder:
+`npm run db:import` loads every fleet-racing regatta that the rating project (`../sailing-rating-calculation`) has scraped from techscore. Pass a folder to read from somewhere else. `--dry-run` builds and scores everything in memory without writing, and `--no-burgees` skips the burgee download. Once `npm run db:sync` has run against a database, the import refuses to run there unless you pass `--force`, because it would delete every claim, follow, team manager, scorer and team hub. It needs these files from that folder:
 
 | File | Gives |
 |---|---|
@@ -181,7 +181,8 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/privacy` | The privacy policy. A notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
 | `/regattas/new` | Create a regatta (team managers and admins) |
 | `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp` | Scoring and RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. |
-| `/teams/[team]/manage` | Season roster and team managers |
+| `/teams/[team]/manage` | Season roster, team managers, and the switch for the team hub |
+| `/teams/[team]/hub` and under it | The team hub: private events, calendar, chat and people, for teams that turn it on (see Team hub). A 404 for everyone else. |
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
 
@@ -242,6 +243,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
 | `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
 | `admin.ts` | Accounts and site admins |
+| `hub.ts` | The team hub: channels, messages, events, and the live updates |
 
 Reads are `useX()` functions that wrap `useFetch`, so pages still render on the server with the visitor's cookies. Writes are plain functions that return the `$fetch` promise.
 
@@ -264,6 +266,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
   - `races.counted`
   - `regattas.entry_count` and `regattas.races_counted`
 - **Rotations.** `rotations` (one row per regatta: style and races per set) and `rotation_sails` (each entry's first sail in each division). The sail for any race is computed from these (`shared/scoring/rotation.ts`), not stored, and teams added later get the lowest free numbers. A regatta without a row uses the default: alphabetical order, sails 1 to n, up one sail every two races, with each division numbered on from the last in combined scoring (A 1–9, B 10–18). Finishes are stored by entry, so changing the rotation never changes scores.
+- **Team hub.** The `team_hubs` and `hub_*` tables, all private and separate from the ones above (see Team hub).
 - **Placements.** Lists and profiles read the two results tables. Only the full-scores page reads `finishes`.
 
 ### Scoring rules implemented (ICSA Procedural Rules, 8/7/26)
@@ -290,6 +293,22 @@ Interpretations the rule text leaves open:
 - An average leaves out the boat's other averaged scores.
 - The PR 22(c)(i) multi-day exception, which allows up to two extra races in a division, is not implemented yet.
 
+## Team hub
+
+A team's private side: chat, events and a calendar. A team manager (or a site admin) turns it on under Team hub on the team's Manage tab. Until then nobody sees any sign of it apart from that switch, and `/teams/{team}/hub` is a 404. Turning it off hides everything and deletes nothing.
+
+**Who gets in.** The team's managers, plus sailors whose record is linked to an account and who are on the team's roster for the latest season (or one set up for a coming season), or were on the one before and haven't graduated. This is worked out on every request from `team_managers`, `roster_entries` and `sailors`, not stored, so access ends when someone leaves the team. A manager can also remove a sailor from the hub on its People tab (`hub_removed_sailors`). Site admins don't get in unless they're on the team. Everyone else gets the same 404 whether the team has a hub or not.
+
+**Chat.** Managers create, rename and archive channels. A channel is for everyone or for chosen people. A manager who isn't in a private channel sees its name and members and can edit it, but can't read it. People edit and delete their own messages; managers can delete anyone's in channels they can read. Archived channels stay readable.
+
+**Events.** Managers add practices, meetings and so on, optionally repeated on some weekdays (each copy is its own event). Regattas the team hosts or is entered in are added when someone opens the events (from the latest season on). Techscore doesn't list a regatta's teams until it has scores, so managers add other upcoming regattas with Add regatta. A regatta's name and dates always come from `regattas`; the hub only adds when and where to meet, notes and the roster. Everyone on the team sees every event. Each event has a roster (everyone, or chosen people, with or without accounts) and a chat for the roster and the team's managers. Dates and times are the team's local time, with no time zone.
+
+**Live updates.** While a hub page is open, the browser holds one connection to `/api/hub/{team}/stream` (server-sent events). Everything is written with ordinary requests, then announced on the stream (`server/utils/hubStream.ts`). Who can read a channel is checked again for every message sent, so an open page stops getting messages as soon as its user loses access. The connection ends every 10 minutes and the browser reconnects, because Railway cuts any request at 15; after each reconnect the page fetches what it missed.
+
+The list of open connections is in the server's memory, so **run one instance of the site**. With more, messages would only arrive live for people on the instance that took them (others would see them on their next reconnect). To scale out, pass the events between instances in `sendToHub`, e.g. with Redis.
+
+Not built yet: notifications when the site isn't open (needs an email or web push provider), file attachments (need object storage), and replies saying who can make an event.
+
 ## Accounts and permissions
 
 Registering and logging in use Better Auth (email and password) at `/api/auth/**`, on the same MySQL pool. Anyone can register. What they can then do depends on their roles:
@@ -309,7 +328,7 @@ npm run db:user -- manager someone@example.com TEAM-SLUG captain
 npm run db:user -- list
 ```
 
-The seed and the import empty `team_managers`, `regatta_scorers` and `sailor_claims` with the other core tables, but leave accounts, profiles, follows of accounts and `site_admins` alone. After a reseed or a re-import, grant team managers again.
+The seed and the import empty `team_managers`, `regatta_scorers` and `sailor_claims` with the other core tables, but leave accounts, profiles, follows of accounts and `site_admins` alone. They also empty every team hub, since teams and sailors get new ids. After a reseed or a re-import, grant team managers again.
 
 **Scoring a regatta.** Create it at `/regattas/new`. Its season comes from the start date, so an admin has to add the season first if none covers that date. Then open the regatta's Manage tab:
 - **Details:** name, dates, venue, boat, hosts, teams and scorers. Scoring format and division count are fixed once a race is scored.
@@ -319,7 +338,7 @@ The seed and the import empty `team_managers`, `regatta_scorers` and `sailor_cla
 
 **Finalizing** needs at least one counted race. It locks details, teams, finishes, penalties and RP until an admin reopens the regatta. Scorers can still be changed.
 
-**API.** Everything that depends on who is signed in lives under `/api/me/**`, `/api/manage/**` and `/api/profiles/**` (a profile shows whether you follow it). Those routes are never cached, because the route cache keys on the URL only. Writes there reject requests whose `Origin` is another site. Handlers check permissions in `server/utils/manage.ts` and `server/db/queries/access.ts`. Every write that changes results locks the regatta row (`SELECT … FOR UPDATE`) and refuses once the regatta is final. Request bodies are validated with zod (`shared/validation/schemas.ts`). The finish and RP rules live in `shared/validation/` so the editors can show the same messages before saving. Public pages are still cached for 30 seconds in production, so a saved score can take that long to show on the public Standings tab. The manage pages always read fresh data.
+**API.** Everything that depends on who is signed in lives under `/api/me/**`, `/api/manage/**`, `/api/hub/**` and `/api/profiles/**` (a profile shows whether you follow it). Those routes are never cached, because the route cache keys on the URL only. Writes there reject requests whose `Origin` is another site. Handlers check permissions in `server/utils/manage.ts` and `server/db/queries/access.ts`. Every write that changes results locks the regatta row (`SELECT … FOR UPDATE`) and refuses once the regatta is final. Request bodies are validated with zod (`shared/validation/schemas.ts`). The finish and RP rules live in `shared/validation/` so the editors can show the same messages before saving. Public pages are still cached for 30 seconds in production, so a saved score can take that long to show on the public Standings tab. The manage pages always read fresh data.
 
 Not built yet:
 - Email verification and password reset (these need an email provider).
