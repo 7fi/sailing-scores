@@ -1,4 +1,5 @@
 import type mysql from 'mysql2/promise'
+import type { Scoring } from '../../shared/types/api'
 import { DIVISIONS, scoreRegatta, type Division, type FinishCode, type ScoringInput } from '../../shared/scoring'
 
 type Queryable = Pick<mysql.Connection, 'query'>
@@ -10,12 +11,13 @@ async function rows<T>(conn: Queryable, sql: string, params: unknown[]): Promise
 
 /** Load one regatta's scoring inputs from the database. */
 export async function loadScoringInput(conn: Queryable, regattaId: number): Promise<ScoringInput> {
-  const [regatta] = await rows<{ scoring: 'standard' | 'combined'; division_count: number; count_all_races: number }>(
+  const [regatta] = await rows<{ scoring: Scoring; division_count: number; count_all_races: number }>(
     conn,
     'SELECT scoring, division_count, count_all_races FROM regattas WHERE id = ?',
     [regattaId],
   )
   if (!regatta) throw new Error(`Regatta ${regattaId} not found`)
+  if (regatta.scoring === 'team') throw new Error(`Regatta ${regattaId} is team racing, which is scored on techscore`)
 
   const entries = await rows<{ id: number }>(conn, 'SELECT id FROM entries WHERE regatta_id = ? ORDER BY id', [regattaId])
   const races = await rows<{ id: number; division: Division; number: number; status: 'scheduled' | 'sailed' | 'abandoned' }>(

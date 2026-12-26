@@ -11,13 +11,14 @@ if (error.value) throw createError({ statusCode: 404, statusMessage: 'Regatta no
 useLiveRefresh(refresh, () => data.value?.regatta.status === 'in_progress')
 useSeoMeta({ title: () => data.value?.regatta.name ?? 'Regatta' })
 /** The charts need a couple of races before there's a story to tell. */
-const charts = computed(() => (data.value?.progression.steps.length ?? 0) > 1)
+const charts = computed(() => (data.value && !data.value.teamRacing ? data.value.progression.steps.length > 1 : false))
 </script>
 
 <template>
   <div v-if="data">
     <RegattaHeader :regatta="data.regatta" />
-    <div class="grid items-start gap-x-6 gap-y-4 xl:grid-cols-[auto_minmax(0,1fr)]">
+    <TeamRaceStandings v-if="data.teamRacing" :standings="data.standings" :racing="data.teamRacing" />
+    <div v-else class="grid items-start gap-x-6 gap-y-4 xl:grid-cols-[auto_minmax(0,1fr)]">
       <StandingsTable :regatta="data.regatta" :standings="data.standings" />
       <RaceProgressChart
         v-if="charts"
@@ -27,7 +28,7 @@ const charts = computed(() => (data.value?.progression.steps.length ?? 0) > 1)
         class="min-w-0 xl:max-w-5xl"
       />
     </div>
-    <div v-if="charts" class="mt-5 grid items-start gap-x-6 gap-y-5 lg:grid-cols-2">
+    <div v-if="charts && !data.teamRacing" class="mt-5 grid items-start gap-x-6 gap-y-5 lg:grid-cols-2">
       <PointsByDivisionChart v-if="data.regatta.divisionCount > 1" :regatta="data.regatta" :standings="data.standings" class="min-w-0" />
       <ConsistencyChart :regatta="data.regatta" :standings="data.standings" :progression="data.progression" class="min-w-0" />
     </div>

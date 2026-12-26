@@ -28,7 +28,7 @@ export interface RotationsPage {
 
 const text = (el: HTMLElement | null | undefined) => (el?.text ?? '').replace(/\s+/g, ' ').trim()
 /** Only plain hex colors: they end up in a style attribute. */
-const color = (td: HTMLElement) =>
+export const sailColor = (td: HTMLElement) =>
   /background:\s*(#[0-9a-f]{3}(?:[0-9a-f]{3})?)\s*;/i.exec(td.querySelector('.sail-color')?.getAttribute('style') ?? '')?.[1]?.toLowerCase() ?? null
 
 /** Null if there's no rotation: some pages have only the description, and team racing has rounds, not divisions. */
@@ -55,7 +55,7 @@ export function parseRotationsPage(html: string): RotationsPage | null {
         const race = races[i]
         if (!race || race > 99) return
         sails[race - 1] = text(td).slice(0, 32) || null
-        colors[race - 1] = color(td)
+        colors[race - 1] = sailColor(td)
       })
       if (!sails.some(Boolean)) continue
       const school = text(link)

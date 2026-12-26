@@ -1,17 +1,18 @@
 /** Sail rotations: read (public and manage pages) and save (scorers). See shared/scoring/rotation.ts. */
 import { effectiveRotation, postedRotation, type PostedBoat, type Rotation, type StoredRotation } from '../../../shared/scoring/rotation'
-import { DIVISIONS, type Division } from '../../../shared/scoring/types'
+import { DIVISIONS, type Division, type ScoringFormat } from '../../../shared/scoring/types'
 import type { MyBoat, RegattaRotation, RegattaSummary } from '../../../shared/types/api'
 import { validateRotation } from '../../../shared/validation/rotation'
 import type { RotationInput } from '../../../shared/validation/schemas'
 import { connExec, connQuery, query, queryOne, withTransaction } from '../../utils/db'
 import { rejectIf } from '../../utils/http'
 import { lockOpenRegatta } from './manageRegattas'
+import { teamRotation } from './teamRacing'
 
 interface RotationShape {
   id: number
   divisionCount: number
-  scoring: 'standard' | 'combined'
+  scoring: ScoringFormat
 }
 
 /**
@@ -68,10 +69,12 @@ export async function regattaRotation(regatta: RegattaSummary): Promise<RegattaR
     ),
     query<{ division: Division; n: number }>('SELECT division, MAX(number) AS n FROM races WHERE regatta_id = ? GROUP BY division', [regatta.id]),
   ])
+  const { scoring } = regatta
   return {
     regatta,
     entries: entries.map((e) => ({ id: e.id, name: e.name, team: { slug: e.slug, schoolName: e.school_name } })),
-    rotation: await loadRotation(regatta, entries.map((e) => e.id)),
+    rotation: scoring === 'team' ? null : await loadRotation({ ...regatta, scoring }, entries.map((e) => e.id)),
+    teamRacing: scoring === 'team' ? await teamRotation(regatta.id) : null,
     lastRaces: Object.fromEntries(last.map((l) => [l.division, l.n])),
   }
 }

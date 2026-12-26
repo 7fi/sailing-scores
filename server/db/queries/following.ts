@@ -2,7 +2,7 @@ import type { FollowedEntry, FollowedRecent, FollowingFeed, RegattaSummary, Sail
 import { followedRegattas, regattaWhen } from '../../../shared/utils/sailorRegatta'
 import { homeWeeks, type Week } from '../../../shared/utils/weekend'
 import { query } from '../../utils/db'
-import { fullScores, regattaRp, standings, summariesByIds } from './regattas'
+import { regattaData, summariesByIds } from './regattas'
 import { MAY_SAIL_FOR } from './sailorRacing'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
@@ -127,9 +127,8 @@ async function cards(userId: string, ids: number[], weeks: Weeks | null): Promis
   const slugs = new Set(followed.map((f) => f.slug))
   const perRegatta = await Promise.all(
     ids.map(async (id) => {
-      const [rows, scores, rp] = await Promise.all([standings(id), fullScores(id), regattaRp(id)])
       const summary = summaries.get(id)!
-      return followedRegattas(slugs, { summary, standings: rows, scores, rp, when: weeks && regattaWhen(summary, weeks) })
+      return followedRegattas(slugs, { ...(await regattaData(summary)), when: weeks && regattaWhen(summary, weeks) })
     }),
   )
   return perRegatta.flat()

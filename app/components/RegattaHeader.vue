@@ -27,6 +27,7 @@ const details = computed(() => {
     r.participant === 'women' && !/women/i.test(r.name) ? "Women's" : null,
     r.boatClass,
     r.scoring === 'combined' ? 'Combined divisions' : null,
+    r.scoring === 'team' && !/team rac/i.test(r.name) ? 'Team racing' : null,
   ].filter((d): d is string => !!d)
 })
 </script>

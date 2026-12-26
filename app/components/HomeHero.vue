@@ -20,7 +20,7 @@ const photo = { backgroundImage: 'url(/hero.jpg)' }
     <div class="mx-auto max-w-7xl px-3 py-8 sm:py-12">
       <h1 class="max-w-2xl text-2xl font-bold tracking-tight text-balance sm:text-4xl">The best way to view college sailing scores</h1>
       <p class="mt-2 max-w-xl text-sm text-white/85 sm:text-base">
-        Live standings, full scores, sail rotations and every sailor's record, for ICSA fleet racing.
+        Live standings, full scores, sail rotations and every sailor's record, for ICSA fleet and team racing.
       </p>
       <div class="mt-4 max-w-lg">
         <SearchBox large input-id="hero-search" />

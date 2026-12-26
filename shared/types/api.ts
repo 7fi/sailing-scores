@@ -20,6 +20,12 @@ export type RegattaType =
   | 'showcase'
   | 'scrimmage'
 
+/** Fleet racing with divisions scored apart or together, or team racing (3 boats against 3), which only comes from techscore. */
+export type Scoring = 'standard' | 'combined' | 'team'
+
+/** Who won a team race; null until it's sailed. */
+export type TeamRaceResult = 'team1' | 'team2' | 'tie'
+
 /** Enough of a team to link to it and show its burgee (served at /burgees/{slug}). */
 export interface TeamRef {
   slug: string
@@ -36,8 +42,9 @@ export interface RegattaSummary {
   endDate: string
   status: RegattaStatus
   type: RegattaType
-  scoring: 'standard' | 'combined'
+  scoring: Scoring
   participant: 'coed' | 'women'
+  /** Always 3 in team racing: the boats each team sails in a race. */
   divisionCount: number
   entryCount: number
   racesCounted: number
@@ -49,12 +56,58 @@ export interface RegattaSummary {
   leader: TeamRef | null
 }
 
+/** Races won, lost and tied in team racing. A penalty can take off half a win, or more wins than a team has. */
+export interface TeamRecord {
+  wins: number
+  losses: number
+  ties: number
+}
+
+/** A race between two of a regatta's teams, three boats each. The first team is `team1` in `result`. */
+export interface TeamRace {
+  number: number
+  /** Which of the regatta's rounds it's in, by index. */
+  round: number
+  entryIds: [number, number]
+  result: TeamRaceResult | null
+  /** Where each team's boats finished, as "1-2-5". */
+  places: [string | null, string | null]
+  /** Codes each team's boats were scored: "DNF", or "DNS,DNS,DNS". */
+  codes: [string | null, string | null]
+}
+
+/** Everything about a team racing regatta besides its teams and sailors. */
+export interface TeamRacing {
+  /** In sailing order. `counted` is false for a sail-off, which breaks a tie but isn't in the teams' records. */
+  rounds: { name: string; counted: boolean }[]
+  /** In order of number, with those still to sail. */
+  races: TeamRace[]
+  /** Already in the results. `race` is a race's number, or "All" for one on the team's record. */
+  penalties: { entryId: number; race: string; type: string; amount: string; comment: string | null }[]
+}
+
+/** One of a team's three boats in a race. */
+export interface TeamRaceBoat {
+  sail: string | null
+  color: string | null
+}
+
+/** A race in a posted team racing rotation. */
+export interface TeamRotationRace extends TeamRace {
+  flight: number | null
+  /** The boat class, at a regatta that sails several. */
+  boat: string | null
+  boats: [TeamRaceBoat[], TeamRaceBoat[]] | null
+}
+
 /** The public Rotation page. */
 export interface RegattaRotation {
   regatta: RegattaSummary
   /** Alphabetical, the default sail order. */
   entries: { id: number; name: string; team: TeamRef }[]
-  rotation: Rotation
+  /** Null for team racing, which has `teamRacing` instead. */
+  rotation: Rotation | null
+  teamRacing: { rounds: TeamRacing['rounds']; races: TeamRotationRace[] } | null
   /** Highest race number scored in each division; a division that hasn't raced is absent. */
   lastRaces: Partial<Record<Division, number>>
 }
@@ -102,6 +155,10 @@ export interface StandingRow {
   points: number | null
   tiebreakNote: string | null
   divisions: Partial<Record<Division, { position: number; points: number; penaltyPoints: number; tiebreakNote: string | null }>>
+  /** Team racing only, and in place of `points`: the team's record, as techscore publishes it. */
+  record?: TeamRecord
+  /** Team racing only: the part of the ranking the team is in, from 1, where the fleet was split up. */
+  group?: number
 }
 
 export interface FullScores {
@@ -153,6 +210,8 @@ export interface TeamRegatta {
     position: number | null
     points: number | null
     divisions: Partial<Record<Division, { position: number; points: number }>>
+    /** Team racing only. */
+    record?: TeamRecord
   }[]
 }
 
@@ -160,8 +219,11 @@ export interface SailorResult {
   regatta: { slug: string; season: string; name: string; startDate: string; status: RegattaStatus; entryCount: number }
   entryName: string
   team: TeamRef
-  division: Division
+  /** Null in team racing, where a sailor's races are all together: teams don't keep to one boat. */
+  division: Division | null
   role: 'skipper' | 'crew'
+  /** Team racing only: how the team did in this sailor's races, leaving out sail-offs. */
+  record?: TeamRecord
   /** Races this sailor sailed in this boat, with the boat's points in each. */
   races: { number: number; points: number | null }[]
   divisionPosition: number | null
@@ -203,6 +265,26 @@ export interface SailorBoat {
   standing: Placing | null
 }
 
+/** A sailor's regatta in team racing: the pairs they sailed in, and every race of their team's. */
+export interface SailorTeamRacing {
+  /** The team's record, once there's a ranking. */
+  record: TeamRecord | null
+  /** The team's record in the `own` sailors' races, leaving out sail-offs. */
+  ownRecord: TeamRecord
+  /** Pairs with any of the `own` sailors. */
+  lineups: Lineup[]
+  /** `aboard` marks races an `own` sailor sailed. */
+  races: {
+    number: number
+    round: string
+    counted: boolean
+    opponent: { team: TeamRef; entryName: string }
+    result: 'win' | 'loss' | 'tie' | null
+    places: string | null
+    aboard: boolean
+  }[]
+}
+
 /** A sailor's regatta as their profile tells it: who they sail with and how it's going. */
 export interface SailorRegatta {
   regatta: RegattaSummary
@@ -214,8 +296,11 @@ export interface SailorRegatta {
   posted: boolean
   /** How many boats the team entered (when more than one, unposted standings are its best). */
   teamEntries: number
+  /** Empty in team racing, which has `teamRacing`. */
   boats: SailorBoat[]
+  /** In team racing it has no points, and no teams ahead or behind. */
   standing: Placing | null
+  teamRacing?: SailorTeamRacing
 }
 
 /** /api/profiles/{slug}/racing */

@@ -5,7 +5,8 @@ import { parseTeamRef, teamRefJson } from './teamRef'
 
 /**
  * Every boat a sailor sailed in, newest first: one row per regatta, division and role,
- * joined to the division and overall placement of that entry.
+ * joined to the division and overall placement of that entry. A team racing regatta is one row per
+ * role, with the team's record in the races they sailed.
  */
 export async function sailorResults(sailorId: number, limit?: number): Promise<SailorResult[]> {
   const rows = await query<{
@@ -17,18 +18,26 @@ export async function sailorResults(sailorId: number, limit?: number): Promise<S
     entry_count: number
     entry_name: string
     team: TeamRef | string
-    division: Division
+    boat_division: Division | null
     role: 'skipper' | 'crew'
     races: string
     division_position: number | null
     overall_position: number | null
+    team_racing: 0 | 1
+    wins: number | null
+    losses: number | null
+    ties: number | null
   }>(
     `SELECT ANY_VALUE(r.slug) AS regatta_slug, ANY_VALUE(s.slug) AS season_slug, ANY_VALUE(r.name) AS regatta_name,
             ANY_VALUE(r.start_date) AS start_date, ANY_VALUE(r.status) AS status, ANY_VALUE(r.entry_count) AS entry_count,
             ANY_VALUE(e.name) AS entry_name, ANY_VALUE(${teamRefJson('t')}) AS team,
-            ra.division, rp.role,
+            IF(r.scoring = 'team', NULL, ra.division) AS boat_division, rp.role,
             GROUP_CONCAT(CONCAT(ra.number, ':', COALESCE(f.points, '')) ORDER BY ra.number) AS races,
-            ANY_VALUE(edr.position) AS division_position, ANY_VALUE(er.position) AS overall_position
+            ANY_VALUE(edr.position) AS division_position, ANY_VALUE(er.position) AS overall_position,
+            ANY_VALUE(r.scoring) = 'team' AS team_racing,
+            SUM(rd.counted AND tr.result = IF(tr.entry1_id = e.id, 'team1', 'team2')) AS wins,
+            SUM(rd.counted AND tr.result = IF(tr.entry1_id = e.id, 'team2', 'team1')) AS losses,
+            SUM(rd.counted AND tr.result = 'tie') AS ties
        FROM rp_entries rp
        JOIN races ra ON ra.id = rp.race_id
        JOIN entries e ON e.id = rp.entry_id
@@ -38,9 +47,11 @@ export async function sailorResults(sailorId: number, limit?: number): Promise<S
        LEFT JOIN finishes f ON f.race_id = rp.race_id AND f.entry_id = rp.entry_id
        LEFT JOIN entry_division_results edr ON edr.entry_id = e.id AND edr.division = ra.division
        LEFT JOIN entry_results er ON er.entry_id = e.id
+       LEFT JOIN team_races tr ON tr.regatta_id = r.id AND tr.number = ra.number
+       LEFT JOIN team_rounds rd ON rd.id = tr.round_id
       WHERE rp.sailor_id = ?
-      GROUP BY e.id, ra.division, rp.role
-      ORDER BY start_date DESC, regatta_name, ra.division, rp.role
+      GROUP BY e.id, boat_division, rp.role
+      ORDER BY start_date DESC, regatta_name, boat_division, rp.role
       ${limit ? 'LIMIT ?' : ''}`,
     limit ? [sailorId, limit] : [sailorId],
   )
@@ -55,8 +66,9 @@ export async function sailorResults(sailorId: number, limit?: number): Promise<S
     },
     entryName: r.entry_name,
     team: parseTeamRef(r.team)!,
-    division: r.division,
+    division: r.boat_division,
     role: r.role,
+    ...(r.team_racing ? { record: { wins: r.wins ?? 0, losses: r.losses ?? 0, ties: r.ties ?? 0 } } : {}),
     races: r.races.split(',').map((pair) => {
       const [n, p] = pair.split(':')
       return { number: Number(n), points: p ? Number(p) : null }
