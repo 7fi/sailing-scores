@@ -5,11 +5,8 @@
  */
 import type mysql from 'mysql2/promise'
 import { parseRotationsPage } from './rotationsPage'
-import { getPage } from './techscore'
+import { PARALLEL, getPage } from './techscore'
 import { writeRotation } from './writeRotation'
-
-/** Pages fetched at a time. */
-const PARALLEL = 6
 
 export async function backfillRotations(
   conn: mysql.Connection,

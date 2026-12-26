@@ -7,6 +7,7 @@
  */
 import { parse } from 'node-html-parser'
 import { TECHSCORE } from '../../../shared/utils/techscore'
+import { limiter } from './parallel'
 
 const USER_AGENT = process.env.SYNC_USER_AGENT || 'sailing-scores-sync/1.0'
 
@@ -21,6 +22,9 @@ export type Page =
   | { status: 'missing' }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Requests to techscore at a time. */
+export const PARALLEL = 32
 
 export let requestCount = 0
 
@@ -59,15 +63,19 @@ export async function fileExists(url: string): Promise<boolean> {
 /** S3 answers 403 for a key that doesn't exist. */
 const isMissing = (res: Response) => res.status === 404 || res.status === 403
 
+const slot = limiter(PARALLEL)
+
 /** Retries timeouts, dropped connections, 429 and 5xx a few times. */
 async function request<T>(path: string, init: RequestInit, read: (res: Response) => Promise<T>): Promise<T> {
   const headers = { ...(init.headers as Record<string, string>), 'user-agent': USER_AGENT }
   for (let attempt = 1; ; attempt++) {
     try {
-      requestCount++
-      const res = await fetch(TECHSCORE + path, { ...init, headers, signal: AbortSignal.timeout(20_000), redirect: 'follow' })
-      if (res.status === 429 || res.status >= 500) throw new RetryableError(`HTTP ${res.status}`)
-      return await read(res)
+      return await slot(async () => {
+        requestCount++
+        const res = await fetch(TECHSCORE + path, { ...init, headers, signal: AbortSignal.timeout(20_000), redirect: 'follow' })
+        if (res.status === 429 || res.status >= 500) throw new RetryableError(`HTTP ${res.status}`)
+        return await read(res)
+      })
     } catch (err) {
       const retryable = err instanceof RetryableError || (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'TypeError'))
       if (!retryable || attempt >= 4) throw err instanceof Error ? new Error(`${path}: ${err.message}`) : err

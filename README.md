@@ -110,7 +110,7 @@ What it changes and what it leaves:
 - **Notice boards.** The title, description and link of each document on a regatta's techscore notice board (sailing instructions, course diagrams, protest notices) are stored in `regatta_notices`. The files aren't copied: links open techscore's. Techscore still lists every file posted before October 29, 2026 but no longer has any of them, so the sync looks each file up when its board changes, and again while any is missing. One it can't find is shown without a link. To fill in the boards of a season's regattas already stored, or to check all their files again, run `npm run db:sync -- --all` (with `--season` for another season).
 - `techscore_sync` holds what the sync last saw of each regatta: the season page status, the ETags, when it was checked, and why it was skipped if it was.
 
-Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. The User-Agent is `sailing-scores-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
+Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. It makes up to 32 requests to techscore at a time (`PARALLEL` in `techscore.ts`) and stores regattas one at a time, in the order listed. The User-Agent is `sailing-scores-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
 
 ### Team racing
 

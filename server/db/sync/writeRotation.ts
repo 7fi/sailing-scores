@@ -1,5 +1,6 @@
 /** Store the rotation techscore posts for a regatta (posted_rotations, posted_sails). */
 import type mysql from 'mysql2/promise'
+import { together } from '../statements'
 import { nameRows, type RotationsPage } from './rotationsPage'
 
 interface EntryRow {
@@ -34,20 +35,24 @@ export function matchRows(page: RotationsPage, entries: EntryRow[]) {
 
 /**
  * Replace a regatta's posted rotation, or remove it if `page` is null. Call inside a transaction,
- * once the regatta's entries are stored. Returns how many boats were stored and how many rows had no entry.
+ * once the regatta's entries are stored. `conn` needs `multipleStatements`. Returns how many boats were
+ * stored and how many rows had no entry.
  */
 export async function writeRotation(conn: mysql.Connection, regattaId: number, page: RotationsPage | null) {
-  await conn.query('DELETE FROM posted_rotations WHERE regatta_id = ?', [regattaId])
+  const run = together(conn)
+  const [, entries] = (await run([
+    ['DELETE FROM posted_rotations WHERE regatta_id = ?', [regattaId]],
+    ['SELECT e.id, e.name, COALESCE(t.source_key, t.slug) AS link FROM entries e JOIN teams t ON t.id = e.team_id WHERE e.regatta_id = ?', [regattaId]],
+  ])) as [unknown, EntryRow[]]
   if (!page) return { boats: 0, unmatched: 0 }
-  const [entries] = await conn.query<(EntryRow & mysql.RowDataPacket)[]>(
-    'SELECT e.id, e.name, COALESCE(t.source_key, t.slug) AS link FROM entries e JOIN teams t ON t.id = e.team_id WHERE e.regatta_id = ?',
-    [regattaId],
-  )
   const { matched, unmatched } = matchRows(page, entries)
   if (!matched.length) return { boats: 0, unmatched }
-  await conn.query('INSERT INTO posted_rotations (regatta_id, description) VALUES (?, ?)', [regattaId, page.description])
-  await conn.query('INSERT INTO posted_sails (entry_id, division, regatta_id, sails, colors) VALUES ?', [
-    matched.map(({ entryId, row }) => [entryId, row.division, regattaId, JSON.stringify(row.sails), row.colors && JSON.stringify(row.colors)]),
+  await run([
+    ['INSERT INTO posted_rotations (regatta_id, description) VALUES (?, ?)', [regattaId, page.description]],
+    [
+      'INSERT INTO posted_sails (entry_id, division, regatta_id, sails, colors) VALUES ?',
+      [matched.map(({ entryId, row }) => [entryId, row.division, regattaId, JSON.stringify(row.sails), row.colors && JSON.stringify(row.colors)])],
+    ],
   ])
   return { boats: matched.length, unmatched }
 }
