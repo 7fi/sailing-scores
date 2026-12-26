@@ -3,9 +3,9 @@
 Description=Sync regattas from techscore every few minutes on race days, hourly otherwise
 
 [Timer]
-# Every 10 minutes while regattas are sailing: Friday to Sunday, 8:00 to 21:55 Eastern
+# Every 5 minutes while regattas are sailing: Friday to Sunday, 8:00 to 21:55 Eastern
 # (late enough for the West Coast's afternoon).
-OnCalendar=Fri..Sun *-*-* 08..21:00/10:00 America/New_York
+OnCalendar=Fri..Sun *-*-* 08..21:00/5:00 America/New_York
 # Every hour the rest of the time, for late results, RP fixes and newly scheduled regattas.
 OnCalendar=hourly
 # Spread requests off the exact minute, and catch up on a run missed while the machine was off.

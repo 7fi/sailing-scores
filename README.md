@@ -121,6 +121,12 @@ A normal run picks up the current season's. To add them to past seasons already 
 npm run db:sync -- --team-racing --season s26 --season s25
 ```
 
+For all of them (techscore's first is from fall 2012), about 670 regattas:
+```sh
+npm run db:sync -- --team-racing --season f12 $(for y in {13..26}; do echo --season s$y --season f$y; done)
+```
+It can be stopped and run again: regattas already stored are left alone. The regular sync skips its turn while this runs. About 30 are skipped for having no races on techscore, most of them from spring 2016, which has only their standings.
+
 - **Nothing is scored again here.** The ranking, tiebreaks, records and winners are techscore's. They depend on umpires' decisions that its pages only partly show. A record can have half a win in it, or fewer than none, after a penalty.
 - **Sail-offs.** Techscore leaves sail-offs out of the teams' records but doesn't mark which rounds they are. `countedRounds` finds them: the fewest rounds that, left out, make every team's races add up to its record. A run says when a regatta's records don't add up either way. Of the 335 regattas checked (eight seasons between s13 and f26), only two from spring 2013 don't; they're shown as published.
 - **Race numbers** used twice in a regatta get the next free number the second time.

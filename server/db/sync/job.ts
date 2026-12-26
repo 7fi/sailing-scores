@@ -1,6 +1,6 @@
 /** One regatta the sync is looking at: what's fetched of it, and storing that, for every kind of regatta. */
 import type mysql from 'mysql2/promise'
-import { together, type Statement } from '../statements'
+import { batch, type Batch, type Statement } from '../statements'
 import { describeNotices, noticeStatements, type FetchedNotices, type StoredNotice } from './notices'
 import type { RotationsPage } from './rotationsPage'
 import type { ListedRegatta, Validators } from './techscore'
@@ -38,8 +38,8 @@ export type Change = { pages: Record<string, Validators> } & (
   | { what: 'skipped'; note: string }
   /** Only the rotation was posted, changed or (null) taken down. */
   | { what: 'rotation'; rotation: RotationsPage | null }
-  /** `write` stores it, inside a transaction, on a connection with `multipleStatements`. */
-  | { what: 'regatta'; status: string; summary: string; write: (conn: mysql.Connection) => Promise<WriteResult> }
+  /** `write` stores it, inside a transaction. It can leave its last writes waiting in `db`. */
+  | { what: 'regatta'; status: string; summary: string; write: (db: Batch) => Promise<WriteResult> }
 )
 
 export type Fetched = Change & {
@@ -69,6 +69,7 @@ export const lookStatement = (looks: Look[]): Statement => [
 ]
 
 export interface Store {
+  /** With `multipleStatements`. */
   conn: mysql.Connection
   dryRun: boolean
   log: (line: string) => void
@@ -101,11 +102,12 @@ export async function store({ conn, dryRun, log, looks, burgees }: Store, job: J
     return 'updated'
   }
 
-  await conn.beginTransaction()
-  const result = got.what === 'regatta' ? await got.write(conn) : null
-  const unmatched = got.what === 'rotation' ? (await writeRotation(conn, job.stored!.id, got.rotation)).unmatched : 0
+  const db = batch(conn)
+  db.later(['START TRANSACTION'])
+  const result = got.what === 'regatta' ? await got.write(db) : null
+  const unmatched = got.what === 'rotation' ? (await writeRotation(db, job.stored!.id, got.rotation)).unmatched : 0
   const regattaId = result?.regattaId ?? job.stored!.id
-  await together(conn)([...(got.notices ? noticeStatements(regattaId, got.notices.notices) : []), lookStatement([look]), ['COMMIT']])
+  await db.run([...(got.notices ? noticeStatements(regattaId, got.notices.notices) : []), lookStatement([look]), ['COMMIT']])
 
   const outcome = result?.created ? 'added' : 'updated'
   if (got.what === 'regatta' && result) {

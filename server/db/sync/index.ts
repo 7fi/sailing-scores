@@ -32,7 +32,7 @@ import { todayIn } from '../../../shared/utils/weekend'
 import { dbConfigFromEnv, describeDb, poolOptions } from '../config'
 import { FLEET_SCORINGS } from '../import/build'
 import { fetchBurgees } from '../import/burgees'
-import { together } from '../statements'
+import { list, together, type Statement } from '../statements'
 import { backfillRotations } from './backfillRotations'
 import { fetchRegatta } from './fetchRegatta'
 import { lookStatement, store, type Job, type Look, type Outcome, type State, type Why } from './job'
@@ -95,38 +95,48 @@ async function storedRegattas(conn: mysql.Connection, keys: string[]) {
   return stored
 }
 
+/** Every regatta on the season pages and techscore's upcoming schedule, by key. */
+async function listRegattas(): Promise<Map<string, ListedRegatta>> {
+  const [home, ...seasons] = await Promise.all([many('--season').length ? null : getPage(''), ...SEASONS.map((season) => getPage(`${season}/`))])
+  const listed = new Map<string, ListedRegatta>()
+  for (const page of seasons) if (page.status === 'changed') for (const r of parseSeasonPage(page.html)) listed.set(r.key, r)
+  if (home?.status === 'changed') for (const r of parseUpcoming(home.html)) if (!listed.has(r.key)) listed.set(r.key, r)
+  return listed
+}
+
+/** One sync at a time per database, even from two machines. */
+const LOCK: Statement = ["SELECT GET_LOCK('techscore_sync', 0) AS got"]
+const BUSY = 'Another sync is running against this database; nothing to do.'
+
 async function main() {
   const db = dbConfigFromEnv()
-  const conn = await mysql.createConnection({ ...poolOptions(db), multipleStatements: true })
   const started = Date.now()
+  const rotationsOnly = args.includes('--rotations')
+  // Connecting takes several round trips, enough to read what techscore lists in the meantime.
+  const listing = rotationsOnly ? null : listRegattas()
+  listing?.catch(() => {}) // Reported below, once connected.
+  const conn = await mysql.createConnection({ ...poolOptions(db), multipleStatements: true })
   try {
-    // One sync at a time per database, even from two machines.
-    const [[lock]] = await conn.query<mysql.RowDataPacket[]>("SELECT GET_LOCK('techscore_sync', 0) AS got")
-    if (!lock?.got) {
-      log('Another sync is running against this database; nothing to do.')
-      return
-    }
-
-    if (args.includes('--rotations')) {
+    if (!listing) {
+      const [[lock]] = await conn.query<mysql.RowDataPacket[]>(...LOCK)
+      if (!lock?.got) return log(BUSY)
       const failed = await backfillRotations(conn, { seasons: many('--season'), dryRun: DRY_RUN, log })
       if (failed) process.exitCode = 1
       return
     }
 
-    const state = new Map<string, State>()
-    for (const s of (await conn.query<mysql.RowDataPacket[]>('SELECT * FROM techscore_sync'))[0]) state.set(s.source_key, s as unknown as State)
-
-    // ---------------------------------------------------------- what techscore lists
-    const listedRegattas = new Map<string, ListedRegatta>()
-    for (const season of SEASONS) {
-      const page = await getPage(`${season}/`)
-      if (page.status !== 'changed') continue
-      for (const r of parseSeasonPage(page.html)) listedRegattas.set(r.key, r)
-    }
-    if (!many('--season').length) {
-      const home = await getPage('')
-      if (home.status === 'changed') for (const r of parseUpcoming(home.html)) if (!listedRegattas.has(r.key)) listedRegattas.set(r.key, r)
-    }
+    const listedRegattas = await listing
+    const unfinished: Statement = [
+      "SELECT EXISTS(SELECT 1 FROM regattas WHERE source_key IS NOT NULL AND status = 'in_progress' AND end_date < ?) AS any_left",
+      [addDays(TODAY, -1)],
+    ]
+    const [[lock], states, [old]] = (await together(conn)([
+      LOCK,
+      ['SELECT * FROM techscore_sync WHERE source_key IN (?)', [list([...listedRegattas.keys(), ...REQUESTED])]],
+      unfinished,
+    ])) as [{ got: number }[], (State & { source_key: string })[], { any_left: number }[]]
+    if (!lock?.got) return log(BUSY)
+    const state = new Map<string, State>(states.map((s) => [s.source_key, s]))
 
     const todo: Pick<Job, 'key' | 'listed' | 'why'>[] = []
     for (const r of listedRegattas.values()) {
@@ -161,7 +171,8 @@ async function main() {
     await saveLooks()
 
     // A regatta techscore never marks finished stops counting as in progress a day after its last day.
-    if (!DRY_RUN) {
+    // (One stored on this run already has: see regattaStatus.)
+    if (old?.any_left && !DRY_RUN) {
       await conn.query(
         `UPDATE regattas SET status = 'final', finalized_at = COALESCE(finalized_at, CONCAT(end_date, ' 23:00:00'))
           WHERE source_key IS NOT NULL AND status = 'in_progress' AND end_date < ?`,

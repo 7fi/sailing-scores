@@ -4,6 +4,7 @@
  * one are skipped, so a run that stopped halfway can be repeated. Team racing's come with its races.
  */
 import type mysql from 'mysql2/promise'
+import { batch } from '../statements'
 import { parseRotationsPage } from './rotationsPage'
 import { PARALLEL, getPage } from './techscore'
 import { writeRotation } from './writeRotation'
@@ -27,9 +28,9 @@ export async function backfillRotations(
   log(`${regattas.length} regattas to check`)
   const n = { stored: 0, none: 0, failed: 0, unmatched: 0 }
   for (let i = 0; i < regattas.length; i += PARALLEL) {
-    const batch = regattas.slice(i, i + PARALLEL)
-    const pages = await Promise.allSettled(batch.map((r) => getPage(`${r.source_key}/rotations/`)))
-    for (const [k, r] of batch.entries()) {
+    const group = regattas.slice(i, i + PARALLEL)
+    const pages = await Promise.allSettled(group.map((r) => getPage(`${r.source_key}/rotations/`)))
+    for (const [k, r] of group.entries()) {
       try {
         const got = pages[k]!
         if (got.status === 'rejected') throw got.reason
@@ -37,9 +38,10 @@ export async function backfillRotations(
         if (!rotation) n.none++
         if (rotation && dryRun) n.stored++
         if (dryRun) continue
-        await conn.beginTransaction()
-        const { boats, unmatched } = await writeRotation(conn, r.id, rotation)
-        await conn.commit()
+        const db = batch(conn)
+        db.later(['START TRANSACTION'])
+        const { boats, unmatched } = await writeRotation(db, r.id, rotation)
+        await db.run([['COMMIT']])
         if (rotation && boats) n.stored++
         if (unmatched) {
           n.unmatched++

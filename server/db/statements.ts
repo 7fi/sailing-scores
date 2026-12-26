@@ -22,3 +22,28 @@ export const together = (conn: Pick<mysql.Connection, 'query' | 'format'>): Runn
   const [results] = await conn.query(statements.map(([sql, params]) => conn.format(sql, params ?? [])).join(';\n'))
   return statements.length === 1 ? [results] : (results as unknown[])
 }
+
+/**
+ * `together`, with writes that can wait. Those given to `later` go in the same round trip as the next
+ * `run`, ahead of its statements, so everything still happens in the order it was given.
+ */
+export interface Batch {
+  run: Runner
+  later: (...statements: Statement[]) => void
+}
+
+export function batch(conn: Pick<mysql.Connection, 'query' | 'format'>): Batch {
+  const send = together(conn)
+  let waiting: Statement[] = []
+  return {
+    later: (...statements) => void waiting.push(...statements),
+    run: async (statements) => {
+      const before = waiting
+      waiting = []
+      return (await send([...before, ...statements])).slice(before.length)
+    },
+  }
+}
+
+/** For IN (?), which can't be empty: IN (NULL) matches nothing. */
+export const list = <T>(values: T[]): (T | null)[] => (values.length ? values : [null])

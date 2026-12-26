@@ -3,8 +3,7 @@
  * venues are shared with fleet racing and written the same way (see write.ts); the ranking, rounds,
  * races and penalties are techscore's, and are replaced each time.
  */
-import type mysql from 'mysql2/promise'
-import { together, type Statement } from '../statements'
+import type { Batch, Statement } from '../statements'
 import type { BuiltTeamRegatta, TeamPages } from './teamRegatta'
 import { lookUp, teamIds, writeCrews, writeDetails, writeEntriesAndRaces, type SyncedRegatta, type WriteResult } from './write'
 
@@ -13,18 +12,17 @@ export type { TeamPages }
 
 const BOATS = ['A', 'B', 'C'] as const
 
-/** `conn` needs `multipleStatements`. */
-export async function writeTeamRegatta(conn: mysql.Connection, r: SyncedTeamRegatta): Promise<WriteResult> {
-  const run = together(conn)
+/** Leaves its last writes waiting in `db`. */
+export async function writeTeamRegatta(db: Batch, r: SyncedTeamRegatta): Promise<WriteResult> {
   const { built } = r
   const newTeams: WriteResult['newTeams'] = []
-  const found = await lookUp(run, r, built.entries, built.rp.map((x) => x.sailorKey))
-  const { regattaId, created, season, stored } = await writeDetails(run, r, found, { scoring: 'team', division_count: BOATS.length })
+  const found = await lookUp(db, r, built.entries, built.rp.map((x) => x.sailorKey))
+  const { regattaId, created, season, stored } = await writeDetails(db, r, found, { scoring: 'team', division_count: BOATS.length })
 
   const sailed = built.races.filter((race) => race.result)
   // A race is three boats of each team; `races` has a row for each, for the sailors aboard.
   const boats = sailed.flatMap((race) => BOATS.map((division) => ({ division, number: race.number })))
-  await run([
+  db.later(
     // Left from when techscore had it as fleet racing.
     ...['entry_division_results', 'posted_rotations', 'rotations'].map((table): Statement => ['DELETE FROM ?? WHERE regatta_id = ?', [table, regattaId]]),
     ['DELETE f FROM finishes f JOIN races x ON x.id = f.race_id WHERE x.regatta_id = ?', [regattaId]],
@@ -33,17 +31,17 @@ export async function writeTeamRegatta(conn: mysql.Connection, r: SyncedTeamRega
     ['DELETE p FROM team_race_penalties p JOIN entries e ON e.id = p.entry_id WHERE e.regatta_id = ?', [regattaId]],
     ['DELETE FROM entry_results WHERE regatta_id = ?', [regattaId]],
     ['UPDATE regattas SET entry_count = ?, races_counted = ? WHERE id = ?', [built.entries.length, sailed.length, regattaId]],
-  ])
+  )
   if (!built.entries.length) {
-    await writeEntriesAndRaces(run, regattaId, stored, new Map(), [], null)
+    await writeEntriesAndRaces(db, regattaId, stored, new Map(), [], null)
     return { regattaId, created, newTeams, newSailors: 0, rotation: null }
   }
 
-  const teams = await teamIds(run, found.teams, built.entries, newTeams)
-  const { entryIds, raceIds } = await writeEntriesAndRaces(run, regattaId, stored, teams, built.entries, boats)
+  const teams = await teamIds(db, found.teams, built.entries, newTeams)
+  const { entryIds, raceIds } = await writeEntriesAndRaces(db, regattaId, stored, teams, built.entries, boats)
   const roundIds: number[] = []
   if (built.rounds.length) {
-    const [, rounds] = (await run([
+    const [, rounds] = (await db.run([
       ['INSERT INTO team_rounds (regatta_id, position, name, counted) VALUES ?', [built.rounds.map((round, i) => [regattaId, i, round.name, round.counted])]],
       ['SELECT id FROM team_rounds WHERE regatta_id = ? ORDER BY position', [regattaId]],
     ])) as [unknown, { id: number }[]]
@@ -51,8 +49,8 @@ export async function writeTeamRegatta(conn: mysql.Connection, r: SyncedTeamRega
   }
 
   const raceId = new Map(boats.map((b, i) => [`${b.division}${b.number}`, raceIds[i]!]))
-  const crews = await writeCrews(
-    run,
+  const newSailors = await writeCrews(
+    db,
     regattaId,
     season,
     found,
@@ -63,15 +61,14 @@ export async function writeTeamRegatta(conn: mysql.Connection, r: SyncedTeamRega
     built.sailors,
   )
 
-  const results: Statement[] = []
   if (built.results.length) {
-    results.push([
+    db.later([
       'INSERT INTO entry_results (entry_id, regatta_id, position, tiebreak_note, wins, losses, ties, rank_group) VALUES ?',
       [built.results.map((x, i) => [entryIds[i], regattaId, x.place, x.tiebreak?.slice(0, 255) ?? null, x.wins, x.losses, x.ties, x.group])],
     ])
   }
   if (built.races.length) {
-    results.push([
+    db.later([
       `INSERT INTO team_races (regatta_id, round_id, number, entry1_id, entry2_id, result, places1, places2, codes1, codes2, flight, boat, boats)
        VALUES ?`,
       [
@@ -84,13 +81,12 @@ export async function writeTeamRegatta(conn: mysql.Connection, r: SyncedTeamRega
     ])
   }
   if (built.penalties.length) {
-    results.push([
+    db.later([
       'INSERT INTO team_race_penalties (entry_id, race, type, amount, comment) VALUES ?',
       [built.penalties.map((p) => [entryIds[p.entry], p.race.slice(0, 16), p.type.slice(0, 32), p.amount.slice(0, 64), p.comment?.slice(0, 500) ?? null])],
     ])
   }
   const counted = new Set(sailed.filter((race) => built.rounds[race.round]!.counted).map((race) => race.number))
-  results.push(["UPDATE races SET status = 'sailed', counted = number IN (?) WHERE regatta_id = ?", [counted.size ? [...counted] : [0], regattaId]])
-  await run([...results, ...crews.statements])
-  return { regattaId, created, newTeams, newSailors: crews.newSailors, rotation: null }
+  db.later(["UPDATE races SET status = 'sailed', counted = number IN (?) WHERE regatta_id = ?", [counted.size ? [...counted] : [0], regattaId]])
+  return { regattaId, created, newTeams, newSailors, rotation: null }
 }

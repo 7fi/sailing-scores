@@ -56,15 +56,15 @@ export async function loadScoringInput(conn: Queryable, regattaId: number, run: 
  * finishes.points/explanation, races.counted, entry_results, entry_division_results,
  * regattas.entry_count/races_counted.
  *
- * Call inside a transaction, after any change to entries, races, finishes or penalties. The sync
- * passes `together` as `run`, to do it in two round trips.
+ * Call inside a transaction, after any change to entries, races, finishes or penalties.
  */
 export async function recomputeRegatta(conn: Queryable, regattaId: number, run: Runner = oneByOne(conn)): Promise<void> {
   const input = await loadScoringInput(conn, regattaId, run)
   await run(resultStatements(regattaId, input))
 }
 
-function resultStatements(regattaId: number, input: ScoringInput): Statement[] {
+/** The writes of recomputeRegatta, for a regatta whose scoring inputs are already at hand. */
+export function resultStatements(regattaId: number, input: ScoringInput): Statement[] {
   const out = scoreRegatta(input)
   const statements: Statement[] = []
 

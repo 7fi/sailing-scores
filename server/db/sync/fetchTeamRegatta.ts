@@ -23,11 +23,11 @@ export async function fetchTeamRegatta(job: Job): Promise<Change> {
   const fetchPage = (name: PageName, validators?: Validators) => getPage(`${key}/${PAGES[name]}`, validators)
 
   const found = {} as Record<PageName, Page>
-  for (const name of names) found[name] = await fetchPage(name, old[name])
+  await Promise.all(names.map(async (name) => (found[name] = await fetchPage(name, old[name]))))
   if (found.details.status === 'missing') return { what: 'skipped', note: 'not on techscore', pages: saved }
   const same = (name: PageName) => found[name].status === 'unchanged' || (found[name].status === 'missing' && !saved[name])
   if (prior?.synced_at && old === saved && names.every(same)) return { what: 'unchanged', pages: { ...saved } }
-  for (const name of names) if (found[name].status === 'unchanged') found[name] = await fetchPage(name)
+  await Promise.all(names.map(async (name) => found[name].status === 'unchanged' && (found[name] = await fetchPage(name))))
 
   const pages: Record<string, Validators> = {}
   // The notice board is looked at after this.
@@ -64,5 +64,5 @@ export async function fetchTeamRegatta(job: Job): Promise<Change> {
     (sailed ? `${built.entries.length} teams, ${sailed} team races${sailed < built.races.length ? ` of ${built.races.length}` : ''}, ${built.rp.length} RP lines` : 'no scores yet') +
     (!sailed && built.races.length ? `, ${built.races.length} team races to sail` : '') +
     (notes.length ? ` (${notes.join('; ')})` : '')
-  return { what: 'regatta', status, summary, write: (conn) => writeTeamRegatta(conn, { key, season, slug, details, status, built }), pages }
+  return { what: 'regatta', status, summary, write: (db) => writeTeamRegatta(db, { key, season, slug, details, status, built }), pages }
 }
