@@ -1,7 +1,7 @@
 /**
  * Fetch rotations for regattas already stored, such as the imported seasons, which the regular
  * sync has no reason to look at again (npm run db:sync -- --rotations). Finished regattas that have
- * one are skipped, so a run that stopped halfway can be repeated.
+ * one are skipped, so a run that stopped halfway can be repeated. Team racing's come with its races.
  */
 import type mysql from 'mysql2/promise'
 import { parseRotationsPage } from './rotationsPage'
@@ -20,6 +20,7 @@ export async function backfillRotations(
     `SELECT r.id, COALESCE(r.source_key, CONCAT(s.slug, '/', r.slug)) AS source_key
        FROM regattas r JOIN seasons s ON s.id = r.season_id
       WHERE (r.source_key IS NOT NULL OR r.created_by IS NULL)
+        AND r.scoring <> 'team'
         AND EXISTS (SELECT 1 FROM entries e WHERE e.regatta_id = r.id)
         AND (r.status <> 'final' OR NOT EXISTS (SELECT 1 FROM posted_rotations p WHERE p.regatta_id = r.id))
         ${seasons.length ? 'AND s.slug IN (?)' : ''}

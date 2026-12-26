@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FullScores, Lineup, RegattaSummary, RpRow, StandingRow } from '../types/api'
+import type { FullScores, Lineup, RegattaSummary, RpRow, StandingRow, TeamRace, TeamRacing } from '../types/api'
 import { followedRegattas, lineups, placing, regattaWhen, sailorRegatta } from './sailorRegatta'
 import { homeWeeks } from './weekend'
 
@@ -158,6 +158,49 @@ describe('followedRegattas', () => {
 
   it('leaves out regattas without any of them', () => {
     expect(following('nobody')).toEqual([])
+  })
+})
+
+describe('team racing', () => {
+  const race = (number: number, round: number, entryIds: [number, number], result: TeamRace['result']): TeamRace => ({
+    number, round, entryIds, result, places: result ? ['1-2-6', '3-4-5'] : [null, null], codes: [null, null],
+  })
+  const teamRacing: TeamRacing = {
+    rounds: [{ name: 'Round 1', counted: true }, { name: 'Sail off', counted: false }],
+    races: [race(1, 0, [2, 1], 'team1'), race(2, 0, [3, 2], 'team1'), race(3, 0, [1, 3], 'team1'), race(4, 1, [2, 1], 'team1'), race(5, 1, [2, 3], null)],
+    penalties: [],
+  }
+  const ranked = standings.map((s) => ({ ...s, points: null, divisions: {}, record: { wins: 1, losses: 1, ties: 0 } }))
+  const crews: RpRow[] = [
+    { entryId: 2, division: 'A', role: 'skipper', sailor: sailor('sam'), races: [1] },
+    { entryId: 2, division: 'A', role: 'crew', sailor: sailor('cat'), races: [1] },
+    { entryId: 2, division: 'B', role: 'skipper', sailor: sailor('bo'), races: [1, 4] },
+    { entryId: 2, division: 'C', role: 'skipper', sailor: sailor('sam'), races: [2, 4] },
+    { entryId: 2, division: 'C', role: 'crew', sailor: sailor('cat'), races: [2, 4] },
+  ]
+  const base = { teamSlugs: ['harvard'], summary, standings: ranked, scores: { races: [], finishes: [], penalties: [] }, teamRacing, rp: crews, when: null }
+
+  it("tells the pairs a sailor was in and the team's races, whichever boat they had", () => {
+    const out = sailorRegatta({ ...base, slug: 'sam' })!
+    expect(out.boats).toEqual([])
+    expect(out.standing).toEqual({ position: 2, points: null, of: 3, ahead: null, behind: null })
+    expect(show(out.teamRacing!.lineups)).toEqual(['1,2,4 sam*+cat'])
+    expect(out.teamRacing!.races.map((r) => [r.number, r.opponent.team.slug, r.result, r.places, r.aboard, r.counted])).toEqual([
+      [1, 'yale', 'win', '1-2-6', true, true],
+      [2, 'brown', 'loss', '3-4-5', true, true],
+      [4, 'yale', 'win', '1-2-6', true, false],
+      [5, 'brown', null, null, false, false],
+    ])
+  })
+
+  it('counts the races they sailed towards their record, but not sail-offs', () => {
+    expect(sailorRegatta({ ...base, slug: 'sam' })!.teamRacing!.ownRecord).toEqual({ wins: 1, losses: 1, ties: 0 })
+    expect(sailorRegatta({ ...base, slug: 'bo' })!.teamRacing!.ownRecord).toEqual({ wins: 1, losses: 0, ties: 0 })
+  })
+
+  it('stands a team with no sailors posted by its place', () => {
+    const out = sailorRegatta({ ...base, slug: 'new', rp: [] })!
+    expect(out).toMatchObject({ posted: false, standing: { position: 2, points: null, of: 3 } })
   })
 })
 

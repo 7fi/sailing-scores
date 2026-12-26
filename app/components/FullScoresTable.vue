@@ -90,15 +90,11 @@ type Team = (typeof teams.value)[number]
 type Line = Team['lines'][number]
 type Cell = Line['cells'][number]
 
-/**
- * The score card. It floats over the page (the table scrolls sideways, so it can't live in a
- * cell), sits under the hovered cell or above it near the bottom of the screen, and stays open
- * while the pointer moves onto it so the sailor links can be clicked. Touch opens it on tap and
- * closes it on a tap elsewhere.
- */
-const card = ref<HTMLElement>()
-const hovered = shallowRef<{ el: HTMLElement; team: Team; division: Division; cell: Cell } | null>(null)
-const cardPos = ref<{ top: number; left: number } | null>(null)
+/** The score card: who sailed the hovered score. */
+const { card, hovered, cardStyle, openCard: open, keepCard, scheduleClose, closeCard } = useHoverCard<{ team: Team; division: Division; cell: Cell }>(
+  '[data-score], [data-score-card]',
+)
+const openCard = (e: PointerEvent, team: Team, line: Line, cell: Cell) => cell.finish && open(e, { team, division: line.division, cell })
 /** Skipper and crew lines for the card, leaving out an empty role. */
 const hoveredSailors = computed(() => {
   const h = hovered.value
@@ -108,55 +104,6 @@ const hoveredSailors = computed(() => {
     { label: 'Skipper', people: skippers },
     { label: 'Crew', people: crews },
   ].filter((g) => g.people.length)
-})
-let closeTimer: ReturnType<typeof setTimeout> | undefined
-
-function openCard(e: PointerEvent, team: Team, line: Line, cell: Cell) {
-  if (!cell.finish) return
-  clearTimeout(closeTimer)
-  hovered.value = { el: e.currentTarget as HTMLElement, team, division: line.division, cell }
-  cardPos.value = null
-  nextTick(placeCard)
-}
-function placeCard() {
-  const h = hovered.value
-  if (!h || !card.value) return
-  const gap = 4
-  const margin = 8
-  const r = h.el.getBoundingClientRect()
-  const c = card.value.getBoundingClientRect()
-  const left = Math.min(Math.max(r.left + r.width / 2 - c.width / 2, margin), window.innerWidth - c.width - margin)
-  const below = r.bottom + gap
-  const above = r.top - gap - c.height
-  const top = below + c.height > window.innerHeight - margin && above > margin ? above : below
-  cardPos.value = { top: top + window.scrollY, left: left + window.scrollX }
-}
-function keepCard() {
-  clearTimeout(closeTimer)
-}
-function scheduleClose(e: PointerEvent) {
-  if (e.pointerType === 'touch') return
-  clearTimeout(closeTimer)
-  closeTimer = setTimeout(closeCard, 120)
-}
-function closeCard() {
-  clearTimeout(closeTimer)
-  hovered.value = null
-}
-/** A tap outside the card and the scores closes it. */
-function onDocPointerDown(e: PointerEvent) {
-  const target = e.target as Element | null
-  if (target?.closest('[data-score], [data-score-card]')) return
-  closeCard()
-}
-onMounted(() => {
-  document.addEventListener('pointerdown', onDocPointerDown)
-  window.addEventListener('resize', closeCard)
-})
-onBeforeUnmount(() => {
-  clearTimeout(closeTimer)
-  document.removeEventListener('pointerdown', onDocPointerDown)
-  window.removeEventListener('resize', closeCard)
 })
 </script>
 
@@ -238,7 +185,7 @@ onBeforeUnmount(() => {
 
       <ClientOnly>
         <Teleport to="body">
-          <div v-if="hovered" ref="card" data-score-card role="tooltip" class="absolute z-50 w-max max-w-64 rounded border border-slate-200 bg-surface px-2.5 py-1.5 text-[13px] leading-5 shadow-lg" :class="{ invisible: !cardPos }" :style="cardPos ? { top: `${cardPos.top}px`, left: `${cardPos.left}px` } : { top: '0', left: '0' }" @pointerenter="keepCard" @pointerleave="scheduleClose">
+          <div v-if="hovered" ref="card" data-score-card role="tooltip" class="absolute z-50 w-max max-w-64 rounded border border-slate-200 bg-surface px-2.5 py-1.5 text-[13px] leading-5 shadow-lg" :style="cardStyle" @pointerenter="keepCard" @pointerleave="scheduleClose">
             <div class="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
               <DivisionTag v-if="multi" :division="hovered.division" />
               <span>Race {{ hovered.cell.number }}</span>

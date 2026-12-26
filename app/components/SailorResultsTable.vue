@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { SailorResult } from '~~/shared/types/api'
 import { dateRange, pts, raceRanges } from '~~/shared/utils/format'
+import { recordText } from '~~/shared/utils/teamRacing'
 
 /**
- * A sailor's boats, newest first: one row per regatta, division and role. On narrow screens the
- * date and boat move under the regatta name and the team and races columns drop out.
+ * A sailor's boats, newest first: one row per regatta, division and role. Team racing has no divisions,
+ * so there it's the team's record in their races. On narrow screens the date and boat move under the
+ * regatta name and the team and races columns drop out.
  */
 withDefaults(defineProps<{ results: SailorResult[]; showTeam?: boolean }>(), { showTeam: true })
 </script>
@@ -29,7 +31,7 @@ withDefaults(defineProps<{ results: SailorResult[]; showTeam?: boolean }>(), { s
             <RowLink :to="`/${r.regatta.season}/${r.regatta.slug}`" />
             <NuxtLink :to="`/${r.regatta.season}/${r.regatta.slug}`" class="font-medium">{{ r.regatta.name }}</NuxtLink>
             <span class="block text-xs text-slate-500 sm:hidden">
-              {{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }} · {{ r.division }} {{ r.role }}
+              {{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }} · {{ r.division ?? 'Team racing' }} {{ r.role }}
             </span>
           </td>
           <td class="hidden px-2 py-1 whitespace-nowrap text-slate-600 sm:table-cell">
@@ -37,14 +39,19 @@ withDefaults(defineProps<{ results: SailorResult[]; showTeam?: boolean }>(), { s
           </td>
           <td v-if="showTeam" class="hidden px-2 py-1 whitespace-nowrap md:table-cell"><TeamLink :team="r.team" :suffix="r.entryName" /></td>
           <td class="hidden px-2 py-1 whitespace-nowrap sm:table-cell">
-            <span class="inline-flex items-center gap-1"><DivisionTag :division="r.division" /><span class="capitalize">{{ r.role }}</span></span>
+            <span class="inline-flex items-center gap-1"><DivisionTag v-if="r.division" :division="r.division" /><span class="capitalize">{{ r.role }}</span></span>
+            <span v-if="r.record" class="ml-1 text-xs text-slate-500">team racing</span>
           </td>
           <td class="hidden px-2 py-1 text-slate-600 tabular-nums lg:table-cell">
-            <span :title="r.races.map((x) => `R${x.number}: ${pts(x.points)}`).join('\n')">{{
+            <span v-if="r.record" class="whitespace-nowrap">{{ r.races.length }} {{ r.races.length === 1 ? 'race' : 'races' }}</span>
+            <span v-else :title="r.races.map((x) => `R${x.number}: ${pts(x.points)}`).join('\n')">{{
               raceRanges(r.races.map((x) => x.number))
             }}</span>
           </td>
-          <td class="px-2 py-1 text-right"><Placement :position="r.divisionPosition" :of="r.regatta.entryCount" /></td>
+          <td class="px-2 py-1 text-right">
+            <span v-if="r.record" class="whitespace-nowrap tabular-nums" title="The team's record in the races they sailed">{{ recordText(r.record) }}</span>
+            <Placement v-else :position="r.divisionPosition" :of="r.regatta.entryCount" />
+          </td>
           <td class="px-2 py-1 text-right"><Placement :position="r.overallPosition" :of="r.regatta.entryCount" /></td>
         </tr>
         <tr v-if="!results.length">

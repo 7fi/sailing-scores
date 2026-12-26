@@ -16,7 +16,7 @@ const refreshAll = () => Promise.all([refresh(), me.value.user ? refreshFeed() :
 useLiveRefresh(refreshAll, () => !!data.value?.weeks.some((w) => w.regattas.some((r) => r.status === 'in_progress')))
 useSeoMeta({
   title: '',
-  description: 'The best way to view college sailing scores: live standings, full scores, sail rotations and sailor records for ICSA fleet racing.',
+  description: 'The best way to view college sailing scores: live standings, full scores, sail rotations and sailor records for ICSA fleet and team racing.',
 })
 
 const signedIn = computed(() => !!me.value.user && !!feed.value)
@@ -56,7 +56,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
                 <span class="min-w-0 flex-1">
                   <NuxtLink :to="`/${r.regatta.season}/${r.regatta.slug}`" class="block truncate font-medium">{{ r.regatta.name }}</NuxtLink>
                   <span class="text-xs text-slate-500">
-                    {{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }} · {{ r.division }} {{ r.role }}
+                    {{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }} · {{ boatText(r) }}
                   </span>
                 </span>
                 <Placement :position="r.overallPosition" :of="r.regatta.entryCount" />

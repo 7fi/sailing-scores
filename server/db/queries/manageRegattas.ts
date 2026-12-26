@@ -2,7 +2,7 @@
  * Creating and editing regattas: details, hosts, entries, scorers and status.
  * Scores live in scoring.ts. Every write that changes results runs recomputeRegatta in the same transaction.
  */
-import type { Division, FinishCode } from '../../../shared/scoring'
+import type { Division, FinishCode, ScoringFormat } from '../../../shared/scoring'
 import type { ManageOptions, ManageRegatta, RegattaAccess, RegattaType } from '../../../shared/types/api'
 import { nextEntryName, nextSlug, slugify } from '../../../shared/utils/slug'
 import type { RegattaInput } from '../../../shared/validation/schemas'
@@ -15,6 +15,11 @@ import { standings, summariesByIds } from './regattas'
 import { loadRotation } from './rotations'
 
 export const FINAL_MESSAGE = 'This regatta is final, so it is locked. An admin can reopen it.'
+export const TEAM_RACING_MESSAGE = 'Team racing is scored on techscore, and this site copies its results.'
+
+/** A regatta scored on this site, which is any that isn't team racing. */
+export type FleetRegattaRow = RegattaRow & { scoring: ScoringFormat }
+export const isFleetRacing = (row: RegattaRow): row is FleetRegattaRow => row.scoring !== 'team'
 
 /** The regatta row for a manage URL, or 404. */
 export async function regattaBySlug(season: string, slug: string) {
@@ -28,11 +33,12 @@ export async function regattaBySlug(season: string, slug: string) {
 
 /**
  * Lock the regatta row for the rest of the transaction, so concurrent edits to one regatta
- * run one after another, and refuse if it is final.
+ * run one after another, and refuse if it is final or team racing.
  */
 export async function lockOpenRegatta(conn: Conn, regattaId: number, { allowFinal = false } = {}) {
   const [row] = await connQuery<RegattaRow>(conn, 'SELECT * FROM regattas WHERE id = ? FOR UPDATE', [regattaId])
   if (!row) notFound('Regatta')
+  if (!isFleetRacing(row)) fail(409, TEAM_RACING_MESSAGE)
   if (row.status === 'final' && !allowFinal) fail(409, FINAL_MESSAGE)
   return row
 }
@@ -53,7 +59,7 @@ export async function manageOptions(): Promise<ManageOptions> {
 }
 
 /** Everything the manage pages show. Scorer emails only go to people who can score. */
-export async function manageRegatta(row: RegattaRow, access: RegattaAccess): Promise<ManageRegatta> {
+export async function manageRegatta(row: FleetRegattaRow, access: RegattaAccess): Promise<ManageRegatta> {
   const id = row.id
   const [hosts, entries, scorers, races, finishes, penalties, table, summary] = await Promise.all([
     query<{ team_id: number }>('SELECT team_id FROM regatta_hosts WHERE regatta_id = ? ORDER BY team_id', [id]),

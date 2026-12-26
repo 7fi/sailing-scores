@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PublicProfile } from '~~/shared/types/api'
 import { claimSailor } from '~/services/profiles'
+import { addRecords, recordText } from '~~/shared/utils/teamRacing'
 
 /**
  * A sailor's public profile: who they are, their sailing, and the teams and regattas they look
@@ -15,10 +16,17 @@ const loginTo = computed(() => ({ path: '/login', query: { next: route.fullPath 
 
 const stats = computed(() => {
   const results = props.profile.results
-  const regattas = new Set(results.map((r) => `${r.regatta.season}/${r.regatta.slug}`))
-  const races = results.reduce((n, r) => n + r.races.length, 0)
-  const wins = results.reduce((n, r) => n + r.races.filter((x) => x.points === 1).length, 0)
-  return { regattas: regattas.size, races, wins }
+  const regattas = new Set(results.map((r) => `${r.regatta.season}/${r.regatta.slug}`)).size
+  // Winning a team race is the team's doing, so it's a record of its own next to races won in fleet racing.
+  const fleet = results.filter((r) => !r.record)
+  const races = fleet.reduce((n, r) => n + r.races.length, 0)
+  const wins = fleet.reduce((n, r) => n + r.races.filter((x) => x.points === 1).length, 0)
+  const team = results.flatMap((r) => r.record ?? [])
+  return [
+    `${regattas} regattas`,
+    ...(races || !team.length ? [`${races} races`, `${wins} race wins`] : []),
+    ...(team.length ? [`${recordText(addRecords(team))} in team races`] : []),
+  ].join(' · ')
 })
 
 // ---------------------------------------------------------------- linking a sailor record to your account
@@ -51,8 +59,7 @@ async function claimProfile() {
           <span v-if="profile.team && profile.gradYear"> · </span>
           <template v-if="profile.gradYear">Class of {{ profile.gradYear }}</template>
           <template v-if="profile.kind === 'sailor'">
-            <span v-if="profile.team || profile.gradYear"> · </span>{{ stats.regattas }} regattas · {{ stats.races }} races ·
-            {{ stats.wins }} race wins
+            <span v-if="profile.team || profile.gradYear"> · </span>{{ stats }}
           </template>
           <template v-if="profile.admin"><span v-if="profile.team || profile.gradYear || profile.kind === 'sailor'"> · </span>Site admin</template>
         </p>

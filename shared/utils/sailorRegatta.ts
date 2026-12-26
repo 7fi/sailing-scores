@@ -1,5 +1,6 @@
 import type { Division } from '../scoring'
-import type { FullScores, Lineup, Placing, RegattaSummary, RpRow, SailorBoat, SailorRegatta, StandingRow } from '../types/api'
+import type { FullScores, Lineup, Placing, RegattaSummary, RpRow, SailorBoat, SailorRegatta, SailorTeamRacing, StandingRow, TeamRacing } from '../types/api'
+import { countedRaces, opponentOf, outcomeFor, sideOf, tally } from './teamRacing'
 import type { Week } from './weekend'
 
 const round1 = (x: number) => Math.round(x * 10) / 10
@@ -41,6 +42,8 @@ interface RegattaData {
   summary: RegattaSummary
   standings: StandingRow[]
   scores: FullScores
+  /** For a team racing regatta. */
+  teamRacing?: TeamRacing | null
   rp: RpRow[]
   when: string | null
 }
@@ -48,18 +51,21 @@ interface RegattaData {
 /**
  * One boat's RP rows as lineups: races sailed by the same people in the same roles go together, so
  * each lineup names only people who sailed with each other. Those with anyone in `own` come first.
+ * Given all of a team's boats, as in team racing, two people who sailed together in any of them are one lineup.
  */
 export function lineups(rows: RpRow[], own: Set<string>): Lineup[] {
   const out = new Map<string, Lineup>()
   for (const race of [...new Set(rows.flatMap((r) => r.races))].sort((a, b) => a - b)) {
-    const aboard = rows.filter((r) => r.races.includes(race)).sort((a, b) => Number(b.role === 'skipper') - Number(a.role === 'skipper'))
-    const key = aboard.map((r) => `${r.role}:${r.sailor.slug}`).join('/')
-    const lineup = out.get(key) ?? {
-      races: [],
-      sailors: aboard.map((r) => ({ ...r.sailor, role: r.role, own: own.has(r.sailor.slug) })),
+    for (const boat of Map.groupBy(rows.filter((r) => r.races.includes(race)), (r) => r.division).values()) {
+      const aboard = boat.sort((a, b) => Number(b.role === 'skipper') - Number(a.role === 'skipper'))
+      const key = aboard.map((r) => `${r.role}:${r.sailor.slug}`).join('/')
+      const lineup = out.get(key) ?? {
+        races: [],
+        sailors: aboard.map((r) => ({ ...r.sailor, role: r.role, own: own.has(r.sailor.slug) })),
+      }
+      lineup.races.push(race)
+      out.set(key, lineup)
     }
-    lineup.races.push(race)
-    out.set(key, lineup)
   }
   const isOwn = (l: Lineup) => Number(l.sailors.some((s) => s.own))
   return [...out.values()].sort((a, b) => isOwn(b) - isOwn(a))
@@ -71,6 +77,15 @@ function entryRegatta(data: RegattaData, entryId: number, own: Set<string>): Sai
   const entry = standings.find((s) => s.entryId === entryId)
   if (!entry) return null
   const rp = data.rp.filter((r) => r.entryId === entryId)
+  const about = {
+    regatta: summary,
+    when: data.when,
+    team: entry.team,
+    entryName: entry.entryName,
+    posted: true,
+    teamEntries: standings.filter((s) => s.team.slug === entry.team.slug).length,
+  }
+  if (data.teamRacing) return { ...about, boats: [], standing: teamPlacing(standings, entry), teamRacing: sailorTeamRacing(data.teamRacing, standings, entry, rp, own) }
   const finishByRace = new Map(scores.finishes.filter((f) => f.entryId === entryId).map((f) => [f.raceId, f]))
 
   const divisions = [...new Set(rp.filter((r) => own.has(r.sailor.slug)).map((r) => r.division))].sort()
@@ -91,15 +106,35 @@ function entryRegatta(data: RegattaData, entryId: number, own: Set<string>): Sai
     }
   })
 
+  return { ...about, boats, standing: placing(standings, entryId, (s) => s) }
+}
+
+/** Where a team stands in team racing, which has no points to compare. */
+const teamPlacing = (standings: StandingRow[], entry: StandingRow): Placing | null =>
+  entry.position == null ? null : { position: entry.position, points: null, of: standings.length, ahead: null, behind: null }
+
+/** The pairs the `own` sailors were in and the team's races, for one team in a team racing regatta. */
+function sailorTeamRacing(racing: TeamRacing, standings: StandingRow[], entry: StandingRow, rp: RpRow[], own: Set<string>): SailorTeamRacing {
+  const { entryId } = entry
+  const aboard = new Set(rp.filter((r) => own.has(r.sailor.slug)).flatMap((r) => r.races))
   return {
-    regatta: summary,
-    when: data.when,
-    team: entry.team,
-    entryName: entry.entryName,
-    posted: true,
-    teamEntries: standings.filter((s) => s.team.slug === entry.team.slug).length,
-    boats,
-    standing: placing(standings, entryId, (s) => s),
+    record: entry.record ?? null,
+    ownRecord: tally(countedRaces(racing).filter((r) => aboard.has(r.number)), entryId),
+    lineups: lineups(rp, own).filter((l) => l.sailors.some((s) => s.own)),
+    races: racing.races
+      .filter((r) => sideOf(r, entryId) >= 0)
+      .map((r) => {
+        const opponent = standings.find((s) => s.entryId === opponentOf(r, entryId))!
+        return {
+          number: r.number,
+          round: racing.rounds[r.round]!.name,
+          counted: racing.rounds[r.round]!.counted,
+          opponent: { team: opponent.team, entryName: opponent.entryName },
+          result: outcomeFor(r, entryId),
+          places: r.places[sideOf(r, entryId)]!,
+          aboard: aboard.has(r.number),
+        }
+      }),
   }
 }
 
@@ -125,7 +160,7 @@ export function sailorRegatta(input: RegattaData & { slug: string; teamSlugs: st
       posted: false,
       teamEntries: teamEntries.length,
       boats: [],
-      standing: placing(standings, best.entryId, (s) => s),
+      standing: input.teamRacing ? teamPlacing(standings, best) : placing(standings, best.entryId, (s) => s),
     }
   }
 

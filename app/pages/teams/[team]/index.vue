@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DIVISIONS } from '~~/shared/scoring/types'
 import { dateRange, ordinal, pts } from '~~/shared/utils/format'
+import { recordText } from '~~/shared/utils/teamRacing'
 import { weekOf } from '~~/shared/utils/weekend'
 import { useTeam } from '~/services/teams'
 
@@ -25,7 +26,10 @@ const weeks = computed(() => {
   }
   return out
 })
-const maxDivisions = computed(() => Math.max(1, ...(data.value?.regattas ?? []).map((r) => r.regatta.divisionCount)))
+const isTeamRacing = (r: { regatta: { scoring: string } }) => r.regatta.scoring === 'team'
+const maxDivisions = computed(() => Math.max(1, ...(data.value?.regattas ?? []).filter((r) => !isTeamRacing(r)).map((r) => r.regatta.divisionCount)))
+/** Team racing has a record instead of points. */
+const scoreLabel = computed(() => (data.value?.regattas.some(isTeamRacing) ? 'Score' : 'Points'))
 </script>
 
 <template>
@@ -47,7 +51,7 @@ const maxDivisions = computed(() => Math.max(1, ...(data.value?.regattas ?? []).
               <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Date</th>
               <th scope="col" class="hidden px-2 py-1 text-left lg:table-cell">Host</th>
               <th scope="col" class="px-2 py-1 text-left">Entry</th>
-              <th scope="col" class="hidden px-2 py-1 text-right sm:table-cell">Points</th>
+              <th scope="col" class="hidden px-2 py-1 text-right sm:table-cell">{{ scoreLabel }}</th>
               <th scope="col" class="px-2 py-1 text-right">Place</th>
               <th
                 v-for="d in DIVISIONS.slice(0, maxDivisions)"
@@ -92,7 +96,7 @@ const maxDivisions = computed(() => Math.max(1, ...(data.value?.regattas ?? []).
                   <td class="px-2 py-1 text-slate-600">
                     <RowLink :to="`/${r.regatta.season}/${r.regatta.slug}`" />{{ e.name }}
                   </td>
-                  <td class="hidden px-2 py-1 text-right text-slate-600 tabular-nums sm:table-cell">{{ pts(e.points) }}</td>
+                  <td class="hidden px-2 py-1 text-right text-slate-600 whitespace-nowrap tabular-nums sm:table-cell">{{ e.record ? recordText(e.record) : pts(e.points) }}</td>
                   <td class="px-2 py-1 text-right"><Placement :position="e.position" :of="r.regatta.entryCount" /></td>
                   <td
                     v-for="d in DIVISIONS.slice(0, maxDivisions)"

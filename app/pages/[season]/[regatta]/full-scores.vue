@@ -15,7 +15,9 @@ useSeoMeta({ title: () => (data.value ? `Full scores: ${data.value.regatta.name}
 <template>
   <div v-if="data">
     <RegattaHeader :regatta="data.regatta" />
+    <TeamRaceScores v-if="data.teamRacing" :standings="data.standings" :racing="data.teamRacing" :rp="data.rp" />
     <FullScoresTable
+      v-else
       :regatta="data.regatta"
       :standings="data.standings"
       :races="data.races"

@@ -51,6 +51,8 @@ const columns = computed<Column<RegattaSummary>[]>(() => [
   >
     <template #cell-name="{ row }">
       <NuxtLink :to="`/${row.season}/${row.slug}`" class="font-medium lg:whitespace-nowrap">{{ row.name }}</NuxtLink>
+      <!-- Most are called "… Team Race". -->
+      <span v-if="row.scoring === 'team' && !/team rac/i.test(row.name)" class="ml-1.5 text-xs whitespace-nowrap text-slate-500">Team racing</span>
     </template>
     <template #cell-host="{ row }">
       <span class="flex max-w-48 items-center gap-1">

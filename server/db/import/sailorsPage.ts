@@ -42,13 +42,14 @@ const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
  * The sailor in a skipper or crew cell, or null if it's empty or a no-show. The key matches the
  * rating project's (and so sailors.source_key): the techscore link, or "Name-School".
  */
-function sailorCell(td: HTMLElement, school: string): (PageSailor & { key: string }) | null {
+export function sailorCell(td: HTMLElement, school: string): (PageSailor & { key: string }) | null {
   const raw = td.text
   const shown = squash(raw)
   if (!shown || /^no show$/i.test(shown)) return null
   const href = td.querySelector('a')?.getAttribute('href')
   const link = href?.split('/')[2]?.split(' ')[0] || null
-  const year = /\s'(\d{2})\s*$/.exec(raw)
+  // Techscore puts an asterisk after some sailors it has no page for.
+  const year = /\s'(\d{2})\s*\*?\s*$/.exec(raw)
   const name = raw.split(" '")[0]!
   return {
     key: link ?? `${name}-${school}`,

@@ -101,8 +101,11 @@ export async function teamRegattas(teamId: number, seasonId: number): Promise<Te
     name: string
     position: number | null
     points: number | null
+    wins: number | null
+    losses: number | null
+    ties: number | null
   }>(
-    `SELECT e.id AS entry_id, e.regatta_id, e.name, er.position, er.points
+    `SELECT e.id AS entry_id, e.regatta_id, e.name, er.position, er.points, er.wins, er.losses, er.ties
        FROM entries e
        JOIN regattas r ON r.id = e.regatta_id
        LEFT JOIN entry_results er ON er.entry_id = e.id
@@ -119,7 +122,13 @@ export async function teamRegattas(teamId: number, seasonId: number): Promise<Te
     regatta: summaries.get(id)!,
     entries: entries
       .filter((e) => e.regatta_id === id)
-      .map((e) => ({ name: e.name, position: e.position, points: e.points, divisions: divisions.get(e.entry_id) ?? {} })),
+      .map((e) => ({
+        name: e.name,
+        position: e.position,
+        points: e.points,
+        divisions: divisions.get(e.entry_id) ?? {},
+        ...(e.wins != null ? { record: { wins: e.wins, losses: e.losses!, ties: e.ties! } } : {}),
+      })),
   }))
 }
 

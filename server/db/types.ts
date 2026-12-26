@@ -5,7 +5,7 @@
 import type { Division } from '../../shared/scoring'
 
 export type { RegattaStatus, RegattaType } from '../../shared/types/api'
-import type { RegattaStatus, RegattaType } from '../../shared/types/api'
+import type { RegattaStatus, RegattaType, Scoring } from '../../shared/types/api'
 
 export interface SeasonRow {
   id: number
@@ -46,7 +46,7 @@ export interface RegattaRow {
   end_date: string
   venue_id: number | null
   boat_class_id: number | null
-  scoring: 'standard' | 'combined'
+  scoring: Scoring
   division_count: number
   participant: 'coed' | 'women'
   type: RegattaType

@@ -6,6 +6,8 @@
  * keep their ids when they're still on techscore, so a rotation saved on this site survives a re-sync.
  */
 import type mysql from 'mysql2/promise'
+import type { Division } from '../../../shared/scoring'
+import type { Scoring } from '../../../shared/types/api'
 import { seasonName } from '../../../shared/utils/format'
 import { nextSlug, slugify } from '../../../shared/utils/slug'
 import { recomputeRegatta } from '../recompute'
@@ -18,14 +20,14 @@ import { VENUE_LOCATIONS } from '../import/venueLocations'
 import { nameRows, type RotationsPage } from './rotationsPage'
 import { writeRotation } from './writeRotation'
 
-type Conn = mysql.Connection
+export type Conn = mysql.Connection
 type Row = mysql.RowDataPacket
 
-async function rows<T>(conn: Conn, sql: string, params: unknown[] = []): Promise<T[]> {
+export async function rows<T>(conn: Conn, sql: string, params: unknown[] = []): Promise<T[]> {
   const [result] = await conn.query<Row[]>(sql, params)
   return result as T[]
 }
-async function insert(conn: Conn, sql: string, params: unknown[]): Promise<number> {
+export async function insert(conn: Conn, sql: string, params: unknown[]): Promise<number> {
   const [result] = await conn.query<mysql.ResultSetHeader>(sql, params)
   return result.insertId
 }
@@ -112,10 +114,10 @@ async function boatClassId(conn: Conn, boat: string): Promise<number | null> {
   ])
 }
 
-type PageTeam = Pick<FullScores['entries'][number], 'teamLink' | 'school' | 'boatName' | 'burgee'>
+export type PageTeam = Pick<FullScores['entries'][number], 'teamLink' | 'school' | 'boatName' | 'burgee'>
 
 /** Team ids by techscore link for every team in the regatta, adding the ones this site doesn't have. */
-async function teamIds(conn: Conn, pageEntries: PageTeam[], newTeams: WriteResult['newTeams']): Promise<Map<string, number>> {
+export async function teamIds(conn: Conn, pageEntries: PageTeam[], newTeams: WriteResult['newTeams']): Promise<Map<string, number>> {
   const ids = new Map<string, number>()
   const links = [...new Set(pageEntries.map((e) => e.teamLink))]
   for (const t of await rows<{ id: number; source_key: string }>(conn, 'SELECT id, source_key FROM teams WHERE source_key IN (?)', [links])) {
@@ -180,7 +182,7 @@ async function hostTeamIds(conn: Conn, host: string): Promise<number[]> {
  * Sailor ids by key, adding sailors this site doesn't have yet. A record merged into another gives
  * that one's id, and is in `mergedAs` with its own (see mergeSailors.ts).
  */
-async function sailorIds(conn: Conn, rp: SailorsPage, keys: string[], teamOf: Map<string, number>) {
+async function sailorIds(conn: Conn, sailors: SailorsPage['sailors'], keys: string[], teamOf: Map<string, number>) {
   const ids = new Map<string, number>()
   const mergedAs = new Map<string, number>()
   for (let i = 0; i < keys.length; i += 1000) {
@@ -198,7 +200,7 @@ async function sailorIds(conn: Conn, rp: SailorsPage, keys: string[], teamOf: Ma
   }
   let added = 0
   for (const key of keys.filter((k) => !ids.has(k))) {
-    const s = rp.sailors.get(key)
+    const s = sailors.get(key)
     const name = splitName(s?.name || key)
     const id = await insert(
       conn,
@@ -227,7 +229,7 @@ async function existingRegatta(conn: Conn, key: string, season: number, slug: st
 }
 
 /** Make the regatta's entries the ones listed, keeping the ids of those it already has. Ids in the order given. */
-async function writeEntries(conn: Conn, regattaId: number, teams: Map<string, number>, entries: { teamLink: string; name: string }[]) {
+export async function writeEntries(conn: Conn, regattaId: number, teams: Map<string, number>, entries: { teamLink: string; name: string }[]) {
   const key = (teamId: number, name: string) => `${teamId}|${name.toLowerCase()}`
   const old = new Map(
     (await rows<{ id: number; team_id: number; name: string }>(conn, 'SELECT id, team_id, name FROM entries WHERE regatta_id = ?', [regattaId])).map(
@@ -245,31 +247,26 @@ async function writeEntries(conn: Conn, regattaId: number, teams: Map<string, nu
   return ids
 }
 
-export async function writeRegatta(conn: Conn, r: SyncedRegatta): Promise<WriteResult> {
+/** A regatta's row and hosts: the details every kind of regatta has. Finds its season, venue and boat class, adding any that are new. */
+export async function writeDetails(
+  conn: Conn,
+  r: Pick<SyncedRegatta, 'key' | 'season' | 'slug' | 'details' | 'status'>,
+  format: { scoring: Scoring; division_count?: number; count_all_races?: boolean },
+): Promise<{ regattaId: number; created: boolean; season: number }> {
   const d = r.details
   const start = d.start!
   const end = d.end ?? start
-  const newTeams: WriteResult['newTeams'] = []
   const season = await seasonId(conn, r.season, start, end)
-  const venue = await venueId(conn, d.location)
-  const boat = await boatClassId(conn, d.boat)
-
-  const built = r.scores?.built
-  const combined = built ? built.combined : d.scoring === 'Combined'
-  // Without scores, the division count comes from the scoring ("3 Divisions"); for combined ones, from the rotation if it's up.
-  const divisionCount = built?.divisionCount ?? (Number(/^(\d)/.exec(d.scoring)?.[1]) || r.rotation?.divisions.length || null)
   const fields = {
-    name: built?.name ?? (cleanName(d.name) || r.slug).slice(0, 160),
+    name: (cleanName(d.name) || r.slug).slice(0, 160),
     start_date: start,
     end_date: end,
-    venue_id: venue,
-    boat_class_id: boat,
-    scoring: combined ? 'combined' : 'standard',
+    venue_id: await venueId(conn, d.location),
+    boat_class_id: await boatClassId(conn, d.boat),
     participant: /\bwomen/i.test(d.name) ? 'women' : 'coed',
-    type: built?.type ?? regattaType(d.type),
+    type: regattaType(d.type),
     status: r.status,
-    ...(divisionCount ? { division_count: Math.min(4, divisionCount) } : {}),
-    ...(built ? { count_all_races: built.countAllRaces } : {}),
+    ...format,
   }
 
   const existing = await existingRegatta(conn, r.key, season, r.slug)
@@ -290,6 +287,82 @@ export async function writeRegatta(conn: Conn, r: SyncedRegatta): Promise<WriteR
   await conn.query('DELETE FROM regatta_hosts WHERE regatta_id = ?', [regattaId])
   const hosts = await hostTeamIds(conn, d.host)
   if (hosts.length) await conn.query('INSERT IGNORE INTO regatta_hosts (regatta_id, team_id) VALUES ?', [hosts.map((t) => [regattaId, t])])
+  return { regattaId, created: !existing, season }
+}
+
+/** Make the regatta's division races the ones listed, keeping the ids of those it already has. Ids in the order given. */
+export async function writeRaces(conn: Conn, regattaId: number, races: { division: Division; number: number }[]) {
+  const oldRaces = await rows<{ id: number; division: string; number: number }>(conn, 'SELECT id, division, number FROM races WHERE regatta_id = ?', [regattaId])
+  const oldRaceIds = new Map(oldRaces.map((x) => [`${x.division}${x.number}`, x.id]))
+  const raceIds: number[] = []
+  for (const race of races) {
+    let id = oldRaceIds.get(`${race.division}${race.number}`)
+    if (id) oldRaceIds.delete(`${race.division}${race.number}`)
+    else id = await insert(conn, 'INSERT INTO races (regatta_id, division, number, status) VALUES (?, ?, ?, ?)', [regattaId, race.division, race.number, 'sailed'])
+    raceIds.push(id)
+  }
+  if (oldRaceIds.size) await conn.query('DELETE FROM races WHERE id IN (?)', [[...oldRaceIds.values()]])
+  await conn.query("UPDATE races SET status = 'sailed' WHERE regatta_id = ? AND status <> 'sailed'", [regattaId])
+  return raceIds
+}
+
+/**
+ * Replace the record of participation, adding sailors this site doesn't have, and bring their season's
+ * rosters and current teams up to date. Returns how many sailors were added.
+ */
+export async function writeCrews(
+  conn: Conn,
+  regattaId: number,
+  season: number,
+  lines: { raceId: number; entryId: number; teamId: number; sailorKey: string; role: 'skipper' | 'crew' }[],
+  pageSailors: SailorsPage['sailors'],
+): Promise<number> {
+  await conn.query('DELETE rp FROM rp_entries rp JOIN entries e ON e.id = rp.entry_id WHERE e.regatta_id = ?', [regattaId])
+  if (!lines.length) return 0
+  const keys = [...new Set(lines.map((x) => x.sailorKey))]
+  const sailors = await sailorIds(conn, pageSailors, keys, new Map(lines.map((x) => [x.sailorKey, x.teamId])))
+  // One boat per race: two records of a merged sailor could both be down for the same one.
+  const values = new Map<string, unknown[]>()
+  for (const x of lines) {
+    const sailor = sailors.ids.get(x.sailorKey)
+    const k = `${x.raceId}:${sailor}`
+    if (!values.has(k)) values.set(k, [x.raceId, x.entryId, sailor, x.role, sailors.mergedAs.get(x.sailorKey) ?? null])
+  }
+  await conn.query('INSERT INTO rp_entries (race_id, entry_id, sailor_id, role, recorded_as) VALUES ?', [[...values.values()]])
+  const roster = new Set(lines.map((x) => `${x.teamId}:${sailors.ids.get(x.sailorKey)}`))
+  await conn.query('INSERT IGNORE INTO roster_entries (team_id, season_id, sailor_id) VALUES ?', [
+    [...roster].map((k) => [Number(k.split(':')[0]), season, Number(k.split(':')[1])]),
+  ])
+  // A sailor's team is the one they sailed for most recently.
+  await conn.query(
+    `UPDATE sailors s JOIN (
+       SELECT sailor_id, team_id FROM (
+         SELECT rp.sailor_id, e.team_id,
+                ROW_NUMBER() OVER (PARTITION BY rp.sailor_id ORDER BY g.start_date DESC, g.id DESC) AS n
+           FROM rp_entries rp JOIN entries e ON e.id = rp.entry_id JOIN regattas g ON g.id = e.regatta_id
+          WHERE rp.sailor_id IN (?)
+       ) ranked WHERE n = 1
+     ) latest ON latest.sailor_id = s.id
+     SET s.team_id = latest.team_id`,
+    [[...sailors.ids.values()]],
+  )
+  return sailors.added
+}
+
+/** Store a fleet racing regatta. Team racing has writeTeamRegatta. */
+export async function writeRegatta(conn: Conn, r: SyncedRegatta): Promise<WriteResult> {
+  const newTeams: WriteResult['newTeams'] = []
+  const built = r.scores?.built
+  const combined = built ? built.combined : r.details.scoring === 'Combined'
+  // Without scores, the division count comes from the scoring ("3 Divisions"); for combined ones, from the rotation if it's up.
+  const divisionCount = built?.divisionCount ?? (Number(/^(\d)/.exec(r.details.scoring)?.[1]) || r.rotation?.divisions.length || null)
+  const { regattaId, created, season } = await writeDetails(conn, r, {
+    scoring: combined ? 'combined' : 'standard',
+    ...(divisionCount ? { division_count: Math.min(4, divisionCount) } : {}),
+    ...(built ? { count_all_races: built.countAllRaces } : {}),
+  })
+  // Left from when techscore had it as team racing.
+  await conn.query('DELETE FROM team_rounds WHERE regatta_id = ?', [regattaId])
 
   const postRotation = async () => (r.rotation === undefined ? null : writeRotation(conn, regattaId, r.rotation))
   if (!r.scores || !built) {
@@ -301,30 +374,18 @@ export async function writeRegatta(conn: Conn, r: SyncedRegatta): Promise<WriteR
       await writeEntries(conn, regattaId, await teamIds(conn, list, newTeams), list)
       await recomputeRegatta(conn, regattaId)
     }
-    return { regattaId, created: !existing, newTeams, newSailors: 0, rotation: await postRotation() }
+    return { regattaId, created, newTeams, newSailors: 0, rotation: await postRotation() }
   }
   const { page, rp } = r.scores
 
   // ---------------------------------------------------------- entries and races, keeping ids
   const teams = await teamIds(conn, page.entries, newTeams)
   const entryIds = await writeEntries(conn, regattaId, teams, built.entries)
-
-  const oldRaces = await rows<{ id: number; division: string; number: number }>(conn, 'SELECT id, division, number FROM races WHERE regatta_id = ?', [regattaId])
-  const oldRaceIds = new Map(oldRaces.map((x) => [`${x.division}${x.number}`, x.id]))
-  const raceIds: number[] = []
-  for (const race of built.races) {
-    let id = oldRaceIds.get(`${race.division}${race.number}`)
-    if (id) oldRaceIds.delete(`${race.division}${race.number}`)
-    else id = await insert(conn, 'INSERT INTO races (regatta_id, division, number, status) VALUES (?, ?, ?, ?)', [regattaId, race.division, race.number, 'sailed'])
-    raceIds.push(id)
-  }
-  if (oldRaceIds.size) await conn.query('DELETE FROM races WHERE id IN (?)', [[...oldRaceIds.values()]])
-  await conn.query("UPDATE races SET status = 'sailed' WHERE regatta_id = ? AND status <> 'sailed'", [regattaId])
+  const raceIds = await writeRaces(conn, regattaId, built.races)
 
   // ---------------------------------------------------------- finishes, penalties, RP: replaced
   await conn.query('DELETE f FROM finishes f JOIN races x ON x.id = f.race_id WHERE x.regatta_id = ?', [regattaId])
   await conn.query('DELETE p FROM team_penalties p JOIN entries e ON e.id = p.entry_id WHERE e.regatta_id = ?', [regattaId])
-  await conn.query('DELETE rp FROM rp_entries rp JOIN entries e ON e.id = rp.entry_id WHERE e.regatta_id = ?', [regattaId])
   if (built.finishes.length) {
     await conn.query('INSERT INTO finishes (race_id, entry_id, place, code, assigned_points) VALUES ?', [
       built.finishes.map((f) => [raceIds[f.race], entryIds[f.entry], f.place, f.code, f.assignedPoints]),
@@ -335,39 +396,21 @@ export async function writeRegatta(conn: Conn, r: SyncedRegatta): Promise<WriteR
       built.penalties.map((p) => [entryIds[p.entry], p.division, p.type, p.points, p.comment]),
     ])
   }
-
-  const keys = [...new Set(built.rp.map((x) => x.sailorKey))]
-  const teamOf = new Map(built.rp.map((x) => [x.sailorKey, teams.get(built.entries[x.entry]!.teamLink)!]))
-  const sailors = keys.length ? await sailorIds(conn, rp, keys, teamOf) : { ids: new Map<string, number>(), mergedAs: new Map<string, number>(), added: 0 }
-  if (built.rp.length) {
-    // One boat per race: two records of a merged sailor could both be down for the same one.
-    const lines = new Map<string, unknown[]>()
-    for (const x of built.rp) {
-      const sailor = sailors.ids.get(x.sailorKey)
-      const k = `${x.race}:${sailor}`
-      if (!lines.has(k)) lines.set(k, [raceIds[x.race], entryIds[x.entry], sailor, x.role, sailors.mergedAs.get(x.sailorKey) ?? null])
-    }
-    await conn.query('INSERT INTO rp_entries (race_id, entry_id, sailor_id, role, recorded_as) VALUES ?', [[...lines.values()]])
-    const roster = new Set(built.rp.map((x) => `${teams.get(built.entries[x.entry]!.teamLink)}:${sailors.ids.get(x.sailorKey)}`))
-    await conn.query('INSERT IGNORE INTO roster_entries (team_id, season_id, sailor_id) VALUES ?', [
-      [...roster].map((k) => [Number(k.split(':')[0]), season, Number(k.split(':')[1])]),
-    ])
-    // A sailor's team is the one they sailed for most recently.
-    await conn.query(
-      `UPDATE sailors s JOIN (
-         SELECT sailor_id, team_id FROM (
-           SELECT rp.sailor_id, e.team_id,
-                  ROW_NUMBER() OVER (PARTITION BY rp.sailor_id ORDER BY g.start_date DESC, g.id DESC) AS n
-             FROM rp_entries rp JOIN entries e ON e.id = rp.entry_id JOIN regattas g ON g.id = e.regatta_id
-            WHERE rp.sailor_id IN (?)
-         ) ranked WHERE n = 1
-       ) latest ON latest.sailor_id = s.id
-       SET s.team_id = latest.team_id`,
-      [[...sailors.ids.values()]],
-    )
-  }
+  const newSailors = await writeCrews(
+    conn,
+    regattaId,
+    season,
+    built.rp.map((x) => ({
+      raceId: raceIds[x.race]!,
+      entryId: entryIds[x.entry]!,
+      teamId: teams.get(built.entries[x.entry]!.teamLink)!,
+      sailorKey: x.sailorKey,
+      role: x.role,
+    })),
+    rp.sailors,
+  )
 
   await recomputeRegatta(conn, regattaId)
 
-  return { regattaId, created: !existing, newTeams, newSailors: sailors.added, rotation: await postRotation() }
+  return { regattaId, created, newTeams, newSailors, rotation: await postRotation() }
 }

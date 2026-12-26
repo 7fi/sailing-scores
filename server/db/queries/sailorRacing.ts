@@ -2,7 +2,7 @@ import type { SailorRacing } from '../../../shared/types/api'
 import { regattaWhen, sailorRegatta } from '../../../shared/utils/sailorRegatta'
 import { homeWeeks } from '../../../shared/utils/weekend'
 import { query, queryOne } from '../../utils/db'
-import { fullScores, regattaRp, standings, summariesByIds } from './regattas'
+import { regattaData, summariesByIds } from './regattas'
 
 /**
  * SQL: whether sailor `s` may be sailing for entry `e` at regatta `r`. That's the team whose roster
@@ -55,15 +55,12 @@ export async function sailorRacing(slug: string, today: string, recentCount = 4)
   const summaries = await summariesByIds(ids)
   const teamSlugs = (id: number) => entered.filter((r) => r.id === id).map((r) => r.team_slug)
   const build = async (id: number, isCurrent: boolean) => {
-    const [rows, scores, rp] = await Promise.all([standings(id), fullScores(id), regattaRp(id)])
+    const summary = summaries.get(id)!
     return sailorRegatta({
+      ...(await regattaData(summary)),
       slug,
       teamSlugs: teamSlugs(id),
-      summary: summaries.get(id)!,
-      standings: rows,
-      scores,
-      rp,
-      when: isCurrent ? regattaWhen(summaries.get(id)!, [first, second]) : null,
+      when: isCurrent ? regattaWhen(summary, [first, second]) : null,
     })
   }
   const [cur, rec] = await Promise.all([

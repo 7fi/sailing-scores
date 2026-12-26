@@ -1,6 +1,7 @@
 import type { Division, FinishCode } from '../../../shared/scoring'
 import { query, queryOne } from '../../utils/db'
-import type { FullScores, RegattaStatus, RegattaSummary, RegattaType, RpRow, StandingRow, TeamRef } from '../../../shared/types/api'
+import type { FullScores, RegattaStatus, RegattaSummary, RegattaType, RpRow, Scoring, StandingRow, TeamRef } from '../../../shared/types/api'
+import { teamRacing } from './teamRacing'
 import { parseTeamRef, parseTeamRefs, teamRefJson } from './teamRef'
 
 interface SummaryRow {
@@ -12,7 +13,7 @@ interface SummaryRow {
   end_date: string
   status: RegattaStatus
   type: RegattaType
-  scoring: 'standard' | 'combined'
+  scoring: Scoring
   participant: 'coed' | 'women'
   division_count: number
   entry_count: number
@@ -133,10 +134,14 @@ export async function standings(regattaId: number): Promise<StandingRow[]> {
       school_name: string
       position: number | null
       points: number | null
+      wins: number | null
+      losses: number | null
+      ties: number | null
+      rank_group: number | null
       tiebreak_note: string | null
     }
   >(
-    `SELECT e.id, e.name, t.slug AS team_slug, t.school_name, er.position, er.points, er.tiebreak_note
+    `SELECT e.id, e.name, t.slug AS team_slug, t.school_name, er.position, er.points, er.wins, er.losses, er.ties, er.rank_group, er.tiebreak_note
        FROM entries e
        JOIN teams t ON t.id = e.team_id
        LEFT JOIN entry_results er ON er.entry_id = e.id
@@ -170,6 +175,7 @@ export async function standings(regattaId: number): Promise<StandingRow[]> {
     points: e.points,
     tiebreakNote: e.tiebreak_note,
     divisions: byEntry.get(e.id) ?? {},
+    ...(e.wins != null ? { record: { wins: e.wins, losses: e.losses!, ties: e.ties! }, group: e.rank_group! } : {}),
   }))
 }
 
@@ -254,6 +260,20 @@ export async function regattaRp(regattaId: number): Promise<RpRow[]> {
     races: r.races.split(',').map(Number),
   }))
 }
+
+/** All of a regatta's results at once, for looking at it from one of its sailors' side (shared/utils/sailorRegatta.ts). */
+export async function regattaData(summary: RegattaSummary) {
+  const { id, scoring } = summary
+  const [rows, scores, rp, racing] = await Promise.all([
+    standings(id),
+    scoring === 'team' ? NO_SCORES : fullScores(id),
+    regattaRp(id),
+    scoring === 'team' ? teamRacing(id) : null,
+  ])
+  return { summary, standings: rows, scores, rp, teamRacing: racing }
+}
+/** Team racing has no scores by division. */
+const NO_SCORES: FullScores = { races: [], finishes: [], penalties: [] }
 
 export async function summariesByIds(ids: number[]): Promise<Map<number, RegattaSummary>> {
   if (!ids.length) return new Map()

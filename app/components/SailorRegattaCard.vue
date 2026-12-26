@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { Lineup, Placing, SailorBoat, SailorRegatta, StandingNeighbor } from '~~/shared/types/api'
 import { dateRange, ordinal, pts, raceRanges } from '~~/shared/utils/format'
+import { recordText } from '~~/shared/utils/teamRacing'
 
 /**
  * One regatta from a sailor's side, for people following them: where and when, which boat
  * and who with, where the team stands and how far the teams either side are, and the boat's
- * race-by-race finishes. `compact` is the shorter form for the recent-races list.
+ * race-by-race finishes. In team racing it's the pairs they sailed in, the team's record and its
+ * races against each opponent. `compact` is the shorter form for the recent-races list.
  *
  * On a profile, `sailor` is whose it is. On the Following page there's none, and
  * each boat names the sailors in it that you follow.
@@ -19,19 +21,22 @@ const r = computed(() => props.item.regatta)
 const to = computed(() => `/${r.value.season}/${r.value.slug}`)
 const firstName = computed(() => props.sailor.split(' ')[0])
 const scored = computed(() => props.item.standing?.points != null)
+const team = computed(() => props.item.teamRacing ?? null)
 
 /** "Bruins 2" keeps its number; a lone entry is just the school. */
 const entryNumber = (name: string) => name.match(/\s(\d+)$/)?.[1]
 
+/** What the lineup texts need, for a boat or in team racing all of a team's. */
+type Crews = Pick<SailorBoat, 'lineups'>
 const satOut = (b: SailorBoat) => b.races.some((x) => !x.aboard)
 /** One line says it all when the same people sailed every race; otherwise each lineup gets its own, with its races. */
 const changed = (b: SailorBoat) => b.lineups.length > 1 || satOut(b)
 const own = (l: Lineup) => l.sailors.filter((s) => s.own)
 const others = (l: Lineup) => l.sailors.filter((s) => !s.own)
 /** "Anna", or whoever you follow in the boat: "Anna and Ben". */
-const aboardNames = (b: SailorBoat) => [...new Set(b.lineups.flatMap(own).map((s) => s.name.split(' ')[0]))].join(' and ')
+const aboardNames = (b: Crews) => [...new Set(b.lineups.flatMap(own).map((s) => s.name.split(' ')[0]))].join(' and ')
 /** "skipper", or "skipper and crew" for a sailor who swapped. */
-const roleText = (b: SailorBoat) => [...new Set(b.lineups.flatMap(own).map((s) => s.role))].join(' and ')
+const roleText = (b: Crews) => [...new Set(b.lineups.flatMap(own).map((s) => s.role))].join(' and ')
 
 const neighborText = (n: StandingNeighbor, side: 'ahead' | 'behind') =>
   n.gap === 0 ? 'tied on points with' : side === 'ahead' ? `${pts(n.gap)} ${n.gap === 1 ? 'pt' : 'pts'} behind` : `${pts(n.gap)} ${n.gap === 1 ? 'pt' : 'pts'} ahead of`
@@ -57,8 +62,8 @@ const placingRows = computed(() => {
         <template v-if="r.status === 'final'"> · Final</template>
       </span>
       <span v-if="compact && item.standing?.position" class="ml-auto text-xs whitespace-nowrap text-slate-600">
-        {{ ordinal(item.standing.position) }} of {{ item.standing.of
-        }}<template v-for="b in item.boats" :key="b.division"
+        {{ ordinal(item.standing.position) }} of {{ item.standing.of }}<template v-if="team?.record"> · {{ recordText(team.record) }}</template
+        ><template v-for="b in item.boats" :key="b.division"
           ><template v-if="b.standing?.position"> · {{ ordinal(b.standing.position) }} in {{ b.division }}</template></template
         >
       </span>
@@ -71,6 +76,22 @@ const placingRows = computed(() => {
         {{ item.teamEntries > 1 ? 'are' : 'is' }} entered.
         <span class="text-slate-500">Sailors haven't been posted yet, so we don't know if {{ firstName }} is sailing.</span>
       </p>
+      <template v-else-if="team">
+        <div class="text-slate-700">
+          <p>
+            <template v-if="sailor"><span class="inline-block first-letter:uppercase">{{ roleText(team) }}</span>{{ ' for ' }}</template>
+            <TeamLink :team="item.team" :suffix="entryNumber(item.entryName)" size="xs" />
+            <template v-if="sailor && team.lineups.length === 1 && others(team.lineups[0]!).length">{{ ' with ' }}<LineupNames :sailors="others(team.lineups[0]!)" /></template>
+          </p>
+          <!-- Pairs change from race to race, so they come with how many races they sailed rather than which. -->
+          <ul v-if="!sailor || team.lineups.length > 1" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
+            <li v-for="(l, i) in team.lineups" :key="i" class="col-span-2 grid grid-cols-subgrid items-baseline">
+              <span class="text-xs text-slate-500 tabular-nums" :title="`Races ${raceRanges(l.races)}`">{{ l.races.length }} {{ l.races.length === 1 ? 'race' : 'races' }}</span>
+              <span><LineupNames :sailors="l.sailors" /></span>
+            </li>
+          </ul>
+        </div>
+      </template>
       <template v-else>
         <div v-for="b in item.boats" :key="b.division" class="text-slate-700">
           <p>
@@ -91,7 +112,20 @@ const placingRows = computed(() => {
       </template>
 
       <!-- How it's going -->
-      <p v-if="!scored && r.status !== 'final'" class="text-slate-500">No races scored yet.</p>
+      <template v-if="team">
+        <p v-if="!team.races.some((x) => x.result)" class="text-slate-500">No races sailed yet.</p>
+        <p v-else-if="!compact || team.races.some((x) => x.result && !x.aboard)">
+          <template v-if="!compact && item.standing">
+            <span class="font-semibold">{{ item.standing.position ? ordinal(item.standing.position) : '–' }}</span>
+            <span class="text-slate-500"> of {{ item.standing.of }}<template v-if="team.record"> · {{ recordText(team.record) }}</template></span>
+          </template>
+          <span v-if="team.races.some((x) => x.result && !x.aboard)" class="text-slate-500">
+            <template v-if="!compact && item.standing"> · </template>{{ recordText(team.ownRecord) }} in races {{ aboardNames(team) }} sailed
+          </span>
+        </p>
+        <SailorTeamRaces :racing="team" :aboard-names="aboardNames(team)" />
+      </template>
+      <p v-else-if="!scored && r.status !== 'final'" class="text-slate-500">No races scored yet.</p>
       <div v-else-if="!compact && placingRows.length" class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 sm:grid-cols-[auto_auto_minmax(0,1fr)]">
         <template v-for="row in placingRows" :key="row.label">
           <span class="text-[11px] font-semibold text-slate-500">{{ row.label }}</span>
