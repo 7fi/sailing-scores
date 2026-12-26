@@ -110,7 +110,7 @@ What it changes and what it leaves:
 - **Notice boards.** The title, description and link of each document on a regatta's techscore notice board (sailing instructions, course diagrams, protest notices) are stored in `regatta_notices`. The files aren't copied: links open techscore's. Techscore still lists every file posted before October 29, 2026 but no longer has any of them, so the sync looks each file up when its board changes, and again while any is missing. One it can't find is shown without a link. To fill in the boards of a season's regattas already stored, or to check all their files again, run `npm run db:sync -- --all` (with `--season` for another season).
 - `techscore_sync` holds what the sync last saw of each regatta: the season page status, the ETags, when it was checked, and why it was skipped if it was.
 
-Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. The User-Agent is `sailing-scores-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
+Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. It makes up to 32 requests to techscore at a time (`PARALLEL` in `techscore.ts`) and stores regattas one at a time, in the order listed. The User-Agent is `sailing-scores-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
 
 ### Team racing
 
@@ -120,6 +120,12 @@ A normal run picks up the current season's. To add them to past seasons already 
 ```sh
 npm run db:sync -- --team-racing --season s26 --season s25
 ```
+
+For all of them (techscore's first is from fall 2012), about 670 regattas:
+```sh
+npm run db:sync -- --team-racing --season f12 $(for y in {13..26}; do echo --season s$y --season f$y; done)
+```
+It can be stopped and run again: regattas already stored are left alone. The regular sync skips its turn while this runs. About 30 are skipped for having no races on techscore, most of them from spring 2016, which has only their standings.
 
 - **Nothing is scored again here.** The ranking, tiebreaks, records and winners are techscore's. They depend on umpires' decisions that its pages only partly show. A record can have half a win in it, or fewer than none, after a penalty.
 - **Sail-offs.** Techscore leaves sail-offs out of the teams' records but doesn't mark which rounds they are. `countedRounds` finds them: the fewest rounds that, left out, make every team's races add up to its record. A run says when a regatta's records don't add up either way. Of the 335 regattas checked (eight seasons between s13 and f26), only two from spring 2013 don't; they're shown as published.
