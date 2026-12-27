@@ -13,3 +13,8 @@ dist
 
 # Personal editor settings (one held the production database host)
 .vscode/
+
+# The ratings job (ratings/)
+ratings/.venv
+__pycache__
+.pytest_cache
