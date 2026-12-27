@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from ..rankings import make_rankings
+from ..recipes import RecipeBook, lineup_strength
 from ..results import tidy
 from ..rosters import listed, months_before, regulars, school_year_start, squad, women
 from ..settings import AVERAGE_SKIPPER, Settings
@@ -73,9 +74,32 @@ def test_nobody_has_a_position_when_nobody_has_raced_enough():
     assert rankings.skippers.rating.mean() == pytest.approx(AVERAGE_SKIPPER)
 
 
-def test_there_are_no_women_teams_without_women(season):
+def test_women_teams_have_women_and_race_womens_regattas(season):
     results, rankings = season
-    assert len(rankings.women_teams) == 0
+    assert len(rankings.women_teams) == 0  # No women.
+    women_everywhere = everyone(results.boats, gender="F")
+    arguments = (*solved(results), DECEMBER, SETTINGS)
+    assert len(make_rankings(results, women_everywhere, *arguments).women_teams) == 0  # No women's regattas.
+    regatta = results.boats.regatta == results.boats.regatta.min()
+    results = replace(results, boats=results.boats.assign(women=regatta & (results.boats.team <= 5)))
+    ranked = make_rankings(results, women_everywhere, *arguments).women_teams
+    assert sorted(ranked.team) == sorted(results.boats.team[results.boats.women].unique())
+
+
+def test_nobody_fills_two_seats():
+    # Sailor 1 is team 1's best skipper and also its only crew with enough races, so that seat gets a stand-in.
+    day, rows = date(2025, 9, 6), []
+    for race in range(8):
+        rows += finish_rows(1, race, [(1, 1, 11), (2, 2, 12), (3, 3, 13)], day)
+        rows += finish_rows(2, 100 + race, [(1, 4, 1), (2, 2, 12), (3, 3, 13)], day)
+    results = tidy(pd.DataFrame(rows))
+    solution = solve_fleet_racing(results, SETTINGS)
+    book = RecipeBook(results, solution)
+    skippers = pd.DataFrame({"sailor": [1, 4], "team": 1})
+    settings = replace(SETTINGS, missing_crew=-1000)
+    for crews, empty_seats in (([11, 12], 0), ([11, 1], 1), ([1], 2)):
+        _, _, plus = lineup_strength(book, skippers, pd.DataFrame({"sailor": crews, "team": 1}), settings)
+        assert plus.tolist() == [-500 * empty_seats]
 
 
 # -------------------------------------------------------------------- who is on the lists
@@ -116,19 +140,27 @@ def test_a_transfer_no_longer_counts_for_the_old_team():
     assert found[["sailor", "team", "returning"]].values.tolist() == [[1, 6, False]]
 
 
-def test_returning_sailors_are_listed_until_november():
+def test_returning_sailors_count_until_november():
     spans = (1, 5, SPRING, 8), (2, 5, FALL, 8)
     no_races = pd.DataFrame({"skipper": [], "races": []})
     for day, expected in ((date(2026, 10, 31), [1, 2]), (date(2026, 11, 1), [2])):
-        assert sorted(listed(skippers_of(*spans, day=day), no_races, "skipper", day).sailor) == expected
+        assert sorted(listed(skippers_of(*spans, day=day), no_races, "skipper").sailor) == expected
 
 
 def test_a_team_uses_returning_sailors_until_it_has_enough_of_this_years():
     day = date(2026, 9, 20)
     one = skippers_of((1, 5, SPRING, 8), (2, 5, FALL, 8), (3, 5, FALL, 2), day=day)
-    assert sorted(regulars(one, SETTINGS).sailor) == [1, 2]
+    assert sorted(regulars(one, seats=2, minimum_races=6).sailor) == [1, 2]
     two = skippers_of((1, 5, SPRING, 8), (2, 5, FALL, 8), (3, 5, FALL, 6), day=day)
-    assert sorted(regulars(two, SETTINGS).sailor) == [2, 3]
+    assert sorted(regulars(two, seats=2, minimum_races=6).sailor) == [2, 3]
+
+
+def test_a_transfer_during_the_year_counts_for_the_new_team():
+    found = skippers_of((1, 5, FALL, 8), (1, 6, date(2027, 3, 6), 8), day=date(2027, 4, 1))
+    assert regulars(found, seats=2, minimum_races=6)[["sailor", "team"]].values.tolist() == [[1, 6]]
+    # Borrowed by another team for one regatta: still their own team's.
+    found = skippers_of((1, 5, FALL, 8), (1, 6, date(2027, 3, 6), 3), day=date(2027, 4, 1))
+    assert regulars(found, seats=2, minimum_races=6)[["sailor", "team"]].values.tolist() == [[1, 5]]
 
 
 def test_women_are_known_by_gender_or_by_the_regattas_they_sail():

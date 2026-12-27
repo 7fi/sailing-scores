@@ -41,7 +41,7 @@ def make_rankings(
     settings: Settings,
 ) -> Rankings:
     """
-    `results` are the ones the solution came from, and `day` is the day after the last of them.
+    `results` are the ones the solution came from. They all ended before `day`.
     `alternatives` are from solution.alternatives(). `sailors` has everyone's gender and grad_year, by id.
     """
     book = RecipeBook(results, solution)
@@ -56,7 +56,7 @@ def make_rankings(
         return rate(recipe @ values + plus, possible, settings.range_covers, official)
 
     # ---------------------------------------------------------------- skippers: themselves + their team
-    skippers = listed(squads["skipper"], last_12_months, "skipper", day)
+    skippers = listed(squads["skipper"], last_12_months, "skipper")
     own = book.just("skipper", skippers.sailor)
     recipe = own + book.team_strength(skippers.team)
     official = (skippers.races >= settings.minimum_races).to_numpy()
@@ -67,7 +67,7 @@ def make_rankings(
     skippers["team_part"] = skippers.rating - AVERAGE_SKIPPER - skippers.own_part
 
     # ---------------------------------------------------------------- crews: see "Crews" in the README
-    crews = listed(squads["crew"], last_12_months, "crew", day)
+    crews = listed(squads["crew"], last_12_months, "crew")
     own = book.just("crew", crews.sailor)
     usual_skippers = settings.crew_skipper_share * book.usual_skippers(crews.sailor, last_12_months)
     recipe = own + usual_skippers + settings.crew_team_share * book.team_strength(crews.team)
@@ -87,15 +87,24 @@ def make_rankings(
 
     # ---------------------------------------------------------------- teams: their best skippers and crews
     def rank_teams(skippers: pd.DataFrame, crews: pd.DataFrame) -> pd.DataFrame:
-        teams, recipe, plus = lineup_strength(book, regulars(skippers, settings), regulars(crews, settings), settings)
+        skippers = regulars(skippers, settings.team_skippers, settings.team_minimum_races)
+        crews = regulars(crews, settings.team_crews, settings.team_minimum_races)
+        # Without a skipper there's too little to go on.
+        crews = crews[crews.team.isin(skippers.team)]
+        teams, recipe, plus = lineup_strength(book, skippers, crews, settings)
         return pd.DataFrame({"team": teams}).join(
             rated(compared_with(average_skipper, recipe), plus + AVERAGE_SKIPPER)
         )
 
+    # The women's list is for teams that have sailed a women's regatta in the last 12 months.
     are_women = women(results.boats, sailors)
+    race_as_women = last_12_months.team[last_12_months.women]
+    women_squads = [
+        everyone[everyone.sailor.isin(are_women) & everyone.team.isin(race_as_women)] for everyone in squads.values()
+    ]
     lists = {
         "open_teams": rank_teams(squads["skipper"], squads["crew"]),
-        "women_teams": rank_teams(*(squad[squad.sailor.isin(are_women)] for squad in squads.values())),
+        "women_teams": rank_teams(*women_squads),
         "skippers": skippers,
         "crews": crews,
         "pairs": pairs,

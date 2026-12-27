@@ -45,22 +45,26 @@ def lineup_strength(
 ) -> tuple[np.ndarray, sparse.csr_matrix, np.ndarray]:
     """
     Each team with its best skippers and crews sailing: the team, plus the average of its best skippers,
-    plus the average of its best crews. `skippers` and `crews` have a `sailor` and a `team`.
+    plus the average of its best crews. `skippers` and `crews` have a `sailor` and a `team`. Nobody sails in
+    two seats: someone who does both well enough is one of the skippers.
 
     Returns the teams, their recipes, and what to add for places nobody can fill.
     """
     teams = np.union1d(skippers.team, crews.team)
     recipe = book.team_strength(pd.Series(teams))
     plus = np.zeros(len(teams))
+    seated: list[int] = []
     for role, squad, seats, missing in (
         ("skipper", skippers, settings.team_skippers, settings.missing_skipper),
         ("crew", crews, settings.team_crews, settings.missing_crew),
     ):
-        squad = squad.assign(own=book.just(role, squad.sailor) @ book.solution.values)
-        lineup = squad.sort_values("own", ascending=False).groupby("team").head(seats)
+        available = squad[~squad.sailor.isin(seated)]
+        available = available.assign(own=book.just(role, available.sailor) @ book.solution.values)
+        lineup = available.sort_values("own", ascending=False).groupby("team").head(seats)
         row = np.searchsorted(teams, lineup.team)
         recipe = recipe + combine(row, np.full(len(lineup), 1 / seats), len(teams)) @ book.just(role, lineup.sailor)
         plus += missing * (1 - np.bincount(row, minlength=len(teams)) / seats)
+        seated.extend(lineup.sailor)
     return teams, recipe, plus
 
 

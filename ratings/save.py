@@ -69,9 +69,9 @@ def _insert(cursor, table: str, same_for_all: dict, rows: pd.DataFrame, take: li
     )
 
 
-def finishes_last_time(db: pymysql.Connection) -> int | None:
-    """How many finishes the most recent run had, or None if this is the first."""
+def finishes_last_time(db: pymysql.Connection, day: date) -> int | None:
+    """How many finishes the latest rankings up to this day came from, or None if there aren't any."""
     with db.cursor() as cursor:
-        cursor.execute("SELECT finishes FROM ranking_runs ORDER BY computed_at DESC, id DESC LIMIT 1")
+        cursor.execute("SELECT finishes FROM ranking_runs WHERE day <= %s ORDER BY day DESC LIMIT 1", (day,))
         row = cursor.fetchone()
     return row[0] if row else None

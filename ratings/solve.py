@@ -18,14 +18,18 @@ from .settings import POINTS, Settings
 # Stop once no unknown moves by more than this many points.
 CLOSE_ENOUGH = 0.05
 MOST_STEPS = 50
-# How much of the error may be left after finding each step. Each one starts from where the last ended, so the
-# best values come out far more precise than this. The alternatives come out within a point or so.
-PRECISION = 1e-2
+# How much of each answer may be error. A rough one is fine for a step toward the best values, since the next
+# step puts it right. The alternatives get one try, and come out about half a point off.
+STEP_PRECISION = 1e-2
+ALTERNATIVE_PRECISION = 1e-3
 
 
 @dataclass
 class Solution:
-    """The best value of every unknown, in rating points relative to an average of zero."""
+    """
+    The best value of every unknown, in rating points relative to an average of zero. (Inside Model, Races
+    and solve() everything is in log odds instead. See POINTS in settings.py.)
+    """
 
     model: Model
     races: Races
@@ -61,7 +65,7 @@ class Solution:
             race_luck = np.bincount(one, luck, boats) - np.bincount(other, luck, boats)
             assumption_luck = random.standard_normal(self.model.assumptions.shape[0])
             direction = self.model.design.T @ race_luck + self.model.assumptions.T @ assumption_luck
-            draw[:] = step.toward(direction)
+            draw[:] = step.toward(direction, ALTERNATIVE_PRECISION)
         return self.values + draws * POINTS
 
 
@@ -84,7 +88,7 @@ def solve(model: Model, races: Races) -> Solution:
     current, evidence = score(values)
     for _ in range(MOST_STEPS):
         uphill = model.design.T @ evidence.surprise - model.assumptions.T @ (model.assumptions @ values)
-        step = _StepFinder(model, races, evidence).toward(uphill)
+        step = _StepFinder(model, races, evidence).toward(uphill, STEP_PRECISION)
         # The parabola can be a poor guide far from the peak. If the full step doesn't help, take half of it.
         while (new := score(values + step))[0] < current and np.abs(step).max() * POINTS > CLOSE_ENOUGH:
             step = step / 2
@@ -102,7 +106,7 @@ class _StepFinder:
 
     That takes hundreds of rounds unless it's given a rough answer to improve on each time. Ours comes from
     pretending each boat raced against a fleet that never changes, instead of against boats whose strength
-    is unknown too. That version can be solved outright, and is close enough that a dozen rounds will do.
+    is unknown too. That version can be solved outright, and is close enough that a few dozen rounds will do.
     """
 
     def __init__(self, model: Model, races: Races, evidence: Evidence):
@@ -124,8 +128,8 @@ class _StepFinder:
         self.curvature = LinearOperator(size, matvec=curvature_times, dtype=float)
         self.rough_answer = LinearOperator(size, matvec=rough.solve, dtype=float)
 
-    def toward(self, direction: np.ndarray) -> np.ndarray:
-        step, problem = cg(self.curvature, direction, M=self.rough_answer, rtol=PRECISION, maxiter=1000)
+    def toward(self, direction: np.ndarray, precision: float) -> np.ndarray:
+        step, problem = cg(self.curvature, direction, M=self.rough_answer, rtol=precision, maxiter=1000)
         if problem:
             raise RuntimeError("The solver ran out of rounds")
         return step

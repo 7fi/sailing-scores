@@ -37,6 +37,8 @@ def main() -> None:
     )
     options.add_argument("--dry-run", action="store_true", help="save nothing")
     args = options.parse_args()
+    if args.day > today:
+        options.error("--day can't be in the future")
 
     started = time.monotonic()
     settings = Settings()
@@ -46,7 +48,7 @@ def main() -> None:
     results = load_results(db, args.day - timedelta(days=365.25 * settings.years_of_results), args.day)
     sailors = load_sailors(db)
     print(f"{results.boats.regatta.nunique():,} regattas and {len(results.finishes):,} finishes before {args.day}")
-    stop_if_results_are_missing(db, results)
+    stop_if_results_are_missing(db, results, args.day)
 
     solution = solve_fleet_racing(results, settings)
     alternatives = solution.alternatives(settings.draws)
@@ -56,6 +58,8 @@ def main() -> None:
         team_racing = TeamRacing(team_races, results, sailors, solution, alternatives, args.day, settings)
         rankings.open_team_racing = team_racing.rankings(women_only=False)
         rankings.women_team_racing = team_racing.rankings(women_only=True)
+    else:
+        print("No team races found, so the team racing lists are left out")
 
     show(db, rankings)
     warn_about_duplicates(db, rankings)
@@ -68,9 +72,9 @@ def main() -> None:
     print(f"Took {time.monotonic() - started:.0f} seconds")
 
 
-def stop_if_results_are_missing(db: pymysql.Connection, results: Results) -> None:
-    """An import or a broken sync can leave the database half empty. Don't rank anyone from that."""
-    before = finishes_last_time(db)
+def stop_if_results_are_missing(db: pymysql.Connection, results: Results, day: date) -> None:
+    """If something went wrong with the database and half the results are gone, don't rank anyone from the rest."""
+    before = finishes_last_time(db, day)
     if len(results.finishes) == 0 or (before and len(results.finishes) < before / 2):
         sys.exit(f"Stopped: the last rankings came from {before or 0:,} finishes. Is the database missing results?")
 

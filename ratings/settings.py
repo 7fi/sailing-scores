@@ -1,5 +1,5 @@
 """
-Every number the ratings depend on. Nothing else in this folder has a tunable number in it.
+Every number the ratings depend on, apart from the dates of the school year (rosters.py).
 
 Sizes are in rating points. 100 points ahead means beating the other boat in 64% of races; 400 points
 means 10 to 1. The average skipper is 1500.
@@ -53,14 +53,16 @@ class Settings:
     team_crews: int = 2
     # Races this school year to count for the team.
     team_minimum_races: int = 6
-    # A team short of skippers or crews is filled up with someone this far below its average.
-    missing_skipper: float = -87
-    missing_crew: float = -17
+    # A team short of skippers or crews gets a stand-in for each empty seat, this far above or below the
+    # average sailor. Measured on 2013-2019: the skippers who stepped in were 37 points below average, and
+    # the crews were average.
+    missing_skipper: float = -37
+    missing_crew: float = 0
 
     # ------------------------------------------------------------ crews
     # A crew mostly sails with the same few skippers for one team, so results can't fully separate what the
-    # crew adds. The crew list gives each crew these shares of the team's strength and of how much better
-    # their usual skippers are than their teammates. See "Crews" in the README.
+    # crew adds. The crew list gives each crew these shares of their team's strength and of their usual
+    # skippers' own part. See "Crews" in the README.
     #
     # Judgment: results can't settle this one. 0.25 agreed better than 0.18 with a sailor's own ranking of 20
     # crews they know. Neither share affects any other list.
@@ -70,7 +72,9 @@ class Settings:
 
     # ------------------------------------------------------------ team racing
     # Tested on 2019 to summer 2022. A team starts from its fleet racing strength, times a share that the
-    # results decide (about 0.8), and these are how far it may be from there.
+    # results decide: near 0, give or take 2, leaves it to them. They say about 1.5. The rest are how far a
+    # team may be from there.
+    team_racing_fleet_share_spread: float = 2
     team_racing_years: float = 3.5
     team_racing_team_spread: float = 100
     team_racing_team_drift: float = 25

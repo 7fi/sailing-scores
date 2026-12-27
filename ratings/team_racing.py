@@ -96,8 +96,9 @@ class TeamRacing:
         model.add_one_off("team_weekend", entries.entry, s.team_racing_weekend_spread)
         everyone = np.zeros(len(entries))
         model.add_one_off("home", everyone, s.home_spread, how_much=entries.home)
-        # The share. "Near zero, give or take 2" leaves it to the results.
-        model.add_one_off("fleet_share", everyone, 200, how_much=self.fleet_strength(entries) / 100)
+        # How much fleet racing strength counts for. Every unknown is kept in points, so a share of 1 is 100.
+        spread = 100 * s.team_racing_fleet_share_spread
+        model.add_one_off("fleet_share", everyone, spread, how_much=self.fleet_strength(entries) / 100)
 
         boat = pd.Series(np.arange(len(entries)), index=entries.entry)
         finishes = pd.DataFrame(
@@ -127,7 +128,8 @@ class TeamRacing:
             squads = [squad(boats, self._sailors, role, day) for role in ("skipper", "crew")]
             if women_only:
                 squads = [everyone[everyone.sailor.isin(self._women)] for everyone in squads]
-            skippers, crews = (regulars(everyone, self.settings) for everyone in squads)
+            skippers = regulars(squads[0], self.settings.team_skippers, self.settings.team_minimum_races)
+            crews = regulars(squads[1], self.settings.team_crews, self.settings.team_minimum_races)
             teams, recipe, plus = lineup_strength(self._book, skippers, crews, self.settings)
             best = pd.Series(recipe @ self._book.solution.values + plus, index=teams)
             possible = pd.DataFrame(recipe @ self._alternatives.T + plus[:, None], index=teams)
@@ -152,7 +154,8 @@ class TeamRacing:
         The teams with enough races, best first, with the columns that `rate` in recipes.py gives. None if
         there aren't any.
         """
-        recent = self.races[(self.races.women == women_only) & (self.races.start_date >= months_before(self.day, 12))]
+        since = months_before(self.day, self.settings.minimum_races_months)
+        recent = self.races[(self.races.women == women_only) & (self.races.start_date >= since)]
         sailed = recent.groupby("team").size()
         teams = pd.DataFrame({"team": sailed.index[sailed >= self.settings.team_racing_minimum_races]})
         if teams.empty:

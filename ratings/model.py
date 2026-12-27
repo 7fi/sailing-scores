@@ -8,10 +8,11 @@ What strength is made of. For a boat in a fleet race it's
 
 Every one of those is an unknown number, tens of thousands in all, and they're worked out together
 (solve.py). Two things pin them down: the races (races.py), and the assumptions made here about how big
-each part normally is. An assumption is a statement like "a skipper is within 184 points of average, give
-or take" or "a skipper is within 30 points of where they were last season". Few races leave a sailor
-close to what the assumptions say; many races overrule them. That's what keeps one good weekend from
-putting someone at the top.
+each part normally is: "a skipper is average, give or take 184 points", or "a skipper is where they were
+last season, give or take 30". Give or take 184 means that about two thirds of skippers are within 184
+points of average and nearly all within twice that. Few races leave a sailor close to what the
+assumptions say; many races overrule them. That's what keeps one good weekend from putting someone at
+the top.
 
 Conferences rarely race each other, so what places one against another is the few regattas they share.
 Solving everything at once lets those results reach everyone who raced everyone who was there.
@@ -56,7 +57,10 @@ class Part:
 
 
 class Model:
-    """A list of unknowns, how each boat's strength adds some of them up, and what's assumed about them."""
+    """
+    A list of unknowns, how each boat's strength adds some of them up, and what's assumed about them. The
+    sizes given to add_drifting and add_one_off are in points; everything it works out is in log odds.
+    """
 
     def __init__(self, boats: pd.DataFrame):
         self.half_year = boats.half_year

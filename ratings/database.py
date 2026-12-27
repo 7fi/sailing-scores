@@ -1,4 +1,7 @@
-"""Connecting to the site's MySQL database, with the same settings as the db:* scripts (server/db/config.ts)."""
+"""
+Connecting to the site's MySQL database, by the same variables as the db:* scripts (server/db/config.ts).
+Their switch for turning encryption on or off isn't read: here it's on for any other computer's database.
+"""
 
 import os
 import ssl
@@ -38,8 +41,7 @@ def describe(settings: dict) -> str:
 
 
 def connect(settings: dict) -> pymysql.Connection:
-    # Encrypted for any database that isn't on this computer. The certificate isn't checked, because
-    # MySQL servers (Railway's included) sign their own.
+    # The certificate isn't checked, because MySQL servers (Railway's included) sign their own.
     encryption = None
     if settings["host"] not in THIS_COMPUTER:
         encryption = ssl.create_default_context()

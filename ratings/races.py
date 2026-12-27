@@ -114,6 +114,10 @@ def _picks(pull: np.ndarray, picked_in_turn: np.ndarray, picked_from_all: np.nda
     One telling of the races, with a column per pick. `pull` is each boat's share of the draw, and zero in
     unused cells. Boats marked `picked_in_turn` are picked from those still left, and boats marked
     `picked_from_all` from the whole fleet.
+
+    For example, A, B and C have pulls of 4, 2 and 1 and finish in that order. B's chance was 2/7 at the
+    first pick and 2/3 at the second. That's 0.95 picks expected, and B was picked once, so its surprise is
+    0.05. A's is 1 - 4/7 = 0.43, and C's is 1 - 1/7 - 1/3 - 1 = -0.48: together they add up to zero.
     """
     everyone = pull.sum(axis=1, keepdims=True)
     still_left = np.cumsum(pull[:, ::-1], axis=1)[:, ::-1]
