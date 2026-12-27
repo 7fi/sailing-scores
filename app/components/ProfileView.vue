@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PublicProfile } from '~~/shared/types/api'
 import { claimSailor } from '~/services/profiles'
+import { ranksText } from '~~/shared/utils/rankings'
 import { addRecords, recordText } from '~~/shared/utils/teamRacing'
 
 /**
@@ -23,7 +24,7 @@ const stats = computed(() => {
   const wins = fleet.reduce((n, r) => n + r.races.filter((x) => x.points === 1).length, 0)
   const team = results.flatMap((r) => r.record ?? [])
   return [
-    `${regattas} regattas`,
+    `${regattas} ${regattas === 1 ? 'regatta' : 'regattas'}`,
     ...(races || !team.length ? [`${races} races`, `${wins} race wins`] : []),
     ...(team.length ? [`${recordText(addRecords(team))} in team races`] : []),
   ].join(' · ')
@@ -60,6 +61,7 @@ async function claimProfile() {
           <template v-if="profile.gradYear">Class of {{ profile.gradYear }}</template>
           <template v-if="profile.kind === 'sailor'">
             <span v-if="profile.team || profile.gradYear"> · </span>{{ stats }}
+            <template v-if="profile.ranks.length"> · Ranked {{ ranksText(profile.ranks) }}</template>
           </template>
           <template v-if="profile.admin"><span v-if="profile.team || profile.gradYear || profile.kind === 'sailor'"> · </span>Site admin</template>
         </p>
@@ -88,10 +90,7 @@ async function claimProfile() {
     <div class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="min-w-0 space-y-4">
         <SailorRacing v-if="profile.kind === 'sailor'" :slug="profile.slug" :name="profile.name" />
-        <section v-if="profile.kind === 'sailor'">
-          <SectionHeading>Regattas sailed</SectionHeading>
-          <SailorResultsTable :results="profile.results" />
-        </section>
+        <SailorRegattas v-if="profile.kind === 'sailor'" :slug="profile.slug" :results="profile.results" />
         <slot name="main" />
         <section v-if="!hideScoring && profile.scoring.length">
           <SectionHeading>Regattas scored</SectionHeading>
@@ -99,6 +98,7 @@ async function claimProfile() {
         </section>
       </div>
       <aside class="min-w-0 space-y-4">
+        <SailorCounts v-if="profile.kind === 'sailor'" :slug="profile.slug" :partners="profile.partners" :venues="profile.venues" />
         <section v-if="profile.manages.length">
           <SectionHeading>Teams</SectionHeading>
           <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">

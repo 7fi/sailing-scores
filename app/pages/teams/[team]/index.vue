@@ -34,7 +34,7 @@ const scoreLabel = computed(() => (data.value?.regattas.some(isTeamRacing) ? 'Sc
 
 <template>
   <div v-if="data">
-    <TeamHeader :team="data.team" :season="data.season" :seasons="data.seasons" />
+    <TeamHeader :team="data.team" :season="data.season" :seasons="data.seasons" :ranks="data.ranks" />
 
     <section>
       <SectionHeading>

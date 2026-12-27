@@ -12,8 +12,9 @@ import type {
 } from '../../../shared/types/api'
 import { isSiteAdmin, managedTeams } from './access'
 import { followedHighlights } from './following'
+import { sailorRanks } from './rankings'
 import { summariesByIds } from './regattas'
-import { sailorResults } from './sailors'
+import { sailorPartners, sailorResults, sailorVenues } from './sailors'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
 /*
@@ -114,7 +115,7 @@ export async function publicProfile(
   // People who aren't sailors have no public page.
   if (target.kind === 'account' && !self) return undefined
 
-  const [sailor, account, results, admin, manages, scored] = await Promise.all([
+  const [sailor, account, results, venues, partners, admin, manages, scored, ranks] = await Promise.all([
     sailorId
       ? queryOne<{ first_name: string; last_name: string; grad_year: number | null; team: TeamRef | string | null }>(
           `SELECT s.first_name, s.last_name, s.grad_year, IF(t.id IS NULL, NULL, ${teamRefJson('t')}) AS team
@@ -128,10 +129,13 @@ export async function publicProfile(
           [userId],
         )
       : undefined,
-    sailorId ? sailorResults(sailorId) : Promise.resolve([]),
+    sailorId ? sailorResults(sailorId) : [],
+    sailorId ? sailorVenues(sailorId) : [],
+    sailorId ? sailorPartners(sailorId) : [],
     userId ? isSiteAdmin(userId) : Promise.resolve(false),
     userId ? managedTeams(userId) : Promise.resolve([]),
     userId ? scoring(userId) : Promise.resolve([]),
+    sailorId ? sailorRanks(sailorId) : Promise.resolve([]),
   ])
   if (target.kind === 'sailor' && !sailor) return undefined
   if (target.kind === 'account' && !account) return undefined
@@ -147,7 +151,10 @@ export async function publicProfile(
       admin,
       manages: manages.map(({ id: _id, ...t }) => t),
       results,
+      venues,
+      partners,
       scoring: scored,
+      ranks,
       viewer: { self },
     },
   }

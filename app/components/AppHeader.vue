@@ -21,6 +21,7 @@ const regattasTo = computed(() => {
 const links = computed(() => [
   // Lit on any season or regatta page, not only the current season's.
   { to: regattasTo.value, label: 'Regattas', active: !!route.params.season },
+  { to: '/rankings', label: 'Rankings', active: route.path.startsWith('/rankings') },
   { to: '/teams', label: 'Teams', active: false },
   { to: '/venues', label: 'Venues', active: false },
   ...(me.value.user ? [{ to: '/following', label: 'Following', active: false }] : []),

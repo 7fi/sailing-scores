@@ -103,7 +103,8 @@ const alignClass = (col: Column<T>) =>
             <button
               v-if="col.sort"
               type="button"
-              class="inline-flex items-center gap-1 uppercase hover:text-slate-900"
+              class="inline-flex items-baseline gap-1 uppercase hover:text-slate-900"
+              :class="{ 'flex-row-reverse': col.align === 'right' }"
               @click="toggle(col)"
             >
               <ColumnLabel :col="col" />

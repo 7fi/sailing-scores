@@ -1,0 +1,12 @@
+# When to run sailing-rankings.service.
+[Unit]
+Description=Work out the rankings every Tuesday morning
+
+[Timer]
+# Tuesday, so that late results and sailor lists from the weekend are in.
+OnCalendar=Tue *-*-* 06:00 America/New_York
+# Catch up on a run missed while the machine was off.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

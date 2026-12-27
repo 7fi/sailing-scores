@@ -16,8 +16,12 @@ export const useTeams = () => useFetch('/api/teams')
 export const useTeam = (slug: MaybeRefOrGetter<string>, season: MaybeRefOrGetter<string | undefined>) =>
   useFetch(() => `/api/teams/${toValue(slug)}`, { query: seasonQuery(season) })
 
-export const useTeamRoster = (slug: MaybeRefOrGetter<string>, season: MaybeRefOrGetter<string | undefined>) =>
-  useFetch(() => `/api/teams/${toValue(slug)}/roster` as const, { query: seasonQuery(season) })
+/** A team's sailors and rankings: now, in one season, or as they were on the day of a past ranking. */
+export const useTeamRoster = (
+  slug: MaybeRefOrGetter<string>,
+  season: MaybeRefOrGetter<string | undefined>,
+  day: MaybeRefOrGetter<string | undefined>,
+) => useFetch(() => `/api/teams/${toValue(slug)}/roster` as const, { query: computed(() => ({ season: toValue(season), day: toValue(day) })) })
 
 export interface ManagedTeam {
   slug: string

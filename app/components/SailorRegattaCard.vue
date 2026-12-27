@@ -23,9 +23,6 @@ const firstName = computed(() => props.sailor.split(' ')[0])
 const scored = computed(() => props.item.standing?.points != null)
 const team = computed(() => props.item.teamRacing ?? null)
 
-/** "Bruins 2" keeps its number; a lone entry is just the school. */
-const entryNumber = (name: string) => name.match(/\s(\d+)$/)?.[1]
-
 /** What the lineup texts need, for a boat or in team racing all of a team's. */
 type Crews = Pick<SailorBoat, 'lineups'>
 const satOut = (b: SailorBoat) => b.races.some((x) => !x.aboard)
@@ -154,31 +151,7 @@ const placingRows = computed(() => {
       <!-- The boat's finishes, race by race -->
       <div v-for="b in item.boats.filter((x) => x.races.length)" :key="`f${b.division}`" class="flex items-start gap-2">
         <span v-if="item.boats.length > 1" class="pt-3.5"><DivisionTag :division="b.division" /></span>
-        <div class="max-w-full overflow-x-auto">
-          <table class="text-center tabular-nums">
-            <thead class="text-[10px] text-slate-400">
-              <tr>
-                <th v-for="x in b.races" :key="x.number" scope="col" class="min-w-6 px-0.5 font-normal">{{ x.number }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td
-                  v-for="x in b.races"
-                  :key="x.number"
-                  class="min-w-6 px-0.5"
-                  :class="[
-                    !x.aboard ? 'text-faint' : x.code ? 'text-red-700' : x.points === 1 ? 'font-semibold' : '',
-                    !x.counted && 'italic',
-                  ]"
-                  :title="`Race ${x.number}: ${x.code ? `${x.code}, ` : ''}${pts(x.points)} pts${x.aboard ? '' : ` (${aboardNames(b)} sat out)`}${x.counted ? '' : ', not counted yet'}`"
-                >
-                  {{ pts(x.points) }}<sup v-if="x.code" class="ml-px text-[8px]">{{ x.code }}</sup>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <RaceScores :races="b.races" :names="aboardNames(b)" />
       </div>
       <p v-if="!compact && item.boats.some(satOut)" class="text-xs text-slate-500">
         Faded races are ones {{ [...new Set(item.boats.filter(satOut).map(aboardNames))].join(' or ') }} sat out.

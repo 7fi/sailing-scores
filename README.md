@@ -31,6 +31,7 @@ npm run dev               # http://localhost:3000
 | `npm run db:sync -- --rotations` | Fetches techscore's sail rotations for regattas already stored that have none. Run it after an import. |
 | `npm run db:merge` | Merges the sailors listed in `server/db/knownDuplicates.ts`, or two you name (see Merging sailors) |
 | `npm run db:user` | Grants site admin or team manager to an existing account (see Accounts) |
+| `npm run rankings` | Works out the rankings from the results and saves them (see Rankings). Needs Python. |
 
 The db scripts connect using `DATABASE_URL` if it's set, otherwise the `NUXT_DB_*` variables. Each one prints the database it connected to before doing anything. To seed a hosted database, e.g. Railway's, pass its public URL for that one command:
 
@@ -196,8 +197,11 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/[season]/[regatta]/sailors` | Record of participation: skipper and crew per boat, with the races they sailed. For team racing, each team's pairs, with how many races they sailed and won. |
 | `/[season]/[regatta]/rotation` | The sail rotation, as posted on techscore or set here: which boat each team sails in each race, one table per division (one when divisions share boats), with each division's next race highlighted. A signed-in sailor sees "Your next boat: 13" at the top and their row highlighted. Until they're on the record of participation (often not before the regatta ends) the site doesn't know which division they sail, so it lists their team's next boat in each. For team racing it lists each race's two teams and their boats, and the sailor's next race. |
 | `/[season]/[regatta]/notices` | Notice board: the documents the host posted on techscore, with links to them there. Ones techscore no longer has are listed without a link. |
-| `/teams`, `/teams/[team]`, `/teams/[team]/roster` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team); one team's regattas (grouped by week), and its roster, for a season (`?season=`, default current) |
-| `/profile/[slug]` | A sailor's public profile: name, team, class year, the regattas sailed (division and overall placement), the regattas scored and teams managed. Signed-in users can follow them, here or from search results and team rosters. The slug of an account that has claimed a sailor redirects to the sailor. People who aren't sailors have no public profile (404). |
+| `/rankings`, `/rankings/skippers`, `…/crews`, `…/pairs` | The rankings (see Rankings): place, change since the ranking before, rating, and the places it's likely between. Teams have an open and a women's ranking (`?women=1`), in fleet racing and in team racing (`?racing=team`). `?conference=` shows one conference, with places in it and nationally, `?q=` filters, `?day=` shows a past ranking (picked on the timeline, `RankingTimeline.vue`), and `?all=1` goes past the top 100. |
+| `/rankings/about` | How the rankings work, who is on them and how accurate they are, in plain words. Its figures come from `ratings/README.md`: change both together. |
+| `/teams`, `/teams/[team]` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team), and one team's regattas, grouped by week, for a season (`?season=`, default current) |
+| `/teams/[team]/roster` | Roster and rankings: the team's skippers, crews and pairs, with class year, what they sailed that season and where they rank in the country, and the team's own place on each ranking over time. For a season (`?season=`, default current) with its last rankings, or as of the day of a past ranking (`?day=`), picked on the timeline or on a chart. |
+| `/profile/[slug]` | A sailor's public profile: name, team, class year, their latest regattas race by race, and their ranking and regattas together. A chart has their rank (or rating, `?chart=rating`) over time, with a bar under it for what each regatta did to the rating, as a skipper or as a crew (`?role=`). Under it is every regatta, with places and rating change; a click opens one to show who they sailed with and every race. Also everyone they've sailed with and everywhere they've sailed, with race counts, the regattas scored and teams managed. Signed-in users can follow them, here or from search results and team rosters. The slug of an account that has claimed a sailor redirects to the sailor. People who aren't sailors have no public profile (404). |
 | `/profile` | Your own profile: edit your name and class year, see the regattas you score (one season at a time, `?season=`, starting with the latest you score in) and the sailor claims you can review, and change your password. Your email and the sailors you follow are only shown here. |
 | `/venues` | Every venue on a map (opening on the mainland; Hawaii is a pan away), then a table: location, regatta count, the team that has hosted there most, and the last and next regattas |
 | `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas |
@@ -212,7 +216,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
 
-Page state that is worth sharing or keeping on reload lives in the URL: table sorting (`?sort=teams&dir=desc`), filters (`?q=` on teams and admin users, `?all=1` on teams), the search (`?criteria=`), a full-scores division (`?division=`), one team's races in team racing (`?team=`) and the race open in the races editor (`?race=B3`).
+Page state that is worth sharing or keeping on reload lives in the URL: table sorting (`?sort=teams&dir=desc`), filters (`?q=` on teams, rankings and admin users, `?all=1` on teams and rankings, `?conference=`, `?racing=team` and `?women=1` on rankings), a past ranking (`?day=`, on rankings and a team's roster), a sailor's chart (`?chart=rating` and `?role=`), the search (`?criteria=`), a full-scores division (`?division=`), one team's races in team racing (`?team=`) and the race open in the races editor (`?race=B3`).
 
 Every page is laid out for phones too. Wide tables drop their less important columns on small screens and move them under the name, and the RP editor turns into one card per entry.
 
@@ -250,6 +254,8 @@ server/db/
   user.ts            Grants admin and team manager roles (npm run db:user)
 server/api/          Thin Nitro handlers
 server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers
+ratings/             Works out the rankings, in Python (npm run rankings); has its own README
+deploy/systemd/      Timers for the sync and the rankings
 app/                 Pages, components and composables
 app/services/        Every web service call, one module per area (see below)
 ```
@@ -264,6 +270,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `auth.ts` | Register, log in, log out, change password, who is logged in |
 | `profiles.ts` | Sailors' public profiles, your own profile and home feed, following and its page, sailor claims |
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
+| `rankings.ts` | The rankings, and one sailor's (a team's come with its roster, in `teams.ts`) |
 | `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
 | `admin.ts` | Accounts and site admins |
 | `sailorMerges.ts` | Possible duplicate sailors, merging them and undoing it |
@@ -294,6 +301,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 - **Team hub.** The `team_hubs` and `hub_*` tables, all private and separate from the ones above (see Team hub).
 - **Team racing.** `regattas.scoring` is `team`. `team_rounds` and `team_races` hold the races, `team_race_penalties` the penalties, and `entry_results` each team's `wins`, `losses` and `ties` in place of `points`. Who sailed is in `races` and `rp_entries` like any other regatta's: `races` has a row for each of a team's three boats (A, B and C) in each race sailed, with no finishes. Those letters only tell the boats apart; they aren't divisions.
 - **Placements.** Lists and profiles read the two results tables. Only the full-scores page reads `finishes`.
+- **Rankings.** `ranking_runs` has a row for each day that rankings were worked out for, and `team_rankings`, `sailor_rankings` and `pair_rankings` hold them. A team has a row for each list it's on, open or women's, fleet or team racing. `rating_changes` has what each regatta did to the rating of everyone who sailed it, saved with the first rankings that counted it. Only `npm run rankings` writes these, and every run is kept. The rankings, team and profile pages read them (`server/db/queries/rankings.ts`).
 
 ### Scoring rules implemented (ICSA Procedural Rules, 8/7/26)
 - **PR 22(a)–(b):** low point, so points equal place. A division score is the sum of its race scores. There are no throwouts.
@@ -338,6 +346,17 @@ A team's private side: chat, events and a calendar. A team manager (or a site ad
 The list of open connections is in the server's memory, so **run one instance of the site**. With more, messages would only arrive live for people on the instance that took them (others would see them on their next reconnect). To scale out, pass the events between instances in `sendToHub`, e.g. with Redis.
 
 Not built yet: notifications when the site isn't open (needs an email or web push provider), including reminders to RSVP, and file attachments (need object storage).
+
+## Rankings
+
+`npm run rankings` ranks teams, skippers, crews and skipper-crew pairs by strength from the last 4.5 years of results, with separate team racing lists. It's written in Python and explained in [ratings/README.md](ratings/README.md): how it works, how accurate it is, how to set it up and how to read the code. The site shows whatever has been saved. To start:
+
+1. Apply `020_rankings.sql` and `021_rating_changes.sql` (`npm run db:migrate`) **before** deploying the site's code: team pages and profiles read their tables, and fail without them.
+2. `npm run rankings`. Until then the rankings pages say there are none yet, and profiles leave them out.
+3. `npm run rankings -- --since 2022-08-01`, once, to fill in past weeks for the history charts and what past regattas did to each sailor's rating.
+4. Turn on the weekly timer.
+
+Merge duplicate sailors first (below): two profiles for one person split their results.
 
 ## Merging sailors
 

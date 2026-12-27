@@ -1,0 +1,13 @@
+# Works out the rankings (npm run rankings) and exits. Started by sailing-rankings.timer.
+# A user unit, installed like sailing-sync.service (see ratings/README.md). It needs the Python setup there too.
+[Unit]
+Description=Work out the college sailing rankings
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/sailing-scores
+ExecStart=/usr/bin/npm run --silent rankings
+TimeoutStartSec=20min
+# Stay out of the way of anything else on the machine.
+Nice=10
+MemoryMax=2G
