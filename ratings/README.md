@@ -1,6 +1,6 @@
 # Ratings
 
-Ranks college sailing's teams, skippers, crews and pairs by how strong they are, from every finish in the last 4.5 years. It reads results from the site's database and saves the rankings back to it, in tables nothing else writes. No page shows them yet.
+Ranks college sailing's teams, skippers, crews and pairs by how strong they are, from every finish in the last 4.5 years. It reads results from the site's database and saves the rankings back to it, in tables nothing else writes. The site shows them at `/rankings` and on team pages and profiles; `/rankings/about` explains them to visitors, with figures from this page.
 
 ```sh
 python3.13 -m venv ratings/.venv
@@ -10,6 +10,7 @@ npm run db:migrate                     # adds the ranking tables (020_rankings.s
 npm run rankings                       # rankings as of today
 npm run rankings -- --day 2026-06-01   # as of another day, from only what had happened by then
 npm run rankings -- --dry-run          # print the top of each list, save nothing
+npm run rankings -- --since 2022-08-01 # every past week since then, for the history charts: about an hour
 ```
 
 It connects like the `db:*` scripts do, and prints which database that is first. A run takes about half a minute and 1 GB of memory.
@@ -40,7 +41,7 @@ It connects like the `db:*` scripts do, and prints which database that is first.
 ### Rules
 - OCS, DSQ, DNF and the like count as losing to every boat that finished. DNS, DNC, redress and breakdown scores are left out: they don't say how fast the boat was.
 - Only regattas that are final count. In combined scoring, divisions race each other.
-- Until November 1, sailors who raced last spring and haven't graduated are listed too. A team without two regular skippers (or crews) yet counts its returning ones.
+- Until November 1, last spring's races count like this fall's, for sailors who haven't graduated or left for another team. Many teams' best sailors haven't raced yet in September, and without them the team ranking jumped around: over the falls of 2013 to 2019, a top-40 team typically moved 48 points a week, against 18 with this rule. In September the higher-ranked team finished ahead in 75.0% of cases, up from 73.3%; in October, 76.0%, down from 76.7%.
 - A team that still has an empty seat gets a stand-in: a skipper 37 points below average, or an average crew. That's how good the sailors who stepped in have been. Nobody fills two seats.
 - A sailor missing from the record of participation counts as an unknown person.
 

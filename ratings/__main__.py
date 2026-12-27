@@ -4,6 +4,8 @@ Works out the rankings and saves them.
     npm run rankings                       as of today
     npm run rankings -- --day 2026-06-01   as of another day, from only what had happened by then
     npm run rankings -- --dry-run          print the top of each list, save nothing
+    npm run rankings -- --since 2022-08-01 every Tuesday since then that followed a week with racing: past
+                                           rankings, for the site to show how they changed
 
 Uses the same database settings as the db:* scripts, and prints which database that is. It reads results,
 teams and sailors, and writes only the ranking tables.
@@ -12,6 +14,7 @@ teams and sailors, and writes only the ranking tables.
 import argparse
 import sys
 import time
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -36,26 +39,48 @@ def main() -> None:
         "--day", type=date.fromisoformat, default=today, help="count regattas that ended before this day"
     )
     options.add_argument("--dry-run", action="store_true", help="save nothing")
+    options.add_argument("--since", type=date.fromisoformat, help="every week from this day to --day")
     args = options.parse_args()
     if args.day > today:
         options.error("--day can't be in the future")
 
-    started = time.monotonic()
-    settings = Settings()
     source = database_settings()
     print(f"Database: {describe(source)}")
     db = connect(source)
-    results = load_results(db, args.day - timedelta(days=365.25 * settings.years_of_results), args.day)
+    days = [args.day]
+    if args.since:
+        finished = read_table(db, "SELECT DISTINCT end_date FROM regattas WHERE status = 'final'").end_date
+        days = tuesdays_after(finished, args.since, args.day)
+    for day in days:
+        rank(db, day, args.dry_run)
+    db.close()
+
+
+def tuesdays_after(finished: Iterable[date], first: date, last: date) -> list[date]:
+    """
+    The days from `first` to `last` that the weekly job would have run on, leaving out weeks without racing:
+    the Tuesday after each day that a regatta finished.
+    """
+    tuesday = 1  # Monday is 0.
+    tuesdays = {day + timedelta(days=(tuesday - day.weekday() - 1) % 7 + 1) for day in finished}
+    return sorted(day for day in tuesdays if first <= day <= last)
+
+
+def rank(db: pymysql.Connection, day: date, dry_run: bool) -> None:
+    """Work out the rankings as of this day, print them, and save them unless it's a dry run."""
+    started = time.monotonic()
+    settings = Settings()
+    results = load_results(db, day - timedelta(days=365.25 * settings.years_of_results), day)
     sailors = load_sailors(db)
-    print(f"{results.boats.regatta.nunique():,} regattas and {len(results.finishes):,} finishes before {args.day}")
-    stop_if_results_are_missing(db, results, args.day)
+    print(f"{results.boats.regatta.nunique():,} regattas and {len(results.finishes):,} finishes before {day}")
+    stop_if_results_are_missing(db, results, day)
 
     solution = solve_fleet_racing(results, settings)
     alternatives = solution.alternatives(settings.draws)
-    rankings = make_rankings(results, sailors, solution, alternatives, args.day, settings)
-    team_races = load_team_races(db, args.day - timedelta(days=365.25 * settings.team_racing_years), args.day)
+    rankings = make_rankings(results, sailors, solution, alternatives, day, settings)
+    team_races = load_team_races(db, day - timedelta(days=365.25 * settings.team_racing_years), day)
     if len(team_races):
-        team_racing = TeamRacing(team_races, results, sailors, solution, alternatives, args.day, settings)
+        team_racing = TeamRacing(team_races, results, sailors, solution, alternatives, day, settings)
         rankings.open_team_racing = team_racing.rankings(women_only=False)
         rankings.women_team_racing = team_racing.rankings(women_only=True)
     else:
@@ -63,12 +88,11 @@ def main() -> None:
 
     show(db, rankings)
     warn_about_duplicates(db, rankings)
-    if args.dry_run:
+    if dry_run:
         print("Dry run: nothing saved")
     else:
-        save(db, args.day, rankings, results, settings)
-        print(f"Saved the rankings for {args.day}")
-    db.close()
+        save(db, day, rankings, results, settings)
+        print(f"Saved the rankings for {day}")
     print(f"Took {time.monotonic() - started:.0f} seconds")
 
 

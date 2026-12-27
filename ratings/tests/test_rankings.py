@@ -7,7 +7,7 @@ import pytest
 from ..rankings import make_rankings
 from ..recipes import RecipeBook, lineup_strength
 from ..results import tidy
-from ..rosters import listed, months_before, regulars, school_year_start, squad, women
+from ..rosters import months_before, regulars, school_year_start, squad, women
 from ..settings import AVERAGE_SKIPPER, Settings
 from ..solve import solve_fleet_racing
 from .league import finish_rows, simulated_season
@@ -127,40 +127,30 @@ def test_the_school_year_starts_in_august():
     assert months_before(date(2026, 12, 26), 12) == date(2025, 12, 26)
 
 
-def test_graduates_are_not_returning_but_others_are():
+def test_last_springs_sailors_count_in_the_fall_unless_they_graduated():
     found = skippers_of(
         (1, 5, SPRING, 8), (2, 5, SPRING, 8), (3, 5, SPRING, 8), day=date(2026, 9, 1), grad_year={1: 2026, 2: 2027}
     )
     assert found.sailor.tolist() == [2, 3]  # Nobody knows when 3 graduates.
-    assert found.returning.all()
 
 
-def test_a_transfer_no_longer_counts_for_the_old_team():
-    found = skippers_of((1, 5, SPRING, 8), (1, 6, FALL, 8), day=date(2026, 12, 1))
-    assert found[["sailor", "team", "returning"]].values.tolist() == [[1, 6, False]]
+def test_a_transfer_over_the_summer_no_longer_counts_for_the_old_team():
+    found = skippers_of((1, 5, SPRING, 8), (1, 6, FALL, 2), day=date(2026, 9, 20))
+    assert found[["sailor", "team", "races"]].values.tolist() == [[1, 6, 2]]
 
 
-def test_returning_sailors_count_until_november():
-    spans = (1, 5, SPRING, 8), (2, 5, FALL, 8)
-    no_races = pd.DataFrame({"skipper": [], "races": []})
-    for day, expected in ((date(2026, 10, 31), [1, 2]), (date(2026, 11, 1), [2])):
-        assert sorted(listed(skippers_of(*spans, day=day), no_races, "skipper").sailor) == expected
-
-
-def test_a_team_uses_returning_sailors_until_it_has_enough_of_this_years():
-    day = date(2026, 9, 20)
-    one = skippers_of((1, 5, SPRING, 8), (2, 5, FALL, 8), (3, 5, FALL, 2), day=day)
-    assert sorted(regulars(one, seats=2, minimum_races=6).sailor) == [1, 2]
-    two = skippers_of((1, 5, SPRING, 8), (2, 5, FALL, 8), (3, 5, FALL, 6), day=day)
-    assert sorted(regulars(two, seats=2, minimum_races=6).sailor) == [2, 3]
+def test_last_springs_races_count_until_november():
+    spans = (1, 5, SPRING, 8), (2, 5, FALL, 8), (3, 5, SPRING, 8), (3, 5, FALL, 2)
+    for day, expected in ((date(2026, 10, 31), {1: 8, 2: 8, 3: 10}), (date(2026, 11, 1), {2: 8, 3: 2})):
+        assert skippers_of(*spans, day=day).set_index("sailor").races.to_dict() == expected
 
 
 def test_a_transfer_during_the_year_counts_for_the_new_team():
     found = skippers_of((1, 5, FALL, 8), (1, 6, date(2027, 3, 6), 8), day=date(2027, 4, 1))
-    assert regulars(found, seats=2, minimum_races=6)[["sailor", "team"]].values.tolist() == [[1, 6]]
+    assert regulars(found, minimum_races=6)[["sailor", "team"]].values.tolist() == [[1, 6]]
     # Borrowed by another team for one regatta: still their own team's.
     found = skippers_of((1, 5, FALL, 8), (1, 6, date(2027, 3, 6), 3), day=date(2027, 4, 1))
-    assert regulars(found, seats=2, minimum_races=6)[["sailor", "team"]].values.tolist() == [[1, 5]]
+    assert regulars(found, minimum_races=6)[["sailor", "team"]].values.tolist() == [[1, 5]]
 
 
 def test_women_are_known_by_gender_or_by_the_regattas_they_sail():

@@ -6,7 +6,8 @@ import numpy as np
 import pandas as pd
 
 SCHOOL_YEAR_STARTS = 8  # August
-# Until then, sailors who raced last spring and haven't graduated count without having raced this fall.
+# Until then, last spring's races count too, for sailors who haven't graduated. Most teams' best sailors
+# haven't raced yet in September, and without them a team would look as good as whoever went first.
 RETURNING_UNTIL = 11  # November
 
 
@@ -20,26 +21,25 @@ def months_before(day: date, months: int) -> date:
 
 def squad(boats: pd.DataFrame, sailors: pd.DataFrame, role: str, day: date) -> pd.DataFrame:
     """
-    Everyone who has sailed for each team in this role ("skipper" or "crew") this school year. Until
-    November 1, also (`returning`) those who last did in the spring before and haven't graduated.
+    Everyone who has sailed for each team in this role ("skipper" or "crew") this school year, and how many
+    races they had. Until November 1, last spring's races count too, unless the sailor has graduated or has
+    raced this fall for other teams only.
 
-    `sailors` has everyone's grad_year, by id. Columns: sailor, team, races, last_raced, returning.
+    `sailors` has everyone's grad_year, by id. Columns: sailor, team, races, last_raced.
     """
+    known = boats[boats[role] > 0].rename(columns={role: "sailor"})
     start = school_year_start(day)
-
-    def raced(some: pd.DataFrame) -> pd.DataFrame:
-        known = some[some[role] > 0]
-        by_sailor = known.groupby([role, "team"]).agg(races=("races", "sum"), last_raced=("end_date", "max"))
-        return by_sailor.reset_index().rename(columns={role: "sailor"})
-
-    this_year = raced(boats[boats.start_date >= start]).assign(returning=False)
-    if day >= date(start.year, RETURNING_UNTIL, 1):
-        return this_year
-    spring = raced(boats[(boats.start_date >= date(start.year, 1, 1)) & (boats.start_date < start)])
-    # The class of 2026 graduated just before the school year that starts in 2026.
-    graduated = spring.sailor.map(sailors.grad_year) <= start.year
-    returning = spring[~spring.sailor.isin(this_year.sailor) & ~graduated]
-    return pd.concat([this_year, returning.assign(returning=True)], ignore_index=True)
+    counted = known[known.start_date >= start]
+    if day < date(start.year, RETURNING_UNTIL, 1):
+        spring = known[(known.start_date >= date(start.year, 1, 1)) & (known.start_date < start)]
+        # The class of 2026 graduated just before the school year that starts in 2026.
+        graduated = spring.sailor.map(sailors.grad_year) <= start.year
+        teams_now = counted.groupby("sailor").team.agg(set)
+        moved = [team not in teams_now.get(sailor, {team}) for sailor, team in zip(spring.sailor, spring.team)]
+        counted = pd.concat([spring[~graduated & ~np.array(moved, dtype=bool)], counted])
+    return counted.groupby(["sailor", "team"], as_index=False).agg(
+        races=("races", "sum"), last_raced=("end_date", "max")
+    )
 
 
 def listed(everyone: pd.DataFrame, last_12_months: pd.DataFrame, role: str) -> pd.DataFrame:
@@ -53,18 +53,11 @@ def listed(everyone: pd.DataFrame, last_12_months: pd.DataFrame, role: str) -> p
     return latest[["sailor", "team", "races"]].reset_index(drop=True)
 
 
-def regulars(everyone: pd.DataFrame, seats: int, minimum_races: int) -> pd.DataFrame:
-    """
-    The sailors each team can count in its rating, which has `seats` for this role. Early in the fall a
-    team may not have that many of this year's yet, and then its returning ones count too.
-    """
+def regulars(everyone: pd.DataFrame, minimum_races: int) -> pd.DataFrame:
+    """The sailors each team can count in its rating: those with enough races for it."""
     enough_races = everyone[everyone.races >= minimum_races]
     # Someone who transferred in the middle of the year counts for their new team.
-    enough_races = enough_races.sort_values("last_raced", kind="stable").drop_duplicates("sailor", keep="last")
-    this_year = enough_races[~enough_races.returning]
-    how_many = this_year.groupby("team").size()
-    ready = how_many[how_many >= seats].index
-    return pd.concat([this_year, enough_races[enough_races.returning & ~enough_races.team.isin(ready)]])
+    return enough_races.sort_values("last_raced", kind="stable").drop_duplicates("sailor", keep="last")
 
 
 def women(boats: pd.DataFrame, sailors: pd.DataFrame) -> np.ndarray:

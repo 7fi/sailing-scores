@@ -128,8 +128,8 @@ class TeamRacing:
             squads = [squad(boats, self._sailors, role, day) for role in ("skipper", "crew")]
             if women_only:
                 squads = [everyone[everyone.sailor.isin(self._women)] for everyone in squads]
-            skippers = regulars(squads[0], self.settings.team_skippers, self.settings.team_minimum_races)
-            crews = regulars(squads[1], self.settings.team_crews, self.settings.team_minimum_races)
+            skippers = regulars(squads[0], self.settings.team_minimum_races)
+            crews = regulars(squads[1], self.settings.team_minimum_races)
             teams, recipe, plus = lineup_strength(self._book, skippers, crews, self.settings)
             best = pd.Series(recipe @ self._book.solution.values + plus, index=teams)
             possible = pd.DataFrame(recipe @ self._alternatives.T + plus[:, None], index=teams)

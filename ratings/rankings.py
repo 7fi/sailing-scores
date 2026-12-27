@@ -87,8 +87,8 @@ def make_rankings(
 
     # ---------------------------------------------------------------- teams: their best skippers and crews
     def rank_teams(skippers: pd.DataFrame, crews: pd.DataFrame) -> pd.DataFrame:
-        skippers = regulars(skippers, settings.team_skippers, settings.team_minimum_races)
-        crews = regulars(crews, settings.team_crews, settings.team_minimum_races)
+        skippers = regulars(skippers, settings.team_minimum_races)
+        crews = regulars(crews, settings.team_minimum_races)
         # Without a skipper there's too little to go on.
         crews = crews[crews.team.isin(skippers.team)]
         teams, recipe, plus = lineup_strength(book, skippers, crews, settings)

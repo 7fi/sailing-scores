@@ -55,7 +55,7 @@ class Settings:
     # A team is its best two skippers and best two crews (A and B division) this school year.
     team_skippers: int = 2
     team_crews: int = 2
-    # Races this school year to count for the team.
+    # Races this school year to count for the team (until November, last spring's count too: rosters.py).
     team_minimum_races: int = 6
     # A team short of skippers or crews gets a stand-in for each empty seat, this far above or below the
     # average sailor. Measured on 2013-2019: the skippers who stepped in were 37 points below average, and
