@@ -1,6 +1,6 @@
 import { query } from '../../utils/db'
 import type { Rank, Rated, Ranked, RankingPage, RankingRecord, SailorRankings, SailorRole, TeamRankings, TeamRef } from '../../../shared/types/api'
-import { isSailorList, isTeamList, isWomensList, type RankingList, type SailorList, type TeamList } from '../../../shared/utils/rankings'
+import { isTeamList, type RankingList, type TeamList } from '../../../shared/utils/rankings'
 import { seasonSlugFor } from '../../../shared/utils/format'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
@@ -28,13 +28,9 @@ const TEAM_LIST_NAMES: Record<TeamList, string> = {
   'women-team-racing': 'women_team_racing',
 }
 const teamListOf = (name: string) => name.replaceAll('_', '-') as TeamList
-const sailorListOf = (role: 'skipper' | 'crew', women = false) => `${women ? 'women-' : ''}${role}s` as SailorList
+const sailorListOf = (role: 'skipper' | 'crew') => `${role}s` as const
 
-/** Sailors and pairs have their place on the women's list in columns of its own. A team has a row for each list. */
-const ranking = (women = false) => {
-  const w = women ? 'women_' : ''
-  return `r.${w}position AS position, r.${w}best_position AS best, r.${w}worst_position AS worst, r.rating, r.margin`
-}
+const RANKING = 'r.position, r.best_position AS best, r.worst_position AS worst, r.rating, r.margin'
 const ranked = (r: Ranked): Ranked => ({ position: r.position, best: r.best, worst: r.worst, rating: r.rating, margin: r.margin })
 const sailorName = (alias: 's' | 'k' | 'w') => `CONCAT(${alias}.first_name, ' ', ${alias}.last_name)`
 
@@ -52,15 +48,13 @@ export async function rankingPage(list: RankingList, day?: string): Promise<Rank
     crew_slug?: string
     crew_name?: string
   }
-  const women = isWomensList(list) && !isTeamList(list)
-  const position = women ? 'women_position' : 'position'
-  const about = `${ranking(women)}, b.${position} AS previous, ${teamRefJson('t')} AS team, c.abbreviation AS conference`
+  const about = `${RANKING}, b.position AS previous, ${teamRefJson('t')} AS team, c.abbreviation AS conference`
   const joins = 'JOIN teams t ON t.id = r.team_id LEFT JOIN conferences c ON c.id = t.conference_id'
   const beforeId = before?.id ?? 0
   /** Whether someone who wasn't in the rankings before was in earlier ones. */
   const back = (table: string, same: string) =>
-    `b.${position} IS NULL AND EXISTS (SELECT 1 FROM ${table} e JOIN ranking_runs n ON n.id = e.run_id
-                                       WHERE ${same} AND e.${position} IS NOT NULL AND n.day < ?) AS back`
+    `b.position IS NULL AND EXISTS (SELECT 1 FROM ${table} e JOIN ranking_runs n ON n.id = e.run_id
+                                     WHERE ${same} AND e.position IS NOT NULL AND n.day < ?) AS back`
 
   let rows: Row[]
   if (isTeamList(list)) {
@@ -72,7 +66,7 @@ export async function rankingPage(list: RankingList, day?: string): Promise<Rank
         ORDER BY r.position`,
       [run.day, beforeId, run.id, TEAM_LIST_NAMES[list]],
     )
-  } else if (!isSailorList(list)) {
+  } else if (list === 'pairs') {
     rows = await query<Row>(
       `SELECT ${about}, r.races, k.slug, ${sailorName('k')} AS name, w.slug AS crew_slug, ${sailorName('w')} AS crew_name,
               ${back('pair_rankings', 'e.skipper_id = r.skipper_id AND e.crew_id = r.crew_id')}
@@ -80,8 +74,8 @@ export async function rankingPage(list: RankingList, day?: string): Promise<Rank
          JOIN sailors k ON k.id = r.skipper_id
          JOIN sailors w ON w.id = r.crew_id
          LEFT JOIN pair_rankings b ON b.run_id = ? AND b.skipper_id = r.skipper_id AND b.crew_id = r.crew_id
-        WHERE r.run_id = ? AND r.${position} IS NOT NULL
-        ORDER BY r.${position}`,
+        WHERE r.run_id = ?
+        ORDER BY r.position`,
       [run.day, beforeId, run.id],
     )
   } else {
@@ -91,9 +85,9 @@ export async function rankingPage(list: RankingList, day?: string): Promise<Rank
          FROM sailor_rankings r ${joins}
          JOIN sailors s ON s.id = r.sailor_id
          LEFT JOIN sailor_rankings b ON b.run_id = ? AND b.role = r.role AND b.sailor_id = r.sailor_id
-        WHERE r.run_id = ? AND r.role = ? AND r.${position} IS NOT NULL
-        ORDER BY r.${position}`,
-      [run.day, beforeId, run.id, list.endsWith('skippers') ? 'skipper' : 'crew'],
+        WHERE r.run_id = ? AND r.role = ? AND r.position IS NOT NULL
+        ORDER BY r.position`,
+      [run.day, beforeId, run.id, list === 'skippers' ? 'skipper' : 'crew'],
     )
   }
   const soFar = new Map<string | null, number>()
@@ -150,7 +144,7 @@ export async function teamRankings(teamId: number, day?: string): Promise<TeamRa
   if (!run) return null
   const [history, sizes, pairs] = await Promise.all([
     query<Ranked & { run_id: number; list: string }>(
-      `SELECT r.run_id, r.list, ${ranking()} FROM team_rankings r JOIN ranking_runs n ON n.id = r.run_id
+      `SELECT r.run_id, r.list, ${RANKING} FROM team_rankings r JOIN ranking_runs n ON n.id = r.run_id
         WHERE r.team_id = ? ORDER BY r.list, n.day`,
       [teamId],
     ),
@@ -212,16 +206,13 @@ export async function sailorRankings(slug: string): Promise<SailorRankings | und
   type Role = 'skipper' | 'crew'
   const [history, sizes, now, changes, pairs] = await Promise.all([
     query<Rated & { day: string; role: Role }>(
-      `SELECT n.day, r.role, ${ranking()} FROM sailor_rankings r JOIN ranking_runs n ON n.id = r.run_id
+      `SELECT n.day, r.role, ${RANKING} FROM sailor_rankings r JOIN ranking_runs n ON n.id = r.run_id
         WHERE r.sailor_id = ? ORDER BY n.day`,
       [sailor.id],
     ),
-    query<{ role: Role; size: number; women: number }>(
-      'SELECT role, COUNT(position) AS size, COUNT(women_position) AS women FROM sailor_rankings WHERE run_id = ? GROUP BY role',
-      [latest.id],
-    ),
-    query<{ role: Role; women_position: number | null; races: number; team: TeamRef | string; own_part: number; team_part: number; skippers_part: number | null }>(
-      `SELECT r.role, r.women_position, r.races, ${teamRefJson('t')} AS team, r.own_part, r.team_part, r.skippers_part
+    query<{ role: Role; size: number }>('SELECT role, COUNT(position) AS size FROM sailor_rankings WHERE run_id = ? GROUP BY role', [latest.id]),
+    query<{ role: Role; races: number; team: TeamRef | string; own_part: number; team_part: number; skippers_part: number | null }>(
+      `SELECT r.role, r.races, ${teamRefJson('t')} AS team, r.own_part, r.team_part, r.skippers_part
          FROM sailor_rankings r JOIN teams t ON t.id = r.team_id
         WHERE r.run_id = ? AND r.sailor_id = ?`,
       [latest.id, sailor.id],
@@ -249,18 +240,16 @@ export async function sailorRankings(slug: string): Promise<SailorRankings | und
     if (!mine.length) return null
     const rated = mine.find((h) => h.day === latest.day)
     const about = now.find((n) => n.role === role)
-    const size = sizes.find((s) => s.role === role)
     const previous = mine.find((h) => h.day === all.at(-2)?.day)?.position ?? null
     return {
-      list: role === 'skipper' ? 'skippers' : 'crews',
+      list: sailorListOf(role),
       now:
         rated && about
           ? { ...rated, races: about.races, team: parseTeamRef(about.team)!, parts: { own: about.own_part, team: about.team_part, skippers: about.skippers_part } }
           : null,
-      of: size?.size ?? 0,
+      of: sizes.find((s) => s.role === role)?.size ?? 0,
       previous,
       back: previous == null && mine.some((h) => h.position != null && h.day < latest.day),
-      women: about?.women_position ? { position: about.women_position, of: size!.women } : null,
       history: mine,
       changes: changes
         .filter((c) => c.role === role)
@@ -289,12 +278,9 @@ export async function teamRanks(teamId: number): Promise<Rank[]> {
 
 /** The sailor's positions now, for the top of their profile. */
 export async function sailorRanks(sailorId: number): Promise<Rank[]> {
-  const rows = await query<{ role: 'skipper' | 'crew'; position: number; women_position: number | null }>(
-    `SELECT role, position, women_position FROM sailor_rankings WHERE run_id = ${LATEST} AND sailor_id = ? AND position IS NOT NULL ORDER BY races DESC, role`,
+  const rows = await query<{ role: 'skipper' | 'crew'; position: number }>(
+    `SELECT role, position FROM sailor_rankings WHERE run_id = ${LATEST} AND sailor_id = ? AND position IS NOT NULL ORDER BY races DESC, role`,
     [sailorId],
   )
-  return rows.flatMap((r) => [
-    { list: sailorListOf(r.role), position: r.position },
-    ...(r.women_position ? [{ list: sailorListOf(r.role, true), position: r.women_position }] : []),
-  ])
+  return rows.map((r) => ({ list: sailorListOf(r.role), position: r.position }))
 }

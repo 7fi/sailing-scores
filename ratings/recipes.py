@@ -117,17 +117,13 @@ def rate(
     ends = [(1 - range_covers) / 2, (1 + range_covers) / 2]
     low, high = np.quantile(possible, ends, axis=1)
     table = pd.DataFrame({"rating": rating, "margin": (high - low) / 2})
-    everyone = np.full(len(table), True)
-    return table.join(places(rating, possible, range_covers, everyone if official is None else official))
 
-
-def places(rating: np.ndarray, possible: np.ndarray, range_covers: float, official: np.ndarray) -> pd.DataFrame:
-    """The position, best and worst of `rate`, for a list with only the `official` rows on it."""
-    ends = [(1 - range_covers) / 2, (1 + range_covers) / 2]
+    official = np.full(len(table), True) if official is None else official
     position = positions(rating[official].reshape(-1, 1))[:, 0]
     best, worst = np.quantile(positions(possible[official]), ends, axis=1)
-    on_the_list = pd.DataFrame({"position": position, "best": best, "worst": worst}, index=np.flatnonzero(official))
-    return on_the_list.round().reindex(range(len(official))).astype("Int64")
+    for name, numbers in {"position": position, "best": best, "worst": worst}.items():
+        table[name] = pd.Series(np.round(numbers), index=table.index[official]).astype("Int64")
+    return table
 
 
 def positions(ratings: np.ndarray) -> np.ndarray:

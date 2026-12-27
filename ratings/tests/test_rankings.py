@@ -86,29 +86,6 @@ def test_women_teams_have_women_and_race_womens_regattas(season):
     assert sorted(ranked.team) == sorted(results.boats.team[results.boats.women].unique())
 
 
-def test_the_womens_lists_are_for_women_with_enough_races_in_womens_regattas(season):
-    results, _ = season
-    first_five = results.boats.regatta <= 5
-    results = replace(results, boats=results.boats.assign(women=first_five & (results.boats.team <= 5)))
-    boats, sailors = results.boats[results.boats.women], everyone(results.boats, gender="F")
-    sailors.loc[boats.skipper.iloc[0], "gender"] = "M"  # A mistake in the record of participation.
-    rankings = make_rankings(results, sailors, *solved(results), DECEMBER, SETTINGS)
-    for table, roles in (
-        (rankings.skippers.rename(columns={"sailor": "skipper"}), ["skipper"]),
-        (rankings.crews.rename(columns={"sailor": "crew"}), ["crew"]),
-        (rankings.pairs, ["skipper", "crew"]),
-    ):
-        races = boats[boats.skipper != boats.skipper.iloc[0]] if "skipper" in roles else boats
-        races = races.groupby(roles).races.sum()
-        expected = races[races >= SETTINGS.minimum_races].index
-        womens = table[table.women_position.notna()].sort_values("women_position")
-        assert len(expected) > 1 and set(womens.set_index(roles).index) == set(expected)
-        # In the same order as on the whole list, but counting only each other.
-        assert womens.position.is_monotonic_increasing
-        assert womens.women_position.tolist() == list(range(1, len(womens) + 1))
-        assert (womens.women_best <= womens.best).all() and (womens.women_worst <= womens.worst).all()
-
-
 def test_nobody_fills_two_seats():
     # Sailor 1 is team 1's best skipper and also its only crew with enough races, so that seat gets a stand-in.
     day, rows = date(2025, 9, 6), []

@@ -7,16 +7,14 @@ import { recordText } from '~~/shared/utils/teamRacing'
  * One regatta from a sailor's side, for people following them: where and when, which boat
  * and who with, where the team stands and how far the teams either side are, and the boat's
  * race-by-race finishes. In team racing it's the pairs they sailed in, the team's record and its
- * races against each opponent. `compact` is the shorter form for the recent-races list, and `bare` is what
- * goes under a row that already has the regatta's name.
+ * races against each opponent. `compact` is the shorter form for the recent-races list.
  *
  * On a profile, `sailor` is whose it is. On the Following page there's none, and
  * each boat names the sailors in it that you follow.
  */
-const props = withDefaults(defineProps<{ item: SailorRegatta; sailor?: string; compact?: boolean; bare?: boolean }>(), {
+const props = withDefaults(defineProps<{ item: SailorRegatta; sailor?: string; compact?: boolean }>(), {
   sailor: '',
   compact: false,
-  bare: false,
 })
 
 const r = computed(() => props.item.regatta)
@@ -51,7 +49,7 @@ const placingRows = computed(() => {
 <template>
   <article class="rounded border border-slate-200 bg-surface text-[13px] leading-5">
     <!-- Where and when -->
-    <header v-if="!bare" class="flex flex-wrap items-baseline gap-x-2 border-b border-slate-100 px-2.5 py-1.5" :class="{ 'bg-slate-50': !compact }">
+    <header class="flex flex-wrap items-baseline gap-x-2 border-b border-slate-100 px-2.5 py-1.5" :class="{ 'bg-slate-50': !compact }">
       <span v-if="item.when" class="text-[11px] font-semibold tracking-wide uppercase" :class="item.when === 'Racing now' ? 'text-navy-700' : 'text-slate-500'">{{
         item.when
       }}</span>
@@ -153,39 +151,13 @@ const placingRows = computed(() => {
       <!-- The boat's finishes, race by race -->
       <div v-for="b in item.boats.filter((x) => x.races.length)" :key="`f${b.division}`" class="flex items-start gap-2">
         <span v-if="item.boats.length > 1" class="pt-3.5"><DivisionTag :division="b.division" /></span>
-        <div class="max-w-full overflow-x-auto">
-          <table class="text-center tabular-nums">
-            <thead class="text-[10px] text-slate-400">
-              <tr>
-                <th v-for="x in b.races" :key="x.number" scope="col" class="min-w-6 px-0.5 font-normal">{{ x.number }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td
-                  v-for="x in b.races"
-                  :key="x.number"
-                  class="min-w-6 px-0.5"
-                  :class="[
-                    !x.aboard ? 'text-faint' : x.code ? 'text-red-700' : x.points === 1 ? 'font-semibold' : '',
-                    !x.counted && 'italic',
-                  ]"
-                  :title="`Race ${x.number}: ${x.code ? `${x.code}, ` : ''}${pts(x.points)} pts${x.aboard ? '' : ` (${aboardNames(b)} sat out)`}${x.counted ? '' : ', not counted yet'}`"
-                >
-                  {{ pts(x.points) }}<sup v-if="x.code" class="ml-px text-[8px]">{{ x.code }}</sup>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <RaceScores :races="b.races" :names="aboardNames(b)" />
       </div>
       <p v-if="!compact && item.boats.some(satOut)" class="text-xs text-slate-500">
         Faded races are ones {{ [...new Set(item.boats.filter(satOut).map(aboardNames))].join(' or ') }} sat out.
       </p>
-      <p v-if="!compact" class="text-xs text-slate-500">
-        <template v-if="bare"
-          >{{ dateRange(r.startDate, r.endDate) }}<template v-if="r.venue"> at <NuxtLink :to="`/venue/${r.venue.slug}`">{{ r.venue.name }}</NuxtLink></template> · </template
-        ><NuxtLink :to="to">Standings</NuxtLink> · <NuxtLink :to="`${to}/full-scores`">Full scores</NuxtLink>
+      <p v-if="!compact" class="text-xs">
+        <NuxtLink :to="to">Standings</NuxtLink> · <NuxtLink :to="`${to}/full-scores`">Full scores</NuxtLink>
       </p>
     </div>
   </article>

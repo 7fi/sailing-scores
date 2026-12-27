@@ -1,20 +1,15 @@
 import { ordinal, seasonName, seasonSlugFor } from './format'
 
-/** The rankings, by their name in URLs (/api/rankings/women-skippers). */
+/** The rankings, by their name in URLs (/api/rankings/open-team-racing). */
 export const TEAM_LISTS = ['open', 'women', 'open-team-racing', 'women-team-racing'] as const
-export const SAILOR_LISTS = ['skippers', 'women-skippers', 'crews', 'women-crews'] as const
-export const PAIR_LISTS = ['pairs', 'women-pairs'] as const
-export const RANKING_LISTS = [...TEAM_LISTS, ...SAILOR_LISTS, ...PAIR_LISTS] as const
+export const RANKING_LISTS = [...TEAM_LISTS, 'skippers', 'crews', 'pairs'] as const
 
 export type TeamList = (typeof TEAM_LISTS)[number]
-export type SailorList = (typeof SAILOR_LISTS)[number]
 export type RankingList = (typeof RANKING_LISTS)[number]
 
 const isIn = <T extends string>(lists: readonly T[], value: string): value is T => (lists as readonly string[]).includes(value)
 export const isRankingList = (value: string): value is RankingList => isIn(RANKING_LISTS, value)
 export const isTeamList = (list: RankingList): list is TeamList => isIn(TEAM_LISTS, list)
-export const isSailorList = (list: RankingList): list is SailorList => isIn(SAILOR_LISTS, list)
-export const isWomensList = (list: RankingList) => list.startsWith('women')
 
 /** Races in the last 12 months that it takes to be ranked, as in ratings/settings.py. */
 export const RACES_TO_BE_RANKED = 15
@@ -26,11 +21,8 @@ const NAMES: Record<RankingList, string> = {
   'open-team-racing': 'open team racing',
   'women-team-racing': "women's team racing",
   skippers: 'skipper',
-  'women-skippers': "women's skipper",
   crews: 'crew',
-  'women-crews': "women's crew",
   pairs: 'pair',
-  'women-pairs': "women's pair",
 }
 
 /** "Open", "Women's team racing" or "Skipper", for a heading. */
@@ -53,13 +45,13 @@ export function signed(points: number): string {
 }
 
 /** Crews are rated in points above or below the average ranked crew, so theirs carry a sign. */
-export const ratingText = (rating: number, list: RankingList) => (list.endsWith('crews') ? signed(rating) : `${Math.round(rating)}`)
+export const ratingText = (rating: number, list: RankingList) => (list === 'crews' ? signed(rating) : `${Math.round(rating)}`)
 
-/** The page a list is on: /rankings, /rankings?racing=team&women=1 or /rankings/skippers?women=1. */
+/** The page a list is on: /rankings, /rankings?racing=team&women=1 or /rankings/skippers. */
 export function rankingPath(list: RankingList): string {
-  const path = isTeamList(list) ? '/rankings' : `/rankings/${list.replace('women-', '')}`
-  const query = [list.endsWith('team-racing') && 'racing=team', isWomensList(list) && 'women=1'].filter(Boolean).join('&')
-  return query ? `${path}?${query}` : path
+  if (!isTeamList(list)) return `/rankings/${list}`
+  const query = [list.endsWith('team-racing') && 'racing=team', list.startsWith('women') && 'women=1'].filter(Boolean).join('&')
+  return query ? `/rankings?${query}` : '/rankings'
 }
 
 /** Places a chart of positions can have a mark at. It's drawn so that 100th to 50th is as big a step as 10th to 5th. */

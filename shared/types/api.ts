@@ -238,7 +238,11 @@ export interface SailorResult {
   /** Team racing only: how the team did in this sailor's races, leaving out sail-offs. */
   record?: TeamRecord
   /** Races this sailor sailed in this boat, with the boat's points in each. */
-  races: { number: number; points: number | null }[]
+  races: { number: number; points: number | null; code: FinishCode | null }[]
+  /** Who else was in the boat, and in which of those races. Nobody when they sailed alone, or it isn't on record. */
+  lineups: Lineup[]
+  /** Team racing only: the same races, against whom and how they went. */
+  teamRaces?: SailorTeamRacing['races']
   divisionPosition: number | null
   overallPosition: number | null
 }
@@ -585,8 +589,6 @@ export interface SailorRole {
   of: number
   previous: number | null
   back: boolean
-  /** Their place on the women's list now, if they have one. */
-  women: { position: number; of: number } | null
   /** Every ranking they've had a rating in, oldest first. */
   history: (Rated & { day: string })[]
   /** Oldest first. Only regattas since the rankings began. */

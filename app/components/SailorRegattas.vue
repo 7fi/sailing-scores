@@ -9,7 +9,7 @@ import { useSailorRankings } from '~/services/rankings'
  * which regattas changed it, and under that the regattas themselves. Pointing at a row marks it on the
  * chart, and a click on the chart opens the row.
  */
-const props = defineProps<{ slug: string; name: string; results: SailorResult[] }>()
+const props = defineProps<{ slug: string; results: SailorResult[] }>()
 const { data } = await useSailorRankings(() => props.slug)
 
 const route = useRoute()
@@ -57,9 +57,6 @@ const pointed = ref<string | null>(null)
             >
             <RankChange v-if="data!.days.length > 1" :position="role.now.position" :previous="role.previous" :back="role.back" />
             <span>Likely {{ likelyWords({ best: role.now.best!, worst: role.now.worst! }) }}</span>
-            <span v-if="role.women"
-              ><NuxtLink :to="rankingPath(`women-${role.list}`)">{{ ordinal(role.women.position) }}</NuxtLink> of {{ role.women.of }} women's</span
-            >
             <span>Rating {{ ratingText(role.now.rating, role.list) }} ±{{ Math.round(role.now.margin) }}</span>
           </p>
           <p v-else-if="role.now">
@@ -88,6 +85,6 @@ const pointed = ref<string | null>(null)
       </div>
       <SailorRatingChart class="mt-1" :role="role" :days="data!.days" :show="hasRank ? show : 'rating'" :pointed="pointed" @pick="table?.open($event)" />
     </div>
-    <SailorResultsTable ref="table" :slug="slug" :name="name" :results="results" :roles="roles" @point="pointed = $event" />
+    <SailorResultsTable ref="table" :results="results" :roles="roles" @point="pointed = $event" />
   </section>
 </template>

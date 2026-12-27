@@ -90,7 +90,7 @@ async function claimProfile() {
     <div class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="min-w-0 space-y-4">
         <SailorRacing v-if="profile.kind === 'sailor'" :slug="profile.slug" :name="profile.name" />
-        <SailorRegattas v-if="profile.kind === 'sailor'" :slug="profile.slug" :name="profile.name" :results="profile.results" />
+        <SailorRegattas v-if="profile.kind === 'sailor'" :slug="profile.slug" :results="profile.results" />
         <slot name="main" />
         <section v-if="!hideScoring && profile.scoring.length">
           <SectionHeading>Regattas scored</SectionHeading>

@@ -61,8 +61,8 @@ const accuracy = [
             best two skippers and best two crews, whoever sails on the day.
           </li>
           <li>
-            <strong>Women's rankings.</strong> Women with 15 or more races in women's regattas in the last 12 months, and teams that have
-            sailed a women's regatta in that time.
+            <strong>Women's team rankings</strong> have the teams that have sailed a women's regatta in the last 12 months, rated with their
+            best two women skippers and two women crews.
           </li>
           <li><strong>Team racing</strong> takes 10 or more team races in the last 12 months.</li>
           <li>
@@ -99,9 +99,9 @@ const accuracy = [
       <section>
         <h2 class="mb-1 text-base font-semibold text-slate-900">Women's rankings</h2>
         <p>
-          A sailor has one rating, from open and women's regattas together, and the women's lists put women's sailors in order by it.
-          Most of them race both, so there's more to go on. Tested on 148 women's regattas, it was right about who would finish ahead
-          more often than a rating from women's regattas alone, 69% of the time against 68%.
+          Teams have a women's ranking. Skippers and crews have one rating and one list, from open and women's regattas together. Most
+          women who sail women's regattas race both, so there's more to go on. Tested on 148 women's regattas, it was right about who
+          would finish ahead more often than a rating from women's regattas alone, 69% of the time against 68%.
         </p>
       </section>
 

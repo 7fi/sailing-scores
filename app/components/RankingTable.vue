@@ -28,7 +28,7 @@ const columns = computed((): Column<RankingRow>[] => [
   ...(teams.value
     ? [{ key: 'team', label: 'Team', sort: (r: RankingRow) => r.team.schoolName, class: props.conference ? '' : 'md:w-px' }]
     : [
-        { key: 'sailor', label: props.list.endsWith('pairs') ? 'Skipper and crew' : 'Sailor', sort: names },
+        { key: 'sailor', label: props.list === 'pairs' ? 'Skipper and crew' : 'Sailor', sort: names },
         { key: 'team', label: 'Team', sort: (r: RankingRow) => r.team.schoolName, class: 'hidden sm:table-cell' },
       ]),
   ...(props.conference ? [] : [{ key: 'conference', label: 'Conf', sort: (r: RankingRow) => r.conference, class: 'hidden md:table-cell' }]),
@@ -43,7 +43,7 @@ const last = computed(() => Math.max(...props.rows.map((r) => Math.max(r.worst, 
 
 const teamPath = (r: RankingRow) => `/teams/${r.team.slug}/roster`
 const rowLink = computed(() =>
-  props.list.endsWith('pairs') ? undefined : (r: RankingRow) => (teams.value ? teamPath(r) : `/profile/${r.sailors[0]!.slug}`),
+  props.list === 'pairs' ? undefined : (r: RankingRow) => (teams.value ? teamPath(r) : `/profile/${r.sailors[0]!.slug}`),
 )
 </script>
 

@@ -110,12 +110,9 @@ def show(db: pymysql.Connection, rankings: Rankings, how_many: int = 10) -> None
     """Print the top of each list."""
     teams = read_table(db, "SELECT id, school_name AS name FROM teams").set_index("id").name
     names = read_table(db, "SELECT id, CONCAT(first_name, ' ', last_name) AS name FROM sailors").set_index("id").name
-    lists = {title: table for title, table in vars(rankings).items() if table is not None}
-    for title in ("skippers", "crews", "pairs"):
-        by_women = {f"women_{column}": column for column in ("position", "best", "worst")}
-        womens = lists[title].drop(columns=list(by_women.values())).rename(columns=by_women)
-        lists[f"women's_{title}"] = womens[womens.position.notna()].sort_values("position")
-    for title, table in lists.items():
+    for title, table in vars(rankings).items():
+        if table is None:
+            continue
         ranked = table[table.position.notna()]
         print(f"\n{title.replace('_', ' ').capitalize()}: {len(ranked)} ranked, {len(table) - len(ranked)} not yet")
         top = pd.DataFrame({"position": ranked.position})

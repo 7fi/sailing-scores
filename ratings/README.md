@@ -5,7 +5,7 @@ Ranks college sailing's teams, skippers, crews and pairs by how strong they are,
 ```sh
 python3.13 -m venv ratings/.venv
 ratings/.venv/bin/pip install -r ratings/requirements.txt
-npm run db:migrate                     # adds the ranking tables (020_rankings.sql to 022)
+npm run db:migrate                     # adds the ranking tables (020_rankings.sql and 021)
 
 npm run rankings                       # rankings as of today
 npm run rankings -- --day 2026-06-01   # as of another day, from only what had happened by then
@@ -32,7 +32,6 @@ It connects like the `db:*` scripts do, and prints which database that is first.
 | Skippers | skipper + team + conference | Raced this school year. Ranked with 15 races in 12 months. |
 | Crews | see Crews below | The same |
 | Pairs | skipper + crew + team + conference | 15 races together in 12 months |
-| Women's skippers, crews and pairs | The same as on the lists above | Women with 15 races in women's regattas in 12 months |
 | Teams, open | team + conference + average of its best two skippers + average of its best two crews | Teams with a skipper who has 6 races for them this school year. Only sailors with 6 races count. |
 | Teams, women's | The same, with only women | The same, if the team raced a women's regatta in the last 12 months |
 | Team racing, open and women's | see Team racing below | Teams with 10 team races in 12 months |
@@ -63,11 +62,9 @@ Results can't fully separate what a crew adds, because most sail with a few skip
 Both are in `settings.py`, and changing them changes only the crew list.
 
 ### Women's
-A sailor has one rating, from open and women's regattas together, and the women's lists put women's sailors in order by it. Most of them race both: on December 26, 2026, 166 of the 184 ranked women skippers who had sailed a women's regatta that year had sailed open ones too.
+Teams have a women's ranking, and skippers, crews and pairs don't. A sailor has one rating, from open and women's regattas together, so a women's list of them would be the same list in the same order with others left out. Most women who sail women's regattas race both: on December 26, 2026, 166 of the 184 ranked women skippers who had sailed a women's regatta that year had sailed open ones too.
 
 Ratings from women's regattas alone were tried and are worse, even at predicting women's regattas. Over 148 of them from 2013 to 2019, the boat rated higher finished ahead in 67.8% of cases, against 68.8% with the shared ratings, which did better at 120 of the 148. Keeping the shared ratings but giving women's teams, or sailors when they race women's regattas, an extra part of their own didn't help either (68.7% and 68.8%).
-
-Being on the women's list takes 15 races in women's regattas, not just being a woman. Otherwise the crew list would be nearly the open one again: 24 of its top 30 are women, and 13 of those had fewer than 15 races in women's regattas.
 
 ### Team racing
 Its own list, which changes nothing in the fleet racing ones. A team starts from its fleet racing strength times a share that the results decide, and moves from there by its team racing results. The share is about 1.5: with three boats each, the stronger team wins more surely than the stronger boat does in a fleet race. On 2019-2022 that predicted 69% of team races, against 66% from team racing results alone.

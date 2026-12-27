@@ -9,13 +9,13 @@ definePageMeta({ validate: (route) => ['', 'skippers', 'crews', 'pairs'].include
 
 const route = useRoute()
 const tab = computed(() => String(route.params.list || 'teams'))
-/** Every ranking has a women's one (?women=1). Teams have fleet racing and team racing (?racing=team). */
-const women = computed(() => route.query.women === '1')
+/** Teams have an open and a women's ranking (?women=1), in fleet racing and in team racing (?racing=team). */
+const women = computed(() => tab.value === 'teams' && route.query.women === '1')
 const teamRacing = computed(() => tab.value === 'teams' && route.query.racing === 'team')
 const list = computed<RankingList>(() => {
   if (teamRacing.value) return women.value ? 'women-team-racing' : 'open-team-racing'
   if (tab.value === 'teams') return women.value ? 'women' : 'open'
-  return `${women.value ? 'women-' : ''}${tab.value}` as RankingList
+  return tab.value as RankingList
 })
 const { asked } = useRankingDay()
 const { data } = await useRanking(list, asked)
@@ -29,11 +29,8 @@ const about: Record<RankingList, string> = {
   'open-team-racing': 'Teams with 10 or more team races in the last 12 months. Ratings start from fleet racing strength and move with team racing results.',
   'women-team-racing': "Teams with 10 or more women's team races in the last 12 months. Ratings start from fleet racing strength and move with team racing results.",
   skippers: `Skippers who have raced this school year, with ${races} fleet races in the last 12 months.`,
-  'women-skippers': `Women with ${races} races as skipper in women's regattas in the last 12 months. All of their fleet racing counts, so ratings are the same as on the open list.`,
   crews: `Crews who have raced this school year, with ${races} fleet races in the last 12 months. Ratings are points above or below the average ranked crew.`,
-  'women-crews': `Women with ${races} races as crew in women's regattas in the last 12 months. All of their fleet racing counts, so ratings are the same as on the open list: points above or below the average ranked crew.`,
   pairs: `Skippers and crews with ${races} fleet races together in the last 12 months.`,
-  'women-pairs': `Women with ${races} races together in women's regattas in the last 12 months. All of their fleet racing counts, so ratings are the same as on the open list.`,
 }
 /** Someone near the top who could belong higher or lower, to explain the bars with. */
 const example = computed(() => data.value?.rows.find((r) => r.best < r.position && r.position < r.worst))
@@ -78,8 +75,10 @@ const shown = computed(() => (route.query.all === '1' || route.query.sort ? matc
     <p v-if="!data.day" class="text-[13px] text-slate-500">There are no rankings yet.</p>
     <template v-else>
       <div class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <ToggleLinks v-if="tab === 'teams'" label="Kind of racing" :choices="racingChoices" />
-        <ToggleLinks label="Open or women's" :choices="womenChoices" />
+        <template v-if="tab === 'teams'">
+          <ToggleLinks label="Kind of racing" :choices="racingChoices" />
+          <ToggleLinks label="Open or women's" :choices="womenChoices" />
+        </template>
         <ToggleLinks class="max-sm:order-last" label="Conference" :choices="conferenceChoices" />
         <label class="min-w-32 flex-1 sm:max-w-56">
           <span class="sr-only">Filter</span>
@@ -88,7 +87,7 @@ const shown = computed(() => (route.query.all === '1' || route.query.sort ? matc
       </div>
       <p class="mb-1.5 text-[13px] text-slate-600">
         {{ about[list] }}
-        <template v-if="!list.endsWith('crews')">100 points ahead means winning about 64% of the time.</template>
+        <template v-if="list !== 'crews'">100 points ahead means winning about 64% of the time.</template>
         <template v-if="data.previousDay"> +/− is since {{ dateRange(data.previousDay, data.previousDay) }}.</template>
         <template v-if="example">
           Results can't settle the exact order: {{ nameOf(example) }} {{ example.sailors.length > 1 ? 'are' : 'is' }} ranked {{ ordinal(example.position) }}, with an

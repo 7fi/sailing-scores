@@ -1,4 +1,4 @@
-"""Writes one run's rankings to the database (server/db/migrations/020_rankings.sql, 021 and 022)."""
+"""Writes one run's rankings to the database (server/db/migrations/020_rankings.sql and 021)."""
 
 import json
 from dataclasses import asdict
@@ -13,8 +13,6 @@ from .settings import Settings
 
 RANKED = ["position", "best", "worst", "rating", "margin"]
 RANKED_COLUMNS = ["position", "best_position", "worst_position", "rating", "margin"]
-WOMEN = ["women_position", "women_best", "women_worst"]
-WOMEN_COLUMNS = ["women_position", "women_best_position", "women_worst_position"]
 
 
 def save(
@@ -45,16 +43,16 @@ def save(
                     "sailor_rankings",
                     {"run_id": run, "role": role},
                     table,
-                    ["sailor", "team", "races", *parts, *WOMEN],
-                    ["sailor_id", "team_id", "races", *parts, *WOMEN_COLUMNS],
+                    ["sailor", "team", "races", *parts],
+                    ["sailor_id", "team_id", "races", *parts],
                 )
             _insert(
                 cursor,
                 "pair_rankings",
                 {"run_id": run},
                 rankings.pairs,
-                ["skipper", "crew", "team", "races", *WOMEN],
-                ["skipper_id", "crew_id", "team_id", "races", *WOMEN_COLUMNS],
+                ["skipper", "crew", "team", "races"],
+                ["skipper_id", "crew_id", "team_id", "races"],
             )
             cursor.executemany(
                 "INSERT INTO rating_changes (run_id, role, sailor_id, regatta_id, points) VALUES (%s, %s, %s, %s, %s)",

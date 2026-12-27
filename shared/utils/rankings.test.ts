@@ -4,7 +4,7 @@ import { bySeason, likelyText, likelyWords, listHeading, positionMarks, rankingP
 describe('ranking text', () => {
   it('names a position on each list', () => {
     expect(ranksText([{ list: 'open', position: 1 }, { list: 'women', position: 3 }])).toBe("1st open, 3rd women's")
-    expect(ranksText([{ list: 'skippers', position: 12 }, { list: 'women-skippers', position: 2 }])).toBe("12th skipper, 2nd women's skipper")
+    expect(ranksText([{ list: 'skippers', position: 12 }, { list: 'crews', position: 2 }])).toBe('12th skipper, 2nd crew')
     expect(ranksText([])).toBe('')
     expect(listHeading('women-team-racing')).toBe("Women's team racing")
   })
@@ -19,7 +19,6 @@ describe('ranking text', () => {
     expect(ratingText(169.2, 'crews')).toBe('+169')
     expect(ratingText(-12.4, 'crews')).toBe('−12')
     expect(ratingText(-0.3, 'crews')).toBe('0')
-    expect(ratingText(169.2, 'women-crews')).toBe('+169')
     expect([signed(35.6), signed(-0.4), signed(-7.5001)]).toEqual(['+36', '0', '−8'])
   })
   it('links to the page a list is on', () => {
@@ -28,7 +27,6 @@ describe('ranking text', () => {
     expect(rankingPath('open-team-racing')).toBe('/rankings?racing=team')
     expect(rankingPath('women-team-racing')).toBe('/rankings?racing=team&women=1')
     expect(rankingPath('pairs')).toBe('/rankings/pairs')
-    expect(rankingPath('women-crews')).toBe('/rankings/crews?women=1')
   })
 })
 

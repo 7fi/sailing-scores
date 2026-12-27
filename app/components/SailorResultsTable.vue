@@ -5,11 +5,11 @@ import { recordText } from '~~/shared/utils/teamRacing'
 
 /**
  * A sailor's regattas, newest first, with a line for each division and role they sailed in it and what it did
- * to their rating. A click opens a row: who they sailed with and every race. Team racing has no divisions, so
+ * to their rating. A click opens a row to who they sailed with and their scores. Team racing has no divisions, so
  * there it's the team's record in their races. On narrow screens the date and boat move under the regatta's
  * name, and the team and races columns drop out.
  */
-const props = defineProps<{ slug: string; name: string; results: SailorResult[]; roles: SailorRole[] }>()
+const props = defineProps<{ results: SailorResult[]; roles: SailorRole[] }>()
 /** The regatta pointed at, as "season/slug", or null. */
 const emit = defineEmits<{ point: [regatta: string | null] }>()
 
@@ -58,51 +58,58 @@ defineExpose({ open })
           <th v-if="rated" scope="col" class="px-2 py-1 text-right" title="How many points higher or lower it made their rating, when it was first counted">Rating</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-100" @pointerleave="emit('point', null)">
-        <template v-for="r in regattas" :key="r.key">
-          <tr :id="rowId(r.key)" class="row align-top" :class="{ 'bg-slate-50': opened.has(r.key) }" @click="onClick($event, r.key)" @pointerenter="emit('point', r.key)">
-            <td class="px-2 py-1">
-              <button type="button" class="flex cursor-pointer items-baseline gap-1.5 text-left" :aria-expanded="opened.has(r.key)">
-                <span class="w-2 shrink-0 text-[10px] text-slate-400 transition-transform" :class="{ 'rotate-90': opened.has(r.key) }" aria-hidden="true">▶</span>
-                <span class="font-medium text-navy-700">{{ r.regatta.name }}</span>
-              </button>
-              <span v-for="b in r.boats" :key="`${b.division}${b.role}`" class="block pl-3.5 text-xs text-slate-500 sm:hidden">
-                {{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }} · {{ b.division ?? 'Team racing' }} {{ b.role }}
-              </span>
-            </td>
-            <td class="hidden px-2 py-1 whitespace-nowrap text-slate-600 sm:table-cell">{{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }}</td>
-            <td class="hidden px-2 py-1 whitespace-nowrap md:table-cell"><TeamLink :team="r.team" :suffix="entryNumber(r.entryName)" /></td>
-            <td class="hidden px-2 py-1 whitespace-nowrap sm:table-cell">
-              <div v-for="b in r.boats" :key="`${b.division}${b.role}`">
-                <span class="inline-flex items-center gap-1"><DivisionTag v-if="b.division" :division="b.division" /><span class="capitalize">{{ b.role }}</span></span>
-                <span v-if="b.record" class="ml-1 text-xs text-slate-500">team racing</span>
-              </div>
-            </td>
-            <td class="hidden px-2 py-1 whitespace-nowrap text-slate-600 tabular-nums lg:table-cell">
-              <div v-for="b in r.boats" :key="`${b.division}${b.role}`">
-                <span v-if="b.record">{{ b.races.length }} {{ b.races.length === 1 ? 'race' : 'races' }}</span>
-                <span v-else :title="b.races.map((x) => `R${x.number}: ${pts(x.points)}`).join('\n')">{{ raceRanges(b.races.map((x) => x.number)) }}</span>
-              </div>
-            </td>
-            <td class="px-2 py-1 text-right">
-              <div v-for="b in r.boats" :key="`${b.division}${b.role}`">
-                <span v-if="b.record" class="whitespace-nowrap tabular-nums" title="The team's record in the races they sailed">{{ recordText(b.record) }}</span>
-                <Placement v-else :position="b.divisionPosition" :of="b.regatta.entryCount" />
-              </div>
-            </td>
-            <td class="px-2 py-1 text-right"><Placement :position="r.overallPosition" :of="r.regatta.entryCount" /></td>
-            <td v-if="rated" class="px-2 py-1 text-right">
-              <div v-for="b in r.boats" :key="`${b.division}${b.role}`" class="min-h-5"><RatingChange v-if="b.change != null" :points="b.change" /></div>
-            </td>
-          </tr>
-          <tr v-if="opened.has(r.key)" @pointerenter="emit('point', r.key)">
-            <td :colspan="rated ? 8 : 7" class="bg-slate-50 px-2 pb-2 sm:pl-5.5">
-              <!-- As wide as the table and no wider, whatever is in it: long ones scroll by themselves. -->
-              <div class="w-0 min-w-full"><SailorRegattaDetails :slug="slug" :name="name" :regatta="r.regatta" /></div>
-            </td>
-          </tr>
-        </template>
-        <tr v-if="!regattas.length">
+      <!-- A body for each regatta, so that a row and what it opens to are one thing to point at. -->
+      <tbody
+        v-for="r in regattas"
+        :key="r.key"
+        class="border-t border-slate-100 hover:bg-navy-50/60"
+        @pointerenter="emit('point', r.key)"
+        @pointerleave="emit('point', null)"
+      >
+        <tr :id="rowId(r.key)" class="cursor-pointer align-top" @click="onClick($event, r.key)">
+          <td class="px-2 py-1">
+            <button type="button" class="flex cursor-pointer items-baseline gap-1.5 text-left" :aria-expanded="opened.has(r.key)">
+              <span class="w-2 shrink-0 text-[10px] text-slate-400 transition-transform" :class="{ 'rotate-90': opened.has(r.key) }" aria-hidden="true">▶</span>
+              <span class="font-medium text-navy-700">{{ r.regatta.name }}</span>
+            </button>
+            <span v-for="b in r.boats" :key="`${b.division}${b.role}`" class="block pl-3.5 text-xs text-slate-500 sm:hidden">
+              {{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }} · {{ b.division ?? 'Team racing' }} {{ b.role }}
+            </span>
+          </td>
+          <td class="hidden px-2 py-1 whitespace-nowrap text-slate-600 sm:table-cell">{{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }}</td>
+          <td class="hidden px-2 py-1 whitespace-nowrap md:table-cell"><TeamLink :team="r.team" :suffix="entryNumber(r.entryName)" /></td>
+          <td class="hidden px-2 py-1 whitespace-nowrap sm:table-cell">
+            <div v-for="b in r.boats" :key="`${b.division}${b.role}`">
+              <span class="inline-flex items-center gap-1"><DivisionTag v-if="b.division" :division="b.division" /><span class="capitalize">{{ b.role }}</span></span>
+              <span v-if="b.record" class="ml-1 text-xs text-slate-500">team racing</span>
+            </div>
+          </td>
+          <td class="hidden px-2 py-1 whitespace-nowrap text-slate-600 tabular-nums lg:table-cell">
+            <div v-for="b in r.boats" :key="`${b.division}${b.role}`">
+              <span v-if="b.record">{{ b.races.length }} {{ b.races.length === 1 ? 'race' : 'races' }}</span>
+              <span v-else :title="b.races.map((x) => `R${x.number}: ${pts(x.points)}`).join('\n')">{{ raceRanges(b.races.map((x) => x.number)) }}</span>
+            </div>
+          </td>
+          <td class="px-2 py-1 text-right">
+            <div v-for="b in r.boats" :key="`${b.division}${b.role}`">
+              <span v-if="b.record" class="whitespace-nowrap tabular-nums" title="The team's record in the races they sailed">{{ recordText(b.record) }}</span>
+              <Placement v-else :position="b.divisionPosition" :of="b.regatta.entryCount" />
+            </div>
+          </td>
+          <td class="px-2 py-1 text-right"><Placement :position="r.overallPosition" :of="r.regatta.entryCount" /></td>
+          <td v-if="rated" class="px-2 py-1 text-right">
+            <div v-for="b in r.boats" :key="`${b.division}${b.role}`" class="min-h-5"><RatingChange v-if="b.change != null" :points="b.change" /></div>
+          </td>
+        </tr>
+        <tr v-if="opened.has(r.key)">
+          <td :colspan="rated ? 8 : 7" class="pr-2 pb-1.5 pl-5.5">
+            <!-- As wide as the table and no wider, whatever is in it: long ones scroll by themselves. -->
+            <div class="w-0 min-w-full"><SailorRegattaRaces :boats="r.boats" /></div>
+          </td>
+        </tr>
+      </tbody>
+      <tbody v-if="!regattas.length">
+        <tr>
           <td :colspan="rated ? 8 : 7" class="px-2 py-4 text-center text-slate-500">No regattas sailed yet.</td>
         </tr>
       </tbody>
