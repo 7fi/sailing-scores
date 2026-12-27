@@ -13,6 +13,7 @@ one alone.
 A boat that didn't get a finishing place (OCS, DSQ, DNF...) lost to every boat that did. We don't know
 the order among several of them, so each is treated as picked last from the whole fleet.
 """
+
 from dataclasses import dataclass
 
 import numpy as np

@@ -31,6 +31,7 @@ npm run dev               # http://localhost:3000
 | `npm run db:sync -- --rotations` | Fetches techscore's sail rotations for regattas already stored that have none. Run it after an import. |
 | `npm run db:merge` | Merges the sailors listed in `server/db/knownDuplicates.ts`, or two you name (see Merging sailors) |
 | `npm run db:user` | Grants site admin or team manager to an existing account (see Accounts) |
+| `npm run rankings` | Works out the rankings from the results and saves them (see Rankings). Needs Python. |
 
 The db scripts connect using `DATABASE_URL` if it's set, otherwise the `NUXT_DB_*` variables. Each one prints the database it connected to before doing anything. To seed a hosted database, e.g. Railway's, pass its public URL for that one command:
 
@@ -250,6 +251,8 @@ server/db/
   user.ts            Grants admin and team manager roles (npm run db:user)
 server/api/          Thin Nitro handlers
 server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers
+ratings/             Works out the rankings, in Python (npm run rankings); has its own README
+deploy/systemd/      Timers for the sync and the rankings
 app/                 Pages, components and composables
 app/services/        Every web service call, one module per area (see below)
 ```
@@ -294,6 +297,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 - **Team hub.** The `team_hubs` and `hub_*` tables, all private and separate from the ones above (see Team hub).
 - **Team racing.** `regattas.scoring` is `team`. `team_rounds` and `team_races` hold the races, `team_race_penalties` the penalties, and `entry_results` each team's `wins`, `losses` and `ties` in place of `points`. Who sailed is in `races` and `rp_entries` like any other regatta's: `races` has a row for each of a team's three boats (A, B and C) in each race sailed, with no finishes. Those letters only tell the boats apart; they aren't divisions.
 - **Placements.** Lists and profiles read the two results tables. Only the full-scores page reads `finishes`.
+- **Rankings.** `ranking_runs` has a row for each day that rankings were worked out for, and `team_rankings`, `sailor_rankings` and `pair_rankings` hold them. Only `npm run rankings` writes these. Nothing on the site reads them yet.
 
 ### Scoring rules implemented (ICSA Procedural Rules, 8/7/26)
 - **PR 22(a)–(b):** low point, so points equal place. A division score is the sum of its race scores. There are no throwouts.
@@ -338,6 +342,12 @@ A team's private side: chat, events and a calendar. A team manager (or a site ad
 The list of open connections is in the server's memory, so **run one instance of the site**. With more, messages would only arrive live for people on the instance that took them (others would see them on their next reconnect). To scale out, pass the events between instances in `sendToHub`, e.g. with Redis.
 
 Not built yet: notifications when the site isn't open (needs an email or web push provider), including reminders to RSVP, and file attachments (need object storage).
+
+## Rankings
+
+`npm run rankings` ranks teams, skippers, crews and skipper-crew pairs by strength from the last 4.5 years of results, with separate team racing lists. It's written in Python and explained in [ratings/README.md](ratings/README.md): how it works, how accurate it is, how to set it up and how to read the code. Apply `020_rankings.sql` before running it.
+
+Merge duplicate sailors first (below): two profiles for one person split their results.
 
 ## Merging sailors
 

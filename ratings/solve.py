@@ -2,14 +2,15 @@
 Works out every unknown in the model at once: the values that best explain the finishing orders while
 staying close to the assumptions. Also says how sure we can be of them.
 """
+
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
 import scipy.sparse as sparse
-from scipy.sparse.linalg import LinearOperator, cg
+from scipy.sparse.linalg import LinearOperator, cg, splu
 
-from .model import Model, Part
+from .model import Model, Part, fleet_racing_model
 from .races import Evidence, Races
 from .results import Results
 from .settings import POINTS, Settings
@@ -17,10 +18,9 @@ from .settings import POINTS, Settings
 # Stop once no unknown moves by more than this many points.
 CLOSE_ENOUGH = 0.05
 MOST_STEPS = 50
-# How much of the error each solve may leave. The best values are solved for again from where the last step
-# ended, so the leftovers there shrink away. The alternatives get one go each.
-STEP_PRECISION = 1e-2
-ALTERNATIVE_PRECISION = 1e-4
+# How much of the error may be left after finding each step. Each one starts from where the last ended, so the
+# best values come out far more precise than this. The alternatives come out within a point or so.
+PRECISION = 1e-2
 
 
 @dataclass
@@ -36,16 +36,10 @@ class Solution:
     def parts(self) -> dict[str, Part]:
         return self.model.parts
 
-    def predict(self, boats: pd.DataFrame) -> np.ndarray:
-        """
-        How strong these boats should be, from who's in them, their team and whether they're at home. Any
-        of those the results have never seen counts as average.
-        """
-        strength = self.values[self.parts["home"].first] * boats.home.to_numpy(float)
-        for part in ("skipper", "crew", "team", "conference"):
-            unknown = self.parts[part].latest_unknown(boats[part])
-            strength += np.where(unknown >= 0, self.values[unknown], 0)
-        return strength
+    def latest(self, part: str, who: pd.Series) -> np.ndarray:
+        """The most recent value of each of these. Any that the results have never seen count as average."""
+        unknown = self.parts[part].latest_unknown(who)
+        return np.where(unknown >= 0, self.values[unknown], 0)
 
     def alternatives(self, how_many: int, seed: int = 1) -> np.ndarray:
         """
@@ -67,17 +61,19 @@ class Solution:
             race_luck = np.bincount(one, luck, boats) - np.bincount(other, luck, boats)
             assumption_luck = random.standard_normal(self.model.assumptions.shape[0])
             direction = self.model.design.T @ race_luck + self.model.assumptions.T @ assumption_luck
-            draw[:] = step.toward(direction, ALTERNATIVE_PRECISION)
+            draw[:] = step.toward(direction)
         return self.values + draws * POINTS
 
 
-def solve(results: Results, settings: Settings) -> Solution:
+def solve_fleet_racing(results: Results, settings: Settings) -> Solution:
+    return solve(fleet_racing_model(results.boats, settings), Races(results.finishes, len(results.boats)))
+
+
+def solve(model: Model, races: Races) -> Solution:
     """
     Newton's method. At each step, pretend the score below is a parabola with the slope and curvature it has
     here, and jump to its peak. The score has a single peak, so where we start makes no difference.
     """
-    model = Model(results.boats, settings)
-    races = Races(results.finishes, len(results.boats))
 
     def score(values: np.ndarray) -> tuple[float, Evidence]:
         """How well these values explain the races, minus how far they stretch the assumptions."""
@@ -88,7 +84,7 @@ def solve(results: Results, settings: Settings) -> Solution:
     current, evidence = score(values)
     for _ in range(MOST_STEPS):
         uphill = model.design.T @ evidence.surprise - model.assumptions.T @ (model.assumptions @ values)
-        step = _StepFinder(model, races, evidence).toward(uphill, STEP_PRECISION)
+        step = _StepFinder(model, races, evidence).toward(uphill)
         # The parabola can be a poor guide far from the peak. If the full step doesn't help, take half of it.
         while (new := score(values + step))[0] < current and np.abs(step).max() * POINTS > CLOSE_ENOUGH:
             step = step / 2
@@ -101,8 +97,12 @@ def solve(results: Results, settings: Settings) -> Solution:
 
 class _StepFinder:
     """
-    Solves `curvature @ step = direction`. The curvature is too big to write out (68,000 by 68,000), but
-    multiplying by it is quick, and that's all the conjugate gradient method needs.
+    Solves `curvature @ step = direction`. The curvature is too big to write out (67,000 by 67,000), but
+    multiplying by it is quick, which is all that the conjugate gradient method needs.
+
+    That takes hundreds of rounds unless it's given a rough answer to improve on each time. Ours comes from
+    pretending each boat raced against a fleet that never changes, instead of against boats whose strength
+    is unknown too. That version can be solved outright, and is close enough that a dozen rounds will do.
     """
 
     def __init__(self, model: Model, races: Races, evidence: Evidence):
@@ -110,18 +110,22 @@ class _StepFinder:
         information = races.information(evidence.pair_weight)
         # Turned on their sides once, here, rather than at every multiplication.
         design_across, assumptions_across = design.T.tocsr(), assumptions.T.tocsr()
-        self.curvature = LinearOperator(
-            (model.unknowns, model.unknowns),
-            matvec=lambda v: design_across @ (information @ (design @ v)) + assumptions_across @ (assumptions @ v),
-            dtype=float,
-        )
-        # Scaling by the diagonal gets there in far fewer rounds.
-        diagonal = design_across.power(2) @ information.diagonal() + assumptions_across.power(2).sum(axis=1).A1
-        self.scale = sparse.diags(1 / diagonal)
 
-    def toward(self, direction: np.ndarray, precision: float) -> np.ndarray:
-        step, problem = cg(self.curvature, direction, M=self.scale, rtol=precision, maxiter=5000)
+        def curvature_times(v: np.ndarray) -> np.ndarray:
+            return design_across @ (information @ (design @ v)) + assumptions_across @ (assumptions @ v)
+
+        fixed_fleet = sparse.diags(information.diagonal())
+        rough_curvature = design_across @ fixed_fleet @ design + assumptions_across @ assumptions
+        # These options tell it that the table is symmetric, which makes it several times faster.
+        options = {"permc_spec": "MMD_AT_PLUS_A", "diag_pivot_thresh": 0, "options": {"SymmetricMode": True}}
+        rough = splu(rough_curvature.tocsc(), **options)
+
+        size = (model.unknowns, model.unknowns)
+        self.curvature = LinearOperator(size, matvec=curvature_times, dtype=float)
+        self.rough_answer = LinearOperator(size, matvec=rough.solve, dtype=float)
+
+    def toward(self, direction: np.ndarray) -> np.ndarray:
+        step, problem = cg(self.curvature, direction, M=self.rough_answer, rtol=PRECISION, maxiter=1000)
         if problem:
             raise RuntimeError("The solver ran out of rounds")
         return step
-

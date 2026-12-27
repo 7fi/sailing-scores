@@ -4,10 +4,11 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from ..rankings import _listed, _months_before, _regulars, _squad, _women, make_rankings, school_year_start
+from ..rankings import make_rankings
 from ..results import tidy
+from ..rosters import listed, months_before, regulars, school_year_start, squad, women
 from ..settings import AVERAGE_SKIPPER, Settings
-from ..solve import solve
+from ..solve import solve_fleet_racing
 from .league import finish_rows, simulated_season
 
 SETTINGS = replace(Settings(), draws=30)
@@ -19,10 +20,15 @@ def everyone(boats: pd.DataFrame, gender: str = "M", grad_year: int = 2028) -> p
     return pd.DataFrame({"gender": gender, "grad_year": grad_year}, index=ids)
 
 
+def solved(results):
+    solution = solve_fleet_racing(results, SETTINGS)
+    return solution, solution.alternatives(SETTINGS.draws)
+
+
 @pytest.fixture(scope="module")
 def season():
     results = tidy(simulated_season(seed=3)[0])
-    rankings = make_rankings(results, everyone(results.boats), solve(results, SETTINGS), DECEMBER, SETTINGS)
+    rankings = make_rankings(results, everyone(results.boats), *solved(results), DECEMBER, SETTINGS)
     return results, rankings
 
 
@@ -56,8 +62,15 @@ def test_a_rating_is_the_sum_of_its_parts(season):
 
 def test_the_same_results_give_the_same_rankings(season):
     results, rankings = season
-    again = make_rankings(results, everyone(results.boats), solve(results, SETTINGS), DECEMBER, SETTINGS)
+    again = make_rankings(results, everyone(results.boats), *solved(results), DECEMBER, SETTINGS)
     pd.testing.assert_frame_equal(rankings.skippers, again.skippers)
+
+
+def test_nobody_has_a_position_when_nobody_has_raced_enough():
+    results = tidy(simulated_season(seed=4, weekends=1, races=5)[0])
+    rankings = make_rankings(results, everyone(results.boats), *solved(results), DECEMBER, SETTINGS)
+    assert rankings.skippers.position.isna().all()
+    assert rankings.skippers.rating.mean() == pytest.approx(AVERAGE_SKIPPER)
 
 
 def test_there_are_no_women_teams_without_women(season):
@@ -68,7 +81,7 @@ def test_there_are_no_women_teams_without_women(season):
 # -------------------------------------------------------------------- who is on the lists
 
 
-def squad(*spans: tuple[int, int, date, int], day: date, grad_year: dict | None = None) -> pd.DataFrame:
+def skippers_of(*spans: tuple[int, int, date, int], day: date, grad_year: dict | None = None) -> pd.DataFrame:
     """The skippers a team has, from (skipper, team, first day of a regatta, races)."""
     rows = [
         row
@@ -78,7 +91,7 @@ def squad(*spans: tuple[int, int, date, int], day: date, grad_year: dict | None 
     ]
     boats = tidy(pd.DataFrame(rows)).boats
     sailors = pd.DataFrame({"grad_year": pd.Series(grad_year or {}, dtype=float)}).reindex(pd.unique(boats.skipper))
-    return _squad(boats, sailors, "skipper", day)
+    return squad(boats, sailors, "skipper", day)
 
 
 SPRING, FALL = date(2026, 4, 11), date(2026, 9, 12)
@@ -87,36 +100,38 @@ SPRING, FALL = date(2026, 4, 11), date(2026, 9, 12)
 def test_the_school_year_starts_in_august():
     assert school_year_start(date(2026, 7, 31)) == date(2025, 8, 1)
     assert school_year_start(date(2026, 8, 1)) == date(2026, 8, 1)
-    assert _months_before(date(2026, 12, 26), 12) == date(2025, 12, 26)
+    assert months_before(date(2026, 12, 26), 12) == date(2025, 12, 26)
 
 
 def test_graduates_are_not_returning_but_others_are():
-    found = squad((1, 5, SPRING, 8), (2, 5, SPRING, 8), (3, 5, SPRING, 8), day=date(2026, 9, 1), grad_year={1: 2026, 2: 2027})
+    found = skippers_of(
+        (1, 5, SPRING, 8), (2, 5, SPRING, 8), (3, 5, SPRING, 8), day=date(2026, 9, 1), grad_year={1: 2026, 2: 2027}
+    )
     assert found.sailor.tolist() == [2, 3]  # Nobody knows when 3 graduates.
     assert found.returning.all()
 
 
 def test_a_transfer_no_longer_counts_for_the_old_team():
-    found = squad((1, 5, SPRING, 8), (1, 6, FALL, 8), day=date(2026, 12, 1))
+    found = skippers_of((1, 5, SPRING, 8), (1, 6, FALL, 8), day=date(2026, 12, 1))
     assert found[["sailor", "team", "returning"]].values.tolist() == [[1, 6, False]]
 
 
 def test_returning_sailors_are_listed_until_november():
     spans = (1, 5, SPRING, 8), (2, 5, FALL, 8)
     no_races = pd.DataFrame({"skipper": [], "races": []})
-    for day, listed in ((date(2026, 10, 31), [1, 2]), (date(2026, 11, 1), [2])):
-        assert sorted(_listed(squad(*spans, day=day), no_races, "skipper", day).sailor) == listed
+    for day, expected in ((date(2026, 10, 31), [1, 2]), (date(2026, 11, 1), [2])):
+        assert sorted(listed(skippers_of(*spans, day=day), no_races, "skipper", day).sailor) == expected
 
 
 def test_a_team_uses_returning_sailors_until_it_has_enough_of_this_years():
     day = date(2026, 9, 20)
-    one = squad((1, 5, SPRING, 8), (2, 5, FALL, 8), (3, 5, FALL, 2), day=day)
-    assert sorted(_regulars(one, SETTINGS).sailor) == [1, 2]
-    two = squad((1, 5, SPRING, 8), (2, 5, FALL, 8), (3, 5, FALL, 6), day=day)
-    assert sorted(_regulars(two, SETTINGS).sailor) == [2, 3]
+    one = skippers_of((1, 5, SPRING, 8), (2, 5, FALL, 8), (3, 5, FALL, 2), day=day)
+    assert sorted(regulars(one, SETTINGS).sailor) == [1, 2]
+    two = skippers_of((1, 5, SPRING, 8), (2, 5, FALL, 8), (3, 5, FALL, 6), day=day)
+    assert sorted(regulars(two, SETTINGS).sailor) == [2, 3]
 
 
 def test_women_are_known_by_gender_or_by_the_regattas_they_sail():
     boats = pd.DataFrame({"skipper": [1, 2, 3, 4], "crew": [11, 12, 13, 14], "women": [True, True, False, False]})
     sailors = pd.DataFrame({"gender": ["M", None, "F", None]}, index=[1, 2, 3, 4])
-    assert _women(boats, sailors).tolist() == [2, 3, 11, 12]
+    assert women(boats, sailors).tolist() == [2, 3, 11, 12]

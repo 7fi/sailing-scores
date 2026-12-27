@@ -8,6 +8,7 @@ The sizes marked "measured" were worked out from the results themselves, and the
 were compared on 2013-2019 results only. 2022 onward was kept aside to measure accuracy (backtest.py), so
 don't tune anything on those years: the accuracy figures would stop meaning anything.
 """
+
 from dataclasses import dataclass
 from math import log
 
@@ -56,12 +57,28 @@ class Settings:
     missing_skipper: float = -87
     missing_crew: float = -17
 
-    # ------------------------------------------------------------ crews (judgment, not measured)
+    # ------------------------------------------------------------ crews
     # A crew mostly sails with the same few skippers for one team, so results can't fully separate what the
     # crew adds. The crew list gives each crew these shares of the team's strength and of how much better
     # their usual skippers are than their teammates. See "Crews" in the README.
-    crew_team_share: float = 0.18
+    #
+    # Judgment: results can't settle this one. 0.25 agreed better than 0.18 with a sailor's own ranking of 20
+    # crews they know. Neither share affects any other list.
+    crew_team_share: float = 0.25
+    # Measured, from crews sailing with someone other than their usual skipper: 0.05 to 0.18.
     crew_skipper_share: float = 0.12
+
+    # ------------------------------------------------------------ team racing
+    # Tested on 2019 to summer 2022. A team starts from its fleet racing strength, times a share that the
+    # results decide (about 0.8), and these are how far it may be from there.
+    team_racing_years: float = 3.5
+    team_racing_team_spread: float = 100
+    team_racing_team_drift: float = 25
+    team_racing_conference_spread: float = 100
+    team_racing_conference_drift: float = 15
+    team_racing_weekend_spread: float = 100
+    # Team races in the last 12 months to be ranked: about one regatta's worth.
+    team_racing_minimum_races: int = 10
 
     # ------------------------------------------------------------ uncertainty
     # Ranges come from this many alternative sets of ratings that fit the results about as well.

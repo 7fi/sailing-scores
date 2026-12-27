@@ -1,0 +1,77 @@
+"""Writes one run's rankings to the database (server/db/migrations/020_rankings.sql)."""
+
+import json
+from dataclasses import asdict
+from datetime import date
+
+import pandas as pd
+import pymysql
+
+from .rankings import Rankings
+from .results import Results
+from .settings import Settings
+
+RANKED = ["position", "best", "worst", "rating", "margin"]
+RANKED_COLUMNS = ["position", "best_position", "worst_position", "rating", "margin"]
+
+
+def save(db: pymysql.Connection, day: date, rankings: Rankings, results: Results, settings: Settings) -> None:
+    """All or nothing: if anything goes wrong, the database keeps what it had for this day."""
+    try:
+        with db.cursor() as cursor:
+            cursor.execute("DELETE FROM ranking_runs WHERE day = %s", (day,))  # Its rankings go with it.
+            cursor.execute(
+                "INSERT INTO ranking_runs (day, settings, regattas, finishes) VALUES (%s, %s, %s, %s)",
+                (day, json.dumps(asdict(settings)), results.boats.regatta.nunique(), len(results.finishes)),
+            )
+            run = cursor.lastrowid
+            team_lists = {
+                "open": rankings.open_teams,
+                "women": rankings.women_teams,
+                "open_team_racing": rankings.open_team_racing,
+                "women_team_racing": rankings.women_team_racing,
+            }
+            for name, table in team_lists.items():
+                if table is not None:
+                    _insert(cursor, "team_rankings", {"run_id": run, "list": name}, table, ["team"], ["team_id"])
+            parts = ["own_part", "team_part", "skippers_part"]
+            for role, table in (("skipper", rankings.skippers.assign(skippers_part=None)), ("crew", rankings.crews)):
+                _insert(
+                    cursor,
+                    "sailor_rankings",
+                    {"run_id": run, "role": role},
+                    table,
+                    ["sailor", "team", "races", *parts],
+                    ["sailor_id", "team_id", "races", *parts],
+                )
+            _insert(
+                cursor,
+                "pair_rankings",
+                {"run_id": run},
+                rankings.pairs,
+                ["skipper", "crew", "team", "races"],
+                ["skipper_id", "crew_id", "team_id", "races"],
+            )
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
+def _insert(cursor, table: str, same_for_all: dict, rows: pd.DataFrame, take: list[str], columns: list[str]) -> None:
+    """Insert `rows`, putting the columns named in `take` (and their ranking) into the ones named in `columns`."""
+    columns = [*same_for_all, *columns, *RANKED_COLUMNS]
+    values = rows[[*take, *RANKED]].astype(object)
+    values = values.where(values.notna(), None).values.tolist()
+    cursor.executemany(
+        f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join(['%s'] * len(columns))})",
+        [[*same_for_all.values(), *row] for row in values],
+    )
+
+
+def finishes_last_time(db: pymysql.Connection) -> int | None:
+    """How many finishes the most recent run had, or None if this is the first."""
+    with db.cursor() as cursor:
+        cursor.execute("SELECT finishes FROM ranking_runs ORDER BY computed_at DESC, id DESC LIMIT 1")
+        row = cursor.fetchone()
+    return row[0] if row else None

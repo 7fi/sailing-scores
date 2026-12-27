@@ -1,4 +1,5 @@
 """Connecting to the site's MySQL database, with the same settings as the db:* scripts (server/db/config.ts)."""
+
 import os
 import ssl
 from pathlib import Path
@@ -32,7 +33,7 @@ def database_settings() -> dict:
 
 
 def describe(settings: dict) -> str:
-    """"sailing@127.0.0.1:3306/sailing_scores" (no password), to say what a run is about to use."""
+    """Such as sailing@127.0.0.1:3306/sailing_scores (no password), to say what a run is about to use."""
     return "{user}@{host}:{port}/{database}".format(**settings)
 
 

@@ -16,6 +16,7 @@
     "db:sync": "tsx server/db/sync/index.ts",
     "db:merge": "tsx server/db/merge.ts",
     "db:user": "tsx server/db/user.ts",
+    "rankings": "ratings/.venv/bin/python -m ratings",
     "db:reset": "tsx server/db/migrate.ts --reset && tsx server/db/seed.ts"
   },
   "dependencies": {

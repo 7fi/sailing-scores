@@ -6,6 +6,7 @@ finishes  one row per boat per race: where it finished, or that it didn't
 
 Only finished regattas are read. Team racing has its own ranking (team_racing.py).
 """
+
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -106,10 +107,8 @@ def tidy(rows: pd.DataFrame) -> Results:
 
     rows = rows.sort_values(["start_date", "regatta", "race", "place"], kind="stable")
     rows["boat"] = rows.groupby(BOAT, sort=False).ngroup()
-    boats = rows.drop_duplicates("boat").set_index("boat")[[
-        "regatta", "regatta_name", "regatta_type", "women", "start_date", "end_date", "half_year",
-        *BOAT, "team", "conference", "home",
-    ]].reset_index(drop=True)
+    about = ["regatta", "regatta_name", "regatta_type", "women", "start_date", "end_date", "half_year"]
+    boats = rows.drop_duplicates("boat")[[*about, *BOAT, "team", "conference", "home"]].reset_index(drop=True)
     boats["races"] = np.bincount(rows.boat)
     return Results(boats, rows[["race", "boat", "place", "finished"]].reset_index(drop=True))
 

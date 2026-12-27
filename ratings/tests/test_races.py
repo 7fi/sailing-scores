@@ -8,7 +8,7 @@ from ..races import Races
 
 
 def races(*orders: str, boats: int = 5) -> Races:
-    """Each race is its boats in finishing order: "201x" is boat 2, then 0, then 1, and 'x' after a boat says it didn't finish."""
+    """Each race is its boats in finishing order: "201x" is boat 2, then 0, and boat 1, which didn't finish."""
     rows = []
     for race, order in enumerate(orders):
         for place, name in enumerate(order.replace("x", "")):

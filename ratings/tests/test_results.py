@@ -13,7 +13,9 @@ def test_codes_count_as_last_or_not_at_all():
 
 
 def test_a_race_nobody_finished_is_left_out():
-    results = tidy(pd.DataFrame(finish_rows(1, 1, THREE) + finish_rows(1, 2, THREE, codes={0: "DNF", 1: "DNF", 2: "DNF"})))
+    results = tidy(
+        pd.DataFrame(finish_rows(1, 1, THREE) + finish_rows(1, 2, THREE, codes={0: "DNF", 1: "DNF", 2: "DNF"}))
+    )
     assert results.finishes.race.tolist() == [1, 1, 1]
 
 
