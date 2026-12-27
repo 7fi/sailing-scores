@@ -8,10 +8,14 @@ import { useSailorRankings } from '~/services/rankings'
 const props = defineProps<{ slug: string }>()
 const { data } = await useSailorRankings(() => props.slug)
 
-/** Each role they've been ranked in, or have raced in this year without enough races to be. */
+/**
+ * Each role they've been ranked in, or have raced in this year without enough races to be. A role's place on
+ * the women's list comes after it.
+ */
 const roles = computed(() => {
   const { records = [], ratings = [] } = data.value ?? {}
-  const lists = [...new Set([...ratings.map((r) => r.list), ...records.map((r) => r.list)])]
+  const inRole = [...new Set([...ratings.map((r) => r.list), ...records.map((r) => r.list.replace('women-', '') as 'skippers' | 'crews')])]
+  const lists = inRole.flatMap((role) => [role, `women-${role}` as const]).filter((list) => [...records, ...ratings].some((r) => r.list === list))
   return lists.map((list) => ({ list, record: records.find((r) => r.list === list), rating: ratings.find((r) => r.list === list) }))
 })
 

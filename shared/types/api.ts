@@ -500,6 +500,8 @@ export interface RankingRow extends Ranked {
   team: TeamRef
   /** Abbreviation, such as NEISA. */
   conference: string | null
+  /** Position on this list among its own conference. */
+  conferencePosition: number
   /** Nobody on a team list, the skipper and then the crew on the pairs list. */
   sailors: SailorRef[]
   /** Races in the last 12 months, in this role or together. Null on a team list. */
@@ -511,37 +513,41 @@ export interface RankingPage {
   day: string | null
   /** The rankings before, which `previous` comes from. */
   previousDay: string | null
-  /** Every day there are rankings for, newest first. */
+  /** Every day there are rankings for, oldest first. */
   days: string[]
   rows: RankingRow[]
 }
 
-/** Where a team or sailor stands on one list, now and in every ranking they've been in. */
+/** Where a team or sailor stands on one list, now (or on a past day asked for) and in every ranking they've been in. */
 export interface RankingRecord {
   list: RankingList
-  /** Null when they're not ranked in the latest rankings. */
+  /** Null when they weren't ranked then. */
   now: Ranked | null
   previous: number | null
   back: boolean
-  /** How many are ranked on this list now. */
+  /** How many were ranked on this list then. */
   of: number
   /** Oldest first. */
   history: (Ranked & { day: string })[]
 }
 
 export interface TeamRankings {
+  /** The day everything here but `days` and the history is from, or null if there are no rankings yet. */
+  day: string | null
   /** Every day there are rankings for, oldest first. */
   days: string[]
   records: RankingRecord[]
-  /** The team's sailors in the latest rankings, best first, then those without enough races for a position. */
+  /** The team's sailors, best first, then those without enough races for a position. */
   skippers: TeamRankedSailor[]
   crews: TeamRankedSailor[]
-  pairs: { skipper: SailorRef; crew: SailorRef; position: number; rating: number; races: number }[]
+  pairs: { skipper: SailorRef; crew: SailorRef; position: number; womensPosition: number | null; rating: number; races: number }[]
 }
 
 export interface TeamRankedSailor {
   sailor: SailorRef
   position: number | null
+  /** On the women's list. Null for men, and without enough races in women's regattas. */
+  womensPosition: number | null
   rating: number
   races: number
 }

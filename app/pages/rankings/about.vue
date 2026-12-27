@@ -30,21 +30,33 @@ const accuracy = [
             1500 is the average ranked skipper, or in team racing the average ranked team.
           </li>
           <li>
-            <strong>±</strong> and the bar next to it: 80% sure that the true rating is in there. When two bars overlap, the order
-            of those two could easily be the other way round.
+            <strong>Likely between.</strong> Results can't settle the exact order. The dot is the place someone has, and the bar covers
+            the places they could really deserve, from the best to the worst: there's an 80% chance they belong somewhere on it. A short
+            bar means we're sure. When two bars overlap, those two could easily be the other way round.
           </li>
-          <li><strong>Likely place.</strong> 80% sure that the true position is in this range.</li>
+          <li>
+            <strong>±</strong>, on team pages and profiles, says the same about the rating: 80% sure that the true one is that close.
+          </li>
+          <li>
+            <strong>Past rankings.</strong> The dots at the top are every ranking so far. Click one to see the rankings as they were
+            that day, from only what had happened by then.
+          </li>
         </ul>
       </section>
 
       <section>
         <h2 class="mb-1 text-base font-semibold text-slate-900">Who is ranked</h2>
         <ul class="list-disc space-y-1 pl-5">
-          <li><strong>Skippers, crews and pairs</strong> with 15 or more races in the last 12 months, who have raced this school year.</li>
+          <li>
+            <strong>Skippers, crews and pairs</strong> with 15 or more fleet races in the last 12 months, who have raced this school year.
+          </li>
           <li>
             <strong>Teams</strong> with a skipper who has sailed 6 or more races for them this school year. A team is rated with its
-            best two skippers and best two crews, whoever sails on the day. The women's ranking is for teams that have sailed a women's
-            regatta in the last 12 months.
+            best two skippers and best two crews, whoever sails on the day.
+          </li>
+          <li>
+            <strong>Women's rankings.</strong> Women with 15 or more races in women's regattas in the last 12 months, and teams that have
+            sailed a women's regatta in that time.
           </li>
           <li><strong>Team racing</strong> takes 10 or more team races in the last 12 months.</li>
           <li>
@@ -75,6 +87,25 @@ const accuracy = [
           rating is their own effect on the boat, plus a share of how good their usual skippers are (12%) and of their team's
           strength (25%). Nobody is overlooked for sailing with only one skipper. Crew positions are less certain than skippers',
           and their likely places show it.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="mb-1 text-base font-semibold text-slate-900">Women's rankings</h2>
+        <p>
+          A sailor has one rating, from open and women's regattas together, and the women's lists put women's sailors in order by it.
+          Most of them race both, so there's more to go on. Tested on 148 women's regattas, it was right about who would finish ahead
+          more often than a rating from women's regattas alone, 69% of the time against 68%.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="mb-1 text-base font-semibold text-slate-900">Team racing</h2>
+        <p>
+          Teams have a separate team racing rating. It starts from how strong the team is at fleet racing and moves with who beat whom in
+          team races, open and women's apart. Team races don't change any fleet racing ranking. Skippers and crews don't have a team racing
+          rating: three boats win or lose together, and the same three skippers sail nearly 90% of a team's races at a regatta, so
+          results say little about who made the difference.
         </p>
       </section>
 

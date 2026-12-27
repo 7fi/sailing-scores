@@ -32,6 +32,7 @@ It connects like the `db:*` scripts do, and prints which database that is first.
 | Skippers | skipper + team + conference | Raced this school year. Ranked with 15 races in 12 months. |
 | Crews | see Crews below | The same |
 | Pairs | skipper + crew + team + conference | 15 races together in 12 months |
+| Women's skippers, crews and pairs | The same as on the lists above | Women with 15 races in women's regattas in 12 months |
 | Teams, open | team + conference + average of its best two skippers + average of its best two crews | Teams with a skipper who has 6 races for them this school year. Only sailors with 6 races count. |
 | Teams, women's | The same, with only women | The same, if the team raced a women's regatta in the last 12 months |
 | Team racing, open and women's | see Team racing below | Teams with 10 team races in 12 months |
@@ -54,8 +55,17 @@ Results can't fully separate what a crew adds, because most sail with a few skip
 
 Both are in `settings.py`, and changing them changes only the crew list.
 
+### Women's
+A sailor has one rating, from open and women's regattas together, and the women's lists put women's sailors in order by it. Most of them race both: on December 26, 2026, 166 of the 184 ranked women skippers who had sailed a women's regatta that year had sailed open ones too.
+
+Ratings from women's regattas alone were tried and are worse, even at predicting women's regattas. Over 148 of them from 2013 to 2019, the boat rated higher finished ahead in 67.8% of cases, against 68.8% with the shared ratings, which did better at 120 of the 148. Keeping the shared ratings but giving women's teams, or sailors when they race women's regattas, an extra part of their own didn't help either (68.7% and 68.8%).
+
+Being on the women's list takes 15 races in women's regattas, not just being a woman. Otherwise the crew list would be nearly the open one again: 24 of its top 30 are women, and 13 of those had fewer than 15 races in women's regattas.
+
 ### Team racing
 Its own list, which changes nothing in the fleet racing ones. A team starts from its fleet racing strength times a share that the results decide, and moves from there by its team racing results. The share is about 1.5: with three boats each, the stronger team wins more surely than the stronger boat does in a fleet race. On 2019-2022 that predicted 69% of team races, against 66% from team racing results alone.
+
+Only teams have a team racing rating. The database does have who sailed each team race, but three boats win or lose together, and the same three skippers sail 88% of a team's races at a regatta (fall 2024 to 2026), so results would say little about who made the difference. Ratings for them haven't been tried.
 
 ## Is it right?
 

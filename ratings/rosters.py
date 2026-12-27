@@ -45,12 +45,12 @@ def squad(boats: pd.DataFrame, sailors: pd.DataFrame, role: str, day: date) -> p
 def listed(everyone: pd.DataFrame, last_12_months: pd.DataFrame, role: str) -> pd.DataFrame:
     """
     Who in the squads is on the skipper or crew list, with the team they raced for last and how many races
-    they had in this role in the last 12 months.
+    they had in this role in the last 12 months, in all and in women's regattas.
     """
     latest = everyone.sort_values("last_raced", kind="stable").drop_duplicates("sailor", keep="last")
-    races = last_12_months.groupby(role).races.sum()
-    latest = latest.assign(races=latest.sailor.map(races).fillna(0).astype(int))
-    return latest[["sailor", "team", "races"]].reset_index(drop=True)
+    for column, boats in (("races", last_12_months), ("womens_races", last_12_months[last_12_months.women])):
+        latest[column] = latest.sailor.map(boats.groupby(role).races.sum()).fillna(0).astype(int)
+    return latest[["sailor", "team", "races", "womens_races"]].reset_index(drop=True)
 
 
 def regulars(everyone: pd.DataFrame, minimum_races: int) -> pd.DataFrame:

@@ -21,6 +21,7 @@ CREATE TABLE ranking_runs (
 --   position                       1 is best
 --   best_position, worst_position  80% sure the true position is in here
 --   rating, margin                 80% sure the true rating is within the margin of this one
+--   women_...                      the same places, on the women's list. The rating is the same on both.
 -- 100 rating points ahead means beating the other boat in 64% of races. The average ranked skipper is 1500.
 
 CREATE TABLE team_rankings (
@@ -51,6 +52,10 @@ CREATE TABLE sailor_rankings (
   position SMALLINT UNSIGNED NULL,
   best_position SMALLINT UNSIGNED NULL,
   worst_position SMALLINT UNSIGNED NULL,
+  -- Null without 15 races in women's regattas.
+  women_position SMALLINT UNSIGNED NULL,
+  women_best_position SMALLINT UNSIGNED NULL,
+  women_worst_position SMALLINT UNSIGNED NULL,
   rating DECIMAL(6, 1) NOT NULL,
   margin DECIMAL(6, 1) NOT NULL,
   -- What the rating is made of: their own sailing, their team, and (crews only) their usual skippers.
@@ -78,6 +83,10 @@ CREATE TABLE pair_rankings (
   position SMALLINT UNSIGNED NOT NULL,
   best_position SMALLINT UNSIGNED NOT NULL,
   worst_position SMALLINT UNSIGNED NOT NULL,
+  -- Null unless they're both women with 15 races together in women's regattas.
+  women_position SMALLINT UNSIGNED NULL,
+  women_best_position SMALLINT UNSIGNED NULL,
+  women_worst_position SMALLINT UNSIGNED NULL,
   rating DECIMAL(6, 1) NOT NULL,
   margin DECIMAL(6, 1) NOT NULL,
   PRIMARY KEY (run_id, skipper_id, crew_id),

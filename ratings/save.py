@@ -13,6 +13,8 @@ from .settings import Settings
 
 RANKED = ["position", "best", "worst", "rating", "margin"]
 RANKED_COLUMNS = ["position", "best_position", "worst_position", "rating", "margin"]
+WOMEN = ["women_position", "women_best", "women_worst"]
+WOMEN_COLUMNS = ["women_position", "women_best_position", "women_worst_position"]
 
 
 def save(db: pymysql.Connection, day: date, rankings: Rankings, results: Results, settings: Settings) -> None:
@@ -41,16 +43,16 @@ def save(db: pymysql.Connection, day: date, rankings: Rankings, results: Results
                     "sailor_rankings",
                     {"run_id": run, "role": role},
                     table,
-                    ["sailor", "team", "races", *parts],
-                    ["sailor_id", "team_id", "races", *parts],
+                    ["sailor", "team", "races", *parts, *WOMEN],
+                    ["sailor_id", "team_id", "races", *parts, *WOMEN_COLUMNS],
                 )
             _insert(
                 cursor,
                 "pair_rankings",
                 {"run_id": run},
                 rankings.pairs,
-                ["skipper", "crew", "team", "races"],
-                ["skipper_id", "crew_id", "team_id", "races"],
+                ["skipper", "crew", "team", "races", *WOMEN],
+                ["skipper_id", "crew_id", "team_id", "races", *WOMEN_COLUMNS],
             )
         db.commit()
     except BaseException:
