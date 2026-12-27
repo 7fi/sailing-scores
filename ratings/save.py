@@ -1,4 +1,4 @@
-"""Writes one run's rankings to the database (server/db/migrations/020_rankings.sql)."""
+"""Writes one run's rankings to the database (server/db/migrations/020_rankings.sql, 021 and 022)."""
 
 import json
 from dataclasses import asdict
@@ -17,7 +17,9 @@ WOMEN = ["women_position", "women_best", "women_worst"]
 WOMEN_COLUMNS = ["women_position", "women_best_position", "women_worst_position"]
 
 
-def save(db: pymysql.Connection, day: date, rankings: Rankings, results: Results, settings: Settings) -> None:
+def save(
+    db: pymysql.Connection, day: date, rankings: Rankings, changes: pd.DataFrame, results: Results, settings: Settings
+) -> None:
     """All or nothing: if anything goes wrong, the database keeps what it had for this day."""
     try:
         with db.cursor() as cursor:
@@ -54,6 +56,10 @@ def save(db: pymysql.Connection, day: date, rankings: Rankings, results: Results
                 ["skipper", "crew", "team", "races", *WOMEN],
                 ["skipper_id", "crew_id", "team_id", "races", *WOMEN_COLUMNS],
             )
+            cursor.executemany(
+                "INSERT INTO rating_changes (run_id, role, sailor_id, regatta_id, points) VALUES (%s, %s, %s, %s, %s)",
+                [(run, c.role, c.sailor, c.regatta, c.points) for c in changes.itertuples()],
+            )
         db.commit()
     except BaseException:
         db.rollback()
@@ -77,3 +83,13 @@ def finishes_last_time(db: pymysql.Connection, day: date) -> int | None:
         cursor.execute("SELECT finishes FROM ranking_runs WHERE day <= %s ORDER BY day DESC LIMIT 1", (day,))
         row = cursor.fetchone()
     return row[0] if row else None
+
+
+def counted_already(db: pymysql.Connection, day: date) -> set[int]:
+    """The regattas whose rating changes are saved with another day's rankings."""
+    with db.cursor() as cursor:
+        cursor.execute(
+            "SELECT DISTINCT c.regatta_id FROM rating_changes c JOIN ranking_runs r ON r.id = c.run_id WHERE r.day <> %s",
+            (day,),
+        )
+        return {row[0] for row in cursor.fetchall()}

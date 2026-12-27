@@ -21,10 +21,11 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import pymysql
 
+from .changes import new_regattas, rating_changes
 from .database import connect, database_settings, describe
 from .rankings import Rankings, make_rankings
 from .results import Results, load_results, load_sailors, read_table
-from .save import finishes_last_time, save
+from .save import counted_already, finishes_last_time, save
 from .settings import Settings
 from .solve import solve_fleet_racing
 from .team_racing import TeamRacing, load_team_races
@@ -91,8 +92,10 @@ def rank(db: pymysql.Connection, day: date, dry_run: bool) -> None:
     if dry_run:
         print("Dry run: nothing saved")
     else:
-        save(db, day, rankings, results, settings)
-        print(f"Saved the rankings for {day}")
+        new = new_regattas(results, counted_already(db, day), day)
+        changes = rating_changes(results, solution, rankings, new, day, settings)
+        save(db, day, rankings, changes, results, settings)
+        print(f"Saved the rankings for {day}, and what {len(new)} new regattas did to them")
     print(f"Took {time.monotonic() - started:.0f} seconds")
 
 

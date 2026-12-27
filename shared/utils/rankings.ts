@@ -46,12 +46,14 @@ export const likelyText = (r: { best: number; worst: number }) => (r.best === r.
 /** The same in words: "3rd to 28th", or "1st". */
 export const likelyWords = (r: { best: number; worst: number }) => (r.best === r.worst ? ordinal(r.best) : `${ordinal(r.best)} to ${ordinal(r.worst)}`)
 
-/** Crews are rated in points above or below the average ranked crew, so theirs carry a sign. */
-export function ratingText(rating: number, list: RankingList): string {
-  const whole = Math.round(rating)
-  if ((list !== 'crews' && list !== 'women-crews') || whole === 0) return `${whole}`
-  return whole > 0 ? `+${whole}` : `−${-whole}`
+/** "+36", "−12" or "0". */
+export function signed(points: number): string {
+  const whole = Math.round(points)
+  return whole > 0 ? `+${whole}` : whole < 0 ? `−${-whole}` : '0'
 }
+
+/** Crews are rated in points above or below the average ranked crew, so theirs carry a sign. */
+export const ratingText = (rating: number, list: RankingList) => (list.endsWith('crews') ? signed(rating) : `${Math.round(rating)}`)
 
 /** The page a list is on: /rankings, /rankings?racing=team&women=1 or /rankings/skippers?women=1. */
 export function rankingPath(list: RankingList): string {
@@ -71,6 +73,13 @@ export function positionMarks(best: number, worst: number, most = 5): number[] {
   const marks = MARKS.slice(first, Math.max(last, first + 1) + 1)
   const every = Math.ceil((marks.length - 1) / (most - 1))
   return marks.filter((_, i) => i === marks.length - 1 || (i % every === 0 && marks.length - 1 - i >= every))
+}
+
+/** Round marks for a chart of ratings that has room for everything from `low` to `high`, first and last included. */
+export function ratingMarks(low: number, high: number, most = 5): number[] {
+  const every = [10, 20, 50, 100, 200, 500].find((n) => Math.ceil(high / n) - Math.floor(low / n) < most) ?? 1000
+  const first = Math.floor(low / every)
+  return Array.from({ length: Math.max(1, Math.ceil(high / every) - first) + 1 }, (_, i) => (first + i) * every)
 }
 
 /** Days in order, split into the seasons they were in, to group them in a menu or mark them on a chart. */

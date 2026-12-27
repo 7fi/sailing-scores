@@ -25,7 +25,8 @@ const last = computed(() => props.record.history.findLast((h) => !props.day || h
         >
         <RankChange v-if="(day ?? days.at(-1)) !== days[0]" :position="record.now.position" :previous="record.previous" :back="record.back" />
         <span>Likely {{ likelyWords(record.now) }}</span>
-        <span>Rating {{ ratingText(record.now.rating, record.list) }} ±{{ Math.round(record.now.margin) }}</span>
+        <!-- On its own line in narrow columns, so that charts next to each other line up. -->
+        <span class="xl:basis-full">Rating {{ ratingText(record.now.rating, record.list) }} ±{{ Math.round(record.now.margin) }}</span>
       </p>
       <p v-else class="px-2 text-[13px] text-slate-600">
         Not ranked {{ day && day !== days.at(-1) ? 'then' : 'now' }}.

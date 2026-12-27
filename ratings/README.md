@@ -5,7 +5,7 @@ Ranks college sailing's teams, skippers, crews and pairs by how strong they are,
 ```sh
 python3.13 -m venv ratings/.venv
 ratings/.venv/bin/pip install -r ratings/requirements.txt
-npm run db:migrate                     # adds the ranking tables (020_rankings.sql)
+npm run db:migrate                     # adds the ranking tables (020_rankings.sql to 022)
 
 npm run rankings                       # rankings as of today
 npm run rankings -- --day 2026-06-01   # as of another day, from only what had happened by then
@@ -45,6 +45,13 @@ It connects like the `db:*` scripts do, and prints which database that is first.
 - Until November 1, last spring's races count like this fall's, for sailors who haven't graduated or left for another team. Many teams' best sailors haven't raced yet in September, and without them the team ranking jumped around: over the falls of 2013 to 2019, a top-40 team typically moved 48 points a week, against 18 with this rule. In September the higher-ranked team finished ahead in 75.0% of cases, up from 73.3%; in October, 76.0%, down from 76.7%.
 - A team that still has an empty seat gets a stand-in: a skipper 37 points below average, or an average crew. That's how good the sailors who stepped in have been. Nobody fills two seats.
 - A sailor missing from the record of participation counts as an unknown person.
+
+### What each regatta did
+Profiles show what each regatta did to a sailor's rating, such as +19 or −44. It's how many points higher or lower they were rated than if they had stayed home, worked out the first time the regatta counted. Later rankings leave it as it was.
+
+Ratings don't come from adding these up (see 4), but they explain the line on the chart well. From fall 2022 to 2026, a ranked skipper's rating moved in the same direction as that week's regattas in 93% of weeks when those came to more than 5 points, and by about as much: typically within 6 points. The rest is other people's results.
+
+It's about what was expected of them, so a good place can cost points. In February 2024, a skipper won B division at a 20-boat regatta and lost 22 points: they were rated 480 above the average skipper there, and a 10th and a race without a finish were worse than that promised. For crews it also has who they sailed with, because 12% of their rating comes from their usual skippers.
 
 ### Crews
 Results can't fully separate what a crew adds, because most sail with a few skippers for one team. What a crew does that shows up in results is small: about 40 points between a typical crew and an average one, against 184 for skippers. Ranking on that alone would overlook good crews who only sail with one great skipper. So a crew's rating is
@@ -111,7 +118,7 @@ How all this was arrived at, and what else was tried (Elo, TrueSkill, wind, and 
 
 ## Reading the code
 
-About 1,500 lines, counting the explanations, meant to be read in this order:
+About 1,700 lines, counting the explanations, meant to be read in this order:
 
 | File | |
 |---|---|
@@ -124,6 +131,7 @@ About 1,500 lines, counting the explanations, meant to be read in this order:
 | `recipes.py` | How a rating is put together from the numbers |
 | `rankings.py` | Makes the fleet racing lists |
 | `team_racing.py` | Makes the team racing lists |
+| `changes.py` | Works out what each new regatta did to the ratings of those who sailed it |
 | `save.py`, `database.py`, `__main__.py` | Saving, connecting, and the job itself |
 | `backtest.py` | The accuracy tests above |
 | `tests/` | `league.py` makes up a league whose true strengths are known, to check that they're found |

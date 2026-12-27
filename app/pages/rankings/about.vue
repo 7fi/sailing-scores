@@ -38,6 +38,12 @@ const accuracy = [
             <strong>±</strong>, on team pages and profiles, says the same about the rating: 80% sure that the true one is that close.
           </li>
           <li>
+            <strong>What a regatta did.</strong> A profile shows how many points each regatta moved the sailor's rating, compared to not
+            having sailed it. It's about what was expected of them. A skipper rated far above everyone there should win nearly every
+            race, so winning the regatta with a couple of bad races can still cost them points, and a middling result against
+            strong boats can earn some. Team races don't count.
+          </li>
+          <li>
             <strong>Past rankings.</strong> The dots at the top are every ranking so far. Click one to see the rankings as they were
             that day, from only what had happened by then.
           </li>

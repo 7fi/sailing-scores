@@ -1,7 +1,8 @@
 import type { Division } from '../../../shared/scoring'
 import { query, queryOne } from '../../utils/db'
 import type { SeasonRow } from '../types'
-import type { RosterRow, TeamListItem, TeamRegatta } from '../../../shared/types/api'
+import type { TeamListItem, TeamRegatta, TeamRoster, TeamSailor } from '../../../shared/types/api'
+import { rankedSailors } from './rankings'
 import { divisionPlacements, summariesByIds } from './regattas'
 
 /**
@@ -132,38 +133,63 @@ export async function teamRegattas(teamId: number, seasonId: number): Promise<Te
   }))
 }
 
-/** The team's roster for one season, with what each sailor sailed for the team that season. */
-export async function seasonRoster(teamId: number, seasonId: number): Promise<RosterRow[]> {
-  const rows = await query<{
-    slug: string
-    first_name: string
-    last_name: string
-    grad_year: number | null
-    regattas: number
-    skipper_races: number
-    crew_races: number
-  }>(
-    `SELECT s.slug, s.first_name, s.last_name, s.grad_year,
-            COUNT(DISTINCT e.regatta_id) AS regattas,
-            COUNT(DISTINCT CASE WHEN rp.role = 'skipper' THEN rp.race_id END) AS skipper_races,
-            COUNT(DISTINCT CASE WHEN rp.role = 'crew' THEN rp.race_id END) AS crew_races
-       FROM roster_entries re
-       JOIN sailors s ON s.id = re.sailor_id
-       LEFT JOIN (rp_entries rp
-                  JOIN entries e ON e.id = rp.entry_id
-                  JOIN regattas r ON r.id = e.regatta_id)
-         ON rp.sailor_id = s.id AND e.team_id = re.team_id AND r.season_id = re.season_id
-      WHERE re.team_id = ? AND re.season_id = ?
-      GROUP BY s.id
-      ORDER BY s.grad_year, s.last_name, s.first_name`,
-    [teamId, seasonId],
-  )
-  return rows.map((r) => ({
-    slug: r.slug,
-    name: `${r.first_name} ${r.last_name}`,
-    gradYear: r.grad_year,
-    regattas: r.regattas,
-    skipperRaces: r.skipper_races,
-    crewRaces: r.crew_races,
-  }))
+/**
+ * A team's skippers and crews in one season, with what they sailed for it and where they ranked, best first.
+ * `rankingDay` is the rankings to use, if there are any. With `before`, only regattas that had ended by then
+ * count. Those in the rankings with the team but not on this season's roster are there too: at the start of
+ * one, that's nearly everybody.
+ */
+export async function teamSailors(
+  teamId: number,
+  seasonId: number,
+  rankingDay: string | null,
+  before?: string,
+): Promise<Pick<TeamRoster, 'skippers' | 'crews' | 'others'>> {
+  const [roster, ranked] = await Promise.all([
+    query<{
+      slug: string
+      name: string
+      grad_year: number | null
+      skipper_regattas: number
+      skipper_races: number
+      crew_regattas: number
+      crew_races: number
+    }>(
+      `SELECT s.slug, CONCAT(s.first_name, ' ', s.last_name) AS name, s.grad_year,
+              COUNT(DISTINCT CASE WHEN rp.role = 'skipper' THEN e.regatta_id END) AS skipper_regattas,
+              COUNT(DISTINCT CASE WHEN rp.role = 'skipper' THEN rp.race_id END) AS skipper_races,
+              COUNT(DISTINCT CASE WHEN rp.role = 'crew' THEN e.regatta_id END) AS crew_regattas,
+              COUNT(DISTINCT CASE WHEN rp.role = 'crew' THEN rp.race_id END) AS crew_races
+         FROM roster_entries re
+         JOIN sailors s ON s.id = re.sailor_id
+         LEFT JOIN (rp_entries rp
+                    JOIN entries e ON e.id = rp.entry_id
+                    JOIN regattas r ON r.id = e.regatta_id)
+           ON rp.sailor_id = s.id AND e.team_id = re.team_id AND r.season_id = re.season_id ${before ? 'AND r.end_date < ?' : ''}
+        WHERE re.team_id = ? AND re.season_id = ?
+        GROUP BY s.id
+        ORDER BY s.last_name, s.first_name`,
+      before ? [before, teamId, seasonId] : [teamId, seasonId],
+    ),
+    rankingDay ? rankedSailors(teamId, rankingDay) : [],
+  ])
+  const inRole = (role: 'skipper' | 'crew'): TeamSailor[] => {
+    const rankOf = new Map(ranked.filter((r) => r.role === role).map((r) => [r.slug, r]))
+    const sailed = roster.filter((s) => s[`${role}_races`])
+    const onlyRanked = [...rankOf.values()].filter((r) => !sailed.some((s) => s.slug === r.slug))
+    const rows = [...sailed.map((s) => ({ ...s, regattas: s[`${role}_regattas`], races: s[`${role}_races`] })), ...onlyRanked.map((r) => ({ ...r, regattas: 0, races: 0 }))]
+    return rows
+      .map((s) => ({
+        sailor: { slug: s.slug, name: s.name },
+        gradYear: s.grad_year,
+        regattas: s.regattas,
+        races: s.races,
+        position: rankOf.get(s.slug)?.position ?? null,
+        rating: rankOf.get(s.slug)?.rating ?? null,
+      }))
+      .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || b.races - a.races || 0)
+  }
+  const [skippers, crews] = [inRole('skipper'), inRole('crew')]
+  const shown = new Set([...skippers, ...crews].map((s) => s.sailor.slug))
+  return { skippers, crews, others: roster.filter((s) => !shown.has(s.slug)).map((s) => ({ slug: s.slug, name: s.name })) }
 }

@@ -54,3 +54,6 @@ export const careerSpan = (s: { firstSeason: string | null; lastSeason: string |
     : s.firstSeason === s.lastSeason
       ? seasonName(s.firstSeason)
       : `${seasonName(s.firstSeason)} – ${seasonName(s.lastSeason)}`
+
+/** "2" from "Bruins 2", for a school with several boats entered. A lone entry is just the school. */
+export const entryNumber = (entryName: string) => entryName.match(/\s(\d+)$/)?.[1]

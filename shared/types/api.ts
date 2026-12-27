@@ -183,14 +183,26 @@ export interface RpRow {
   races: number[]
 }
 
-/** One sailor on a team's roster for a season, with what they sailed for the team that season. */
-export interface RosterRow {
-  slug: string
-  name: string
+/** One of a team's skippers or crews: what they sailed for it in that role this season, and where they ranked. */
+export interface TeamSailor {
+  sailor: SailorRef
   gradYear: number | null
   regattas: number
-  skipperRaces: number
-  crewRaces: number
+  races: number
+  /** Among all of the country's. Null without enough races in the 12 months before, or without rankings then. */
+  position: number | null
+  rating: number | null
+}
+
+/** A team's sailors in one season, and its rankings, all as of one day. */
+export interface TeamRoster {
+  /** Best first. Someone who does both is in both. */
+  skippers: TeamSailor[]
+  crews: TeamSailor[]
+  /** On the roster without having raced yet. */
+  others: SailorRef[]
+  /** Null for a season from before there were rankings. */
+  rankings: TeamRankings | null
 }
 
 export interface TeamListItem {
@@ -532,43 +544,60 @@ export interface RankingRecord {
 }
 
 export interface TeamRankings {
-  /** The day everything here but `days` and the history is from, or null if there are no rankings yet. */
-  day: string | null
+  /** The day everything here but `days` and the history is from. */
+  day: string
   /** Every day there are rankings for, oldest first. */
   days: string[]
   records: RankingRecord[]
-  /** The team's sailors, best first, then those without enough races for a position. */
-  skippers: TeamRankedSailor[]
-  crews: TeamRankedSailor[]
-  pairs: { skipper: SailorRef; crew: SailorRef; position: number; womensPosition: number | null; rating: number; races: number }[]
+  pairs: { skipper: SailorRef; crew: SailorRef; position: number; rating: number; races: number }[]
 }
 
-export interface TeamRankedSailor {
-  sailor: SailorRef
+/** A sailor's rating as a skipper or crew on one day. With too few races it has no position yet. */
+export interface Rated {
   position: number | null
-  /** On the women's list. Null for men, and without enough races in women's regattas. */
-  womensPosition: number | null
-  rating: number
-  races: number
-}
-
-/** A sailor's rating as a skipper or crew in the latest rankings, with what it's made of. */
-export interface SailorRating {
-  list: 'skippers' | 'crews'
-  /** Too few races for a position when null. */
-  position: number | null
+  best: number | null
+  worst: number | null
   rating: number
   margin: number
-  races: number
-  team: TeamRef
-  /** These add up to the rating, counting from 1500 for skippers and 0 for crews. */
-  parts: { own: number; team: number; skippers: number | null }
+}
+
+/** What one regatta did to a sailor's rating when it was first counted, on `day`: how many points higher or lower it made it. */
+export interface RatingChange {
+  day: string
+  regatta: { season: string; slug: string; name: string }
+  points: number
+}
+
+/** A sailor's rankings as a skipper or as a crew. */
+export interface SailorRole {
+  list: 'skippers' | 'crews'
+  /** In the latest rankings. Null when they aren't in them, as after graduating. */
+  now:
+    | (Rated & {
+        /** In the last 12 months. */
+        races: number
+        team: TeamRef
+        /** These add up to the rating, counting from 1500 for skippers and 0 for crews. */
+        parts: { own: number; team: number; skippers: number | null }
+      })
+    | null
+  /** How many are ranked now. */
+  of: number
+  previous: number | null
+  back: boolean
+  /** Their place on the women's list now, if they have one. */
+  women: { position: number; of: number } | null
+  /** Every ranking they've had a rating in, oldest first. */
+  history: (Rated & { day: string })[]
+  /** Oldest first. Only regattas since the rankings began. */
+  changes: RatingChange[]
 }
 
 export interface SailorRankings {
+  /** Every day there are rankings for, oldest first. */
   days: string[]
-  records: RankingRecord[]
-  ratings: SailorRating[]
+  /** The one they race more in first. */
+  roles: SailorRole[]
   pairs: { partner: SailorRef; role: 'skipper' | 'crew'; position: number; races: number }[]
 }
 
@@ -579,6 +608,21 @@ export interface ProfileRef {
   slug: string
   name: string
   team: TeamRef | null
+}
+
+/** Somewhere a sailor has raced. Fleet and team races both count, here and below. */
+export interface SailorVenue {
+  slug: string
+  name: string
+  regattas: number
+  races: number
+}
+
+/** Someone a sailor has shared a boat with. */
+export interface SailorPartner extends SailorRef {
+  /** What they were in those races. Both, if they've swapped. */
+  roles: ('skipper' | 'crew')[]
+  races: number
 }
 
 /**
@@ -596,6 +640,9 @@ export interface PublicProfile {
   admin: boolean
   manages: (TeamRef & { role: ManagerRole })[]
   results: SailorResult[]
+  /** Where they've sailed and who with, most races first. */
+  venues: SailorVenue[]
+  partners: SailorPartner[]
   /** Regattas this account is a scorer of, newest first. */
   scoring: RegattaSummary[]
   /** Positions in the latest rankings. */

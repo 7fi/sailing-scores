@@ -67,28 +67,25 @@ def make_rankings(
 
     # ---------------------------------------------------------------- skippers: themselves + their team
     skippers = listed(squads["skipper"], last_12_months, "skipper")
-    own = book.just("skipper", skippers.sailor)
-    recipe = own + book.team_strength(skippers.team)
+    recipe = book.skipper_rating(skippers.sailor, skippers.team)
     official = (skippers.races >= settings.minimum_races).to_numpy()
     # Only gaps between ratings mean anything, so everything is measured from the average ranked skipper.
     average_skipper = average(recipe, official)
     womens = skippers.sailor.isin(are_women) & (skippers.womens_races >= settings.minimum_races)
     skippers = skippers.join(rated(compared_with(average_skipper, recipe), AVERAGE_SKIPPER, official, womens))
-    skippers["own_part"] = own @ values
+    skippers["own_part"] = book.just("skipper", skippers.sailor) @ values
     skippers["team_part"] = skippers.rating - AVERAGE_SKIPPER - skippers.own_part
 
     # ---------------------------------------------------------------- crews: see "Crews" in the README
     crews = listed(squads["crew"], last_12_months, "crew")
-    own = book.just("crew", crews.sailor)
-    usual_skippers = settings.crew_skipper_share * book.usual_skippers(crews.sailor, last_12_months)
-    recipe = own + usual_skippers + settings.crew_team_share * book.team_strength(crews.team)
+    recipe = book.crew_rating(crews.sailor, crews.team, last_12_months, settings)
     official = (crews.races >= settings.minimum_races).to_numpy()
     # A crew's rating is points above or below the average ranked crew.
     womens = crews.sailor.isin(are_women) & (crews.womens_races >= settings.minimum_races)
     recipe = compared_with(average(recipe, official), recipe)
     crews = crews.join(rated(recipe, official=official, womens=womens))
-    crews["own_part"] = own @ values
-    crews["skippers_part"] = usual_skippers @ values
+    crews["own_part"] = book.just("crew", crews.sailor) @ values
+    crews["skippers_part"] = settings.crew_skipper_share * book.usual_skippers(crews.sailor, last_12_months) @ values
     crews["team_part"] = crews.rating - crews.own_part - crews.skippers_part
 
     # ---------------------------------------------------------------- pairs: the boat they make together

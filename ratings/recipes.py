@@ -39,6 +39,20 @@ class RecipeBook:
         row = pd.Series(np.arange(len(crews)), index=crews)[together.crew].to_numpy()
         return combine(row, share, len(crews)) @ self.just("skipper", together.skipper)
 
+    def skipper_rating(self, skippers: pd.Series, teams: pd.Series) -> sparse.csr_matrix:
+        """Themselves and their team."""
+        return self.just("skipper", skippers) + self.team_strength(teams)
+
+    def crew_rating(
+        self, crews: pd.Series, teams: pd.Series, last_12_months: pd.DataFrame, settings: Settings
+    ) -> sparse.csr_matrix:
+        """Themselves, a share of their usual skippers and a share of their team: see "Crews" in the README."""
+        return (
+            self.just("crew", crews)
+            + settings.crew_skipper_share * self.usual_skippers(crews, last_12_months)
+            + settings.crew_team_share * self.team_strength(teams)
+        )
+
 
 def lineup_strength(
     book: RecipeBook, skippers: pd.DataFrame, crews: pd.DataFrame, settings: Settings

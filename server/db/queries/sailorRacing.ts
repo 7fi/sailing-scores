@@ -1,8 +1,8 @@
-import type { SailorRacing } from '../../../shared/types/api'
+import type { SailorRacing, SailorRegatta } from '../../../shared/types/api'
 import { regattaWhen, sailorRegatta } from '../../../shared/utils/sailorRegatta'
 import { homeWeeks } from '../../../shared/utils/weekend'
 import { query, queryOne } from '../../utils/db'
-import { regattaData, summariesByIds } from './regattas'
+import { findRegatta, regattaData, summariesByIds } from './regattas'
 
 /**
  * SQL: whether sailor `s` may be sailing for entry `e` at regatta `r`. That's the team whose roster
@@ -75,4 +75,11 @@ export async function sailorRacing(slug: string, today: string, recentCount = 4)
       .sort((a, b) => order(a.when) - order(b.when) || a.regatta.startDate.localeCompare(b.regatta.startDate)),
     recent: rec.filter((r) => r != null),
   }
+}
+
+/** One of a sailor's regattas as its card shows it. Undefined if there's no such regatta, or they weren't in it. */
+export async function sailorAtRegatta(slug: string, season: string, regatta: string): Promise<SailorRegatta | undefined> {
+  const summary = await findRegatta(season, regatta)
+  if (!summary) return undefined
+  return sailorRegatta({ ...(await regattaData(summary)), slug, teamSlugs: [], when: null }) ?? undefined
 }

@@ -7,14 +7,16 @@ import { recordText } from '~~/shared/utils/teamRacing'
  * One regatta from a sailor's side, for people following them: where and when, which boat
  * and who with, where the team stands and how far the teams either side are, and the boat's
  * race-by-race finishes. In team racing it's the pairs they sailed in, the team's record and its
- * races against each opponent. `compact` is the shorter form for the recent-races list.
+ * races against each opponent. `compact` is the shorter form for the recent-races list, and `bare` is what
+ * goes under a row that already has the regatta's name.
  *
  * On a profile, `sailor` is whose it is. On the Following page there's none, and
  * each boat names the sailors in it that you follow.
  */
-const props = withDefaults(defineProps<{ item: SailorRegatta; sailor?: string; compact?: boolean }>(), {
+const props = withDefaults(defineProps<{ item: SailorRegatta; sailor?: string; compact?: boolean; bare?: boolean }>(), {
   sailor: '',
   compact: false,
+  bare: false,
 })
 
 const r = computed(() => props.item.regatta)
@@ -22,9 +24,6 @@ const to = computed(() => `/${r.value.season}/${r.value.slug}`)
 const firstName = computed(() => props.sailor.split(' ')[0])
 const scored = computed(() => props.item.standing?.points != null)
 const team = computed(() => props.item.teamRacing ?? null)
-
-/** "Bruins 2" keeps its number; a lone entry is just the school. */
-const entryNumber = (name: string) => name.match(/\s(\d+)$/)?.[1]
 
 /** What the lineup texts need, for a boat or in team racing all of a team's. */
 type Crews = Pick<SailorBoat, 'lineups'>
@@ -52,7 +51,7 @@ const placingRows = computed(() => {
 <template>
   <article class="rounded border border-slate-200 bg-surface text-[13px] leading-5">
     <!-- Where and when -->
-    <header class="flex flex-wrap items-baseline gap-x-2 border-b border-slate-100 px-2.5 py-1.5" :class="{ 'bg-slate-50': !compact }">
+    <header v-if="!bare" class="flex flex-wrap items-baseline gap-x-2 border-b border-slate-100 px-2.5 py-1.5" :class="{ 'bg-slate-50': !compact }">
       <span v-if="item.when" class="text-[11px] font-semibold tracking-wide uppercase" :class="item.when === 'Racing now' ? 'text-navy-700' : 'text-slate-500'">{{
         item.when
       }}</span>
@@ -183,8 +182,10 @@ const placingRows = computed(() => {
       <p v-if="!compact && item.boats.some(satOut)" class="text-xs text-slate-500">
         Faded races are ones {{ [...new Set(item.boats.filter(satOut).map(aboardNames))].join(' or ') }} sat out.
       </p>
-      <p v-if="!compact" class="text-xs">
-        <NuxtLink :to="to">Standings</NuxtLink> · <NuxtLink :to="`${to}/full-scores`">Full scores</NuxtLink>
+      <p v-if="!compact" class="text-xs text-slate-500">
+        <template v-if="bare"
+          >{{ dateRange(r.startDate, r.endDate) }}<template v-if="r.venue"> at <NuxtLink :to="`/venue/${r.venue.slug}`">{{ r.venue.name }}</NuxtLink></template> · </template
+        ><NuxtLink :to="to">Standings</NuxtLink> · <NuxtLink :to="`${to}/full-scores`">Full scores</NuxtLink>
       </p>
     </div>
   </article>

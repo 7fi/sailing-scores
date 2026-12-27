@@ -56,7 +56,7 @@ class Solution:
         widely as the results allow. (This is a draw from the Laplace approximation of the posterior.)
         """
         random = np.random.default_rng(seed)
-        step = _StepFinder(self.model, self.races, self.evidence)
+        step = StepFinder(self.model, self.races, self.evidence)
         one, other = self.races.pairs
         draws = np.empty((how_many, self.model.unknowns))
         for draw in draws:
@@ -88,7 +88,7 @@ def solve(model: Model, races: Races) -> Solution:
     current, evidence = score(values)
     for _ in range(MOST_STEPS):
         uphill = model.design.T @ evidence.surprise - model.assumptions.T @ (model.assumptions @ values)
-        step = _StepFinder(model, races, evidence).toward(uphill, STEP_PRECISION)
+        step = StepFinder(model, races, evidence).toward(uphill, STEP_PRECISION)
         # The parabola can be a poor guide far from the peak. If the full step doesn't help, take half of it.
         while (new := score(values + step))[0] < current and np.abs(step).max() * POINTS > CLOSE_ENOUGH:
             step = step / 2
@@ -99,7 +99,7 @@ def solve(model: Model, races: Races) -> Solution:
     raise RuntimeError(f"The ratings didn't settle in {MOST_STEPS} steps")
 
 
-class _StepFinder:
+class StepFinder:
     """
     Solves `curvature @ step = direction`. The curvature is too big to write out (67,000 by 67,000), but
     multiplying by it is quick, which is all that the conjugate gradient method needs.

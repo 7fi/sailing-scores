@@ -1,4 +1,4 @@
-/** The rankings, and where a team or sailor stands on them. */
+/** The rankings, and where a sailor stands on them. (A team's come with its roster: teams.ts.) */
 import type { RankingPage, SailorRankings } from '~~/shared/types/api'
 import type { RankingList } from '~~/shared/utils/rankings'
 
@@ -6,9 +6,6 @@ import type { RankingList } from '~~/shared/utils/rankings'
 export const useRanking = (list: MaybeRefOrGetter<RankingList>, day: MaybeRefOrGetter<string | undefined>) =>
   useFetch<RankingPage>(() => `/api/rankings/${toValue(list)}`, { query: computed(() => ({ day: toValue(day) })) })
 
-/** A team and its sailors, as of the latest day or the one asked for. */
-export const useTeamRankings = (slug: MaybeRefOrGetter<string>, day: MaybeRefOrGetter<string | undefined>) =>
-  useFetch(() => `/api/teams/${toValue(slug)}/rankings` as const, { query: computed(() => ({ day: toValue(day) })) })
-
+/** Where a sailor stands, every ranking they've been in, and what each regatta did to their rating. */
 export const useSailorRankings = (slug: MaybeRefOrGetter<string>) =>
   useFetch<SailorRankings>(() => `/api/profiles/${toValue(slug)}/rankings`)

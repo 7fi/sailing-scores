@@ -3,7 +3,7 @@ import type { Rank } from '~~/shared/types/api'
 import { ranksText } from '~~/shared/utils/rankings'
 
 /**
- * Team name, burgee and details, then the Regattas / Roster / Rankings tabs with a season picker that
+ * Team name, burgee and details, then the Regattas / Roster and rankings tabs with a season picker that
  * stays on the current tab. This is the public side of a team; its own people also get links to the private
  * side (HubHeader).
  */
@@ -23,12 +23,12 @@ const props = defineProps<{
 
 const route = useRoute()
 const base = computed(() => `/teams/${props.team.slug}`)
-const query = computed(() => seasonQuery(route.query))
+/** The season the page is on goes along to the other tab. A page about one day is in that day's season. */
+const query = computed(() => (route.query.day ? seasonQuery({ season: props.season?.slug }) : seasonQuery(route.query)))
 const me = useMe()
 const tabs = computed(() => [
   { path: base.value, label: 'Regattas' },
-  { path: `${base.value}/roster`, label: 'Roster' },
-  { path: `${base.value}/rankings`, label: 'Rankings' },
+  { path: `${base.value}/roster`, label: 'Roster and rankings' },
 ])
 </script>
 
@@ -41,7 +41,7 @@ const tabs = computed(() => [
         <p class="text-[13px] text-slate-600">
           {{ team.nickname }}<template v-if="team.conference"> · {{ team.conference.name }}</template
           ><template v-if="team.city"> · {{ team.city }}, {{ team.state }}</template>
-          <template v-if="ranks?.length"> · Ranked <NuxtLink :to="{ path: `${base}/rankings`, query }">{{ ranksText(ranks) }}</NuxtLink></template>
+          <template v-if="ranks?.length"> · Ranked <NuxtLink :to="{ path: `${base}/roster`, query }">{{ ranksText(ranks) }}</NuxtLink></template>
         </p>
       </div>
       <!-- On phones these go under the name, which needs the width. -->

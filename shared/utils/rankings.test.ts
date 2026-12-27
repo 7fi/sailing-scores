@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bySeason, likelyText, likelyWords, listHeading, positionMarks, rankingPath, ranksText, ratingText } from './rankings'
+import { bySeason, likelyText, likelyWords, listHeading, positionMarks, rankingPath, ranksText, ratingMarks, ratingText, signed } from './rankings'
 
 describe('ranking text', () => {
   it('names a position on each list', () => {
@@ -20,6 +20,7 @@ describe('ranking text', () => {
     expect(ratingText(-12.4, 'crews')).toBe('−12')
     expect(ratingText(-0.3, 'crews')).toBe('0')
     expect(ratingText(169.2, 'women-crews')).toBe('+169')
+    expect([signed(35.6), signed(-0.4), signed(-7.5001)]).toEqual(['+36', '0', '−8'])
   })
   it('links to the page a list is on', () => {
     expect(rankingPath('open')).toBe('/rankings')
@@ -39,6 +40,14 @@ describe('positionMarks', () => {
   })
   it('leaves some out when there are many, but not the ends', () => {
     expect(positionMarks(1, 262)).toEqual([1, 5, 50, 500])
+  })
+})
+
+describe('ratingMarks', () => {
+  it('covers the whole range in round steps', () => {
+    expect(ratingMarks(1893, 2120)).toEqual([1800, 1900, 2000, 2100, 2200])
+    expect(ratingMarks(-32, 61)).toEqual([-50, 0, 50, 100])
+    expect(ratingMarks(1500, 1500)).toEqual([1500, 1510])
   })
 })
 

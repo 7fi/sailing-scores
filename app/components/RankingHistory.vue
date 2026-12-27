@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { Ranked } from '~~/shared/types/api'
 import { dateRange, ordinal } from '~~/shared/utils/format'
-import { bySeason, likelyWords, positionMarks, ratingText, type RankingList } from '~~/shared/utils/rankings'
+import { likelyWords, positionMarks, ratingText, type RankingList } from '~~/shared/utils/rankings'
 
 /**
- * A position in every ranking so far, 1st at the top, with the likely places shaded. The rankings are
- * evenly spaced, whatever the days between them, so summers don't take up room. The line breaks where
- * they weren't ranked. Given the `day` the page is showing, it's marked, and a click picks another.
+ * A team's position in every ranking so far, 1st at the top, with the likely places shaded. The line breaks
+ * where they weren't ranked. Given the `day` the page is showing, it's marked, and a click picks another.
+ * (A sailor's is SailorRatingChart.)
  */
 const props = defineProps<{
   list: RankingList
@@ -38,12 +38,11 @@ const root = ref<HTMLElement>()
 const width = useElementWidth(root, 320)
 const height = 132
 const m = { top: 8, right: 10, bottom: 18, left: 30 }
-const plotW = computed(() => Math.max(40, width.value - m.left - m.right))
+const { plotWidth: plotW, x, seasons } = useRankingAxis(days, width, m)
 const plotH = height - m.top - m.bottom
 const marks = computed(() => positionMarks(Math.min(...points.value.map((p) => p.best)), Math.max(...points.value.map((p) => p.worst))))
 /** Rounded, since the server and the browser can differ in the last digit of a logarithm. */
 const round = (n: number) => Math.round(n * 10) / 10
-const x = (i: number) => round(m.left + (days.value.length > 1 ? (i / (days.value.length - 1)) * plotW.value : plotW.value))
 const y = (position: number) => {
   const [first, last] = [marks.value[0]!, marks.value.at(-1)!]
   return round(m.top + (Math.log(position / first) / Math.log(last / first)) * plotH)
@@ -52,28 +51,14 @@ const at = (i: number, position: number) => `${x(i)},${y(position)}`
 const line = (s: typeof points.value) => `M${s.map((p) => at(p.i, p.position)).join('L')}`
 const band = (s: typeof points.value) => `M${[...s.map((p) => at(p.i, p.best)), ...[...s].reverse().map((p) => at(p.i, p.worst))].join('L')}Z`
 
-/** Each season's first ranking, named where there's room before the next. */
-const seasons = computed(() => {
-  let i = 0
-  const starts = bySeason(days.value).map((s) => {
-    const start = { label: s.season.toUpperCase(), i }
-    i += s.days.length
-    return start
-  })
-  let free = 0
-  return starts.map((s) => {
-    const named = x(s.i) >= free && x(s.i) + 26 <= width.value
-    if (named) free = x(s.i) + 28
-    return { ...s, named }
-  })
-})
-
 // ---------------------------------------------------------------- interaction
 const hovered = ref<number | null>(null)
 const tip = computed(() => {
   const p = points.value.find((q) => q.i === hovered.value)
   return p && { p, left: x(p.i) < width.value / 2 ? `${x(p.i) + 10}px` : undefined, right: x(p.i) < width.value / 2 ? undefined : `${width.value - x(p.i) + 10}px` }
 })
+/** Lifting a finger counts as leaving too, but what it tapped should stay up. */
+const onLeave = (e: PointerEvent) => e.pointerType === 'mouse' && (hovered.value = null)
 function onPointer(e: PointerEvent) {
   const px = e.clientX - (e.currentTarget as SVGElement).getBoundingClientRect().left
   let nearest: number | null = null
@@ -97,7 +82,7 @@ const summary = computed(() => {
 </script>
 
 <template>
-  <div ref="root" class="relative" @pointerleave="hovered = null">
+  <div ref="root" class="relative" @pointerleave="onLeave">
     <svg
       v-if="points.length"
       :width="width"
