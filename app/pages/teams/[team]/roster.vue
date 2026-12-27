@@ -24,7 +24,7 @@ const dash = (n: number) => (n ? String(n) : '–')
 
 <template>
   <div v-if="data">
-    <TeamHeader :team="data.team" :season="data.season" :seasons="data.seasons" />
+    <TeamHeader :team="data.team" :season="data.season" :seasons="data.seasons" :ranks="data.ranks" />
 
     <section>
       <SectionHeading>

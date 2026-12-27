@@ -1,5 +1,6 @@
 -- The rankings, worked out from the results by ratings/ (npm run rankings). Only that job writes these
--- tables, and it only reads the others. Apply this before running it; the site doesn't use them yet.
+-- tables, and it only reads the others. Apply this before running it and before deploying the pages that
+-- show them: team pages and profiles need these tables.
 --
 -- Each run ranks everyone as of one day and is kept, so past rankings can be shown. Running the same day
 -- again replaces it.

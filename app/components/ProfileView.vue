@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PublicProfile } from '~~/shared/types/api'
 import { claimSailor } from '~/services/profiles'
+import { ranksText } from '~~/shared/utils/rankings'
 import { addRecords, recordText } from '~~/shared/utils/teamRacing'
 
 /**
@@ -60,6 +61,7 @@ async function claimProfile() {
           <template v-if="profile.gradYear">Class of {{ profile.gradYear }}</template>
           <template v-if="profile.kind === 'sailor'">
             <span v-if="profile.team || profile.gradYear"> · </span>{{ stats }}
+            <template v-if="profile.ranks.length"> · Ranked {{ ranksText(profile.ranks) }}</template>
           </template>
           <template v-if="profile.admin"><span v-if="profile.team || profile.gradYear || profile.kind === 'sailor'"> · </span>Site admin</template>
         </p>
@@ -99,6 +101,7 @@ async function claimProfile() {
         </section>
       </div>
       <aside class="min-w-0 space-y-4">
+        <SailorRankings v-if="profile.kind === 'sailor'" :slug="profile.slug" />
         <section v-if="profile.manages.length">
           <SectionHeading>Teams</SectionHeading>
           <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">

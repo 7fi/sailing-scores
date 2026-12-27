@@ -4,6 +4,7 @@
  */
 import type { Division, FinishCode } from '../scoring'
 import type { Rotation } from '../scoring/rotation'
+import type { RankingList } from '../utils/rankings'
 
 export type RegattaStatus = 'scheduled' | 'in_progress' | 'final'
 export type RegattaType =
@@ -465,6 +466,106 @@ export interface VenueDetails {
   longitude: number | null
 }
 
+// ---------------------------------------------------------------- rankings (ratings/README.md)
+
+export interface SailorRef {
+  slug: string
+  name: string
+}
+
+/** A position in the latest rankings, for a line of text about a team or sailor. */
+export interface Rank {
+  list: RankingList
+  position: number
+}
+
+/**
+ * A place on a ranking and how sure it is. It's 80% sure that the true position is between `best` and
+ * `worst`, and that the true rating is within `margin` of `rating`.
+ */
+export interface Ranked {
+  position: number
+  best: number
+  worst: number
+  rating: number
+  margin: number
+}
+
+/** One row of a ranking: a team, a sailor or a pair. */
+export interface RankingRow extends Ranked {
+  /** Position in the rankings before, or null if they weren't in them. */
+  previous: number | null
+  /** They weren't in the rankings before, but were in earlier ones. */
+  back: boolean
+  team: TeamRef
+  /** Abbreviation, such as NEISA. */
+  conference: string | null
+  /** Nobody on a team list, the skipper and then the crew on the pairs list. */
+  sailors: SailorRef[]
+  /** Races in the last 12 months, in this role or together. Null on a team list. */
+  races: number | null
+}
+
+export interface RankingPage {
+  /** The day it's from, or null if there are no rankings yet. */
+  day: string | null
+  /** The rankings before, which `previous` comes from. */
+  previousDay: string | null
+  /** Every day there are rankings for, newest first. */
+  days: string[]
+  rows: RankingRow[]
+}
+
+/** Where a team or sailor stands on one list, now and in every ranking they've been in. */
+export interface RankingRecord {
+  list: RankingList
+  /** Null when they're not ranked in the latest rankings. */
+  now: Ranked | null
+  previous: number | null
+  back: boolean
+  /** How many are ranked on this list now. */
+  of: number
+  /** Oldest first. */
+  history: (Ranked & { day: string })[]
+}
+
+export interface TeamRankings {
+  /** Every day there are rankings for, oldest first. */
+  days: string[]
+  records: RankingRecord[]
+  /** The team's sailors in the latest rankings, best first, then those without enough races for a position. */
+  skippers: TeamRankedSailor[]
+  crews: TeamRankedSailor[]
+  pairs: { skipper: SailorRef; crew: SailorRef; position: number; rating: number; races: number }[]
+}
+
+export interface TeamRankedSailor {
+  sailor: SailorRef
+  position: number | null
+  rating: number
+  races: number
+}
+
+/** A sailor's rating as a skipper or crew in the latest rankings, with what it's made of. */
+export interface SailorRating {
+  list: 'skippers' | 'crews'
+  /** Too few races for a position when null. */
+  position: number | null
+  rating: number
+  margin: number
+  races: number
+  team: TeamRef
+  /** These add up to the rating, counting from 1500 for skippers and 0 for crews. */
+  parts: { own: number; team: number; skippers: number | null }
+}
+
+export interface SailorRankings {
+  days: string[]
+  records: RankingRecord[]
+  ratings: SailorRating[]
+  pairs: { partner: SailorRef; role: 'skipper' | 'crew'; position: number; races: number }[]
+}
+
 // ---------------------------------------------------------------- profiles and following
 
 /** A person in a list: a sailor record or an account, linked by its profile slug. */
@@ -491,6 +592,8 @@ export interface PublicProfile {
   results: SailorResult[]
   /** Regattas this account is a scorer of, newest first. */
   scoring: RegattaSummary[]
+  /** Positions in the latest rankings. */
+  ranks: Rank[]
   viewer: { self: boolean }
 }
 

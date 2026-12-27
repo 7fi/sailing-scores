@@ -1,0 +1,79 @@
+import { ordinal, seasonName, seasonSlugFor } from './format'
+
+/** The rankings, by their name in URLs (/rankings/skippers, /api/rankings/skippers). */
+export const TEAM_LISTS = ['open', 'women', 'open-team-racing', 'women-team-racing'] as const
+export const SAILOR_LISTS = ['skippers', 'crews'] as const
+export const RANKING_LISTS = [...TEAM_LISTS, ...SAILOR_LISTS, 'pairs'] as const
+
+export type TeamList = (typeof TEAM_LISTS)[number]
+export type SailorList = (typeof SAILOR_LISTS)[number]
+export type RankingList = (typeof RANKING_LISTS)[number]
+
+export const isRankingList = (value: string): value is RankingList => (RANKING_LISTS as readonly string[]).includes(value)
+export const isTeamList = (list: RankingList): list is TeamList => (TEAM_LISTS as readonly string[]).includes(list)
+
+/** Races in the last 12 months that it takes to be ranked, as in ratings/settings.py. */
+export const RACES_TO_BE_RANKED = 15
+
+/** What someone on the list is called, for "1st open" or "12th skipper". */
+const NAMES: Record<RankingList, string> = {
+  open: 'open',
+  women: "women's",
+  'open-team-racing': 'open team racing',
+  'women-team-racing': "women's team racing",
+  skippers: 'skipper',
+  crews: 'crew',
+  pairs: 'pair',
+}
+
+/** "Open", "Women's team racing" or "Skipper", for a heading. */
+export const listHeading = (list: RankingList) => NAMES[list][0]!.toUpperCase() + NAMES[list].slice(1)
+
+/** "1st open, 3rd women's" or "12th skipper", for a line of text about a team or sailor. */
+export const ranksText = (ranks: { list: RankingList; position: number }[]) =>
+  ranks.map((r) => `${ordinal(r.position)} ${NAMES[r.list]}`).join(', ')
+
+/** "3–28", or "1" when it's sure. */
+export const likelyText = (r: { best: number; worst: number }) => (r.best === r.worst ? `${r.best}` : `${r.best}–${r.worst}`)
+
+/** Crews are rated in points above or below the average ranked crew, so theirs carry a sign. */
+export function ratingText(rating: number, list: RankingList): string {
+  const whole = Math.round(rating)
+  if (list !== 'crews' || whole === 0) return `${whole}`
+  return whole > 0 ? `+${whole}` : `−${-whole}`
+}
+
+/** The page a list is on. */
+export function rankingPath(list: RankingList): string {
+  switch (list) {
+    case 'open': return '/rankings'
+    case 'women': return '/rankings?women=1'
+    case 'open-team-racing': return '/rankings/team-racing'
+    case 'women-team-racing': return '/rankings/team-racing?women=1'
+    default: return `/rankings/${list}`
+  }
+}
+
+/** Places a chart of positions can have a mark at. It's drawn so that 100th to 50th is as big a step as 10th to 5th. */
+const MARKS = [1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000, 2000]
+
+/** Marks for a chart that has room for everything from `best` to `worst`, first and last included. */
+export function positionMarks(best: number, worst: number, most = 5): number[] {
+  const first = MARKS.findLastIndex((m) => m <= best)
+  let last = MARKS.findIndex((m) => m >= worst)
+  if (last < 0) last = MARKS.length - 1
+  const marks = MARKS.slice(first, Math.max(last, first + 1) + 1)
+  const every = Math.ceil((marks.length - 1) / (most - 1))
+  return marks.filter((_, i) => i === marks.length - 1 || (i % every === 0 && marks.length - 1 - i >= every))
+}
+
+/** Days in order, split into the seasons they were in, to group them in a menu or mark them on a chart. */
+export function bySeason(days: string[]): { season: string; name: string; days: string[] }[] {
+  const out: { season: string; name: string; days: string[] }[] = []
+  for (const day of days) {
+    const season = seasonSlugFor(day)
+    if (out.at(-1)?.season !== season) out.push({ season, name: seasonName(season), days: [] })
+    out.at(-1)!.days.push(day)
+  }
+  return out
+}
