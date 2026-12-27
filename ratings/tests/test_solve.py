@@ -29,7 +29,7 @@ def test_ranges_hold_the_truth_as_often_as_they_say():
     """
     With two boats to a race, the model describes exactly how these results were made, so the ranges have to
     be right. In bigger fleets it takes the average of two tellings of each race (see races.py), which no
-    made-up league follows exactly; there, 80% ranges hold the truth about 73% of the time.
+    made-up league follows exactly; there, 80% ranges hold the truth about 72% of the time.
     """
     inside = []
     for seed in range(12):

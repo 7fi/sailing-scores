@@ -24,9 +24,12 @@ class Settings:
     # Tested: 4.5 years predicted best. It covers a whole college career and the teammates before it.
     years_of_results: float = 4.5
 
-    # ------------------------------------------------------------ how much boats differ (measured)
+    # ------------------------------------------------------------ how much boats differ
     # "Spread" is how far a typical one is from average before we've seen any results.
     # "Drift" is how far a typical one moves from one half-year (fall or spring) to the next.
+    # Measured, except for conferences. There are too few of those to measure well, so theirs are chosen.
+    # Tested: with half or double the conference spread, a crew drift of 2 or a team spread of 250,
+    # predictions are as good to within 0.03 percentage points.
     skipper_spread: float = 184
     skipper_drift: float = 30
     crew_spread: float = 40
@@ -39,7 +42,8 @@ class Settings:
     # model would treat 18 races in one weekend as 18 separate pieces of evidence.
     boat_weekend_spread: float = 50
     team_weekend_spread: float = 27
-    # How much sailing at home might help. The results decide; they say about 23 points.
+    # How much sailing at home might help. The results decide: about 23 points in fleet racing, and 55 to 70
+    # in team racing.
     home_spread: float = 87
 
     # ------------------------------------------------------------ who gets a rank

@@ -12,7 +12,7 @@ npm run rankings -- --day 2026-06-01   # as of another day, from only what had h
 npm run rankings -- --dry-run          # print the top of each list, save nothing
 ```
 
-It connects like the `db:*` scripts do, and prints which database that is first. A run takes about 15 seconds, plus however long the database takes to send 230,000 finishes, and about 900 MB of memory.
+It connects like the `db:*` scripts do, and prints which database that is first. A run takes about half a minute and 1 GB of memory.
 
 ## How it works
 
@@ -73,17 +73,17 @@ How often the one rated higher won, for every two that met in a race:
 | Team racing, fall 2022 to 2026 | Regattas | Right | Expected |
 |---|---|---|---|
 | National championships, open | 4 | 74.3% | 70.5% |
-| National championships, women's | 4 | 78.9% | 75.9% |
-| Conference championships | 48 | 78.2% | 76.2% |
-| Others | 228 | 71.3% | 74.8% |
-| **All** | **284** | **72.7%** | **74.8%** |
+| National championships, women's | 4 | 78.6% | 75.9% |
+| Conference championships | 48 | 78.2% | 76.3% |
+| Others | 228 | 71.2% | 74.8% |
+| **All** | **284** | **72.6%** | **74.9%** |
 
 "Expected" is how often the favorites should win if the ratings are neither too sure nor too unsure. Boats at nationals are so evenly matched that about 65% is all that even right ratings would expect to get.
 
 The team ranking before each fleet racing nationals, which doesn't know who will sail, had the winner first in 7 of 10 and in the top three in 9. (The miss: the 2022 open champion was ranked 7th of the 18 there.)
 
 ```sh
-ratings/.venv/bin/python -m ratings.backtest                 # fleet racing, about 3 minutes
+ratings/.venv/bin/python -m ratings.backtest                 # fleet racing, about 2 minutes
 ratings/.venv/bin/python -m ratings.backtest --team-racing   # team racing, about 2 minutes
 ratings/.venv/bin/python -m pytest ratings                   # the tests, a few seconds
 ```
@@ -93,7 +93,7 @@ What it's known to get wrong:
 - **Crew ranks are loose.** On December 26, 2026 the top crew's likely position ran from 1 to 26, and the tenth's from 4 to 99.
 - **New sailors** come out 1 to 3 percentage points too strong, which is why it takes 15 races to be ranked.
 - **Women skippers in open regattas** come out about 2 percentage points too strong.
-- **The ranges may be a little narrow.** In made-up leagues, 80% ranges held the truth 78% of the time with two boats to a race and 73% in fleets of 12. On real regattas they've been right (80.8% of 2,342 regatta totals).
+- **The ranges may be a little narrow.** In made-up leagues, 80% ranges held the truth 78% of the time with two boats to a race and about 72% in fleets of 12. On real regattas they've been right (80.8% of 2,342 regatta totals).
 - **Team racing ratings are a little too sure**, because they don't know who will sail.
 
 How all this was arrived at, and what else was tried (Elo, TrueSkill, wind, and more), is in the separate `sailing-rankings` research folder.
