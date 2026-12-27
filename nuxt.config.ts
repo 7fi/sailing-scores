@@ -47,7 +47,9 @@ export default defineNuxtConfig({
       // The route cache above. Nitro's production default is an unbounded in-memory store that never
       // drops an entry, so every distinct URL ever requested (every regatta, every search string)
       // stays in memory for the life of the process. LRU caps it: least recently used goes first.
-      cache: { driver: 'lru-cache', max: 2000, maxSize: 64 * 1024 * 1024 },
+      // `ttl` (ms) drops anything over a minute old. Without it, swr answers with the old copy however old it
+      // is, so the first visitor in hours saw hours-old scores or rankings until they reloaded.
+      cache: { driver: 'lru-cache', max: 2000, maxSize: 64 * 1024 * 1024, ttl: 60_000 },
     },
   },
   // In dev, always serve fresh API responses so schema and query changes show up immediately.
