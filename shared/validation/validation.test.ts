@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { nextEntryName, nextSlug } from '../utils/slug'
 import { validateRaceFinishes, type FinishInput, type RaceContext } from './finishes'
-import { parseRaceList, validateRp, type RpContext } from './rp'
+import { lineupWarnings, parseRaceList, validateRp, type LineupContext, type RpContext, type RpLineInput } from './rp'
 
 const finish = (entryId: number, place: number | null, extra: Partial<FinishInput> = {}): FinishInput => ({
   entryId,
@@ -116,6 +116,51 @@ describe('validateRp', () => {
     expect(validateRp([{ sailorId: 11, role: 'crew', races: [1] }], { ...ctx, crewCount: 0 })).toEqual([
       'This boat class has no crew.',
     ])
+  })
+})
+
+describe('lineupWarnings (PR 14(b))', () => {
+  const ctx: LineupContext = { roster: new Map([[1, 'Ann Lee'], [2, 'Bo Diaz']]), combined: false, elsewhere: [] }
+  const line = (sailorId: number, role: 'skipper' | 'crew', from: number, to: number): RpLineInput => ({
+    sailorId,
+    role,
+    races: Array.from({ length: to - from + 1 }, (_, i) => from + i),
+  })
+
+  it('lets sailors stay in a division, swapping roles and boats as they like', () => {
+    expect(lineupWarnings({ A: [line(1, 'skipper', 1, 6), line(2, 'crew', 1, 6), line(1, 'crew', 7, 9)], B: [] }, ctx)).toEqual([])
+  })
+  it('lets a crew move to another division once, in either role', () => {
+    expect(lineupWarnings({ A: [line(1, 'crew', 1, 4)], B: [line(1, 'skipper', 5, 8)] }, ctx)).toEqual([])
+    expect(lineupWarnings({ A: [line(1, 'crew', 5, 8)], B: [line(1, 'crew', 1, 4)] }, ctx)).toEqual([])
+    // Divisions take turns, so B's race 4 can come after A's race 4 or 5.
+    expect(lineupWarnings({ A: [line(1, 'crew', 1, 5)], B: [line(1, 'crew', 4, 8)] }, ctx)).toEqual([])
+  })
+  it("doesn't let a skipper move", () => {
+    expect(lineupWarnings({ A: [line(1, 'skipper', 1, 4)], B: [line(1, 'crew', 5, 8)] }, ctx)).toEqual([
+      "Ann Lee skippers in A, so can't sail in B afterwards (PR 14(b)(i)).",
+    ])
+    expect(lineupWarnings({ A: [line(1, 'skipper', 1, 8)], B: [line(1, 'skipper', 1, 8)] }, ctx)).toEqual([
+      "Ann Lee skippers in A and B, so can't sail in both (PR 14(b)(i)).",
+    ])
+  })
+  it("doesn't let a crew go back, or sail in three divisions", () => {
+    expect(lineupWarnings({ A: [line(1, 'crew', 1, 3), line(1, 'crew', 10, 12)], B: [line(1, 'crew', 5, 8)] }, ctx)).toEqual([
+      'Ann Lee goes back and forth between A and B. A crew can change division once (PR 14(b)(ii)).',
+    ])
+    expect(lineupWarnings({ A: [line(1, 'crew', 1, 3)], B: [line(1, 'crew', 5, 6)], C: [line(1, 'crew', 9, 9)] }, ctx)).toHaveLength(1)
+  })
+  it('counts the same race number as the same race when divisions race together', () => {
+    const lines = { A: [line(1, 'crew', 1, 5)], B: [line(1, 'crew', 5, 8)] }
+    expect(lineupWarnings(lines, ctx)).toEqual([])
+    expect(lineupWarnings(lines, { ...ctx, combined: true })).toHaveLength(1)
+  })
+  it('points out anyone who also sailed for another boat or at another regatta', () => {
+    const elsewhere = [{ sailorId: 1, entry: 'Huskies 2' }, { sailorId: 2, regatta: 'Oberg Trophy' }]
+    expect(lineupWarnings({ A: [line(1, 'crew', 1, 2)] }, { ...ctx, elsewhere })).toEqual([
+      "Ann Lee also sailed for Huskies 2 here. Nobody can sail for two of a college's teams (PR 14(b)(iii)).",
+    ])
+    expect(lineupWarnings({ A: [line(2, 'crew', 1, 2)] }, { ...ctx, elsewhere })).toHaveLength(1)
   })
 })
 

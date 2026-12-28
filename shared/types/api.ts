@@ -5,6 +5,7 @@
 import type { Division, FinishCode } from '../scoring'
 import type { Rotation } from '../scoring/rotation'
 import type { RankingList } from '../utils/rankings'
+import type { AlsoSailing } from '../validation/rp'
 
 export type RegattaStatus = 'scheduled' | 'in_progress' | 'final'
 export type RegattaType =
@@ -335,7 +336,11 @@ export interface SearchResults {
   teams: (TeamRef & { nickname: string })[]
   sailors: { name: string; slug: string; team: TeamRef | null; gradYear: number | null }[]
   venues: { name: string; slug: string; city: string | null }[]
+  /** How many there are of each, of which the lists have the first few. */
+  totals: Record<SearchKind, number>
 }
+
+export type SearchKind = 'regattas' | 'teams' | 'sailors' | 'venues'
 
 // ---------------------------------------------------------------- accounts and management (/api/me, /api/manage)
 
@@ -354,6 +359,8 @@ export interface Me {
   hubs: TeamRef[]
   /** Slugs of the sailors they follow, so any list of sailors can offer to follow or unfollow. */
   following: string[]
+  /** Sailor claims waiting for this user to decide, by the sailor's team (null: none). */
+  claimsWaiting: { team: string | null; count: number }[]
 }
 
 export interface ClaimToReview {
@@ -370,7 +377,6 @@ export interface AccountOverview {
   seasons: { slug: string; name: string; regattaCount: number }[]
   /** Regattas in `season` this user scores or that a team they manage hosts, newest first. */
   regattas: RegattaSummary[]
-  claims: ClaimToReview[]
 }
 
 /** Lists for the regatta form. */
@@ -401,6 +407,8 @@ export interface ManageFinish {
 export interface ManageRegatta {
   regatta: RegattaSummary
   access: RegattaAccess
+  /** The regatta on techscore, for one copied from there. Only its rotation can be changed here. */
+  techscoreUrl: string | null
   details: {
     name: string
     startDate: string
@@ -431,6 +439,8 @@ export interface ManageRp {
   races: Partial<Record<Division, number[]>>
   roster: { id: number; name: string; gradYear: number | null }[]
   lines: Partial<Record<Division, { sailorId: number; role: 'skipper' | 'crew'; races: number[] }[]>>
+  /** Sailors on the roster who are down for another boat here, or for another regatta on the same days. */
+  elsewhere: AlsoSailing[]
 }
 
 export interface TeamManagers {

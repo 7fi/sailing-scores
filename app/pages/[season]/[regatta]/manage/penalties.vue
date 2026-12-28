@@ -4,10 +4,9 @@ import { pts } from '~~/shared/utils/format'
 import { TEAM_PENALTY_TYPES } from '~~/shared/validation/constants'
 import { addPenalty, removePenalty } from '~/services/scoring'
 
-const { data, key, base, refresh } = useManageRegatta()
+const { data, key, base, refresh, locked } = useManageRegatta()
 if (!data.value.access.score) await navigateTo(`${base.value}/manage/rp`, { replace: true })
 
-const final = computed(() => data.value.regatta.status === 'final')
 const divisions = computed(() => DIVISIONS.slice(0, data.value.details.divisionCount) as Division[])
 const entryById = computed(() => new Map(data.value.entries.map((e) => [e.id, e])))
 
@@ -59,7 +58,7 @@ async function remove(id: number) {
             <td class="max-w-64 truncate px-2 py-0.5 text-slate-600">{{ p.comment }}</td>
             <td class="px-2 py-0.5">
               <button
-                v-if="!final"
+                v-if="!locked"
                 type="button"
                 class="px-1 text-slate-400 hover:text-red-700"
                 aria-label="Remove penalty"
@@ -77,7 +76,7 @@ async function remove(id: number) {
       </table>
     </div>
 
-    <form v-if="!final" class="mt-2 flex flex-wrap items-end gap-2" @submit.prevent="add">
+    <form v-if="!locked" class="mt-2 flex flex-wrap items-end gap-2" @submit.prevent="add">
       <div>
         <label for="pen-entry" class="field-label">Team</label>
         <select id="pen-entry" v-model="form.entryId" required class="input max-w-64">

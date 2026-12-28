@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { DIVISIONS, type Division } from '~~/shared/scoring/types'
 import { raceRanges } from '~~/shared/utils/format'
-import { parseRaceList, validateRp, type RpLineInput } from '~~/shared/validation/rp'
+import { lineupWarnings, parseRaceList, validateRp, type RpLineInput } from '~~/shared/validation/rp'
 import { saveEntryRp, useEntryRp } from '~/services/scoring'
 
-const { data, key } = useManageRegatta()
+const { data, key, locked } = useManageRegatta()
 const route = useRoute()
 const router = useRouter()
 
@@ -13,28 +13,49 @@ const entryId = computed(() => {
   const q = Number(route.query.entry)
   return mine.value.some((e) => e.id === q) ? q : mine.value[0]?.id
 })
-const final = computed(() => data.value.regatta.status === 'final')
 const divisions = computed(() => DIVISIONS.slice(0, data.value.details.divisionCount) as Division[])
 
-const { data: rp, refresh } = await useEntryRp(key, entryId)
+const { data: rp, error, refresh } = await useEntryRp(key, entryId)
 
-interface Line {
-  key: number
+interface TypedLine {
   sailorId: number | null
   role: 'skipper' | 'crew'
   races: string
 }
+type Line = TypedLine & { key: number }
+type Lines<T> = Partial<Record<Division, T[]>>
 let nextKey = 0
 const saved = ref(false)
-const lines = ref<Partial<Record<Division, Line[]>>>({})
-function load() {
-  const out: Partial<Record<Division, Line[]>> = {}
-  for (const d of divisions.value) {
-    out[d] = (rp.value?.lines[d] ?? []).map((l) => ({ key: nextKey++, sailorId: l.sailorId, role: l.role, races: raceRanges(l.races) }))
-  }
-  lines.value = out
+const lines = ref<Lines<Line>>({})
+const savedLines = computed(() => mapLines(rp.value?.lines ?? {}, (l) => ({ sailorId: l.sailorId, role: l.role, races: raceRanges(l.races) })))
+function mapLines<T, U>(from: Lines<T>, to: (line: T) => U): Lines<U> {
+  return Object.fromEntries(divisions.value.map((d) => [d, (from[d] ?? []).map(to)]))
 }
-watch(rp, load, { immediate: true })
+
+// Changes are kept on this device until they're saved, team by team.
+const { drafts, ready, put, remove } = useDeviceDrafts<Lines<TypedLine>>(() => `rp:${key.value.season}/${key.value.slug}`)
+const draft = computed(() => (locked.value ? undefined : drafts.value[String(rp.value?.entry.id)]))
+const changedSince = computed(() => !!draft.value && draft.value.base !== JSON.stringify(savedLines.value))
+function load() {
+  lines.value = mapLines(draft.value?.value ?? savedLines.value, (l) => ({ ...l, key: nextKey++ }))
+}
+watch([rp, ready], load, { immediate: true })
+watch(
+  lines,
+  () => {
+    if (!rp.value || !ready.value || locked.value) return
+    const id = String(rp.value.entry.id)
+    const value = mapLines(lines.value, ({ sailorId, role, races }) => ({ sailorId, role, races }))
+    const base = JSON.stringify(savedLines.value)
+    if (JSON.stringify(value) === base) remove(id)
+    else put(id, { value, base: draft.value?.base ?? base, at: Date.now() })
+  },
+  { deep: true },
+)
+function discard() {
+  remove(String(rp.value?.entry.id))
+  load()
+}
 watch(entryId, () => (saved.value = false))
 
 const allRaces = (d: Division) => rp.value?.races[d] ?? []
@@ -71,12 +92,28 @@ const parsed = computed(() => {
   return { body, errors }
 })
 
+/** What the lineup breaks in PR 14(b). It can still be saved, since the RP has to say who really sailed. */
+const warnings = computed(() =>
+  rp.value && !locked.value
+    ? lineupWarnings(parsed.value.body, {
+        roster: new Map(rp.value.roster.map((s) => [s.id, s.name])),
+        combined: data.value.details.scoring === 'combined',
+        elsewhere: rp.value.elsewhere,
+      })
+    : [],
+)
+const confirmed = ref(false)
+watch(() => warnings.value.join(), () => (confirmed.value = false))
+const canSave = computed(() => !parsed.value.errors.length && (!warnings.value.length || confirmed.value))
+
 const action = useAction()
 async function save() {
-  if (parsed.value.errors.length || entryId.value == null) return
+  if (!canSave.value || entryId.value == null) return
   saved.value = false
-  const body = { divisions: parsed.value.body }
-  if (await action.run(() => saveEntryRp(key.value, entryId.value!, body))) {
+  const id = entryId.value
+  const body = { divisions: parsed.value.body, confirmed: confirmed.value }
+  if (await action.run(() => saveEntryRp(key.value, id, body))) {
+    remove(String(id))
     await refresh()
     saved.value = true
   }
@@ -96,7 +133,8 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
         </select>
       </div>
 
-      <form v-if="rp" @submit.prevent="save">
+      <FormErrors v-if="error" :errors="apiErrors(error)" />
+      <form v-else-if="rp" @submit.prevent="save">
         <SectionHeading>
           <TeamLink :team="rp.entry.team" :suffix="rp.entry.name" size="xs" class="normal-case" />
           <span class="font-normal normal-case">
@@ -104,7 +142,7 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
             <NuxtLink :to="`/hub/${rp.entry.team.slug}/manage?season=${data.regatta.season}`">edit roster</NuxtLink>
           </span>
         </SectionHeading>
-        <fieldset :disabled="final" class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
+        <fieldset :disabled="locked" class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
           <section v-for="d in divisions" :key="d" class="rounded border border-slate-200 bg-surface">
             <h3 class="flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-2 py-1 text-[13px] font-semibold">
               <DivisionTag :division="d" /> Division
@@ -150,9 +188,26 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
           <template v-if="rp.crewCount != null"> The boat takes {{ rp.crewCount === 0 ? 'no crew' : `${rp.crewCount} crew` }}.</template>
         </p>
         <FormErrors :errors="[...parsed.errors, ...action.errors.value]" class="mt-1" />
-        <div v-if="!final" class="mt-1.5 flex items-center gap-2">
-          <button type="submit" class="btn btn-primary" :disabled="action.pending.value || !!parsed.errors.length">Save RP</button>
-          <span v-if="saved" class="text-[13px] text-slate-600">Saved.</span>
+        <div v-if="warnings.length" class="mt-1.5 rounded border border-amber-500 bg-amber-50 px-2 py-1 text-[13px]">
+          <p class="font-medium">This lineup breaks the rules on substitutions, and could cost the team a DSQ in each race affected:</p>
+          <ul class="list-inside list-disc">
+            <li v-for="w in warnings" :key="w">{{ w }}</li>
+          </ul>
+          <label class="mt-1 flex items-center gap-1.5">
+            <input v-model="confirmed" type="checkbox" />
+            Save it anyway: this is who sailed
+          </label>
+        </div>
+        <p v-if="changedSince" class="mt-1 text-[13px] text-amber-800">
+          Someone else saved this team's RP after you started on it. Saving replaces what they entered.
+        </p>
+        <div v-if="!locked" class="mt-1.5 flex flex-wrap items-center gap-2">
+          <button type="submit" class="btn btn-primary" :disabled="action.pending.value || !canSave">Save RP</button>
+          <span v-if="draft && !action.pending.value" class="text-xs text-slate-500">
+            Not saved yet. Your changes are kept on this device until you save them or
+            <button type="button" class="btn-link" @click="discard">discard them</button>.
+          </span>
+          <span v-else-if="saved" class="text-[13px] text-slate-600">Saved.</span>
         </div>
       </form>
     </template>

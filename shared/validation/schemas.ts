@@ -80,8 +80,12 @@ const rpLine = z.object({
   role: z.enum(['skipper', 'crew']),
   races: z.array(z.number().int().positive()).max(99),
 })
-export const rpInput = z.object({ divisions: z.partialRecord(division, z.array(rpLine).max(40)) })
-export type RpInput = z.infer<typeof rpInput>
+export const rpInput = z.object({
+  divisions: z.partialRecord(division, z.array(rpLine).max(40)),
+  /** Save a lineup that breaks PR 14(b), because it's who sailed. Without it such a lineup is refused. */
+  confirmed: z.boolean().default(false),
+})
+export type RpInput = z.input<typeof rpInput>
 
 const email = z.string().trim().toLowerCase().pipe(z.email('Enter an email address'))
 export const emailInput = z.object({ email })

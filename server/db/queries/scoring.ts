@@ -5,7 +5,7 @@
 import { DIVISIONS, type Division } from '../../../shared/scoring'
 import type { ManageRp } from '../../../shared/types/api'
 import { isBlankFinish, validateRaceFinishes } from '../../../shared/validation/finishes'
-import { validateRp } from '../../../shared/validation/rp'
+import { lineupWarnings, validateRp, type AlsoSailing } from '../../../shared/validation/rp'
 import type { PenaltyInput, RaceInput, RpInput } from '../../../shared/validation/schemas'
 import { connExec, connQuery, query, queryOne, withTransaction, type Conn } from '../../utils/db'
 import { fail, rejectIf } from '../../utils/http'
@@ -144,6 +144,19 @@ function seasonRoster(teamId: number, seasonId: number) {
   )
 }
 
+/** Which of these sailors are down for another boat at the regatta, or for another regatta on the same days. */
+async function alsoSailing(row: RegattaRow, entryId: number, sailorIds: number[]): Promise<AlsoSailing[]> {
+  if (!sailorIds.length) return []
+  const rows = await query<{ sailor_id: number; regatta_id: number; entry: string; regatta: string }>(
+    `SELECT DISTINCT rp.sailor_id, r.id AS regatta_id, e.name AS entry, r.name AS regatta, r.start_date
+       FROM rp_entries rp JOIN entries e ON e.id = rp.entry_id JOIN regattas r ON r.id = e.regatta_id
+      WHERE rp.sailor_id IN (?) AND e.id <> ? AND r.start_date <= ? AND r.end_date >= ?
+      ORDER BY r.start_date, r.id, e.name`,
+    [sailorIds, entryId, row.end_date, row.start_date],
+  )
+  return rows.map((r) => ({ sailorId: r.sailor_id, ...(r.regatta_id === row.id ? { entry: r.entry } : { regatta: r.regatta }) }))
+}
+
 async function crewCountOf(row: RegattaRow) {
   if (!row.boat_class_id) return null
   const cls = await queryOne<{ crew_count: number }>('SELECT crew_count FROM boat_classes WHERE id = ?', [row.boat_class_id])
@@ -180,12 +193,14 @@ export async function manageRp(row: RegattaRow, entryId: number): Promise<Manage
     races: byDivision,
     roster: roster.map((s) => ({ id: s.id, name: `${s.first_name} ${s.last_name}`, gradYear: s.grad_year })),
     lines,
+    elsewhere: await alsoSailing(row, entryId, roster.map((s) => s.id)),
   }
 }
 
 /**
  * Replace an entry's RP. Each division is checked against the roster, the races sailed and the
- * boat's crew count, and no sailor may be in two boats in the same race.
+ * boat's crew count, and no sailor may be in two boats in the same race. A lineup that breaks the
+ * rules on substitutions is only saved if the user has confirmed it.
  */
 export function saveRp(regattaId: number, entryId: number, input: RpInput) {
   return withTransaction(async (conn) => {
@@ -240,6 +255,11 @@ export function saveRp(regattaId: number, entryId: number, input: RpInput) {
           (c) => `${names.get(c.sailor_id)} already sailed race ${c.division}${c.number} for ${c.entry_name}.`,
         ),
       )
+    }
+
+    if (!input.confirmed) {
+      const elsewhere = await alsoSailing(row, entryId, [...new Set(rows.map((r) => r[2]))])
+      rejectIf(lineupWarnings(input.divisions, { roster: names, combined: row.scoring === 'combined', elsewhere }))
     }
 
     await connExec(conn, 'DELETE FROM rp_entries WHERE entry_id = ?', [entryId])

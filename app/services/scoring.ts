@@ -38,8 +38,11 @@ export const addScorer = (r: RegattaKey, email: string) => $fetch(`${path(r)}/sc
 
 export const removeScorer = (r: RegattaKey, userId: string) => $fetch(`${path(r)}/scorers/${userId}`, { method: 'DELETE' })
 
-/** Create or replace one race's finishes (every division's, in combined scoring). */
-export const saveRace = (r: RegattaKey, body: RaceInput) => $fetch(`${path(r)}/races`, { method: 'PUT', body })
+/**
+ * Create or replace one race's finishes (every division's, in combined scoring). Gives up after 20 seconds,
+ * since a weak signal on the water can leave a request hanging. Saving the same finishes twice does no harm.
+ */
+export const saveRace = (r: RegattaKey, body: RaceInput) => $fetch(`${path(r)}/races`, { method: 'PUT', body, timeout: 20_000, retry: 0 })
 
 /** Delete a race; without a division, the race in every division (combined scoring). */
 export const deleteRace = (r: RegattaKey, race: { number: number; division?: string }) =>

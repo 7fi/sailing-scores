@@ -5,6 +5,7 @@
 import type { Division, FinishCode, ScoringFormat } from '../../../shared/scoring'
 import type { ManageOptions, ManageRegatta, RegattaAccess, RegattaType } from '../../../shared/types/api'
 import { nextEntryName, nextSlug, slugify } from '../../../shared/utils/slug'
+import { techscoreRegatta } from '../../../shared/utils/techscore'
 import type { RegattaInput } from '../../../shared/validation/schemas'
 import { connExec, connQuery, query, queryOne, withTransaction, type Conn } from '../../utils/db'
 import { fail } from '../../utils/http'
@@ -15,6 +16,7 @@ import { standings, summariesByIds } from './regattas'
 import { loadRotation } from './rotations'
 
 export const FINAL_MESSAGE = 'This regatta is final, so it is locked. An admin can reopen it.'
+export const TECHSCORE_MESSAGE = 'This regatta is scored on techscore, and this site copies it. Make the change there.'
 export const TEAM_RACING_MESSAGE = 'Team racing is scored on techscore, and this site copies its results.'
 
 /** A regatta scored on this site, which is any that isn't team racing. */
@@ -33,12 +35,15 @@ export async function regattaBySlug(season: string, slug: string) {
 
 /**
  * Lock the regatta row for the rest of the transaction, so concurrent edits to one regatta
- * run one after another, and refuse if it is final or team racing.
+ * run one after another, and refuse if it is final, team racing, or copied from techscore: the sync
+ * would overwrite the change the next time the regatta changes there. `allowTechscore` is for what the
+ * sync leaves alone.
  */
-export async function lockOpenRegatta(conn: Conn, regattaId: number, { allowFinal = false } = {}) {
+export async function lockOpenRegatta(conn: Conn, regattaId: number, { allowFinal = false, allowTechscore = false } = {}) {
   const [row] = await connQuery<RegattaRow>(conn, 'SELECT * FROM regattas WHERE id = ? FOR UPDATE', [regattaId])
   if (!row) notFound('Regatta')
   if (!isFleetRacing(row)) fail(409, TEAM_RACING_MESSAGE)
+  if (row.source_key && !allowTechscore) fail(409, TECHSCORE_MESSAGE)
   if (row.status === 'final' && !allowFinal) fail(409, FINAL_MESSAGE)
   return row
 }
@@ -111,6 +116,7 @@ export async function manageRegatta(row: FleetRegattaRow, access: RegattaAccess)
   return {
     regatta: summary.get(id)!,
     access,
+    techscoreUrl: row.source_key ? techscoreRegatta(row.source_key) : null,
     details: {
       name: row.name,
       startDate: row.start_date,
