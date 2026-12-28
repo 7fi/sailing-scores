@@ -138,7 +138,7 @@ function discard() {
   load()
 }
 const context = computed(() => ({
-  format: data.value.details.scoring,
+  format: combined.value ? ('combined' as const) : ('standard' as const),
   entryIds: data.value.entries.map((e) => e.id),
   divisionCount: divisions.value.length,
   divisions: selected.value.division ? [selected.value.division] : divisions.value,
@@ -275,7 +275,7 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
         </div>
         <p class="mt-1 text-xs text-slate-500">
           Grey races don't count yet (PR 22(c)).<template v-if="!locked"> Choose + to score the next race.</template>
-          <template v-if="unsaved.length">A dot marks finishes that aren't saved yet.</template>
+          <template v-if="unsaved.length"> A dot marks finishes that aren't saved yet.</template>
         </p>
 
         <form class="mt-3" @submit.prevent="saveRace">

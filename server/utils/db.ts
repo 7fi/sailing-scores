@@ -1,5 +1,6 @@
 import mysql from 'mysql2/promise'
 import { poolOptions } from '../db/config'
+import { retryDeadlocks } from './retryDeadlocks'
 
 let pool: mysql.Pool | undefined
 
@@ -38,7 +39,16 @@ export async function connExec(conn: Conn, sql: string, params: unknown[] = []):
   return result as mysql.ResultSetHeader
 }
 
-export async function withTransaction<T>(fn: (conn: mysql.PoolConnection) => Promise<T>): Promise<T> {
+/**
+ * Run `fn` in a transaction. When two transactions wait for each other's locks, which happens even
+ * between different regattas, MySQL rolls one of them back and that one runs again. So `fn` may run
+ * more than once, and may only change things through `conn`.
+ */
+export function withTransaction<T>(fn: (conn: mysql.PoolConnection) => Promise<T>): Promise<T> {
+  return retryDeadlocks(() => runTransaction(fn))
+}
+
+async function runTransaction<T>(fn: (conn: mysql.PoolConnection) => Promise<T>): Promise<T> {
   const conn = await getPool().getConnection()
   try {
     await conn.beginTransaction()

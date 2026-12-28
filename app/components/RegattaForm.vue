@@ -4,8 +4,8 @@ import type { RegattaInput } from '~~/shared/validation/schemas'
 import { regattaTypeLabels } from '~/utils/labels'
 
 /**
- * Regatta details, for creating one and editing it. `formatLocked` freezes scoring and
- * division count (they can't change once races are scored).
+ * Regatta details, for creating one and editing it. `formatLocked` freezes the format,
+ * divisions and scoring (they can't change once races are scored, or a team race has rounds).
  */
 const props = defineProps<{
   initial: RegattaInput
@@ -25,16 +25,22 @@ watch(
   (v) => Object.assign(form, structuredClone(toRaw(v))),
 )
 
-/** Singlehanded is one more choice of divisions: it always has one, scored the standard way. */
-const divisions = computed({
-  get: () => (form.singlehanded ? 'singlehanded' : form.divisionCount),
+/** Only fleet racing has a choice of divisions. Singlehanded has one, and the server sets team racing's. */
+const format = computed({
+  get: () => (form.scoring === 'team' ? 'team' : form.singlehanded ? 'singlehanded' : 'fleet'),
   set: (value) => {
     form.singlehanded = value === 'singlehanded'
-    form.divisionCount = value === 'singlehanded' ? 1 : Number(value)
-    if (form.divisionCount === 1) form.scoring = 'standard'
+    form.scoring = value === 'team' ? 'team' : 'standard'
+    form.divisionCount = value === 'singlehanded' ? 1 : 2
     if (form.singlehanded && !boats.value.some((b) => b.id === form.boatClassId && b.crewCount === 0)) form.boatClassId = null
   },
 })
+watch(
+  () => form.divisionCount,
+  (n) => {
+    if (n === 1 && form.scoring === 'combined') form.scoring = 'standard'
+  },
+)
 /** Those without a crew for a singlehanded regatta, and the one it was saved with. */
 const boats = computed(() => props.options.boatClasses.filter((b) => !form.singlehanded || b.crewCount === 0 || (props.initial.singlehanded && b.id === props.initial.boatClassId)))
 
@@ -113,13 +119,20 @@ watch(
         </select>
       </div>
       <div>
-        <label for="rf-divisions" class="field-label">Divisions</label>
-        <select id="rf-divisions" v-model="divisions" class="input" :disabled="formatLocked">
+        <label for="rf-format" class="field-label">Format</label>
+        <select id="rf-format" v-model="format" class="input" :disabled="formatLocked">
+          <option value="fleet">Fleet racing</option>
           <option value="singlehanded">Singlehanded</option>
+          <option value="team">Team racing</option>
+        </select>
+      </div>
+      <div v-if="format === 'fleet'">
+        <label for="rf-divisions" class="field-label">Divisions</label>
+        <select id="rf-divisions" v-model="form.divisionCount" class="input" :disabled="formatLocked">
           <option v-for="n in 4" :key="n" :value="n">{{ n }}</option>
         </select>
       </div>
-      <div v-if="form.divisionCount > 1">
+      <div v-if="format === 'fleet' && form.divisionCount > 1">
         <label for="rf-scoring" class="field-label">Scoring</label>
         <select id="rf-scoring" v-model="form.scoring" class="input" :disabled="formatLocked">
           <option value="standard">Standard</option>
@@ -128,7 +141,9 @@ watch(
       </div>
     </div>
     <p v-if="form.singlehanded" class="text-xs text-slate-500">Each boat is one sailor's, and a school can enter several.</p>
-    <p v-if="formatLocked" class="text-xs text-slate-500">Scoring and divisions are fixed once races are scored.</p>
+    <p v-if="formatLocked" class="text-xs text-slate-500">
+      {{ form.scoring === 'team' ? 'The format is fixed once there are rounds.' : 'The format is fixed once races are scored.' }}
+    </p>
     <div>
       <span class="field-label">Hosts</span>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">

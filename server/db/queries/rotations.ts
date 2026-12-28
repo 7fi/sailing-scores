@@ -6,7 +6,7 @@ import { validateRotation } from '../../../shared/validation/rotation'
 import type { RotationInput } from '../../../shared/validation/schemas'
 import { connExec, connQuery, query, queryOne, withTransaction } from '../../utils/db'
 import { rejectIf } from '../../utils/http'
-import { lockOpenRegatta } from './manageRegattas'
+import { lockFleetRegatta } from './manageRegattas'
 import { teamRotation } from './teamRacing'
 import { entrySailorJson, parseEntrySailor } from './teamRef'
 
@@ -115,7 +115,7 @@ export async function sailorBoats(regattaId: number, startDate: string, userId: 
 export function saveRotation(regattaId: number, input: RotationInput, userId: string) {
   return withTransaction(async (conn) => {
     // The sync leaves a rotation saved here alone, so one can be saved for a techscore regatta too.
-    const row = await lockOpenRegatta(conn, regattaId, { allowTechscore: true })
+    const row = await lockFleetRegatta(conn, regattaId, { allowTechscore: true })
     const entries = await connQuery<{ id: number }>(conn, 'SELECT id FROM entries WHERE regatta_id = ?', [regattaId])
     rejectIf(
       validateRotation(input, {

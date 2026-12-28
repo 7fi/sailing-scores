@@ -3,6 +3,7 @@
  * Scores live in scoring.ts. Every write that changes results runs recomputeRegatta in the same transaction.
  */
 import type { Division, FinishCode, ScoringFormat } from '../../../shared/scoring'
+import { effectiveRotation } from '../../../shared/scoring/rotation'
 import type { EntrySailor, ManageOptions, ManageRegatta, RegattaAccess, RegattaType } from '../../../shared/types/api'
 import { nextEntryName, nextSlug, slugify } from '../../../shared/utils/slug'
 import { techscoreRegatta } from '../../../shared/utils/techscore'
@@ -11,18 +12,22 @@ import { connExec, connQuery, query, queryOne, withTransaction, type Conn } from
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
 import { recomputeRegatta } from '../recompute'
+import { finishTeamRounds } from '../recomputeTeam'
 import type { RegattaRow } from '../types'
 import { standings, summariesByIds } from './regattas'
 import { loadRotation } from './rotations'
+import { manageTeamRacing } from './teamRacing'
+import { renumber } from './teamRaceOrder'
 import { entrySailorJson, parseEntrySailor } from './teamRef'
 
 export const FINAL_MESSAGE = 'This regatta is final, so it is locked. An admin can reopen it.'
 export const TECHSCORE_MESSAGE = 'This regatta is scored on techscore, and this site copies it. Make the change there.'
-export const TEAM_RACING_MESSAGE = 'Team racing is scored on techscore, and this site copies its results.'
+const WRONG_FORMAT_MESSAGE = 'This regatta has another format. Reload the page.'
 
-/** A regatta scored on this site, which is any that isn't team racing. */
 export type FleetRegattaRow = RegattaRow & { scoring: ScoringFormat }
 export const isFleetRacing = (row: RegattaRow): row is FleetRegattaRow => row.scoring !== 'team'
+/** Team racing copied from techscore has no manage pages. Fleet racing does, for its rotation. */
+export const hasManagePages = (row: RegattaRow) => isFleetRacing(row) || !row.source_key
 
 /** The regatta row for a manage URL, or 404. */
 export async function regattaBySlug(season: string, slug: string) {
@@ -36,16 +41,28 @@ export async function regattaBySlug(season: string, slug: string) {
 
 /**
  * Lock the regatta row for the rest of the transaction, so concurrent edits to one regatta
- * run one after another, and refuse if it is final, team racing, or copied from techscore: the sync
- * would overwrite the change the next time the regatta changes there. `allowTechscore` is for what the
- * sync leaves alone.
+ * run one after another, and refuse if it is final or copied from techscore: the sync would overwrite
+ * the change the next time the regatta changes there. `allowTechscore` is for what the sync leaves alone.
  */
 export async function lockOpenRegatta(conn: Conn, regattaId: number, { allowFinal = false, allowTechscore = false } = {}) {
   const [row] = await connQuery<RegattaRow>(conn, 'SELECT * FROM regattas WHERE id = ? FOR UPDATE', [regattaId])
   if (!row) notFound('Regatta')
-  if (!isFleetRacing(row)) fail(409, TEAM_RACING_MESSAGE)
   if (row.source_key && !allowTechscore) fail(409, TECHSCORE_MESSAGE)
   if (row.status === 'final' && !allowFinal) fail(409, FINAL_MESSAGE)
+  return row
+}
+
+/** The same, for what only fleet racing has: divisions, finishes, points off a division and a sail rotation. */
+export async function lockFleetRegatta(conn: Conn, regattaId: number, options?: Parameters<typeof lockOpenRegatta>[2]) {
+  const row = await lockOpenRegatta(conn, regattaId, options)
+  if (!isFleetRacing(row)) fail(409, WRONG_FORMAT_MESSAGE)
+  return row
+}
+
+/** The same, for what only team racing has: rounds, races between teams, and wins off a record. */
+export async function lockTeamRegatta(conn: Conn, regattaId: number) {
+  const row = await lockOpenRegatta(conn, regattaId)
+  if (isFleetRacing(row)) fail(409, WRONG_FORMAT_MESSAGE)
   return row
 }
 
@@ -65,7 +82,7 @@ export async function manageOptions(): Promise<ManageOptions> {
 }
 
 /** Everything the manage pages show. Scorer emails only go to people who can score. */
-export async function manageRegatta(row: FleetRegattaRow, access: RegattaAccess): Promise<ManageRegatta> {
+export async function manageRegatta(row: RegattaRow, access: RegattaAccess): Promise<ManageRegatta> {
   const id = row.id
   const [hosts, entries, scorers, races, finishes, penalties, table, summary] = await Promise.all([
     query<{ team_id: number }>('SELECT team_id FROM regatta_hosts WHERE regatta_id = ? ORDER BY team_id', [id]),
@@ -110,10 +127,9 @@ export async function manageRegatta(row: FleetRegattaRow, access: RegattaAccess)
     standings(id),
     summariesByIds([id]),
   ])
-  const rotation = await loadRotation(
-    { id, divisionCount: row.division_count, scoring: row.scoring },
-    entries.map((e) => e.id),
-  )
+  const [rotation, teamRacing] = isFleetRacing(row)
+    ? [await loadRotation({ id, divisionCount: row.division_count, scoring: row.scoring }, entries.map((e) => e.id)), null]
+    : [effectiveRotation(null, [], row.division_count, false), await manageTeamRacing(row)]
   return {
     regatta: summary.get(id)!,
     access,
@@ -159,6 +175,7 @@ export async function manageRegatta(row: FleetRegattaRow, access: RegattaAccess)
     })),
     standings: table,
     rotation,
+    teamRacing,
   }
 }
 
@@ -240,7 +257,8 @@ export function createRegatta(input: RegattaInput, userId: string, isAdmin: bool
 
 /**
  * Change a regatta's details. The URL (season and slug) stays the same, so the new start date
- * must fall in the same season; how it's scored and its divisions can't change once races exist.
+ * must fall in the same season; how it's scored and its divisions can't change once races exist (or, in
+ * team racing, rounds).
  */
 export function updateRegatta(regattaId: number, input: RegattaInput) {
   return withTransaction(async (conn) => {
@@ -249,8 +267,13 @@ export function updateRegatta(regattaId: number, input: RegattaInput) {
     const season = await seasonFor(conn, input.startDate)
     if (season.id !== row.season_id) fail(422, `Those dates fall in ${season.name}. A regatta can't move to another season.`)
     if (input.scoring !== row.scoring || input.divisionCount !== row.division_count || input.singlehanded !== !!row.singlehanded) {
-      const [races] = await connQuery<{ n: number }>(conn, 'SELECT COUNT(*) AS n FROM races WHERE regatta_id = ?', [regattaId])
-      if (races!.n) fail(409, 'Scoring and divisions are fixed once races are scored. Delete the races first.')
+      const [found] = await connQuery<{ races: number; rounds: number }>(
+        conn,
+        `SELECT (SELECT COUNT(*) FROM races WHERE regatta_id = ?) AS races, (SELECT COUNT(*) FROM team_rounds WHERE regatta_id = ?) AS rounds`,
+        [regattaId, regattaId],
+      )
+      if (found!.rounds) fail(409, 'Scoring is fixed once a team race has rounds. Delete the rounds first.')
+      if (found!.races) fail(409, 'Scoring and divisions are fixed once races are scored. Delete the races first.')
       if (!input.singlehanded) await connExec(conn, 'UPDATE entries SET sailor_id = NULL WHERE regatta_id = ?', [regattaId])
     }
     await connExec(
@@ -272,13 +295,18 @@ export function deleteRegatta(regattaId: number) {
   })
 }
 
-/** Finalize (scorers) or reopen (admins). Finalizing needs at least one counted race. */
+/**
+ * Finalize (scorers) or reopen (admins). Finalizing needs at least one counted race. A round of team racing with
+ * races left to sail is over then, which can take it out of the records (PR 25(c)).
+ */
 export function setRegattaFinal(regattaId: number, final: boolean) {
   return withTransaction(async (conn) => {
     const row = await lockOpenRegatta(conn, regattaId, { allowFinal: true })
     if (final) {
       if (row.status === 'final') return
-      if (!row.races_counted) fail(409, 'Score at least one race in every division before finalizing.')
+      const team = !isFleetRacing(row)
+      if (!row.races_counted) fail(409, team ? 'Score at least one race before finalizing.' : 'Score at least one race in every division before finalizing.')
+      if (team) await finishTeamRounds(conn, regattaId)
       await connExec(conn, "UPDATE regattas SET status = 'final', finalized_at = NOW() WHERE id = ?", [regattaId])
     } else {
       if (row.status !== 'final') return
@@ -307,12 +335,19 @@ export function addEntry(regattaId: number, teamId: number) {
   })
 }
 
-/** Remove an entry with its finishes, penalties and RP. */
+/** Remove an entry with its finishes, penalties and RP. In team racing its opponents would lose theirs, so only before it has raced. */
 export function removeEntry(regattaId: number, entryId: number) {
   return withTransaction(async (conn) => {
-    await lockOpenRegatta(conn, regattaId)
+    const row = await lockOpenRegatta(conn, regattaId)
+    const [raced] = await connQuery<{ n: number }>(
+      conn,
+      'SELECT COUNT(*) AS n FROM team_races WHERE regatta_id = ? AND result IS NOT NULL AND ? IN (entry1_id, entry2_id)',
+      [regattaId, entryId],
+    )
+    if (raced!.n) fail(409, 'This team has raced. Clear the results of its races first.')
     const result = await connExec(conn, 'DELETE FROM entries WHERE id = ? AND regatta_id = ?', [entryId, regattaId])
     if (!result.affectedRows) notFound('Entry')
+    if (!isFleetRacing(row)) await renumber(conn, regattaId)
     await recomputeRegatta(conn, regattaId)
   })
 }

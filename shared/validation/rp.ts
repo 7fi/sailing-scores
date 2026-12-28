@@ -8,8 +8,9 @@ export interface RpLineInput {
 }
 
 export interface RpContext {
-  /** Race numbers that exist in this division. */
+  /** Race numbers that exist in this division, or in team racing the ones this team sailed. */
   raceNumbers: number[]
+  teamRacing?: boolean
   /** Crews per boat (boat_classes.crew_count). 0 means singlehanded. */
   crewCount: number
   /** Sailors allowed on this entry (the team's roster for the season), by id, with display names. */
@@ -39,7 +40,7 @@ export function validateRp(lines: RpLineInput[], ctx: RpContext): string[] {
     }
     if (!line.races.length) errors.push(`Choose the races ${name(line.sailorId)} sailed.`)
     const missing = line.races.filter((n) => !existing.has(n))
-    if (missing.length) errors.push(`Race ${missing.join(', ')} has not been sailed in this division.`)
+    if (missing.length) errors.push(ctx.teamRacing ? `Race ${missing.join(', ')} is not one this team has sailed.` : `Race ${missing.join(', ')} has not been sailed in this division.`)
 
     for (const n of line.races) {
       if (!existing.has(n)) continue
@@ -70,6 +71,18 @@ export function validateRp(lines: RpLineInput[], ctx: RpContext): string[] {
   return errors
 }
 
+/** Nobody can be in two of a team's three boats in one team race. */
+export function inTwoBoats(boats: Partial<Record<Division, RpLineInput[]>>, roster: Map<number, string>): string[] {
+  const aboard = (Object.entries(boats) as [Division, RpLineInput[]][]).flatMap(([boat, lines]) =>
+    lines.flatMap((l) => l.races.map((race) => ({ boat, race, sailorId: l.sailorId }))),
+  )
+  return [...Map.groupBy(aboard, (a) => `${a.race}:${a.sailorId}`).values()]
+    .map((places) => ({ ...places[0]!, boats: [...new Set(places.map((p) => p.boat))].sort() }))
+    .filter((p) => p.boats.length > 1)
+    .sort((a, b) => a.race - b.race)
+    .map((p) => `${roster.get(p.sailorId) ?? `Sailor ${p.sailorId}`} is in boats ${p.boats.join(' and ')} in race ${p.race}.`)
+}
+
 /** Someone on the roster who's also down to sail somewhere they can't be as well. */
 export interface AlsoSailing {
   sailorId: number
@@ -92,7 +105,8 @@ export interface LineupContext {
 const TURNS = 2
 
 /**
- * What a team's lineup breaks in ICSA's rules on substitutions, PR 14(b), at a fleet racing regatta:
+ * What a team's lineup breaks in ICSA's rules on substitutions, PR 14(b), at a fleet racing regatta. At a team racing
+ * one only the last applies, since pairs can change boats every race: give it everyone as one division.
  *  - a skipper can't sail in another division afterwards
  *  - a crew can move to another division once, as skipper or crew, and then has to stay there
  *  - nobody can sail for two of a college's teams, or go to a regatta before their last one is over
@@ -139,7 +153,7 @@ export function lineupWarnings(divisions: Partial<Record<Division, RpLineInput[]
       if (other.regatta) warnings.push(`${name} also sailed at ${other.regatta} on these days. A regatta has to be over before going to another (PR 14(b)).`)
     }
   }
-  return warnings
+  return [...new Set(warnings)]
 }
 
 /**

@@ -1,6 +1,6 @@
 # Sailing Scores
 
-A Nuxt 4 app for college (ICSA) sailing results: it scores fleet-racing regattas, and shows techscore's fleet and team racing. It's meant as a modern replacement for techscore.
+A Nuxt 4 app for college (ICSA) sailing results: it scores fleet racing and team racing regattas, and shows techscore's. It's meant as a modern replacement for techscore.
 
 Stack:
 - Nuxt 4 with Vue 3
@@ -23,7 +23,7 @@ npm run dev               # http://localhost:3000
 
 | Script | What it does |
 |---|---|
-| `npm test` | Unit tests: scoring engine, finish and RP validation, search query builder, sync page parsers, format and wind helpers, what notifications are due and what emails say |
+| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, format and wind helpers, what notifications are due and what emails say |
 | `npm run typecheck` | `nuxt typecheck` |
 | `npm run db:import` | Replaces all regatta data with real techscore results (see Importing real results) |
 | `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore) |
@@ -139,11 +139,11 @@ npm run db:sync -- --team-racing --season f12 $(for y in {13..26}; do echo --sea
 ```
 It can be stopped and run again: regattas already stored are left alone. The regular sync skips its turn while this runs. About 30 are skipped for having no races on techscore, most of them from spring 2016, which has only their standings.
 
-- **Nothing is scored again here.** The ranking, tiebreaks, records and winners are techscore's. They depend on umpires' decisions that its pages only partly show. A record can have half a win in it, or fewer than none, after a penalty.
+- **None of it is scored again here.** The ranking, tiebreaks, records and winners are techscore's. They depend on umpires' decisions that its pages only partly show. A record can have half a win in it, or fewer than none, after a penalty.
 - **Sail-offs.** Techscore leaves sail-offs out of the teams' records but doesn't mark which rounds they are. `countedRounds` finds them: the fewest rounds that, left out, make every team's races add up to its record. A run says when a regatta's records don't add up either way. Of the 335 regattas checked (eight seasons between s13 and f26), only two from spring 2013 don't; they're shown as published.
 - **Race numbers** used twice in a regatta get the next free number the second time.
 - **Who sailed.** Techscore says who sailed each race and in which pairs, but not which of the three boats took which place, so sailors have no finishes of their own.
-- **Managing.** Team racing can't be scored or edited on this site: the manage pages and API refuse it.
+- **Managing.** A regatta copied from techscore has no manage pages. Team racing can also be scored here from the start (see Scoring a team racing regatta).
 
 ### Running it on a server
 
@@ -206,7 +206,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/[season]/[regatta]` | Standings, with per-division points. For team racing, each team's record and how it did against every other team. |
 | `/[season]/[regatta]/full-scores` | Every race for every boat in one table (a line per division under each team), with codes, penalties and races not yet counted. `?division=A` shows one division ranked by division place. For team racing, a grid of results for each round, or every race in order with `?view=races`; hovering a race shows who sailed it. |
 | `/[season]/[regatta]/sailors` | Record of participation: skipper and crew per boat, with the races they sailed. Not for singlehanded regattas, where every page has the sailors. For team racing, each team's pairs, with how many races they sailed and won. |
-| `/[season]/[regatta]/rotation` | The sail rotation, as posted on techscore or set here: which boat each team sails in each race, one table per division (one when divisions share boats), with each division's next race highlighted. A signed-in sailor sees "Your next boat: 13" at the top and their row highlighted. Until they're on the record of participation (often not before the regatta ends) the site doesn't know which division they sail, so it lists their team's next boat in each. For team racing it lists each race's two teams and their boats, and the sailor's next race. |
+| `/[season]/[regatta]/rotation` | The sail rotation, as posted on techscore or set here: which boat each team sails in each race, one table per division (one when divisions share boats), with each division's next race highlighted. A signed-in sailor sees "Your next boat: 13" at the top and their row highlighted. Until they're on the record of participation (often not before the regatta ends) the site doesn't know which division they sail, so it lists their team's next boat in each. For team racing it lists each race's two teams, with their boats if they're known, and the sailor's next race. |
 | `/[season]/[regatta]/notices` | Notice board: the documents the host posted on techscore, with links to them there. Ones techscore no longer has are listed without a link. |
 | `/rankings`, `/rankings/skippers`, `…/crews`, `…/pairs`, `…/singlehanded` | The rankings (see Rankings): place, change since the ranking before, rating, and the places it's likely between. Teams have an open and a women's ranking (`?women=1`), in fleet racing and in team racing (`?racing=team`). `?conference=` shows one conference, with places in it and nationally, `?q=` filters, `?day=` shows a past ranking (picked on the timeline, `RankingTimeline.vue`), and `?all=1` goes past the top 100. |
 | `/rankings/about` | How the rankings work, who is on them and how accurate they are, in plain words. Its figures come from `ratings/README.md`: change both together. |
@@ -224,12 +224,13 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/privacy` | The privacy policy. A notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
 | `/regattas/new` | Create a regatta (team managers and admins) |
 | `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp`, `…/sailors` | Scoring and RP. A singlehanded regatta has a Sailors tab in place of RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. A regatta copied from techscore can only have its rotation changed; the rest links there. |
+| `…/manage/rounds`, `…/team-races`, `…/team-penalties` | The same for a team racing regatta scored here, in place of Races, Rotation and Penalties: who races whom, results race by race, and wins taken off a record. |
 | `/hub/[team]` and under it | The team hub: private events, calendar and chat, for teams that turn it on (see Team hub). A 404 for everyone else. The team's name in the header opens it. |
 | `/hub/[team]/manage` | The hub's Manage tab: season roster, team managers, sailor claims to approve or reject, and the hub's switch and who gets in. Managers and site admins can open it whether or not the hub is on. `/teams/[team]/manage` redirects here. |
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
 
-Page state that is worth sharing or keeping on reload lives in the URL: table sorting (`?sort=teams&dir=desc`), filters (`?q=` on teams, rankings and admin users, `?all=1` on teams and rankings, `?conference=`, `?racing=team` and `?women=1` on rankings), a past ranking (`?day=`, on rankings and a team's roster), a sailor's chart (`?chart=rating` and `?role=`), the search (`?criteria=`), a full-scores division (`?division=`), one team's races in team racing (`?team=`) and the race open in the races editor (`?race=B3`).
+Page state that is worth sharing or keeping on reload lives in the URL: table sorting (`?sort=teams&dir=desc`), filters (`?q=` on teams, rankings and admin users, `?all=1` on teams and rankings, `?conference=`, `?racing=team` and `?women=1` on rankings), a past ranking (`?day=`, on rankings and a team's roster), a sailor's chart (`?chart=rating` and `?role=`), the search (`?criteria=`), a full-scores division (`?division=`), one team's races in team racing (`?team=`) and the race open in the races editor (`?race=B3`, or `?race=12` in team racing).
 
 Every page is laid out for phones too. Wide tables drop their less important columns on small screens and move them under the name, and the RP editor turns into one card per entry.
 
@@ -253,7 +254,7 @@ Open-Meteo's free API is for non-commercial use, and its data is CC BY 4.0, so p
 ## Layout
 
 ```
-shared/scoring/      Pure TypeScript scoring engine (no DB) and its tests
+shared/scoring/      Pure TypeScript scoring engine (no DB) and its tests; team*.ts are team racing's
 shared/types/api.ts  Response shapes shared by server and app
 shared/utils/        slug, format and wind helpers
 shared/validation/   Request schemas (zod) and the finish and RP rules, shared by the API and the editors
@@ -261,6 +262,7 @@ server/db/
   migrations/        Numbered .sql files; migrate.ts records them in schema_migrations
   queries/           All SQL, one module per area; API handlers only call these
   recompute.ts       Loads a regatta, runs the engine, rewrites every derived column and table
+  recomputeTeam.ts   The same for team racing scored here
   seed.ts            Fake data generator
   fakeRotations.ts   Made-up sail rotations for the seed's regattas
   import/            Real techscore results (npm run db:import) and the page parsers the sync shares
@@ -291,6 +293,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
 | `rankings.ts` | The rankings, and one sailor's (a team's come with its roster, in `teams.ts`) |
 | `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
+| `teamScoring.ts` | Running a team racing regatta: rounds and pairings, results, penalties on a record, ties |
 | `admin.ts` | Accounts and site admins |
 | `sailorMerges.ts` | Possible duplicate sailors, merging them and undoing it |
 | `hub.ts` | The team hub: channels, messages, events, and the live updates |
@@ -317,10 +320,16 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
   - `entry_division_results` (placement per division)
   - `races.counted`
   - `regattas.entry_count` and `regattas.races_counted`
+  - in team racing scored here, `team_rounds.counted` for a round that was ended early
 - **Rotations.** `rotations` (one row per regatta: style and races per set) and `rotation_sails` (each entry's first sail in each division). The sail for any race is computed from these (`shared/scoring/rotation.ts`), not stored, and teams added later get the lowest free numbers. A regatta without a row uses the default: alphabetical order, sails 1 to n, up one sail every two races, with each division numbered on from the last in combined scoring (A 1–9, B 10–18). Finishes are stored by entry, so changing the rotation never changes scores.
 - **Posted rotations.** `posted_rotations` and `posted_sails` hold techscore's, with each boat's sail in every race, because real ones don't all follow a rule. `loadRotation` uses a rotation someone saved here first (`rotations.updated_by`), then techscore's, then the seed's. With none of them the public page says no rotation has been posted; only the Races and Rotation editors use the default.
 - **Team hub.** The `team_hubs` and `hub_*` tables, all private and separate from the ones above (see Team hub).
 - **Team racing.** `regattas.scoring` is `team`. `team_rounds` and `team_races` hold the races, `team_race_penalties` the penalties, and `entry_results` each team's `wins`, `losses` and `ties` in place of `points`. Who sailed is in `races` and `rp_entries` like any other regatta's: `races` has a row for each of a team's three boats (A, B and C) in each race sailed, with no finishes. Those letters only tell the boats apart; they aren't divisions.
+- **Team racing scored here** fills the same tables the same way, so the public pages and the rankings read both alike. What only a scorer here says is in `024_team_racing_scoring.sql` and `025_team_racing_places.sql`:
+  - `team_races.entered`: what was typed in, each boat's place, code and points, and a winner decided by hand. The places, codes, result and the penalties in the race are worked out from it. `team_races.note` is public.
+  - `team_rounds.ended`: over before every race was sailed. `counted` then says whether it still counts. A round that isn't `counted` and hasn't `ended` is a sail-off.
+  - `team_rounds.places_from`: the first of the places its teams sail for, in a gold or silver group.
+  - `regattas.qualifying_places`, `regattas.tie_orders` and `regattas.set_places`: how many teams go on from here, the orders of ties set by hand, and the places set by hand.
 - **Placements.** Lists and profiles read the two results tables. Only the full-scores page reads `finishes`.
 - **Rankings.** `ranking_runs` has a row for each day that rankings were worked out for, and `team_rankings`, `sailor_rankings` and `pair_rankings` hold them. A team has a row for each list it's on, open or women's, fleet or team racing. `rating_changes` has what each regatta did to the rating of everyone who sailed it, saved with the first rankings that counted it. Only `npm run rankings` writes these, and every run is kept. The rankings, team and profile pages read them (`server/db/queries/rankings.ts`).
 
@@ -347,6 +356,64 @@ Interpretations the rule text leaves open:
 - For regatta-level ties, races are ordered by number and then division, so the last race is the highest-numbered race in the last division.
 - An average leaves out the boat's other averaged scores.
 - The PR 22(c)(i) multi-day exception, which allows up to two extra races in a division, is not implemented yet.
+
+### Team racing rules implemented (RRS 2025–2028 Appendix D, and PR 25)
+
+For regattas scored here. One race is `shared/scoring/teamRace.ts`, round robins are `teamSchedule.ts`, and the standings are `teamRanking.ts`.
+
+**One race (RRS D3).** Each boat scores its place, and the lower total wins. On equal points, the team without first place wins.
+
+| Code | Scores |
+|---|---|
+| DNS, DNF, RET | 6, and the boats behind move up a place |
+| OCS (didn't come back) | Place + 10 |
+| NSC (didn't sail the course), DSQ | Place + 6 |
+| PEN | Place + the points given |
+| BKD, RDG | The points given |
+
+More points can be added to any of these, or to a team's total. The scorer can also decide the winner, or a tie, by hand with a note. A race where nobody finished is a tie.
+
+**The record.** Teams rank by races won, or by the share of races won (wins ÷ all races, as techscore has it) if they haven't all sailed the same number. A penalty on the record takes off wins and adds losses (two of each by default, PR 33(b)). Sail-offs aren't in it.
+
+**Which rounds count.** A round still being sailed counts race by race. One ended early counts only if it's the first and at least 80% of its races were sailed (PR 25(c), RRS D4.3(b)). A regatta takes 6 races and 80% of a full round robin (PR 25(a)); the Races tab says when it's short, and finalizing asks first.
+
+**Ties (PR 25(e)).** In order, until the tie is broken:
+
+| Tie | Steps |
+|---|---|
+| For a trophy (1st to 3rd) or a qualifying place, and the teams have all met | Races between them; sail-off; points in races between them |
+| The same, but they haven't all met | Sail-off; points against common opponents; a later sail-off |
+| Any other | Races between them; points in races between them; the tie stands |
+
+Races in a sail-off count among the races between the teams, though not in their records. When a step breaks part of a tie, the teams left start again at the top, without another sail-off. While a sail-off is called for but not sailed, the next step decides for the time being and the scorer is told. The scorer can set the order by hand instead, which holds while exactly those teams are tied. The sail-off can be:
+- a sail-off round where every two of the tied teams raced, sailed after the last counted round any of them was in
+- the races of a round that was cut short and doesn't count (PR 25(d)(ii))
+
+Interpretations the rule text leaves open:
+- "Most races won" and "fewest points" between tied teams are plain totals, even if some teams met more often. Points against common opponents are per race, since those teams have rarely raced equally often. A tied race isn't a win.
+- A tie is for a qualifying place only if it's across the line (4th and 5th when four go on), or if a sail-off was sailed for it.
+- A round is the first if none of its teams raced in an earlier one, so every pool of a regatta that starts in pools is. If nothing else counts, a first round below 80% does.
+- A sail-off held although the races between the teams had already decided the tie counts as more races between them. One that only some of the tied teams were in doesn't count for the others.
+- In a gold or silver group, teams rank among themselves on their whole record. Teams in no group take the places the groups leave, the best of them first: a team that has won everything stays 1st while four others sail for 2nd to 5th.
+- The minimum for a regatta counts pairs of teams that have met, so a second race between two teams doesn't add to the 80%.
+
+**Places set by hand.** A record can't show who won a bracket: at one regatta in 2025 the winner of the final had the worse record. So the scorer can give any team its place, with a reason that's shown to everyone, and the others take the places left. Techscore has the same, and at least 34 of the regattas below used it.
+
+**Checked against techscore.** Each of the 673 team racing regattas copied from techscore was ranked again as if it had been scored here, with every later round for the places the form fills in.
+
+| | Every team in the same place | Teams in the same place |
+|---|---|---|
+| Since August 2024, when PR 25(e) got its present order | 135 of 140 (96%) | 1,049 of 1,064 (99%) |
+| All, since 2012 | 586 of 673 (87%) | 4,828 of 5,064 (95%) |
+
+The five since August 2024:
+- Friis 2025 was a bracket, so its places have to be set by hand.
+- McCarthy 2025 and Mystic Lake 2025 have ties techscore leaves standing and the rule breaks: by starting again after a partial break, and by common opponents.
+- McCarthy 2026 has two teams level that the races between them separate, and Salve 2026 two the other way round from their records, with no reason given.
+
+The other 82 are older: 38 with a tie broken differently (earlier rules could put the sail-off first), 18 with places set by hand, 8 not in order of record, 6 with a record that doesn't follow from the races and penalties, and 12 others, such as those that started in seeded groups.
+
+Techscore itself ranks by the share of races won, then races won between the tied teams, then points between them, in `lib/regatta/ICSATeamRanker.php` of [its source](https://github.com/openwebsolns/techscore). It doesn't start again after a partial break, and treats a tie for a trophy like any other.
 
 ## Team hub
 
@@ -463,7 +530,7 @@ Registering and logging in use Better Auth (email and password) at `/api/auth/**
 |---|---|
 | Site admin (`site_admins`) | Everything below, for any team or regatta. Adds seasons, merges sailors, decides any sailor claim, and reopens final regattas. |
 | Team manager (`team_managers`: coach, captain or manager) | Edits the team's season rosters and managers, approves claims on the team's sailors, edits RP for the team's entries in any regatta, creates regattas, and scores the ones the team hosts. |
-| Regatta scorer (`regatta_scorers`) | Edits that regatta's details, teams, scorers, finishes and penalties, and finalizes it. Whoever creates a regatta becomes its scorer. |
+| Regatta scorer (`regatta_scorers`) | Edits that regatta's details, teams, scorers, races and penalties, and finalizes it. Whoever creates a regatta becomes its scorer. |
 | Any signed-in user | Edits their own name and class year, follows sailors, and claims one sailor profile ("Link it to your account"). A manager of the sailor's current team approves the claim, which sets `sailors.user_id`. The number waiting is beside the manager's name in the header (`Me.claimsWaiting`), and the claims are on their profile and the team's Manage tab. |
 
 The first admin is granted from the command line, after the person has registered. After that, admins can grant site admin and team roles at `/admin/users`:
@@ -481,15 +548,22 @@ The seed and the import empty `team_managers`, `regatta_scorers` and `sailor_cla
 - **Races:** finishes for one race at a time (every division together in combined scoring). A race is created when it's first saved, and boats left blank score DNC. Each save rescores the regatta in the same transaction (`recomputeRegatta`). The regatta moves from scheduled to in progress when its first race is scored.
 - **Penalties:** PR 33(a) team penalties.
 - **RP:** each entry's skippers and crews per division, with the races they sailed. Sailors come from the team's roster for the regatta's season. Each race takes at most one skipper and `boat_classes.crew_count` crews, and nobody can sail in two boats in the same race.
-- **Sailors**, in place of RP at a singlehanded regatta: whose each boat is, from the team's roster. The RP follows from it: they're down for every race sailed, before and after they were named. Pick Singlehanded under Divisions when creating the regatta.
+- **Sailors**, in place of RP at a singlehanded regatta: whose each boat is, from the team's roster. The RP follows from it: they're down for every race sailed, before and after they were named. Pick Singlehanded under Format when creating the regatta.
+
+**Scoring a team racing regatta.** Pick Team racing under Format when creating it. The format is fixed once there are rounds. Its Manage tabs are Details and RP, and in between:
+- **Rounds:** add a round robin of all or some teams, a sail-off, or races one by one. Each team is team 1 about as often as team 2, and two teams that meet again swap. With a number of boat sets (three boats each, two sets a race) the races are split into flights, each race gets its sails and colors, and teams rest between flights where they can. Rounds and races that haven't been sailed can be moved or deleted. A later round for some of the teams is taken to be for the places they hold, such as a final four for 1st to 4th, unless the scorer says otherwise. Moving a race moves its teams: the numbers, flights and boats stay where they are, and a number that has been sailed never changes. A round can be ended early and resumed.
+- **Races:** pick a race and enter either team's three places, typed ("125") or tapped; the other team gets the rest. The winner shows straight away. Codes, points, a winner decided by hand and a note are under "Codes, penalties and notes". Below it are the ties that need a sail-off or an order set by hand, and how many teams go on from here. Under the standings, places can be set by hand.
+- **Penalties:** wins off and losses added to a team's record. Penalties on a boat are part of the race's result.
+
+RP lists boats A, B and C in place of divisions, and only the races the team sailed. Pairs can change boats every race, so of the PR 14(b) warnings only the ones about sailing for two teams or at two regattas apply. A team that has raced can't be removed until the results of its races are cleared. Finalizing ends any round with races left to sail, and asks first if a tie, a round or the number of races falls short of the rules.
 
 **Finalizing** needs at least one counted race. It locks details, teams, finishes, penalties and RP until an admin reopens the regatta. Scorers can still be changed.
 
-**Unsaved work.** Finishes and RP typed in but not saved are kept in the browser's storage (`useDeviceDrafts`), so changing race, reloading or losing the connection doesn't lose them. A race saved without a connection waits, and is sent when the site can be reached again (`useRaceDrafts`): every 15 seconds, when the browser comes back online, or on Try now. Scoring can carry on meanwhile. If someone else saved the same race in between, it isn't sent, and the scorer is asked to check it. Drafts are per account and are dropped after two weeks.
+**Unsaved work.** Finishes and RP typed in but not saved are kept in the browser's storage (`useDeviceDrafts`), so changing race, reloading or losing the connection doesn't lose them. A race saved without a connection waits, and is sent when the site can be reached again (`useQueuedDrafts`, with `useRaceDrafts` and `useTeamRaceDrafts` for the two kinds of racing): every 15 seconds, when the browser comes back online, or on Try now. Scoring can carry on meanwhile. If someone else saved the same race in between, it isn't sent, and the scorer is asked to check it. A team race's result is kept by the race's id, since its number can change, and one for a race that was deleted meanwhile is shown until it's discarded. Drafts are per account and are dropped after two weeks.
 
 **RP rules.** `validateRp` has what an RP can't have, such as two skippers in a race. `lineupWarnings` has ICSA's rules on substitutions (PR 14(b)): a skipper can't change division, a crew can once, and nobody sails for two of a college's boats or at two regattas at once. Those only need confirming, because the RP has to say who really sailed. Divisions take turns, so race numbers may overlap by a race or two when someone moves. Of 9,600 real entries since fall 2023, 65 break these rules.
 
-**API.** Everything that depends on who is signed in lives under `/api/me/**`, `/api/manage/**`, `/api/hub/**` and `/api/profiles/**` (a profile shows whether it's yours). Those routes are never cached, because the route cache keys on the URL only. Writes there reject requests whose `Origin` is another site. Handlers check permissions in `server/utils/manage.ts` and `server/db/queries/access.ts`. Every write that changes results locks the regatta row (`SELECT … FOR UPDATE`) and refuses once the regatta is final, or if it's copied from techscore. Request bodies are validated with zod (`shared/validation/schemas.ts`). The finish and RP rules live in `shared/validation/` so the editors can show the same messages before saving. Public pages are still cached for 30 seconds in production, so a saved score can take that long to show on the public Standings tab. The manage pages always read fresh data.
+**API.** Everything that depends on who is signed in lives under `/api/me/**`, `/api/manage/**`, `/api/hub/**` and `/api/profiles/**` (a profile shows whether it's yours). Those routes are never cached, because the route cache keys on the URL only. Writes there reject requests whose `Origin` is another site. Handlers check permissions in `server/utils/manage.ts` and `server/db/queries/access.ts`. Every write that changes results locks the regatta row (`SELECT … FOR UPDATE`) and refuses once the regatta is final, or if it's copied from techscore. Request bodies are validated with zod (`shared/validation/schemas.ts`). The finish, team race and RP rules live in `shared/validation/` so the editors can show the same messages before saving. Public pages are still cached for 30 seconds in production, so a saved score can take that long to show on the public Standings tab. The manage pages always read fresh data.
 
 Not built yet:
 - Creating venues, boat classes and teams from the UI. Site admins can already set a venue's location on its page.

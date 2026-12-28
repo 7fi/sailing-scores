@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RpRow, StandingRow, TeamRace, TeamRacing } from '~~/shared/types/api'
-import { opponentOf, outcomeFor } from '~~/shared/utils/teamRacing'
+import { notCountedBecause, opponentOf, outcomeFor } from '~~/shared/utils/teamRacing'
 
 /** The races two teams had, from one team's side: the result, where the boats finished, and who sailed them if `rp` is given. */
 const props = withDefaults(
@@ -33,7 +33,7 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
   <div class="divide-y divide-slate-100">
     <div v-for="item in items" :key="item.race.number" class="py-1 first:pt-0 last:pb-0">
       <p class="text-[11px] font-semibold text-slate-500">
-        Race {{ item.race.number }} · {{ item.round.name }}<span v-if="!item.round.counted" class="font-normal"> (sail-off, not in the records)</span>
+        Race {{ item.race.number }} · {{ item.round.name }}<span v-if="!item.round.counted" class="font-normal"> ({{ notCountedBecause(item.round) }})</span>
       </p>
       <p v-if="!item.outcome">{{ item.sides[0]!.name }} against {{ item.sides[1]!.name }}, not sailed yet</p>
       <p v-else-if="!rp" class="tabular-nums">
@@ -60,6 +60,7 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
           <p v-else-if="item.outcome" class="mt-1 border-t border-slate-100 pt-1 text-xs text-slate-400">No sailors entered for this race.</p>
         </div>
       </div>
+      <p v-if="item.race.note" class="mt-0.5 max-w-xs text-xs text-slate-600">{{ item.race.note }}</p>
     </div>
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RpRow, StandingRow, TeamRace, TeamRacing } from '~~/shared/types/api'
 import { raceRanges } from '~~/shared/utils/format'
+import { notCountedBecause } from '~~/shared/utils/teamRacing'
 
 /**
  * Every race of a team racing regatta: by default a grid of team against team for each round, or
@@ -21,15 +22,15 @@ const { focus, focused } = useTeamFocus(() => props.standings)
  * time) would each be a grid of one cell, so those in a row are one list instead.
  */
 const sections = computed(() => {
-  const out: { key: number; title: string; counted: boolean; teams: StandingRow[] | null; races: TeamRace[] }[] = []
+  const out: { key: number; title: string; aside: string | null; teams: StandingRow[] | null; races: TeamRace[] }[] = []
   props.racing.rounds.forEach((round, i) => {
     const races = props.racing.races.filter((r) => r.round === i)
     if (!races.length) return
     const teams = props.standings.filter((s) => races.some((r) => r.entryIds.includes(s.entryId)))
     const last = out.at(-1)
-    if (teams.length > 2) out.push({ key: i, title: round.name, counted: round.counted, teams, races })
+    if (teams.length > 2) out.push({ key: i, title: round.name, aside: notCountedBecause(round), teams, races })
     else if (last && !last.teams) last.races.push(...races)
-    else out.push({ key: i, title: '', counted: true, teams: null, races: [...races] })
+    else out.push({ key: i, title: '', aside: null, teams: null, races: [...races] })
   })
   return out
 })
@@ -63,7 +64,7 @@ const listed = computed(() => (focus.value ? props.racing.races.filter((r) => r.
             <SectionHeading>
               {{ s.title }}
               <span class="font-normal normal-case">
-                {{ s.races.length === 1 ? 'Race' : 'Races' }} {{ raceRanges(s.races.map((r) => r.number)) }}<template v-if="!s.counted"> · sail-off, not in the records</template>
+                {{ s.races.length === 1 ? 'Race' : 'Races' }} {{ raceRanges(s.races.map((r) => r.number)) }}<template v-if="s.aside"> · {{ s.aside }}</template>
               </span>
             </SectionHeading>
             <TeamRaceGrid :teams="s.teams" :standings="standings" :rounds="racing.rounds" :races="s.races" :rp="rp" />

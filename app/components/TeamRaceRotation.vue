@@ -3,8 +3,8 @@ import type { MyBoat, TeamRaceBoat, TeamRacing, TeamRef, TeamRotationRace } from
 import { sideOf } from '~~/shared/utils/teamRacing'
 
 /**
- * The boats each team sails in every race of a team racing regatta, by round and flight, as posted on
- * techscore. While racing is on, the next race is highlighted, and above the table the signed-in
+ * Who races whom in every race of a team racing regatta, by round and flight, with the boats each team sails if
+ * they're known: posted on techscore, or made here. While racing is on, the next race is highlighted, and above the table the signed-in
  * sailor's own (`mine`) comes with its boats. `?team=<entry id>` narrows it to one team.
  */
 const props = defineProps<{
@@ -13,6 +13,7 @@ const props = defineProps<{
   races: TeamRotationRace[]
   mine: MyBoat[]
   final: boolean
+  fromTechscore: boolean
 }>()
 
 const teams = computed(() => props.entries.map((e) => ({ entryId: e.id, entryName: e.name, team: e.team })))
@@ -21,6 +22,8 @@ const byId = computed(() => new Map(props.entries.map((e) => [e.id, e])))
 const isMine = (id: number) => props.mine.some((b) => b.entryId === id)
 
 const next = computed(() => (props.final ? null : (props.races.find((r) => !r.result) ?? null)))
+const hasFlights = computed(() => props.races.some((r) => r.flight))
+const hasBoats = computed(() => props.races.some((r) => r.boats?.some((side) => side.some((b) => b.sail))))
 const boatClasses = computed(() => props.races.some((r) => r.boat))
 const shown = computed(() => (focus.value ? props.races.filter((r) => sideOf(r, focus.value!) >= 0) : props.races))
 /** Races in a row of the same round share a heading, and those in the same flight a cell. */
@@ -69,30 +72,30 @@ const sails = (boats: TeamRaceBoat[]) => (boats.some((b) => b.sail) ? boats : []
     </section>
     <p class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600">
       <TeamFocus v-model="focused" :standings="teams" />
-      <span>As posted on techscore.<template v-if="next"> Highlighted: the next race.</template></span>
+      <span><template v-if="fromTechscore">As posted on techscore. </template><template v-if="next">Highlighted: the next race.</template></span>
     </p>
     <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
       <table class="text-[13px] leading-5 tabular-nums">
         <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
           <tr>
-            <th scope="col" class="px-1.5 py-1 text-right sm:px-2">Flight</th>
+            <th v-if="hasFlights" scope="col" class="px-1.5 py-1 text-right sm:px-2">Flight</th>
             <th scope="col" class="px-1.5 py-1 text-right sm:px-2">Race</th>
             <th v-if="boatClasses" scope="col" class="px-2 py-1 text-left">Boat</th>
             <th scope="col" class="px-2 py-1 text-left">Team 1</th>
-            <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Boats</th>
+            <th v-if="hasBoats" scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Boats</th>
             <th scope="col" class="px-2 py-1 text-left">Team 2</th>
-            <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Boats</th>
+            <th v-if="hasBoats" scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Boats</th>
           </tr>
         </thead>
         <tbody v-for="(s, i) in sections" :key="i" class="divide-y divide-slate-100 border-t border-slate-100 first-of-type:border-t-0">
           <tr>
-            <th :colspan="boatClasses ? 7 : 6" scope="colgroup" class="bg-slate-100/80 px-2 py-0.5 text-left text-[11px] font-semibold tracking-wide text-slate-500">
+            <th colspan="7" scope="colgroup" class="bg-slate-100/80 px-2 py-0.5 text-left text-[11px] font-semibold tracking-wide text-slate-500">
               {{ rounds[s.round]!.name }}
             </th>
           </tr>
           <template v-for="(f, k) in s.flights" :key="k">
             <tr v-for="(race, r) in f.races" :key="race.number" :class="race === next ? 'bg-navy-100' : ''">
-              <td v-if="r === 0" :rowspan="f.races.length" class="border-r border-slate-100 bg-surface px-2 py-0.5 text-right align-top text-slate-500">{{ f.flight ?? '–' }}</td>
+              <td v-if="hasFlights && r === 0" :rowspan="f.races.length" class="border-r border-slate-100 bg-surface px-2 py-0.5 text-right align-top text-slate-500">{{ f.flight ?? '–' }}</td>
               <td class="px-2 py-0.5 text-right" :class="race === next ? 'font-semibold' : 'text-slate-500'">{{ race.number }}</td>
               <td v-if="boatClasses" class="px-2 py-0.5 whitespace-nowrap text-slate-600">{{ race.boat }}</td>
               <template v-for="(id, side) in race.entryIds" :key="id">
@@ -106,7 +109,7 @@ const sails = (boats: TeamRaceBoat[]) => (boats.some((b) => b.sail) ? boats : []
                     <SailNumber v-for="(b, n) in race.boats![side]" :key="n" :sail="b.sail" :color="b.color" />
                   </span>
                 </td>
-                <td class="hidden px-2 py-0.5 whitespace-nowrap sm:table-cell" :class="isMine(id) && race !== next && 'bg-navy-50'">
+                <td v-if="hasBoats" class="hidden px-2 py-0.5 whitespace-nowrap sm:table-cell" :class="isMine(id) && race !== next && 'bg-navy-50'">
                   <span v-if="sails(race.boats?.[side] ?? []).length" class="inline-flex gap-2">
                     <SailNumber v-for="(b, n) in race.boats![side]" :key="n" :sail="b.sail" :color="b.color" />
                   </span>

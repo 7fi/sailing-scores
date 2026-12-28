@@ -2,6 +2,7 @@ import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import type { ManageRegatta } from '~~/shared/types/api'
 import type { RegattaKey } from '~/services/regattas'
 import type { RaceDrafts } from './useRaceDrafts'
+import type { TeamRaceDrafts } from './useTeamRaceDrafts'
 
 interface ManageContext {
   data: Ref<ManageRegatta>
@@ -15,6 +16,8 @@ interface ManageContext {
   locked: ComputedRef<boolean>
   /** Finishes typed in on this device and not saved yet. */
   drafts: RaceDrafts
+  /** The same for team racing's results. */
+  teamDrafts: TeamRaceDrafts
 }
 
 const key: InjectionKey<ManageContext> = Symbol('manage-regatta')

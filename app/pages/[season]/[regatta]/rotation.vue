@@ -24,7 +24,7 @@ useLiveRefresh(() => Promise.all([refresh(), ...(me.value.sailor ? [refreshBoats
 const rotation = computed(() => data.value?.rotation ?? null)
 /** Without one set or posted there's nothing to show: the default would send people to the wrong boats. */
 const posted = computed(() =>
-  data.value?.teamRacing ? data.value.teamRacing.races.some((r) => r.boats) : !!data.value?.entries.length && !!rotation.value && rotation.value.source !== 'default',
+  data.value?.teamRacing ? data.value.teamRacing.races.some((r) => r.boats || !data.value!.teamRacing!.fromTechscore) : !!data.value?.entries.length && !!rotation.value && rotation.value.source !== 'default',
 )
 const lastRace = computed(() => Math.max(0, ...Object.values(data.value?.lastRaces ?? {})))
 const races = computed(() => (rotation.value ? racesToShow(lastRace.value, final.value, rotation.value) : 0))
@@ -47,7 +47,7 @@ const mine = (entryId: number, division: Division) =>
   <div v-if="data">
     <RegattaHeader :regatta="data.regatta" />
     <p v-if="!posted" class="text-[13px] text-slate-600">{{ final ? 'No rotation was posted for this regatta.' : 'No rotation has been posted yet.' }}</p>
-    <TeamRaceRotation v-else-if="data.teamRacing" :entries="data.entries" :rounds="data.teamRacing.rounds" :races="data.teamRacing.races" :mine="boats" :final="final" />
+    <TeamRaceRotation v-else-if="data.teamRacing" :entries="data.entries" :rounds="data.teamRacing.rounds" :races="data.teamRacing.races" :mine="boats" :final="final" :from-techscore="data.teamRacing.fromTechscore" />
     <template v-else-if="rotation">
       <NextBoat v-if="!final && boats.length" :boats="boats" :entries="data.entries" :rotation="rotation" :next="next" />
       <p class="mb-2 text-[13px] text-slate-600">

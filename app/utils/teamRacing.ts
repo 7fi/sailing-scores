@@ -1,4 +1,6 @@
 import type { RpRow, SailorResult, StandingRow, TeamRace, TeamRacing } from '~~/shared/types/api'
+import type { TeamTie } from '~~/shared/scoring/teamRanking'
+import { ordinal } from '~~/shared/utils/format'
 import { recordText, sideOf, type Outcome } from '~~/shared/utils/teamRacing'
 
 export const outcomeLetter: Record<Outcome, string> = { win: 'W', loss: 'L', tie: 'T' }
@@ -41,9 +43,11 @@ export function crewsIn(rp: RpRow[], entryId: number, race: number): RpRow[][] {
     .map(([, boat]) => boat.sort((a, b) => Number(b.role === 'skipper') - Number(a.role === 'skipper')))
 }
 
-/** The rounds that are sail-offs, with their races: "3rd Place Sailoff (races 71–72)". */
-export const sailOffs = (racing: Pick<TeamRacing, 'rounds' | 'races'>) =>
-  racing.rounds.flatMap((round, i) => (round.counted ? [] : [{ name: round.name, races: racing.races.filter((r) => r.round === i).map((r) => r.number) }]))
+/** The rounds that aren't in the records, with the races sailed in them: "3rd Place Sailoff (races 71–72)". */
+export const uncountedRounds = (racing: Pick<TeamRacing, 'rounds' | 'races'>) =>
+  racing.rounds.flatMap((round, i) =>
+    round.counted ? [] : [{ ...round, races: racing.races.filter((r) => r.round === i && r.result).map((r) => r.number) }],
+  )
 
 /** "-2 wins, +2 losses" as "2 wins off, 2 losses added"; "8 points (Orig: 2)" as "scored 8 points instead of 2". */
 export function penaltyText(amount: string): string {
@@ -65,3 +69,16 @@ export const onRecord = (p: { amount: string }) => /\b(win|loss)/i.test(p.amount
 /** What someone sailed at a regatta, in few words: "A skipper", "singlehanded", or "skipper, 8–1 team racing". */
 export const boatText = (r: Pick<SailorResult, 'division' | 'role' | 'record' | 'regatta'>) =>
   r.record ? `${r.role}, ${recordText(r.record)} team racing` : r.regatta.singlehanded ? 'singlehanded' : [r.division, r.role].filter(Boolean).join(' ')
+
+/** "Brown, Tufts and Yale" */
+export const nameList = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? ''))
+
+/** What the rules want done about a tie the scorer has to know of (PR 25(e)). */
+export function tieText(tie: TeamTie, names: string[]): string {
+  const teams = nameList(names)
+  const place = ordinal(tie.place)
+  if (tie.need === 'by_hand') return `${teams} were tied for ${place}. Their order is set by hand.`
+  if (tie.need === 'stands') return `${teams} share ${place}. Every tiebreak leaves them level, so the tie stands.`
+  if (tie.need === 'sail_off') return `${teams} are tied for ${place}, and the rules call for a sail-off (PR 25(e)). Until it's sailed, the next tiebreak decides.`
+  return `${teams} are still tied for ${place} after every tiebreak. The rules leave it to a later sail-off, which the regatta chair schedules.`
+}
