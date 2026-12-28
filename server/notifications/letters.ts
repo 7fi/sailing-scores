@@ -2,7 +2,7 @@
 import { eventDates, timeRange } from '../../shared/utils/calendar'
 import { dateRange, entryNumber, ordinal } from '../../shared/utils/format'
 import { recordText } from '../../shared/utils/teamRacing'
-import type { ClaimFact, EventFact, RequestFact, ResultFact } from '../db/queries/notifications'
+import type { ClaimFact, EventFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
 import { REQUEST_LIMITS } from '../../shared/validation/constants'
 import { oneLine, type Letter, type LetterItem } from '../email/letter'
 import { isDayBefore, type Clock } from './rules'
@@ -64,8 +64,8 @@ export function resultsLetter(whose: 'own' | 'followed', facts: ResultFact[], si
 
 const eventUrl = (site: string, e: EventFact) => `${site}/hub/${e.team.slug}/events/${e.id}`
 
-/** Events by team, since someone can be in more than one hub. */
-function byTeam(events: EventFact[], site: string, clock: Clock, one: string): Letter['sections'] {
+/** Events by team, since someone can be in more than one hub. `about` is a line of its own under one. */
+function byTeam<E extends EventFact>(events: E[], site: string, clock: Clock, one: string, about: (e: E) => string | null = () => null): Letter['sections'] {
   const teams = [...Map.groupBy(events, (e) => e.team.slug).values()]
   return teams.map((list) => ({
     heading: teams.length > 1 ? list[0]!.team.schoolName : undefined,
@@ -74,7 +74,10 @@ function byTeam(events: EventFact[], site: string, clock: Clock, one: string): L
       (e) => ({
         title: e.title,
         url: eventUrl(site, e),
-        lines: [[isDayBefore(e.startDate, clock) ? `Tomorrow, ${eventDates(e)}` : eventDates(e), timeRange(e.startTime, e.endTime), e.location].filter(Boolean).join(' · ')],
+        lines: [
+          [isDayBefore(e.startDate, clock) ? `Tomorrow, ${eventDates(e)}` : eventDates(e), timeRange(e.startTime, e.endTime), e.location].filter(Boolean).join(' · '),
+          ...(about(e) ? [about(e)!] : []),
+        ],
       }),
       one,
     ),
@@ -109,14 +112,29 @@ export function practicesLetter(events: EventFact[], site: string, clock: Clock,
   }
 }
 
-export function rostersLetter(events: EventFact[], site: string, clock: Clock): Letter {
-  const [first] = events as [EventFact]
-  const schools = [...new Set(events.map((e) => e.team.schoolName))]
+const NOT_IN_LINEUP = "You're not in the lineup any more"
+
+/** Places on rosters and in lineups, new, changed or taken away. */
+export function rostersLetter(events: PlaceFact[], site: string, clock: Clock): Letter {
+  const [first] = events as [PlaceFact]
+  const at = `${first.title}, ${eventDates(first)}`
+  const schools = names([...new Set(events.map((e) => e.team.schoolName))])
+  const some = (what: string, whats: string) => (events.length === 1 ? what : whats)
+  const out = events.some((e) => !e.listed)
   return {
-    subject: events.length === 1 ? `You're on the roster: ${first.title}, ${eventDates(first)}` : `You're on the roster for ${count(events.length, 'team event')}, ${span(events)}`,
-    intro: [`${names(schools)} put you on the roster${events.length === 1 ? '' : 's'} of:`],
-    sections: byTeam(events, site, clock, 'event'),
-    button: eventsButton(events, site, events.length === 1 ? 'Open the event' : 'Open the events'),
+    subject: some(
+      first.place ? `You're in the lineup: ${first.place}, ${at}` : first.listed ? `You're on the roster: ${at}` : `${NOT_IN_LINEUP}: ${at}`,
+      out ? `Your place has changed at ${count(events.length, 'team event')}, ${span(events)}` : `You're on the roster for ${count(events.length, 'team event')}, ${span(events)}`,
+    ),
+    intro: [
+      out
+        ? `${schools} changed the lineup${some('', 's')} of:`
+        : events.every((e) => e.place)
+          ? `${schools} put you in the lineup${some('', 's')} of:`
+          : `${schools} put you on the roster${some('', 's')} of:`,
+    ],
+    sections: byTeam(events, site, clock, 'event', (e) => e.place ?? (e.listed ? null : NOT_IN_LINEUP)),
+    button: eventsButton(events, site, some('Open the event', 'Open the events')),
   }
 }
 

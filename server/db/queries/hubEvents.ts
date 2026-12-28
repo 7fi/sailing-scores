@@ -14,6 +14,7 @@ import { notFound } from '../../utils/params'
 import { isCoach, isManager, isOnRoster, listedPeople, peopleByKey, setPeople } from './hub'
 import { eventMarks, hasBegun } from './hubAttendance'
 import { eventRides } from './hubCars'
+import { publishedLineup, publishedPeople } from './hubLineups'
 import { answerCounts, eventAnswers, eventPairs, keepInPairs } from './hubPractices'
 import { reminderState } from './hubReminders'
 import { summariesByIds } from './regattas'
@@ -140,11 +141,12 @@ export async function hubEvent(teamId: number, eventId: number, viewer: Viewer, 
   const row = await queryOne<EventRow>(`${EVENTS} AND e.team_id = ? AND e.id = ?`, [viewer.userId, teamId, eventId])
   if (!row) notFound('Event')
   const begun = started(row, viewer.clock)
-  const [[event], listed, given, pairs, marking] = await Promise.all([
+  const [[event], listed, given, pairs, lineup, marking] = await Promise.all([
     toEvents(teamId, [row], viewer),
     row.everyone ? [] : listedPeople('hub_event_roster', row.id, people),
     row.asks_rsvp ? eventAnswers(row.id) : new Map<string, RsvpAnswer>(),
     row.has_pairs ? eventPairs(row.id, people) : [],
+    row.regatta_id ? publishedLineup(teamId, row.id, people) : null,
     viewer.manager && isPractice(row) && (begun || row.attendance_at) ? eventMarks(row.id, people, viewer.clock.timeZone) : null,
   ])
   const roster = row.everyone ? people : listed
@@ -156,7 +158,7 @@ export async function hubEvent(teamId: number, eventId: number, viewer: Viewer, 
       ? reminderState({ id: row.id, startDate: row.start_date, startTime: row.start_time }, roster.filter((p) => !answers[p.key]), viewer.clock)
       : null,
   ])
-  return { ...event!, notes: row.notes, roster: listed, answers, pairs, rides, marking, reminder, channelId: row.channel_id, canChat: !!row.can_chat }
+  return { ...event!, notes: row.notes, roster: listed, answers, pairs, rides, lineup, marking, reminder, channelId: row.channel_id, canChat: !!row.can_chat }
 }
 
 /** The event's regatta (null for the team's own events), or 404. */
@@ -228,7 +230,9 @@ export async function updateEvent(eventId: number, input: HubEventInput | HubReg
       { ...own, start_time: startTime, end_time: endTime, location, notes, everyone, cars },
       eventId,
     ])
-    await setPeople(conn, 'hub_event_roster', [eventId], roster)
+    // Whoever is in the published lineup is going: they come off by changing that.
+    const sailing = everyone ? [] : await publishedPeople(conn, eventId, people)
+    await setPeople(conn, 'hub_event_roster', [eventId], [...new Map([...roster, ...sailing].map((p) => [p.key, p])).values()])
     if (!everyone) await keepInPairs(conn, eventId, people, roster)
   })
 }

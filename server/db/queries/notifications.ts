@@ -11,6 +11,7 @@ import type { PracticeNews, ResultNews, Waiting } from '../../notifications/rule
 import { connQuery, exec, getPool, query, queryOne, withTransaction } from '../../utils/db'
 import { list } from '../statements'
 import { isCoach, isMember, isOnRoster } from './hub'
+import { publishedPlaces } from './hubLineups'
 import { mayDecide } from './teamRequests'
 
 // ---------------------------------------------------------------- choices
@@ -350,11 +351,28 @@ export interface EventFact {
   team: { slug: string; schoolName: string }
 }
 
+export interface PlaceFact extends EventFact {
+  /** "A skipper": their place in the regatta's published lineup. */
+  place: string | null
+  /** They're on the roster. If not, they were taken out of the lineup. */
+  listed: boolean
+}
+
+/** What these events' rosters and published lineups say about a user, in order. Only events of a hub they can open now. */
+export async function placeFacts(userId: string, eventIds: number[], today: string): Promise<PlaceFact[]> {
+  const [all, listed, places] = await Promise.all([eventFacts('all', userId, eventIds), eventFacts('rosters', userId, eventIds), publishedPlaces(userId, today)])
+  return all.map((e) => {
+    const place = places.find((p) => p.eventId === e.id)?.place ?? null
+    return { ...e, place, listed: !!place || listed.some((l) => l.id === e.id) }
+  })
+}
+
 /**
- * Of these hub events, the ones to tell this user about, in order: practices still waiting for their answer, or
- * events with them on a roster of chosen people. Only those of a hub they can open now.
+ * Of these hub events, the ones to tell this user about, in order: practices still waiting for their answer,
+ * events with them on a roster of chosen people, or all. Only those of a hub they can open now.
  */
-export async function eventFacts(kind: 'practices' | 'rosters', userId: string, eventIds: number[]): Promise<EventFact[]> {
+export async function eventFacts(kind: 'practices' | 'rosters' | 'all', userId: string, eventIds: number[]): Promise<EventFact[]> {
+  const about = { practices: `AND ${awaitsAnswer('u.id')}`, rosters: `AND NOT e.everyone AND ${isOnRoster('e', 'u.id')}`, all: '' }
   const rows = await query<{
     id: number; title: string; start_date: string; end_date: string; start_time: string | null; end_time: string | null
     location: string | null; team_slug: string; school_name: string
@@ -366,8 +384,7 @@ export async function eventFacts(kind: 'practices' | 'rosters', userId: string, 
        JOIN teams t ON t.id = e.team_id
        JOIN \`user\` u ON u.id = ?
        LEFT JOIN regattas r ON r.id = e.regatta_id
-      WHERE e.id IN (?) AND e.removed_at IS NULL AND ${isMember('e.team_id', 'u.id')}
-        AND ${kind === 'practices' ? awaitsAnswer('u.id') : `NOT e.everyone AND ${isOnRoster('e', 'u.id')}`}
+      WHERE e.id IN (?) AND e.removed_at IS NULL AND ${isMember('e.team_id', 'u.id')} ${about[kind]}
       ORDER BY start_date, e.start_time, title`,
     [userId, list(eventIds)],
   )

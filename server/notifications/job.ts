@@ -12,14 +12,14 @@ import type { NotificationKind } from '../../shared/types/api'
 import { NOTIFICATION_LABELS } from '../../shared/utils/notifications'
 import { addDays } from '../../shared/utils/weekend'
 import {
-  claimFacts, claimNews, eventFacts, finish, followedResults, forget, hasStartedBefore, noteError, noteNews, ownResults, recipients, requestFacts, requestNews, resultFacts, rosterPlaces,
+  claimFacts, claimNews, eventFacts, finish, followedResults, forget, hasStartedBefore, noteError, noteNews, ownResults, placeFacts, recipients, requestFacts, requestNews, resultFacts, rosterPlaces,
   saveFindings, startTry, unansweredPractices, untry, waitingNotifications, wants, withNotificationLock, type ClaimFact, type Finding, type Recipient, type RequestFact,
 } from '../db/queries/notifications'
 import { letterEmail, type Letter } from '../email/letter'
 import { EmailError, type Email } from '../utils/email'
 import { claimsLetter, practicesLetter, resultsLetter, rostersLetter } from './letters'
 import {
-  hasStarted, isAboutRequest, isDayBefore, isNudge, isResultNews, MAX_ATTEMPTS, newsSince, planEmail, practiceNews, resultsSince, RETRY_MINUTES, thingId, things, today,
+  hasStarted, isAboutRequest, isDayBefore, isLineup, isNudge, isResultNews, MAX_ATTEMPTS, newsSince, planEmail, practiceNews, resultsSince, RETRY_MINUTES, thingId, things, today,
   type Clock, type Waiting,
 } from './rules'
 import { unsubscribeToken } from './unsubscribe'
@@ -171,9 +171,9 @@ async function write(kind: NotificationKind, person: Recipient, about: string[],
       )
     case 'rosters':
       return letterFor(
-        (await eventFacts('rosters', person.id, ids)).filter((e) => e.endDate >= today(clock)),
+        (await placeFacts(person.id, ids, today(clock))).filter((e) => e.endDate >= today(clock)),
         (f) => rostersLetter(f, site, clock),
-        (e) => [things.event(e.id)],
+        (e) => [...(e.listed ? [things.event(e.id)] : []), ...about.filter((t) => isLineup(t) && thingId(t) === e.id)],
       )
     case 'claims': {
       const [requestThings, claimThings] = [about.filter(isAboutRequest), about.filter((t) => !isAboutRequest(t))]

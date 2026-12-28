@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ClaimFact, EventFact, RequestFact, ResultFact } from '../db/queries/notifications'
+import type { ClaimFact, EventFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
 import { letterText } from '../email/letter'
 import { claimsLetter, names, practicesLetter, resultsLetter, rostersLetter } from './letters'
 import { addressed } from './job'
@@ -95,9 +95,31 @@ describe('practices', () => {
   })
 })
 
+const rostered = (id: number, startDate: string, over: Partial<PlaceFact> = {}): PlaceFact => ({ ...practice(id, startDate), place: null, listed: true, ...over })
+const open = { title: 'Harvard Open', endDate: '2026-12-13' }
+
 it('rosters name the event', () => {
-  expect(rostersLetter([practice(3, '2026-12-12', { title: 'Harvard Open', endDate: '2026-12-13' })], site, clock).subject).toBe("You're on the roster: Harvard Open, Dec 12–13")
-  expect(rostersLetter([practice(3, '2026-12-12'), practice(4, '2026-12-19')], site, clock).subject).toBe("You're on the roster for 2 team events, Dec 12–19")
+  expect(rostersLetter([rostered(3, '2026-12-12', open)], site, clock).subject).toBe("You're on the roster: Harvard Open, Dec 12–13")
+  expect(rostersLetter([rostered(3, '2026-12-12'), rostered(4, '2026-12-19')], site, clock).subject).toBe("You're on the roster for 2 team events, Dec 12–19")
+})
+
+describe('lineups', () => {
+  it('say which seat', () => {
+    const letter = rostersLetter([rostered(3, '2026-12-12', { ...open, place: 'A skipper' })], site, clock)
+    expect(letter.subject).toBe("You're in the lineup: A skipper, Harvard Open, Dec 12–13")
+    expect(letter.intro).toEqual(['Northeastern put you in the lineup of:'])
+    expect(letter.sections![0]!.items[0]!.lines!.at(-1)).toBe('A skipper')
+  })
+  it('say when someone was taken out', () => {
+    const letter = rostersLetter([rostered(3, '2026-12-12', { ...open, listed: false })], site, clock)
+    expect(letter.subject).toBe("You're not in the lineup any more: Harvard Open, Dec 12–13")
+    expect(letter.intro).toEqual(['Northeastern changed the lineup of:'])
+  })
+  it('are one email when several change', () => {
+    const letter = rostersLetter([rostered(3, '2026-12-12', { place: 'Reserve' }), rostered(4, '2026-12-19', { listed: false })], site, clock)
+    expect(letter.subject).toBe('Your place has changed at 2 team events, Dec 12–19')
+    expect(letter.sections![0]!.items.map((i) => i.lines!.at(-1))).toEqual(['Reserve', "You're not in the lineup any more"])
+  })
 })
 
 describe('claims', () => {

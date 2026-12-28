@@ -1,11 +1,12 @@
 import type { H3Event } from 'h3'
-import type { HubMessage } from '../../shared/types/hub'
+import type { HubMessage, HubStreamEvent } from '../../shared/types/hub'
 import { todayIn } from '../../shared/utils/weekend'
 import { hubMembership, hubPeople } from '../db/queries/hub'
 import type { CarRequest } from '../db/queries/hubCars'
 import { channelReaders, hubChannel, openChannel } from '../db/queries/hubChannels'
 import { findTeam } from '../db/queries/teams'
 import type { Clock } from '../notifications/rules'
+import { query } from './db'
 
 /**
  * The signed-in user and the team from /api/hub/[team], if its hub is on and they're on the team.
@@ -28,11 +29,28 @@ export async function hubManagerContext(event: H3Event) {
 /** Now, where the team is: hub dates and times are its local time. */
 export const hubClock = (): Clock => ({ now: new Date(), timeZone: useRuntimeConfig().timezone })
 
+/** Whose weekends this is about: the user's own, or a sailor's that a manager names with `?person=`. */
+export async function weekendsContext(event: H3Event) {
+  const { user, team, manager } = await hubContext(event)
+  const asked = getQuery(event).person
+  const people = await hubPeople(team.id)
+  const person = typeof asked === 'string' ? people.find((p) => p.key === asked) : people.find((p) => p.userId === user.id)
+  if (person && person.userId !== user.id && !manager) fail(403, "Only the team's managers can see that.")
+  if (!person?.sailorId) notFound('Sailor')
+  return { team, person: { ...person, sailorId: person.sailorId } }
+}
+
 /** Who wants to change the cars of the event from [id], with the team's people. */
 export async function carContext(event: H3Event, { managersOnly = false } = {}): Promise<{ req: CarRequest; people: Awaited<ReturnType<typeof hubPeople>> }> {
   const { user, team, manager } = await (managersOnly ? hubManagerContext(event) : hubContext(event))
   const req = { teamId: team.id, eventId: requireIdParam(event, 'id'), userId: user.id, manager, today: todayIn(useRuntimeConfig().timezone) }
   return { req, people: await hubPeople(team.id) }
+}
+
+/** Tell the team's managers who have the hub open, and `also` someone it's about. For what the rest of the team mayn't know. */
+export async function sendToManagers(teamId: number, event: HubStreamEvent, also: string[] = []) {
+  const managers = await query<{ user_id: string }>('SELECT user_id FROM team_managers WHERE team_id = ?', [teamId])
+  sendToHub(teamId, event, [...managers.map((m) => m.user_id), ...also])
 }
 
 /** Tell everyone with the hub open that an event's cars changed, and answer with how they are now. */
