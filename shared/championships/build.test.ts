@@ -124,6 +124,7 @@ describe('buildYear', () => {
     })
 
     it('still works in a year whose rules are not in yet', () => {
+      sailed('s41', 'NEISA Open Team Race Championship', [], { status: 'scheduled' })
       const c = year(2040, '2041-01-10')('open-team-race')!
       expect([c.state, c.hasRule, c.toCome, stateText(c)]).toEqual(['upcoming', false, [], 'Nobody has qualified yet'])
     })
