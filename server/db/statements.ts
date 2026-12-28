@@ -32,8 +32,9 @@ export interface Batch {
   later: (...statements: Statement[]) => void
 }
 
-export function batch(conn: Pick<mysql.Connection, 'query' | 'format'>): Batch {
-  const send = together(conn)
+export const batch = (conn: Pick<mysql.Connection, 'query' | 'format'>): Batch => batchOver(together(conn))
+
+export function batchOver(send: Runner): Batch {
   let waiting: Statement[] = []
   return {
     later: (...statements) => void waiting.push(...statements),

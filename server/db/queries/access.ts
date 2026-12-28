@@ -53,8 +53,10 @@ export async function regattaAccess(userId: string, regattaId: number): Promise<
 
 /**
  * Regattas a user scores: listed as a scorer, or hosted by a team they manage. Not ones copied from
- * techscore, which aren't scored here. Takes [userId, userId].
+ * techscore, which aren't scored here, nor ones a team hosts that so far are only on the season's schedule:
+ * techscore gets most of those too. Takes [userId, userId].
  */
 export const SCORES = `r.source_key IS NULL AND (EXISTS(SELECT 1 FROM regatta_scorers sc WHERE sc.regatta_id = r.id AND sc.user_id = ?)
-   OR EXISTS(SELECT 1 FROM regatta_hosts h JOIN team_managers m ON m.team_id = h.team_id
-              WHERE h.regatta_id = r.id AND m.user_id = ?))`
+   OR (EXISTS(SELECT 1 FROM regatta_hosts h JOIN team_managers m ON m.team_id = h.team_id
+               WHERE h.regatta_id = r.id AND m.user_id = ?)
+       AND NOT EXISTS(SELECT 1 FROM regatta_schedules rs WHERE rs.regatta_id = r.id AND rs.owned)))`

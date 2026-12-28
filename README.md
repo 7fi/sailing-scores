@@ -23,10 +23,10 @@ npm run dev               # http://localhost:3000
 
 | Script | What it does |
 |---|---|
-| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, format and wind helpers, sailors' stats, head to head records, seats in cars, attendance counts, what notifications are due and what emails say |
+| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, reading and matching the schedule, format and wind helpers, sailors' stats, head to head records, seats in cars, attendance counts, what notifications are due and what emails say |
 | `npm run typecheck` | `nuxt typecheck` |
 | `npm run db:import` | Replaces all regatta data with real techscore results (see Importing real results) |
-| `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore) |
+| `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore), and every 6 hours reads the season's schedule (see The season's schedule) |
 | `npm run db:reset` | Drops every table, re-migrates and re-seeds (local dev only) |
 | `npm run db:sync -- --rotations` | Fetches techscore's sail rotations for regattas already stored that have none. Run it after an import. |
 | `npm run db:wind` | Fetches the wind of past regattas' days for sailors' stats (see Sailors' stats). Run it once, and after an import; the sync does new regattas. |
@@ -103,6 +103,8 @@ Each run:
 | `--one-division` | Only look at singlehanded and one-division regattas, likewise |
 | `--regatta f26/oberg` | Fetch and store these regattas in full, ignoring saved ETags (repeatable) |
 | `--rotations` | Only fetch rotations, for every stored regatta that isn't final or has none (every season, or the ones given with `--season`). It can be stopped and run again. |
+| `--schedule` | Only read the season's schedule, now (see The season's schedule). With `--dry-run` it says what it would do. |
+| `--force` | Believe a schedule sheet that has lost most of its events |
 
 What it changes and what it leaves:
 - **Regattas** are matched by `regattas.source_key` (`f26/oberg`). The first sync adopts regattas from an earlier import by season and slug. Regattas created on this site have no source key, and the sync never touches them. A synced regatta's results come from techscore, so it can't be edited here (`lockOpenRegatta` refuses): the next change on techscore would overwrite it. The exception is its rotation, which the sync leaves alone once someone has saved one.
@@ -115,6 +117,32 @@ What it changes and what it leaves:
 - `techscore_sync` holds what the sync last saw of each regatta: the season page status, the ETags, when it was checked, and why it was skipped if it was.
 
 Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. It makes up to 32 requests to techscore at a time (`PARALLEL` in `techscore.ts`) and stores regattas one at a time, in the order listed. The User-Agent is `sailing-scores-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
+
+### The season's schedule
+
+Before techscore has a regatta, it's on ICSA's public [schedule](https://docs.google.com/spreadsheets/d/1zxiy7tBJlQI53IMDkWUaqp3_x_27WU6mIlMr_-qPqcc) with what techscore never has: when to report, the drop deadline, and which teams have a berth. Each conference has a sheet of its own too, with its regattas between its own teams. `server/db/schedule/` reads them all, and puts each coming event in `regattas` as scheduled, so everything else on the site can refer to it. The sync reads them every 6 hours, after the results, so nothing about the schedule can hold those up.
+
+**The sheets.** ICSA's `2027 Schedule` and `2027 Sloop/Offshore Schedule` tabs, and MAISA's, MCSA's, NEISA's, PCCSC's, SAISA's and SEISA's. A reader for each layout is in `sheets/`. The tabs are found by name, so next year's are read without a change here. The first reading made 23 requests, one at a time, in under 40 seconds; later ones make 12 or so, because the lists of tabs, and tabs for seasons more than 60 days off, are only read once a day. It asks for nothing more after a minute. A tab that can't be read, or has a column missing, changes nothing. Only what's listed in `event.ts` is kept: names, email addresses and phone numbers of the people to write to are taken out of the notes, and their columns aren't read.
+
+**One regatta from several sheets.** ICSA's word comes first, then the host's conference's, then the others', each filling what the ones before leave empty (`merge.ts`). The teams of a conference come whole from one sheet. ICSA's dates give way when they aren't at a weekend and another sheet's are: they're usually last year's, left standing. A conference's sheet only adds regattas its own teams host, and leaves national championships to ICSA's. Practices, clinics and meetings are left out.
+
+**Whether two are the same** (`match.ts`) goes by the name, host, dates, kind of racing, and whether it's for women. It has to be clearly the best of the possible ones, and within a day (or a few weeks, with the same name and host, when the dates are doubtful). When it's unsure it doesn't guess: showing a regatta twice can be put right, and joining two that differ loses something. `/admin/schedule` lists the pairs that look alike, to join or say they're different, the events that weren't added and why, and codes no team has. What an admin says there is kept.
+
+**When techscore posts it,** techscore wins. The regatta keeps its row, so hub events and anything else that points to it stay, and takes techscore's name, dates, address and results (`takeOver.ts`). Its old address redirects (`regatta_addresses`). The report time and the schedule's teams stay. If it wasn't recognised then, the next reading of the schedule joins the two. A regatta made or edited here is never overwritten; the schedule's facts are attached to it.
+
+**Changes.** What changes on the sheets changes here, and an event that's renamed keeps its regatta. One that's called off or gone from the sheet is hidden from lists (`regattas.hidden_at`), not deleted: its page says so, and so does the hub of a team that has it. A tab that lost more than half its coming events or teams is taken to be broken, changes nothing, and is named in the log and on `/admin/schedule`. If it's right, run `npm run db:sync -- --schedule --force`. A regatta no result came in for is hidden a week after it was due.
+
+How well it does, measured on past sheets against the regattas techscore has. Each match was checked by who the sheet had down and who sailed, and by eye:
+
+| | Events found on techscore | Wrong |
+|---|---|---|
+| Spring 2026, which the matching was tuned on | 194 of 220 | 0 |
+| Fall 2026, before tuning on it / after | 152 of 178 / 161 of 177 | 0 |
+| 2025, never tuned on (SAISA, MCSA and PCCSC only: the others don't keep old tabs) | 106 of 121 | 0 |
+
+Most of the rest never got to techscore, or are there as two regattas where the sheet has one. Of the teams ICSA's sheet had down in 2026, 97% sailed, and they were 95% of those that did. For the conferences' own sheets it's 83% to 100%. MAISA and NEISA only have tabs for 2027, so theirs couldn't be checked against results. A regatta's venue isn't on the sheets. It's filled in when the host has held at least three regattas in three years with three quarters of them at one place, which is so for 8 in 10.
+
+Not read: `Team Contact Master` and `Schedule Info`, which are coaches' contact details; the codes on the first are in `codes.ts`. PCCSC's later tabs list sail numbers beside names, and those rows are skipped. MCSA hasn't put up a 2027 tab; its regattas come when it does.
 
 ### Singlehanded and one-division regattas
 
@@ -204,28 +232,28 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 |---|---|
 | `/` | A one-line description of the site with its totals, then this weekend's regattas (plus anything in progress) and next weekend's, one table per weekend. On Monday and Tuesday the first section is the weekend just sailed. If the first week has no regattas (a weekend off, or the off season), the most recent week that had regattas takes its place. The full schedule lives on the season page. Whoever follows sailors, with an account or without, gets a "For you" column with them: whoever is racing now, then the latest results. Signed-in users also see their recent regattas there (once they've linked a sailor record) and the regattas they score. A team manager sees how many sailor claims are waiting. |
 | `/following` | What the sailors you follow are doing, with an account or without (see Follows without an account). A card for each regatta they're sailing in this week or next (who's in the boat, the team's place overall and in the division, every race), then regattas their teams are entered in without having posted sailors, then older regattas. Followed sailors on the same entry share a card. In development `?today=yyyy-mm-dd` shows it as of that day. |
-| `/seasons`, `/[season]` | Season list (not in the nav); regattas in one season, under a header row for each Monday–Sunday week (`f25`, `s26`, …; anything else is a 404). In a season with both kinds, `?racing=fleet` or `?racing=team` shows one. |
-| `/[season]/[regatta]` | Standings, with per-division points. For team racing, each team's record and how it did against every other team. While it's being sailed, also what's new (see Live regattas). |
+| `/seasons`, `/[season]` | Season list (not in the nav); regattas in one season, under a header row for each Monday–Sunday week (`f25`, `s26`, …; anything else is a 404). In a season with both kinds, `?racing=fleet` or `?racing=team` shows one. While a season is under way, what's sailed and what's coming are apart (`?show=upcoming`). |
+| `/[season]/[regatta]` | Standings, with per-division points. For team racing, each team's record and how it did against every other team. While it's being sailed, also what's new (see Live regattas). Before it's sailed, what the season's schedule says: when to report, the format, the drop deadline while it's ahead, notes, and who has a berth in each conference, with alternates. Once techscore has the teams, theirs are shown instead. |
 | `/[season]/[regatta]/full-scores` | Every race for every boat in one table (a line per division under each team), with codes, penalties and races not yet counted. `?division=A` shows one division ranked by division place. For team racing, a grid of results for each round, or every race in order with `?view=races`; hovering or tapping a race shows who sailed it. |
 | `/[season]/[regatta]/sailors` | Record of participation: skipper and crew per boat, with the races they sailed. Not for singlehanded regattas, where every page has the sailors. For team racing, each team's pairs, with how many races they sailed and won. |
 | `/[season]/[regatta]/rotation` | The sail rotation, as posted on techscore or set here: which boat each team sails in each race, one table per division (one when divisions share boats), with each division's next race highlighted. A signed-in sailor sees "Your next boat: 13" at the top and their row highlighted. Until they're on the record of participation (often not before the regatta ends) the site doesn't know which division they sail, so it lists their team's next boat in each. For team racing it lists each race's two teams, with their boats if they're known, and the sailor's next race. |
 | `/[season]/[regatta]/notices` | Notice board: the documents the host posted on techscore, with links to them there. Ones techscore no longer has are listed without a link. |
 | `/rankings`, `/rankings/skippers`, `…/crews`, `…/pairs`, `…/singlehanded` | The rankings (see Rankings): place, change since the ranking before, rating, and the places it's likely between. Teams have an open and a women's ranking (`?women=1`), in fleet racing and in team racing (`?racing=team`). `?conference=` shows one conference, with places in it and nationally, `?q=` filters, `?day=` shows a past ranking (picked on the timeline, `RankingTimeline.vue`), and `?all=1` goes past the top 100. |
 | `/rankings/about` | How the rankings work, who is on them and how accurate they are, in plain words. Its figures come from `ratings/README.md`: change both together. |
-| `/teams`, `/teams/[team]` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team), and one team's regattas, grouped by week, for a season (`?season=`, default current) |
+| `/teams`, `/teams/[team]` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team), and one team's regattas, grouped by week, for a season (`?season=`, default current). Above them are the ones coming up that it's scheduled or an alternate for, with report times. |
 | `/teams/[team]/roster` | Roster and rankings: the team's skippers, crews and pairs, with class year, what they sailed that season and where they rank in the country, and the team's own place on each ranking over time. For a season (`?season=`, default current) with its last rankings, or as of the day of a past ranking (`?day=`), picked on the timeline or on a chart. |
 | `/profile/[slug]` | A sailor's public profile: name, team, class year, their latest regattas race by race, and their ranking and regattas together. A chart has their rank (or rating, `?chart=rating`) over time, with a bar under it for what each regatta did to the rating, as a skipper, as a crew or singlehanded (`?role=`). Under it is every regatta, with places and rating change; a click opens one to show who they sailed with and every race. Also everyone they've sailed with and everywhere they've sailed, with race counts, the regattas scored and teams managed. Anyone can follow them, here or from search results and team rosters. The slug of an account that has claimed a sailor redirects to the sailor. People who aren't sailors have no public profile (404). |
 | `/profile/[slug]/stats` | How they finish: over a career, and by season, role, division, wind, boats in the race, venue and partner, with fleet racing, singlehanded and team racing apart (`?racing=`). A click on any row, or the menus, narrows it all down (`?season=f25&wind=heavy&partner=…`). See Sailors' stats. |
 | `/compare/[one]/[other]` | Two sailors: how often each was ahead in the races both sailed and where, their ratings on one chart (`?role=`), and their stats side by side. It says if they've sailed together. With one name or none it asks who. Every profile has a Compare button, which is "Compare with me" for someone whose account has a sailor. |
 | `/profile` | Your own profile: edit your name and class year, see the regattas you score (one season at a time, `?season=`, starting with the latest you score in) and the sailor claims you can review, choose which emails you get, and change your password. Your email and the sailors you follow are only shown here. |
 | `/venues` | Every venue on a map (opening on the mainland; Hawaii is a pan away), then a table: location, regatta count, the team that has hosted there most, and the last and next regattas |
-| `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas |
+| `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas, coming ones first |
 | `/search?criteria=` | This site's regattas, teams, sailors and venues: the first 10 of each with how many there are, and `?all=sailors` (or another kind) for the rest. Regattas and venues use MySQL FULLTEXT. Teams are also found by abbreviation or full name (`shared/utils/teamNames.ts`: URI, UConn, University of Vermont), here and in every team picker. Sailors are found by the start of any part of their name, with their team if you like ("anderson tufts"), most recent first. |
 | `/login`, `/register` | Accounts. The old `/sign-in`, `/sign-up` and `/account` links redirect. |
 | `/welcome` | Where registering leads (see After registering). `?as=sailor`, `coach` or `spectator` opens one answer, and `?next=` is where it goes afterwards. |
 | `/forgot-password`, `/reset-password` | Ask for a link to set a new password, and the page that link opens (see Email). |
 | `/email-confirmed`, `/unsubscribe` | Where the links in emails lead: your address is confirmed (or the link was too old), and stopping one kind of notification or all of them, without logging in. |
-| `/admin/users`, `/admin/requests`, `/admin/sailors`, `/admin/seasons` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; requests to manage a team; sailors with more than one record, to merge (`?keep=slug&merge=slug` compares two); and the seasons. |
+| `/admin/users`, `/admin/requests`, `/admin/sailors`, `/admin/seasons`, `/admin/schedule` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; requests to manage a team; sailors with more than one record, to merge (`?keep=slug&merge=slug` compares two); the seasons; and the last reading of the season's schedule, with what it changed and what it wasn't sure of (see The season's schedule). |
 | `/scoring` | How scoring works, in plain words for people new to it: how a regatta works, points, how to read each page, every code, ties, team racing and the conferences. Each term and code has an id to link to (`/scoring#ocs`). The footer links to it, and so do the notes under score tables. What the codes mean comes from `shared/scoring/codes.ts`, which the hints on codes use too; the rest repeats the scoring rules below, so change both together. |
 | `/privacy` | The privacy policy. A one-line notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
 | `/regattas/new` | Create a regatta (team managers and admins) |
@@ -301,11 +329,13 @@ server/db/
   fakeRotations.ts   Made-up sail rotations for the seed's regattas
   import/            Real techscore results (npm run db:import) and the page parsers the sync shares
   sync/              Keeping up with techscore (npm run db:sync)
+  schedule/          The season's schedule from ICSA's and the conferences' sheets, read by the sync
   wind/              The wind of past regattas (npm run db:wind, and the sync's part)
   mergeSailors.ts    Merges two sailors and undoes it; merge.ts is npm run db:merge
   user.ts            Grants admin and team manager roles (npm run db:user)
 server/api/          Thin Nitro handlers
 server/routes/       Handlers outside /api: burgees, and unsubscribing
+server/middleware/   Regattas' old addresses, which redirect
 server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers, sending email
 server/email/        How an email is laid out, and the ones about accounts
 server/notifications/  The job that sends notifications: its rules, its wording and unsubscribe links (see Email)
@@ -329,7 +359,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `rankings.ts` | The rankings, and one sailor's (a team's come with its roster, in `teams.ts`) |
 | `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
 | `teamScoring.ts` | Running a team racing regatta: rounds and pairings, results, penalties on a record, ties |
-| `admin.ts` | Accounts and site admins |
+| `admin.ts` | Accounts and site admins, and the season's schedule |
 | `sailorMerges.ts` | Possible duplicate sailors, merging them and undoing it |
 | `hub.ts` | The team hub: channels, messages, events, and the live updates |
 | `notes.ts` | Private notes on a team's sailors |
@@ -371,6 +401,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
   - `regattas.qualifying_places`, `regattas.tie_orders` and `regattas.set_places`: how many teams go on from here, the orders of ties set by hand, and the places set by hand.
 - **Wind.** `wind_days` has a row for each place and day regattas were sailed: the range of hourly speeds from 10:00 to 16:00, their average, the strongest gust and the direction (see Sailors' stats).
 - **Placements.** Lists and profiles read the two results tables. Only the full-scores page reads `finishes`.
+- **The schedule.** `schedule_events` has each event as each sheet lists it, and which regatta it is. `regatta_schedules` has what they say together about a regatta, and `regatta_schedule_teams` who has a berth, is waiting, or is out. `regatta_schedules.owned` means the regatta is only here because of the schedule, which may then change it. Entries are still who sailed: nothing from the schedule goes in `entries`. `server/db/queries/schedule.ts` answers questions about it: `comingForTeam` what's coming up for a team, `teamStandings` its place in given regattas, and `regattaSchedule` everything about one. `schedule_tabs` and `schedule_runs` are the readings' own.
 - **Rankings.** `ranking_runs` has a row for each day that rankings were worked out for, and `team_rankings`, `sailor_rankings` and `pair_rankings` hold them. A team has a row for each list it's on, open or women's, fleet or team racing. `rating_changes` has what each regatta did to the rating of everyone who sailed it, saved with the first rankings that counted it. Only `npm run rankings` writes these, and every run is kept. The rankings, team and profile pages read them (`server/db/queries/rankings.ts`).
 
 ### Scoring rules implemented (ICSA Procedural Rules, 8/7/26)
@@ -464,7 +495,7 @@ A team's private side: chat, events and a calendar. A team manager (or a site ad
 
 **Chat.** Managers create, rename and archive channels. A channel is for everyone or for chosen people. A manager who isn't in a private channel sees its name and members and can edit it, but can't read it. People edit and delete their own messages; managers can delete anyone's in channels they can read. Archived channels stay readable.
 
-**Events.** Managers add practices, meetings and so on, optionally repeated on some weekdays (each copy is its own event). Regattas the team hosts or is entered in are added when someone opens the events (from the latest season on). Techscore doesn't list a regatta's teams until its rotation is posted, usually just before racing, so managers add other upcoming regattas with Add regatta. A regatta's name and dates always come from `regattas`; the hub only adds when and where to meet, notes and the roster. Everyone on the team sees every event. Each event has a roster (everyone, or chosen people, with or without accounts) and a chat for the roster and the team's managers. Dates and times are the team's local time, with no time zone.
+**Events.** Managers add practices, meetings and so on, optionally repeated on some weekdays (each copy is its own event). Regattas the team hosts, has a berth in on the season's schedule, or is entered in are added when someone opens the events (this season's and the next's), and show when to report. If the team drops out or the regatta is called off, it stays and says so. Managers add others, like ones the team is an alternate for, with Add regatta. A regatta's name and dates always come from `regattas`; the hub only adds when and where to meet, notes and the roster. Everyone on the team sees every event. Each event has a roster (everyone, or chosen people, with or without accounts) and a chat for the roster and the team's managers. Dates and times are the team's local time, with no time zone.
 
 **Practices.** Two settings apply to practices only, both on for a new one and both changeable later:
 - *RSVP* (`hub_events.asks_rsvp`): everyone on the roster has to say going, maybe or not going, and can change it until the practice is over. Coaches (by their role on the Manage tab) count as going until they say otherwise; captains and managers have to answer like everyone else. Answers belong to accounts (`hub_rsvps`), so someone without one shows under No answer. Practices in the next 7 days that you haven't answered are counted on the Events tab. The whole team sees who answered what.

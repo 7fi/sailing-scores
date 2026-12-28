@@ -2,6 +2,7 @@
 import type { HubEventDetails } from '~~/shared/types/hub'
 import { eventDates, timeLabel, timeRange } from '~~/shared/utils/calendar'
 import { linkParts } from '~~/shared/utils/chat'
+import { isOff, reportLabel, standingLabel } from '~~/shared/utils/schedule'
 import { removeHubEvent, useHubEvent } from '~/services/hub'
 import { attendanceMarks, hubEventKinds } from '~/utils/labels'
 
@@ -23,6 +24,9 @@ onUpdate((e) => {
 useSeoMeta({ title: () => `${event.value.title} · ${hub.value.team.schoolName}` })
 
 const regatta = computed(() => event.value.regatta)
+/** What the season's schedule says of the team's place there, and when it has to report. */
+const standing = computed(() => event.value.standing)
+const report = computed(() => standing.value && regatta.value && !isOff(standing.value) && reportLabel(standing.value, regatta.value))
 const isLineup = computed(() => event.value.asksRsvp || event.value.hasPairs)
 const over = computed(() => event.value.endDate < hub.value.today)
 const editing = ref(false)
@@ -73,6 +77,8 @@ async function remove() {
           <template v-if="!event.title.toLowerCase().includes(event.kind)"><span aria-hidden="true">·</span> <span>{{ hubEventKinds[event.kind] }}</span></template>
         </template>
       </p>
+      <p v-if="standing && standingLabel(standing)" class="text-[13px] font-medium">{{ standingLabel(standing) }}</p>
+      <p v-if="report" class="text-[13px]"><span class="font-medium">Report</span> {{ report }}</p>
       <p v-if="regatta && (event.startTime || event.location)" class="text-[13px]">
         <span class="font-medium">Meet</span>
         {{ [event.startTime && timeLabel(event.startTime), event.location].filter(Boolean).join(' · ') }}
@@ -95,7 +101,7 @@ async function remove() {
         <HubWhoCame v-if="event.marking" :event="event" :marking="event.marking" :open="route.query.mark === '1'" @refresh="refresh" />
         <HubLineup v-if="isLineup" :event="event" @pairs="(pairs) => (event = { ...event, pairs })" @refresh="refresh">
           <template #nobody>
-            Nobody yet.<template v-if="hub.manager"> <button type="button" class="btn-link" @click="editing = true">Choose the roster</button></template>
+            Nobody yet.<template v-if="hub.manager">{{ ' ' }}<button type="button" class="btn-link" @click="editing = true">Choose the roster</button></template>
           </template>
         </HubLineup>
         <section v-else>
@@ -113,7 +119,7 @@ async function remove() {
             </li>
           </ul>
           <p v-else class="text-[13px] text-slate-500">
-            Nobody yet.<template v-if="hub.manager"> <button type="button" class="btn-link" @click="editing = true">Choose the roster</button></template>
+            Nobody yet.<template v-if="hub.manager">{{ ' ' }}<button type="button" class="btn-link" @click="editing = true">Choose the roster</button></template>
           </p>
         </section>
         <HubCars v-if="event.cars !== 'off'" :event="event" @rides="(rides) => (event = { ...event, rides })" @refresh="refresh" />

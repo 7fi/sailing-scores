@@ -327,10 +327,11 @@ export async function lookUp(
     ['SELECT id FROM venues WHERE name = ? ORDER BY id LIMIT 1', [venueName(r.details)]],
     ['SELECT id FROM boat_classes WHERE name = ? ORDER BY id LIMIT 1', [boatName(r.details)]],
     ['SELECT id, finalized_at FROM regattas WHERE source_key = ?', [r.key]],
-    // One from an import made before regattas had a source_key, to adopt.
+    // One from an import made before regattas had a source_key, to adopt. (Not one from the schedule: see takeOver.ts.)
     [
       `SELECT r.id, r.finalized_at FROM regattas r JOIN seasons s ON s.id = r.season_id
-        WHERE s.slug = ? AND r.slug = ? AND r.source_key IS NULL AND r.created_by IS NULL`,
+        WHERE s.slug = ? AND r.slug = ? AND r.source_key IS NULL AND r.created_by IS NULL
+          AND NOT EXISTS(SELECT 1 FROM regatta_schedules x WHERE x.regatta_id = r.id)`,
       [r.season, r.slug],
     ],
     [

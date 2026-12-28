@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { HubEvent } from '~~/shared/types/hub'
 import type { Column } from '~/types/table'
-import { eventDates, timeRange } from '~~/shared/utils/calendar'
+import { eventDates, timeLabel, timeRange } from '~~/shared/utils/calendar'
 import { dateRange } from '~~/shared/utils/format'
+import { isOff, standingLabel } from '~~/shared/utils/schedule'
 import { weekOf } from '~~/shared/utils/weekend'
 import { attendanceMarks, hubEventKinds, rsvpAnswers } from '~/utils/labels'
 
@@ -24,11 +25,14 @@ const byWeek = {
     return dateRange(w.start, w.end)
   },
 }
-/** A regatta's own times are the public page's business; the team's is when to meet. */
+/** For a regatta, when the team meets, and when it has to report on the first day. */
 const time = (e: HubEvent) => {
   const t = timeRange(e.startTime, e.endTime)
-  return e.regatta ? t && `Meet ${t}` : (t ?? 'All day')
+  if (!e.regatta) return t ?? 'All day'
+  const report = e.standing?.reportTime && !isOff(e.standing) ? `Report ${timeLabel(e.standing.reportTime)}` : null
+  return [t && `Meet ${t}`, report].filter(Boolean).join(', ')
 }
+const note = (e: HubEvent) => e.standing && standingLabel(e.standing)
 const where = (e: HubEvent) => (e.regatta ? e.regatta.venue?.name : e.location)
 /** What kind of event it is, unless its name says so. */
 const kind = (e: HubEvent) => {
@@ -62,6 +66,7 @@ const canAnswer = (e: HubEvent) => e.asksRsvp && e.onRoster && isAhead(e)
           <TeamBurgee v-for="h in row.regatta?.hosts" :key="h.slug" :slug="h.slug" size="xs" :label="`Host: ${h.schoolName}`" />
           <NuxtLink :to="`${base}/events/${row.id}`" class="font-medium">{{ row.title }}</NuxtLink>
           <span v-if="kind(row)" class="hidden text-slate-500 sm:inline">{{ kind(row) }}</span>
+          <span v-if="note(row)" class="whitespace-nowrap" :class="isOff(row.standing!) ? 'font-medium text-slate-900' : 'text-slate-500'">{{ note(row) }}</span>
         </span>
         <RideSign v-if="isAhead(row)" :ride="row.ride" />
       </span>
