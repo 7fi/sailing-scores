@@ -6,7 +6,7 @@ import type { HubLineupDraft, HubSeason, HubTodo, HubWeekends } from '~~/shared/
 import type { Pair } from '~~/shared/utils/pairs'
 import type {
   HubAttendanceInput, HubCarChangeInput, HubCarInput, HubChannelInput, HubEventInput, HubLineupCopyInput, HubLineupMoveInput, HubLineupShapeInput, HubNewEventInput,
-  HubPairMoveInput, HubRegattaEventInput, HubRideInput, HubWeekendsInput,
+  HubPairMoveInput, HubRegattaEventInput, HubRideInput, HubRosterInput, HubWeekendsInput,
 } from '~~/shared/validation/schemas'
 
 const hubPath = (team: string) => `/api/hub/${team}`
@@ -116,6 +116,9 @@ export const createHubEvent = (team: string, body: HubNewEventInput) =>
 export const updateHubEvent = (team: string, id: number, body: HubEventInput | HubRegattaEventInput) =>
   $fetch(`${hubPath(team)}/events/${id}`, { method: 'PUT', body })
 
+/** Put someone on a regatta's roster, or take them off. */
+export const setOnRoster = (team: string, id: number, body: HubRosterInput) => $fetch(`${eventPath(team, id)}/roster`, { method: 'PUT', body })
+
 /** Deletes the event and its chat; a regatta only comes off the calendar. */
 export const removeHubEvent = (team: string, id: number) => $fetch(`${hubPath(team)}/events/${id}`, { method: 'DELETE' })
 
@@ -151,7 +154,8 @@ export const setLineupShape = (team: string, id: number, body: HubLineupShapeInp
 export const copyLineup = (team: string, id: number, body: HubLineupCopyInput) =>
   $fetch<{ leftOut: string[] }>(`${lineupPath(team, id)}/copy`, { method: 'POST', body })
 
-export const publishLineup = (team: string, id: number, version: number) => $fetch(`${lineupPath(team, id)}/publish`, { method: 'POST', body: { version } })
+/** Show the team what's planned for a regatta. `version`: the lineup as the page showed it. */
+export const publishRegatta = (team: string, id: number, version: number) => $fetch(`${eventPath(team, id)}/publish`, { method: 'POST', body: { version } })
 
 /** A season's regattas by weekend, for managers. */
 export const useHubSeason = (team: MaybeRefOrGetter<string>, season: MaybeRefOrGetter<string | undefined>) =>

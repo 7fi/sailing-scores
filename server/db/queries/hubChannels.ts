@@ -4,7 +4,7 @@ import type { HubChannelInput } from '../../../shared/validation/schemas'
 import { connExec, exec, query, queryOne, withTransaction } from '../../utils/db'
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
-import { isListed, isManager, isMember, listedPeople, peopleByKey, setPeople } from './hub'
+import { isListed, isManager, isMember, isOnRoster, listedPeople, peopleByKey, setPeople } from './hub'
 
 const PAGE = 50
 
@@ -16,11 +16,11 @@ const FROM = `hub_channels c
 /**
  * Whether `u`, someone on the team, can read `c`. The one place this is decided.
  * A channel: everyone, or only the people in it; a manager who isn't in it can't.
- * An event's chat: its roster and the team's managers.
+ * An event's chat: its roster and the team's managers, and only they while they're planning a regatta.
  */
 const CAN_READ = `IF(c.event_id IS NULL,
   c.everyone OR ${isListed('hub_channel_members', 'c.id', 'u.id')},
-  e.removed_at IS NULL AND (e.everyone OR ${isManager('c.team_id', 'u.id')} OR ${isListed('hub_event_roster', 'e.id', 'u.id')}))`
+  e.removed_at IS NULL AND (${isManager('c.team_id', 'u.id')} OR ${isOnRoster('e', 'u.id')}))`
 
 /** An event's chat is listed once it has messages, until two weeks after the event. */
 const RECENT_DAYS = 14

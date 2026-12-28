@@ -57,10 +57,10 @@ async function hubEntries(team: Team, userId: string, context: Context, site: Cl
   const events = team.manager ? all : all.filter((e) => e.onRoster || e.place || (e.regatta && !e.rosterCount))
   if (!events.length) return []
   const more = await query<{ id: number; notes: string | null; changed: Date }>(
-    `SELECT e.id, e.notes, ${CHANGED('e.updated_at')} AS changed
+    `SELECT e.id, IF(e.planning AND NOT ?, NULL, e.notes) AS notes, ${CHANGED('e.updated_at')} AS changed
        FROM hub_events e LEFT JOIN regattas r ON r.id = e.regatta_id LEFT JOIN regatta_schedules sc ON sc.regatta_id = r.id
       WHERE e.id IN (?)`,
-    [events.map((e) => e.id)],
+    [team.manager, events.map((e) => e.id)],
   )
   const moreOf = new Map(more.map((m) => [m.id, m]))
   return events.flatMap((e) => (moreOf.has(e.id) ? [hubEntry(e, moreOf.get(e.id)!, team.slug, clock.timeZone, context)] : []))

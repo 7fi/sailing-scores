@@ -99,9 +99,11 @@ export interface HubEvent {
   regatta: RegattaSummary | null
   /** The team's place on the season's schedule, for a regatta on it that isn't over. */
   standing: TeamStanding | null
+  /** Only for managers: a regatta they haven't published yet, so nobody else sees its roster, lineup, cars, notes, chat or meeting place. */
+  planning: boolean
   /** The whole team is on the roster. */
   everyone: boolean
-  /** How many people are on the roster, when it isn't everyone. */
+  /** How many people are on the roster, when it isn't everyone. With those in the lineup, while it's being planned. */
   rosterCount: number
   /** The viewer is on the roster. */
   onRoster: boolean
@@ -132,6 +134,8 @@ export interface HubEventDetails extends HubEvent {
   notes: string | null
   /** Empty when it's everyone. */
   roster: HubPerson[]
+  /** The others in the lineup of a regatta that's being planned: publishing puts them on the roster, and they can have a seat in a car before. */
+  drafted: HubPerson[]
   /** What people on the roster answered (or going, for a coach who hasn't), by HubPerson key. */
   answers: Record<string, RsvpAnswer>
   pairs: Pair<HubPerson>[]

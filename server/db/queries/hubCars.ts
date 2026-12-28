@@ -4,6 +4,9 @@
  * A seat counts only while its person is on the roster and hasn't said they're not going. That's looked at on every
  * read rather than cleared when it changes, so someone who changes their mind before anyone else has touched the cars
  * finds their seat again. Every write starts from the same view, and saves it.
+ *
+ * While managers plan a regatta, before publishing it, only they see its cars, and the people in its lineup can have a
+ * seat as if they were on the roster already.
  */
 import type { HubCar, HubEarlierCars, HubPerson, HubRides } from '../../../shared/types/hub'
 import { carTitle, extraDays, moveRide, placeOf, seatsLeft, type RidePlace } from '../../../shared/utils/cars'
@@ -12,6 +15,7 @@ import { connExec, connQuery, query, withTransaction, type Conn } from '../../ut
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
 import { LIST_ROW, LIST_ROW_JOINS, listedPeople, personFinder, type ListRow } from './hub'
+import { draftPeople } from './hubLineups'
 import { eventAnswers } from './hubPractices'
 
 /** For one event. Only to stop something running wild. */
@@ -82,31 +86,35 @@ interface Trip {
   me: HubPerson | undefined
 }
 
-/** Change an event's cars while nobody else can. `change` returns who is where from then on. */
-async function changeCars(req: CarRequest, people: HubPerson[], change: (trip: Trip) => Promise<HubRides>): Promise<HubRides> {
+/** Change an event's cars while nobody else can. `change` returns who is where from then on. `starts`: a manager doing this turns the cars on. */
+async function changeCars(req: CarRequest, people: HubPerson[], change: (trip: Trip) => Promise<HubRides>, starts = false): Promise<HubRides> {
   const { teamId, eventId, userId } = req
   return withTransaction(async (conn) => {
     // The lock comes first and alone: a transaction sees the database as of its first ordinary read, which has to
     // come after whoever had the lock before has finished. Everything below uses `conn` for the same reason.
     const [locked] = await connQuery(conn, 'SELECT id FROM hub_events WHERE id = ? AND team_id = ? AND removed_at IS NULL FOR UPDATE', [eventId, teamId])
     if (!locked) notFound('Event')
-    const [event] = await connQuery<{ everyone: 0 | 1; asks_rsvp: 0 | 1; cars: string; start_date: string; end_date: string }>(
+    const [event] = await connQuery<{ planning: 0 | 1; everyone: 0 | 1; asks_rsvp: 0 | 1; cars: string; start_date: string; end_date: string }>(
       conn,
-      `SELECT e.everyone, e.asks_rsvp, e.cars, COALESCE(e.start_date, r.start_date) AS start_date, COALESCE(e.end_date, r.end_date) AS end_date
+      `SELECT e.planning, e.everyone, e.asks_rsvp, e.cars, COALESCE(e.start_date, r.start_date) AS start_date, COALESCE(e.end_date, r.end_date) AS end_date
          FROM hub_events e LEFT JOIN regattas r ON r.id = e.regatta_id WHERE e.id = ?`,
       [eventId],
     )
-    if (event!.cars === 'off') fail(409, 'Cars are turned off for this event.')
+    const { planning, everyone, cars } = event!
+    if (req.manager ? cars === 'off' && !starts : planning || cars === 'off') fail(409, 'Cars are turned off for this event.')
     if (event!.end_date < req.today) fail(409, 'This event is over.')
-    const roster = event!.everyone ? people : await listedPeople('hub_event_roster', eventId, people, conn)
+    const listed = everyone ? people : await listedPeople('hub_event_roster', eventId, people, conn)
+    const drafted = planning && !everyone ? await draftPeople(eventId, people, conn) : []
+    const roster = [...listed, ...drafted.filter((p) => !listed.some((l) => l.key === p.key))]
     const answers = event!.asks_rsvp ? await eventAnswers(eventId, conn) : null
     const coming = roster.filter((p) => !p.userId || answers?.get(p.userId) !== 'not_going')
     const rides = await eventRides(eventId, people, coming, conn)
     const next = await change({
-      conn, assigned: event!.cars === 'assigned', lastDay: extraDays({ startDate: event!.start_date, endDate: event!.end_date }),
+      conn, assigned: cars !== 'pick', lastDay: extraDays({ startDate: event!.start_date, endDate: event!.end_date }),
       rides, roster, coming, me: roster.find((p) => p.userId === userId),
     })
     await savePeople(conn, eventId, next)
+    if (cars === 'off') await connExec(conn, "UPDATE hub_events SET cars = 'assigned' WHERE id = ?", [eventId])
     // Read again for the cars' own details, which `change` may have saved.
     return eventRides(eventId, people, coming, conn)
   })
@@ -178,7 +186,7 @@ export function addCar(req: CarRequest, people: HubPerson[], input: HubCarInput)
     // Someone who has another person drive their car rides along, unless they have a place already.
     const comesAlong = owner && trip.coming.includes(owner) && !placeOf(rides, owner.key) && input.seats > 0
     return comesAlong ? placed(rides, owner, { car: id, drives: false }) : rides
-  })
+  }, true)
 }
 
 /** The car, if the one asking may change it. */
@@ -301,6 +309,6 @@ export async function copyCars(req: CarRequest, people: HubPerson[], fromId: num
       for (const p of withPeople ? car.riders : []) if (free(p)) next = placed(next, p, { car: id, drives: false })
     }
     return next
-  })
+  }, true)
   return { rides, added, left }
 }

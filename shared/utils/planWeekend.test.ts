@@ -24,17 +24,17 @@ describe('lineupProblems', () => {
   it('finds people down for two regattas at once, but not on different days', () => {
     const two = { eventId: 2, title: 'Two', startDate: sun, endDate: sun, placed: placed('bo') }
     const saturday = { eventId: 3, title: 'Three', startDate: sat, endDate: sat, placed: placed('bo') }
-    expect(lineupProblems(one, [one, two], none)).toEqual([{ name: 'BO', trouble: 'also at Two' }])
+    expect(lineupProblems(one, [one, two], none)).toEqual([{ key: 'bo', name: 'BO', trouble: 'also at Two' }])
     expect(lineupProblems(two, [saturday], none)).toEqual([])
   })
   it('finds people who said they can’t, or left', () => {
     const answers = new Map([['ann', { free: false, reason: 'Exam' }], ['bo', { free: true, reason: null }]])
     expect(lineupProblems(one, [], { answers, onTeam: new Set(['ann', 'bo']) })).toEqual([
-      { name: 'ANN', trouble: "can't come (Exam)" }, { name: 'CY', trouble: 'not on the team any more' },
+      { key: 'ann', name: 'ANN', trouble: "can't come (Exam)" }, { key: 'cy', name: 'CY', trouble: 'not on the team any more' },
     ])
   })
   it('says all that’s wrong for one person at once', () => {
     const others = ['Two', 'Three'].map((title, i) => ({ eventId: i + 2, title, ...both, placed: placed('ann') }))
-    expect(lineupProblems(one, others, { ...none, answers: new Map([['ann', { free: false, reason: null }]]) })).toEqual([{ name: 'ANN', trouble: "can't come, also at Two, Three" }])
+    expect(lineupProblems(one, others, { ...none, answers: new Map([['ann', { free: false, reason: null }]]) })).toEqual([{ key: 'ann', name: 'ANN', trouble: "can't come, also at Two, Three" }])
   })
 })

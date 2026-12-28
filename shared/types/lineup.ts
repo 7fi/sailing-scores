@@ -34,6 +34,8 @@ export interface HubLineupDraft extends HubLineup {
   published: (LocalTime & { by: string | null; placed: Placed<HubPerson>[] }) | null
   /** By the key of each of the team's sailors. */
   notes: Record<string, LineupNote>
+  /** What the team has to fill that weekend: whether that includes this regatta, and the others. */
+  weekend: { saturday: string; going: boolean; others: { eventId: number; title: string; filled: number; seats: number }[] }
   /** Earlier regattas whose people can be copied, latest first. */
   earlier: { regattaId: number; title: string; startDate: string; endDate: string }[]
   /** The regatta is over, so its lineup stays as it was. */
@@ -91,10 +93,12 @@ export interface PlannedRegatta {
   scheduleUrl: string | null
   filled: number
   seats: number
+  /** Who is where in the draft. */
+  placed: Placed<{ key: string; name: string }>[]
   published: boolean
   /** The draft isn't what was published. */
   changed: boolean
-  problems: { name: string; trouble: string }[]
+  problems: { key: string; name: string; trouble: string }[]
 }
 
 export interface PlannedWeekend {

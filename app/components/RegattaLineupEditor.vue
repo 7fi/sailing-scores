@@ -1,61 +1,21 @@
 <script setup lang="ts">
 import type { HubPerson } from '~~/shared/types/hub'
-import type { HubLineupDraft, LineupNote, LineupSize } from '~~/shared/types/lineup'
-import { eventDates, timeLabel } from '~~/shared/utils/calendar'
-import { boatsOf, filledSeats, lineupChanges, lineupText, movePlaced, placeLabel, RESERVE, seatPlace, type Place } from '~~/shared/utils/lineup'
+import type { LineupNote, LineupSize } from '~~/shared/types/lineup'
+import type { LineupPlan } from '~/composables/useLineupPlan'
+import { eventDates } from '~~/shared/utils/calendar'
+import { boatsOf, lineupText, placeLabel, RESERVE, seatPlace, type Place } from '~~/shared/utils/lineup'
 import { troubleText } from '~~/shared/utils/planWeekend'
-import { copyLineup, moveInLineup, publishLineup, setLineupShape, useLineupDraft } from '~/services/hub'
+import { copyLineup, setLineupShape } from '~/services/hub'
 
-/**
- * A regatta's lineup for the team's managers: a seat for everyone who sails, and the reserves. Every choice is saved at once,
- * as a draft that only managers see until it's published. When two of them work on it, both see what the other does.
- */
-const props = defineProps<{ eventId: number; year: string; off: boolean }>()
-const emit = defineEmits<{ published: [] }>()
-const { data: hub, team, onUpdate } = useHub()
+/** A regatta's lineup for the team's managers: a seat for everyone who sails, and the reserves. */
+const props = defineProps<{ eventId: number; year: string; off: boolean; plan: LineupPlan }>()
+const { data: hub, team } = useHub()
 
-const { data, error, refresh } = useLineupDraft(team, props.eventId)
-// A failed refresh empties `data`; keep what's on screen. An answer that was overtaken by a later change is dropped.
-const latest = shallowRef<HubLineupDraft | null>(null)
-const draft = computed(() => latest.value ?? data.value ?? null)
-watch(data, (d) => {
-  if (d && (!latest.value || d.version >= latest.value.version)) latest.value = d
-}, { immediate: true })
-onUpdate((e) => {
-  if (e.type === 'ready' || e.type === 'weekends' || (e.type === 'lineup' && e.eventId === props.eventId)) refresh()
-})
-
-// ---------------------------------------------------------------- choosing
-// A choice shows at once and saves in the background, one at a time and in order. Each says what it saw, so that
-// nothing another manager did meanwhile is undone without a word.
-interface Move {
-  person: HubPerson
-  to: Place | null
-  from: Place | null
-  instead: string | null
-}
-const moves = ref<Move[]>([])
-const placed = computed(() => moves.value.reduce((now, m) => movePlaced(now, m.person, m.to), draft.value?.placed ?? []))
+const draft = computed(() => props.plan.draft)
+const placed = computed(() => props.plan.placed)
 const at = computed(() => new Map(placed.value.map((p) => [p.place, p.person])))
 const placeOf = computed(() => new Map(placed.value.map((p) => [p.person.key, p.place])))
-const saving = useAction()
-async function move(person: HubPerson, to: Place | null) {
-  const from = placeOf.value.get(person.key) ?? null
-  if (from === to) return
-  moves.value = [...moves.value, { person, to, from, instead: to && to !== RESERVE ? (at.value.get(to)?.key ?? null) : null }]
-  if (moves.value.length > 1) return
-  const saved = await saving.run(async () => {
-    while (moves.value.length) {
-      const { person: { key }, ...rest } = moves.value[0]!
-      const now = await moveInLineup(team.value, props.eventId, { person: key, ...rest })
-      latest.value = { ...draft.value!, ...now }
-      moves.value = moves.value.slice(1)
-    }
-  })
-  // After a failure, the ones behind it may not make sense any more.
-  moves.value = []
-  if (!saved) await refresh()
-}
+const move = (person: HubPerson, to: Place | null) => props.plan.move(person, to)
 const choose = (place: Place, key: string | null) => {
   const person = key ? sailors.value.find((p) => p.key === key) : at.value.get(place)
   if (person) move(person, key ? place : null)
@@ -65,7 +25,6 @@ const sailors = computed(() => hub.value.people.filter((p) => p.sailorId))
 const shape = computed(() => draft.value!.shape)
 const teams = computed(() => [...Map.groupBy(boatsOf(shape.value), (b) => (shape.value.racing === 'singlehanded' ? 0 : b.team))].map(([n, boats]) => ({ n, boats })))
 const reserves = computed(() => placed.value.filter((p) => p.place === RESERVE).map((p) => p.person))
-const count = computed(() => filledSeats(shape.value, placed.value))
 
 const trouble = (p: HubPerson) =>
   troubleText({ onTeam: sailors.value.some((s) => s.key === p.key), answer: noteOf(p)?.answer ?? null, elsewhere: noteOf(p)?.elsewhere.map((e) => e.title) ?? [] })
@@ -102,7 +61,7 @@ const SIZES: { size: LineupSize; label: string }[] = [
 const sizes = computed(() => SIZES.flatMap((s) => (draft.value?.adjustable[s.size] === undefined ? [] : [{ ...s, label: s.size === 'teams' && shape.value.racing === 'singlehanded' ? 'Boats' : s.label, most: draft.value.adjustable[s.size]!, least: s.size === 'crews' ? 0 : 1 }])))
 async function resize(size: LineupSize, n: number) {
   await action.run(() => setLineupShape(team.value, props.eventId, { version: draft.value!.version, [size]: n }))
-  await refresh()
+  await props.plan.refresh()
 }
 
 const copied = ref<{ leftOut: string[] } | null>(null)
@@ -111,7 +70,7 @@ async function copy(regattaId: number) {
   if (!from || (placed.value.length && !confirm(`Replace everyone here with the people from ${from.title}?`))) return
   copied.value = null
   await action.run(async () => (copied.value = await copyLineup(team.value, props.eventId, { version: draft.value!.version, regattaId })))
-  await refresh()
+  await props.plan.refresh()
 }
 
 const textCopied = ref(false)
@@ -121,35 +80,18 @@ async function copyText() {
 }
 watch(placed, () => (textCopied.value = false))
 
-// ---------------------------------------------------------------- publishing
-const published = computed(() => draft.value?.published ?? null)
-const changes = computed(() => lineupChanges(published.value?.placed ?? [], placed.value))
-const changed = computed(() => Object.values(changes.value).some((c) => c.length))
-const me = useMe()
-/** Who it's news for, by whether they can be told here. */
-const news = computed(() => {
-  const people = Object.values(changes.value).flat().filter((p) => p.userId !== me.value.user?.id)
-  const names = (list: HubPerson[]) => list.map((p) => p.name)
-  return { emailed: names(people.filter((p) => p.userId)), others: names(people.filter((p) => !p.userId)) }
-})
-const listed = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
-const when = computed(() => published.value && `${eventDates({ startDate: published.value.date, endDate: published.value.date })}, ${timeLabel(published.value.time)}${published.value.by ? ` by ${published.value.by}` : ''}`)
-async function publish() {
-  if (await action.run(() => publishLineup(team.value, props.eventId, draft.value!.version))) emit('published')
-  await refresh()
-}
-const busy = computed(() => action.pending.value || saving.pending.value)
+const busy = computed(() => action.pending.value || props.plan.saving || props.plan.publishing)
 </script>
 
 <template>
-  <section v-if="error && !draft">
+  <section v-if="plan.failed">
     <SectionHeading>Lineup</SectionHeading>
     <p class="text-[13px] text-red-700">Could not load the lineup. Reload the page to try again.</p>
   </section>
-  <section v-else-if="draft && !(off && !placed.length && !published)">
+  <section v-else-if="draft && !(off && !placed.length && !draft.published)">
     <SectionHeading>
       Lineup
-      <span class="font-normal normal-case">{{ count.filled }} of {{ count.seats }} {{ count.seats === 1 ? 'seat' : 'seats' }} · {{ !published ? 'not published' : changed ? 'changes not published' : 'published' }}</span>
+      <span class="font-normal normal-case">{{ plan.count.filled }} of {{ plan.count.seats }} {{ plan.count.seats === 1 ? 'seat' : 'seats' }}<template v-if="plan.weekend"> · {{ plan.weekend.filled }} of {{ plan.weekend.seats }} for the weekend</template></span>
     </SectionHeading>
 
     <div v-if="draft.earlier.length || sizes.length" class="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
@@ -210,20 +152,8 @@ const busy = computed(() => action.pending.value || saving.pending.value)
     <p v-if="copied" class="mt-1 text-[13px] text-slate-600" role="status">
       Copied.<template v-if="copied.leftOut.length">{{ ' ' }}Left out, because they aren't on the team any more: {{ copied.leftOut.join(', ') }}.</template>
     </p>
-    <FormErrors :errors="[...saving.errors.value, ...action.errors.value]" class="mt-1" />
+    <FormErrors :errors="[...plan.errors, ...action.errors.value]" class="mt-1" />
 
-    <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-      <button v-if="changed" type="button" class="btn btn-primary max-sm:h-9" :disabled="busy" @click="publish">
-        {{ !published ? 'Publish lineup' : placed.length ? 'Publish changes' : 'Take the lineup down' }}
-      </button>
-      <button v-if="placed.length" type="button" class="btn-link" @click="copyText">{{ textCopied ? 'Copied' : 'Copy as text' }}</button>
-      <span v-if="published && !changed" class="text-slate-600">Published {{ when }}.</span>
-    </div>
-    <p v-if="changed" class="mt-1 text-xs text-slate-600">
-      <template v-if="!published">Only the team's managers see this for now. Publishing shows it to the team and puts these people on the roster.</template>
-      <template v-else>The team still sees the lineup from {{ when }}.</template>
-      <template v-if="draft.emails && news.emailed.length">{{ ' ' }}Publishing emails {{ listed(news.emailed) }}, unless they've turned that off.</template>
-      <template v-if="news.others.length">{{ ' ' }}{{ listed(news.others) }} {{ news.others.length === 1 ? 'has' : 'have' }} no account here, so tell them yourself.</template>
-    </p>
+    <button v-if="placed.length" type="button" class="btn-link mt-1.5 text-[13px]" @click="copyText">{{ textCopied ? 'Copied' : 'Copy as text' }}</button>
   </section>
 </template>

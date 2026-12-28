@@ -1,16 +1,19 @@
 /**
  * Who sails for a team at its regattas. Managers make a draft that only they see; publishing copies it for the whole team
- * (./hubLineupPublish.ts). The draft isn't what sailed: that's the RP, which can start from it.
+ * (./hubPublish.ts). The draft isn't what sailed: that's the RP, which can start from it.
  */
 import type { TeamRef } from '../../../shared/types/api'
 import type { HubPerson } from '../../../shared/types/hub'
 import type { HubLineup, HubLineupDraft, LineupSize } from '../../../shared/types/lineup'
+import type { TeamStanding } from '../../../shared/types/schedule'
 import { DIVISIONS, type Division } from '../../../shared/scoring/types'
 import { sameLineup } from '../../../shared/utils/lastLineup'
 import {
-  crewsOnBoats, MAX_CREWS, MAX_TEAMS, movePlaced, parsePlace, placeLabel, RESERVE, seatPlace, seatsOf, withEveryone, type LineupRole, type LineupShape, type Placed,
+  crewsOnBoats, datesOverlap, filledSeats, MAX_CREWS, MAX_TEAMS, movePlaced, parsePlace, placeLabel, RESERVE, seatPlace, seatsOf, weekendsOf, withEveryone,
+  type LineupRole, type LineupShape, type Placed,
 } from '../../../shared/utils/lineup'
 import { isOff } from '../../../shared/utils/schedule'
+import { addDays } from '../../../shared/utils/weekend'
 import type { HubLineupCopyInput, HubLineupMoveInput, HubLineupShapeInput } from '../../../shared/validation/schemas'
 import { localTime, today, type Clock } from '../../notifications/rules'
 import { connExec, connQuery, query, withTransaction, type Conn } from '../../utils/db'
@@ -34,6 +37,10 @@ interface EventRow {
   title: string
   start_date: string
   end_date: string
+  season: string
+  hidden: 0 | 1
+  hosts: 0 | 1
+  planning: 0 | 1
   everyone: 0 | 1
   participant: 'coed' | 'women'
   scoring: string
@@ -54,13 +61,15 @@ interface EventRow {
 }
 
 const EVENTS = `
-  SELECT e.id, e.regatta_id, r.name AS title, r.start_date, r.end_date, e.everyone, r.participant, r.scoring, r.singlehanded, r.division_count,
+  SELECT e.id, e.regatta_id, r.name AS title, r.start_date, r.end_date, se.slug AS season, r.hidden_at IS NOT NULL AS hidden,
+         EXISTS(SELECT 1 FROM regatta_hosts h WHERE h.regatta_id = r.id AND h.team_id = e.team_id) AS hosts, e.planning, e.everyone, r.participant, r.scoring, r.singlehanded, r.division_count,
          ${SCHEDULE_ONLY} AS schedule_only, b.crew_count, rs.boats,
          (SELECT COUNT(*) FROM entries n WHERE n.regatta_id = r.id AND n.team_id = e.team_id) AS entries,
          (SELECT COUNT(*) FROM regatta_schedule_teams st WHERE st.regatta_id = r.id AND st.team_id = e.team_id AND st.status = 'scheduled') AS berths,
          l.teams, l.divisions, l.crews, COALESCE(l.version, 0) AS version, l.published_at, p.name AS published_by
     FROM hub_events e
     JOIN regattas r ON r.id = e.regatta_id
+    JOIN seasons se ON se.id = r.season_id
     LEFT JOIN boat_classes b ON b.id = r.boat_class_id
     LEFT JOIN regatta_schedules rs ON rs.regatta_id = r.id
     LEFT JOIN hub_lineups l ON l.event_id = e.id
@@ -125,11 +134,27 @@ export interface EventLineup {
   title: string
   startDate: string
   endDate: string
+  season: string
+  hidden: boolean
+  /** The team is one of its hosts. */
+  hosts: boolean
+  /** Nothing about it has been published yet. */
+  planning: boolean
   shape: LineupShape
   draft: Placed<HubPerson>[]
   published: Placed<HubPerson>[]
   isPublished: boolean
 }
+
+/** Whether a regatta is still on, and the team still in it. */
+export const isOn = (l: Pick<EventLineup, 'hidden'>, standing: TeamStanding | undefined) => !l.hidden && !(standing && isOff(standing))
+
+/**
+ * Whether a regatta's lineup is the team's to fill: it has a berth, isn't on the schedule or among the entries at all but was
+ * put on the calendar, or somebody has started a lineup. A host may not sail, and an alternate may never get a berth.
+ */
+export const isGoing = (l: Pick<EventLineup, 'draft' | 'isPublished' | 'hosts'>, standing: TeamStanding | undefined) =>
+  !!standing?.boats || l.draft.length > 0 || l.isPublished || (!standing?.standing && !l.hosts)
 
 /** The lineups of the team's regattas that touch these dates, with those nobody has started. */
 export async function teamLineups(teamId: number, people: HubPerson[], { from, to }: { from: string; to: string }): Promise<EventLineup[]> {
@@ -141,8 +166,8 @@ export async function teamLineups(teamId: number, people: HubPerson[], { from, t
   return rows.map((r) => {
     const [draft, published] = [seats.draft(r.id), seats.published(r.id)]
     return {
-      eventId: r.id, regattaId: r.regatta_id, title: r.title, startDate: r.start_date, endDate: r.end_date,
-      shape: withEveryone(shapeOf(r, classes).shape, draft), draft, published, isPublished: !!r.published_at,
+      eventId: r.id, regattaId: r.regatta_id, title: r.title, startDate: r.start_date, endDate: r.end_date, season: r.season,
+      hidden: !!r.hidden, hosts: !!r.hosts, planning: !!r.planning, shape: withEveryone(shapeOf(r, classes).shape, draft), draft, published, isPublished: !!r.published_at,
     }
   })
 }
@@ -158,6 +183,9 @@ export async function publishedLineup(teamId: number, eventId: number, people: H
   return row && placed.length ? { shape: withEveryone(shapeOf(row, classes).shape, placed), placed } : null
 }
 
+/** The people in the managers' draft. Pass `conn` inside a transaction. */
+export const draftPeople = async (eventId: number, people: HubPerson[], conn?: Conn) => (await seatsAt([eventId], people, conn)).draft(eventId).map((p) => p.person)
+
 /** The people in what was published, inside a transaction that has the event locked. */
 export const publishedPeople = async (conn: Conn, eventId: number, people: HubPerson[]) => (await seatsAt([eventId], people, conn)).published(eventId).map((p) => p.person)
 
@@ -171,19 +199,23 @@ export async function lineupDraft(teamId: number, eventId: number, people: HubPe
   if (!row) notFound('Regatta')
   const { shape, adjustable } = shapeOf(row, classes)
   const placed = seats.draft(eventId)
-  const [answers, sameDays, earlier] = await Promise.all([
+  const days = { startDate: row.start_date, endDate: row.end_date }
+  const saturday = weekendsOf(days)[0]!
+  const monday = addDays(saturday, -5)
+  const sunday = addDays(saturday, 1)
+  const [answers, around, earlier] = await Promise.all([
     answersFor(teamId, row.start_date, row.end_date),
-    teamLineups(teamId, people, { from: row.start_date, to: row.end_date }),
+    teamLineups(teamId, people, { from: monday, to: row.end_date > sunday ? row.end_date : sunday }),
     earlierLineups(teamId, row),
   ])
-  const standings = await teamStandings(teamId, sameDays.map((l) => l.regattaId))
-  const others = sameDays.filter((l) => {
-    const standing = standings.get(l.regattaId)
-    return l.eventId !== eventId && !(standing && isOff(standing))
-  })
+  const standings = await teamStandings(teamId, around.map((l) => l.regattaId))
+  const others = around.filter((l) => l.eventId !== eventId && isOn(l, standings.get(l.regattaId)))
+  const sameDays = others.filter((l) => datesOverlap(l, days))
+  // The same regattas as in this weekend of the season planner (./hubSeason.ts).
+  const going = (l: EventLineup) => weekendsOf(l)[0] === saturday && isGoing(l, standings.get(l.regattaId))
   const known = new Map([...people.filter((p) => p.sailorId), ...placed.map((p) => p.person)].map((p) => [p.key, p]))
   const notes = [...known.keys()].map((key) => {
-    const elsewhere = others.flatMap((l) =>
+    const elsewhere = sameDays.flatMap((l) =>
       l.draft.filter((p) => p.person.key === key).map((p) => ({ eventId: l.eventId, title: l.title, place: placeLabel(p.place, l.shape) })),
     )
     return [key, { answer: answers.get(known.get(key)!.sailorId!) ?? null, elsewhere }] as const
@@ -195,6 +227,11 @@ export async function lineupDraft(teamId: number, eventId: number, people: HubPe
     placed,
     published: row.published_at ? { ...localTime(row.published_at, clock.timeZone), by: row.published_by, placed: seats.published(eventId) } : null,
     notes: Object.fromEntries(notes),
+    weekend: {
+      saturday,
+      going: around.some((l) => l.eventId === eventId && going(l)),
+      others: others.filter(going).map((l) => ({ eventId: l.eventId, title: l.title, ...filledSeats(l.shape, l.draft) })),
+    },
     earlier,
     over: row.end_date < today(clock),
     emails: notificationsOn(),

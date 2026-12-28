@@ -158,7 +158,7 @@ async function save() {
     <div>
       <span class="field-label">Roster</span>
       <HubAudience v-model="audience" :labels="{ everyone: 'Everyone on the team', some: 'Only some people' }" :chosen="event?.roster" />
-      <p v-if="event?.lineup && !audience.everyone" class="mt-1 text-xs text-slate-500">Whoever is in the published lineup stays on the roster.</p>
+      <p v-if="regatta && !audience.everyone" class="mt-1 text-xs text-slate-500">Whoever is in the lineup goes too, so you don't need to add them here.</p>
     </div>
     <FormErrors :errors="errors" />
     <div class="flex gap-1.5">
