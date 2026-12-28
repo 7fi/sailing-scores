@@ -21,4 +21,4 @@ export function tallyMarks(marks: Iterable<AttendanceMark>): Tally {
 /** The share of practices someone came to, or null if none counts. */
 export const cameShare = (t: Tally) => (t.of ? t.came / t.of : null)
 /** "88%". Only every one of them is 100%. */
-export const cameText = (t: Tally) => (t.of ? `${Math.floor((100 * t.came) / t.of)}%` : '–')
+export const cameText = (t: Tally) => (t.of ? `${Math.min(Math.round((100 * t.came) / t.of), t.missed ? 99 : 100)}%` : '–')

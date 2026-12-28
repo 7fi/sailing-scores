@@ -25,6 +25,9 @@ describe('tallyMarks', () => {
     expect(cameShare(tallyMarks(['excused']))).toBeNull()
     expect(cameText(tallyMarks(['excused']))).toBe('–')
   })
+  it('rounds to the nearest', () => {
+    expect(cameText(tallyMarks(['there', 'there', 'missed']))).toBe('67%')
+  })
   it('does not round up to all of them', () => {
     expect(cameText(tallyMarks([...Array(199).fill('there'), 'missed']))).toBe('99%')
     expect(cameText(tallyMarks(['there']))).toBe('100%')
