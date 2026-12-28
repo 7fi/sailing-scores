@@ -130,12 +130,7 @@ async function removeManager(m: { userId: string; name: string }) {
         <div class="mt-3 grid items-start gap-4 md:grid-cols-2">
           <form v-if="others.length" @submit.prevent="add(picked)">
             <SectionHeading>Add team sailors <span class="font-normal normal-case">not on this roster</span></SectionHeading>
-            <div class="max-h-64 overflow-y-auto rounded border border-slate-200 bg-surface text-[13px] leading-5">
-              <label v-for="s in others" :key="s.id" class="flex items-center gap-1.5 px-2 py-0.5 hover:bg-slate-50">
-                <input v-model="picked" type="checkbox" :value="s.id" />
-                {{ s.name }} <span class="text-xs text-slate-400">{{ s.gradYear }}</span>
-              </label>
-            </div>
+            <RosterPicker v-model="picked" :sailors="others" />
             <button type="submit" class="btn mt-1.5" :disabled="!picked.length || rosterAction.pending.value">
               Add {{ picked.length || '' }} to the roster
             </button>

@@ -526,7 +526,7 @@ Techscore starts a new profile when a sailor transfers, and duplicate accounts m
 Managers fill in a season's roster on the hub's Manage tab (`server/db/queries/rosters.ts`, `shared/utils/roster.ts`):
 
 - **Copy the last one.** A season with nobody on it offers the last roster there was. People who have graduated or sail for another team now are listed, and not ticked.
-- **Pick from the team's sailors.** Someone has left once their class year is over, unless they've been on a roster since (a fifth year), or, without a class year, once four academic years have gone by.
+- **Pick from the team's sailors**, whoever sailed most recently first, without those who have probably graduated until asked. Someone has left once their class year is over, unless they've been on a roster since (a fifth year), or, without a class year, once four academic years have gone by.
 - **Add by name**, one or a pasted list: a name a line, or cells from a spreadsheet with the columns in any order, with a header or without (`shared/utils/rosterPaste.ts`). The list is read in the browser, and only names and class years are sent. Emails are never stored or sent.
 
 Names are looked up before anything is saved, and the manager sees who each one is: a teammate of that name is chosen, anyone else it could be (a nickname, another class year, a namesake on another team) has to be, and the rest are new. A new person gets a sailor's record, on the site for everyone to see like any other. The lookup is done again under a lock when they're saved, so two managers with the same list don't make everyone twice, and the sync gives the record techscore's key when they first race (see Importing real results).
