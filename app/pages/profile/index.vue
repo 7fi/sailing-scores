@@ -191,6 +191,11 @@ async function changePassword() {
           <li v-for="t in me.asked" :key="t.slug"><TeamLink :team="t" size="xs" /> <span class="text-slate-500">as {{ t.role }}, waiting for an answer</span></li>
         </ul>
       </section>
+      <section v-if="me.sailor || me.teams.length">
+        <SectionHeading>Your calendar</SectionHeading>
+        <p class="mb-1.5 text-[13px] text-slate-600">See your team's practices, events and regattas in the calendar on your phone or computer.</p>
+        <AddToCalendar />
+      </section>
       <NotificationSettings v-if="me.canEmail" />
       <section>
         <SectionHeading>Change password</SectionHeading>

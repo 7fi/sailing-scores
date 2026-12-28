@@ -248,18 +248,21 @@ function insertRegattas(teamId: number, regattaIds: number[]) {
 }
 
 /**
- * Add the regattas the team hosts, is entered in or is scheduled for in this season and the next that aren't events yet.
- * The schedule goes further ahead, but a list a year long hides what's coming up.
+ * Regatta `r` is one the team hosts, is entered in or is scheduled for, in this season or the next. The schedule goes
+ * further ahead, but a list a year long hides what's coming up. Takes the team's id three times.
  */
-export async function addTeamRegattas(teamId: number) {
-  const missing = await query<{ id: number }>(
-    `SELECT r.id FROM regattas r
-      WHERE r.end_date >= COALESCE((SELECT MAX(start_date) FROM seasons WHERE start_date <= CURRENT_DATE()), CURRENT_DATE())
+export const TEAM_REGATTAS = `r.end_date >= COALESCE((SELECT MAX(start_date) FROM seasons WHERE start_date <= CURRENT_DATE()), CURRENT_DATE())
         AND (EXISTS(SELECT 1 FROM regatta_hosts h WHERE h.regatta_id = r.id AND h.team_id = ?)
              OR EXISTS(SELECT 1 FROM entries n WHERE n.regatta_id = r.id AND n.team_id = ?)
              OR EXISTS(SELECT 1 FROM regatta_schedule_teams st WHERE st.regatta_id = r.id AND st.team_id = ? AND st.status = 'scheduled'))
         AND r.start_date <= COALESCE((SELECT MAX(end_date) FROM (SELECT end_date FROM seasons WHERE end_date >= CURRENT_DATE() ORDER BY start_date LIMIT 2) near), r.start_date)
-        AND r.hidden_at IS NULL
+        AND r.hidden_at IS NULL`
+
+/** Add the team's regattas that aren't events yet. */
+export async function addTeamRegattas(teamId: number) {
+  const missing = await query<{ id: number }>(
+    `SELECT r.id FROM regattas r
+      WHERE ${TEAM_REGATTAS}
         AND NOT EXISTS(SELECT 1 FROM hub_events e WHERE e.regatta_id = r.id AND e.team_id = ?)`,
     [teamId, teamId, teamId, teamId],
   )

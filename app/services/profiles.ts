@@ -2,7 +2,7 @@
  * Profiles: a sailor's public profile, their stats, two sailors compared, the logged-in user's own details and home page feed, following,
  * and linking a sailing record to an account.
  */
-import type { AccountOverview, ClaimToReview, Comparison, FollowedEntry, FollowedRecent, FollowingFeed, ForKept, HomeFeed, MyProfile, PublicProfile, SailorRacing, SailorStats, UnlinkedRecord } from '~~/shared/types/api'
+import type { AccountOverview, CalendarFeed, ClaimToReview, Comparison, FollowedEntry, FollowedRecent, FollowingFeed, ForKept, HomeFeed, MyProfile, PublicProfile, SailorRacing, SailorStats, UnlinkedRecord } from '~~/shared/types/api'
 import type { MyProfileInput, StartInput } from '~~/shared/validation/schemas'
 
 /** An account that has claimed a sailor, or a sailor merged into another, answers with `redirect`: that sailor's slug. */
@@ -15,6 +15,9 @@ export const updateMyProfile = (body: MyProfileInput) => $fetch<MyProfile>('/api
 
 /** Say what you're here for, or that you skipped the question. */
 export const startAs = (as: StartInput['as']) => $fetch('/api/me/start', { method: 'PUT', body: { as } })
+
+/** The address of your private calendar. `replace` makes a new one and ends the old. */
+export const calendarFeed = (replace = false) => $fetch<CalendarFeed>('/api/me/calendar', { method: 'POST', body: { replace } })
 
 /** Records that could be yours by the name on your account, or those `q` finds. None that are linked to an account. */
 export const findOwnRecords = (q?: string) => $fetch<UnlinkedRecord[]>('/api/me/records', { query: { q } })

@@ -334,9 +334,10 @@ server/db/
   mergeSailors.ts    Merges two sailors and undoes it; merge.ts is npm run db:merge
   user.ts            Grants admin and team manager roles (npm run db:user)
 server/api/          Thin Nitro handlers
-server/routes/       Handlers outside /api: burgees, and unsubscribing
+server/routes/       Handlers outside /api: burgees, calendars, and unsubscribing
 server/middleware/   Regattas' old addresses, which redirect
 server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers, sending email
+server/calendar/     Writing a calendar others can subscribe to, and its private address (see Team hub)
 server/email/        How an email is laid out, and the ones about accounts
 server/notifications/  The job that sends notifications: its rules, its wording and unsubscribe links (see Email)
 server/plugins/      Starts that job with the server
@@ -354,7 +355,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `weather.ts` | Open-Meteo: forecasts, past wind, water |
 | `search.ts` | The search page's results, and finding a sailor to compare with |
 | `auth.ts` | Register, log in, log out, change or reset a password, who is logged in |
-| `profiles.ts` | Sailors' public profiles, stats and comparisons, your own profile and home feed, what registering asks, following (with and without an account) and its page, sailor claims |
+| `profiles.ts` | Sailors' public profiles, stats and comparisons, your own profile and home feed, what registering asks, the address of your calendar, following (with and without an account) and its page, sailor claims |
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
 | `rankings.ts` | The rankings, and one sailor's (a team's come with its roster, in `teams.ts`) |
 | `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
@@ -373,6 +374,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 - **Rosters.** `roster_entries` records which sailors were on which team each season. `sailors.team_id` is only the current team, so past rosters stay correct after transfers and graduation. How managers fill one in is under Rosters.
 - **Sailors and users.** Sailors are separate from login users. `sailors.user_id` is set once a user claims a sailor record, which keeps RP entry possible for sailors who never sign up.
 - **Profiles.** Every account gets a `profiles` row (created on first use) with its own slug and class year. It's private unless the account has claimed a sailor. Sailor slugs and profile slugs share one namespace under `/profile/`. Once an account has claimed a sailor, the sailor's slug, name and class year are the ones shown and edited.
+- **Calendars.** `calendar_feeds` has the key in each person's private calendar address, for those who asked for one (see Team hub).
 - **Follows.** A `follows` row is an account following a sailor (registered or not). Only sailors can be followed, and only the follower sees it. For following without an account, see below. `/api/me` lists the slugs you follow, which every Follow button reads. A sailor may be sailing for the team whose roster they're on that season, or for their current team unless they've graduated (`MAY_SAIL_FOR` in `sailorRacing.ts`). The seed and the import delete all follows (sailors get new ids) and give any profile whose slug now belongs to a sailor a new one.
 - **Follows without an account.** They're a list of sailor slugs in the browser's local storage (`shared/utils/keptFollows.ts`, `useFollows`), up to 100, shared by its tabs. Pages send it to `/api/following/**` in the body of a request without cookies. That returns public data only, stores nothing, and says which slugs now belong to another record (a merge or a rename) or to nobody, and the browser corrects its list. Logging in or registering adds the list to the account's follows and removes it from the browser; logging out leaves nothing behind. The server can't know the list when it renders a page, so a script in the head marks `<html data-follows>` before the page is drawn, and the `follows:` variant in `main.css` keeps room for what's coming.
 - **Dark mode.** The navbar's sun/moon button switches it and `useTheme()` keeps the choice in a `theme` cookie, so the server renders the right theme with no flash. `main.css` turns the slate and navy scales round under `html.dark`, so most components need nothing extra. Use `bg-surface` (not `bg-white`) for tables and cards, and `bg-brand` (not `bg-navy-700`) behind white text.
@@ -528,6 +530,15 @@ The list of open connections is in the server's memory, so **run one instance of
 
 Members get emails about practices to answer and events they're put on the roster of (see Email).
 
+**In people's own calendars.** "Add to calendar", on a hub's Events page and on the profile, gives everyone a private address for Google, Apple, Outlook or any other calendar to subscribe to: `/calendar/{token}.ics` (`server/routes/calendar/`, `server/calendar/`, `server/db/queries/calendar.ts`).
+- *What's in it* is worked out on every request from what its owner may see at that moment, so leaving the team empties it. Managers get everything the team has. Sailors get what they're on the roster for, and regattas nobody has been picked for yet. A team with its hub off, or that never turned it on, has only its regattas, from the public schedule. A calendar with nothing in it says why in its description, and so does the page.
+- *Times.* A practice is a moment, written in UTC. Hub times have no zone, so `shared/utils/teamZone.ts` says which one a team is in, by conference, with the exceptions listed. A new team outside its conference's usual zone has to be added there. A regatta takes whole days, with the time to meet or report in its title, since that's local to the venue.
+- *Changes.* Each event keeps its `UID`, and `LAST-MODIFIED` and `SEQUENCE` go up when the event, its regatta or the schedule does. A regatta that's called off, or that the team has dropped out of, is `CANCELLED`. An event that's deleted is gone from the feed, and programs remove it.
+- *The token* is a random key from `calendar_feeds` and a signature made with `NUXT_BETTER_AUTH_SECRET`, so the table alone gives nobody's calendar away. "Get a new one" replaces the key, which ends the old address. Changing the secret ends all of them. The handler never throws, because an error that's thrown is logged with its address. A host's own access log may still have it.
+- Answers have an `ETag`, and one calendar can be asked for 120 times an hour. Google decides for itself when to look again, usually every several hours, and the page says so.
+
+What sailors someone follows are doing isn't in it: before a regatta only their teams are known, and a team may be at four in one weekend.
+
 Not built yet: notifications about chat or cars, or by web push, and file attachments (need object storage).
 
 ## Email
@@ -540,7 +551,7 @@ The site sends email through [Amazon SES](https://aws.amazon.com/ses/), over its
 | `NUXT_EMAIL_REGION` | The AWS region where the domain is verified. `us-east-1` if it isn't set. |
 | `NUXT_EMAIL_FROM` | Who emails are from, e.g. `Sailing Scores <notifications@mail.example.com>`. The domain must be verified in SES. |
 | `BETTER_AUTH_URL` | The site's own address. Every link in an email starts with it, never with the request's `Host`, which anyone can make up. |
-| `NUXT_BETTER_AUTH_SECRET` | Also signs unsubscribe links, so changing it breaks the ones already sent. |
+| `NUXT_BETTER_AUTH_SECRET` | Also signs unsubscribe links and calendar addresses, so changing it breaks the ones already given out. |
 | `NUXT_EMAIL_NOTIFICATIONS` | `true` or `false`: whether this server sends notifications. Empty means yes in production and no in development, since a development server may be connected to the real database. |
 | `NUXT_EMAIL_API_URL` | Only for testing against a stand-in for SES. |
 

@@ -285,6 +285,9 @@ export type MyProfileInput = z.infer<typeof myProfileInput>
 export const startInput = z.object({ as: z.enum(STARTED_AS) })
 export type StartInput = z.infer<typeof startInput>
 
+/** Ask for the address of your calendar, or for another one in its place. */
+export const calendarInput = z.object({ replace: z.boolean() })
+
 /** Turn one kind of notification on or off, or all of them. */
 export const notificationInput = z.object({ kind: z.enum([...NOTIFICATION_KINDS, 'all']), on: z.boolean() })
 export type NotificationInput = z.infer<typeof notificationInput>

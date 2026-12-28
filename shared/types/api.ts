@@ -445,6 +445,16 @@ export interface NotificationSettings {
   kinds: Record<NotificationKind, boolean>
 }
 
+/** A team whose events or regattas are in someone's calendar feed. Without its hub there are only the regattas. */
+export type CalendarTeam = TeamRef & { hub: boolean }
+
+/** The signed-in user's private calendar, for their calendar program to subscribe to. */
+export interface CalendarFeed {
+  /** https://…/calendar/….ics: whoever has it can read the calendar. */
+  address: string
+  teams: CalendarTeam[]
+}
+
 /** What an unsubscribe link is for. */
 export interface UnsubscribeLink {
   kind: NotificationKind
