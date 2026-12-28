@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TeamRankings, TeamSailor } from '~~/shared/types/api'
+import { teamPreview } from '~~/shared/utils/linkPreview'
 import { racesToBeRanked, ratingText } from '~~/shared/utils/rankings'
 import type { Column } from '~/types/table'
 import { useTeamRoster } from '~/services/teams'
@@ -19,6 +20,7 @@ const me = useMe()
 const rankings = computed(() => data.value?.rankings)
 /** The team's own places, on the day shown. */
 const ranks = computed(() => rankings.value?.records.flatMap((r) => (r.now ? [{ list: r.list, position: r.now.position }] : [])))
+useLinkPreview(() => data.value && teamPreview(data.value.team, { season: data.value.season.name, ranks: ranks.value ?? [] }, 'roster'))
 
 const roles = computed(() => [
   { list: 'skippers' as const, label: 'Skippers', sailors: data.value?.skippers ?? [] },

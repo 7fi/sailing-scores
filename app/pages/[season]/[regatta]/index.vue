@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { regattaPreview } from '~~/shared/utils/linkPreview'
 import { useRegatta } from '~/services/regattas'
 import { isSeasonSlug } from '~/utils/routes'
 
@@ -10,6 +11,7 @@ const { data, error, refresh } = await useRegatta(regatta)
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Regatta not found', fatal: true })
 useLiveRefresh(refresh, () => data.value?.regatta.status === 'in_progress')
 useSeoMeta({ title: () => data.value?.regatta.name ?? 'Regatta' })
+useLinkPreview(() => data.value && regattaPreview(data.value.regatta, undefined, data.value.standings))
 /** The charts need a couple of races before there's a story to tell. */
 const charts = computed(() => (data.value && !data.value.teamRacing ? data.value.progression.steps.length > 1 : false))
 </script>

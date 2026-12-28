@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Division } from '~~/shared/scoring/types'
+import { regattaPreview } from '~~/shared/utils/linkPreview'
 import { useMyBoats, useRegattaRotation } from '~/services/regattas'
 import { isSeasonSlug } from '~/utils/routes'
 
@@ -14,6 +15,7 @@ const [{ data, error, refresh }, { data: boats, refresh: refreshBoats }] = await
 ])
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Regatta not found', fatal: true })
 useSeoMeta({ title: () => (data.value ? `Rotation: ${data.value.regatta.name}` : 'Rotation') })
+useLinkPreview(() => data.value && regattaPreview(data.value.regatta, 'Rotation'))
 
 const final = computed(() => data.value?.regatta.status === 'final')
 /** Hosts post rotations, and change them, up to and during racing. */

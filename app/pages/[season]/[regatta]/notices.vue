@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { linkParts } from '~~/shared/utils/chat'
+import { regattaPreview } from '~~/shared/utils/linkPreview'
 import { useRegattaNotices } from '~/services/regattas'
 import { isSeasonSlug } from '~/utils/routes'
 
@@ -10,6 +11,7 @@ const regatta = computed(() => ({ season: String(route.params.season), slug: Str
 const { data, error, refresh } = await useRegattaNotices(regatta)
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Regatta not found', fatal: true })
 useSeoMeta({ title: () => (data.value ? `Notice board: ${data.value.regatta.name}` : 'Notice board') })
+useLinkPreview(() => data.value && regattaPreview(data.value.regatta, 'Notice board'))
 
 const final = computed(() => data.value?.regatta.status === 'final')
 /** Amendments and protest times go up during racing. */

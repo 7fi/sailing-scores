@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sailorPreview } from '~~/shared/utils/linkPreview'
 import { useProfile } from '~/services/profiles'
 
 const route = useRoute()
@@ -11,6 +12,7 @@ if (data.value && 'redirect' in data.value) await navigateTo(`/profile/${data.va
 if (data.value && 'profile' in data.value && data.value.profile.kind === 'account') await navigateTo('/profile', { replace: true })
 const profile = computed(() => (data.value && 'profile' in data.value ? data.value.profile : null))
 useSeoMeta({ title: () => profile.value?.name ?? 'Profile' })
+useLinkPreview(() => profile.value && sailorPreview(profile.value))
 </script>
 
 <template>
