@@ -1,12 +1,12 @@
 /**
- * Email notifications: what people have turned off, what has happened that they might want to know, and what
+ * Email notifications: what people have turned on and off, what has happened that they might want to know, and what
  * they've been told. When something counts as news is in server/notifications/rules.ts.
  *
  * Everything is looked up twice: once to find it, and again when its email is about to go out, which can be
  * the next morning. Only what still holds, for someone who may still see it, is in the email.
  */
 import type { ManagerRole, NotificationKind, NotificationSettings, TeamRecord, TeamRef } from '../../../shared/types/api'
-import { NOTIFICATION_KINDS } from '../../../shared/validation/constants'
+import { notificationChoices } from '../../../shared/utils/notifications'
 import type { PracticeNews, ResultNews, Waiting } from '../../notifications/rules'
 import { connQuery, exec, getPool, query, queryOne, withTransaction } from '../../utils/db'
 import { list } from '../statements'
@@ -15,45 +15,40 @@ import { mayDecide } from './teamRequests'
 
 // ---------------------------------------------------------------- choices
 
-export interface Recipient {
+export interface Recipient extends NotificationSettings {
   id: string
-  email: string
-  confirmed: boolean
-  /** Kinds turned off, or 'all'. */
-  off: Set<string>
 }
 
 export async function recipients(userIds: string[]): Promise<Map<string, Recipient>> {
   const ids = [list(userIds)]
-  const [users, offs] = await Promise.all([
+  const [users, choices] = await Promise.all([
     query<{ id: string; email: string; emailVerified: 0 | 1 }>('SELECT id, email, emailVerified FROM `user` WHERE id IN (?)', ids),
-    query<{ user_id: string; kind: string }>('SELECT user_id, kind FROM notification_opt_outs WHERE user_id IN (?)', ids),
+    query<{ user_id: string; kind: string; is_on: 0 | 1 }>('SELECT user_id, kind, is_on FROM notification_opt_outs WHERE user_id IN (?)', ids),
   ])
-  const off = Map.groupBy(offs, (o) => o.user_id)
+  const chosen = Map.groupBy(choices, (c) => c.user_id)
   return new Map(
-    users.map((u) => [u.id, { id: u.id, email: u.email, confirmed: !!u.emailVerified, off: new Set(off.get(u.id)?.map((o) => o.kind)) }]),
+    users.map((u) => [
+      u.id,
+      { id: u.id, email: u.email, confirmed: !!u.emailVerified, ...notificationChoices((chosen.get(u.id) ?? []).map((c) => ({ kind: c.kind, on: !!c.is_on }))) },
+    ]),
   )
 }
 
 export const wants = (person: Recipient | undefined, kind: NotificationKind) =>
-  !!person?.confirmed && !person.off.has('all') && !person.off.has(kind)
+  !!person?.confirmed && person.on && person.kinds[kind]
 
 /** Undefined if there's no such account. */
 export async function notificationSettings(userId: string): Promise<NotificationSettings | undefined> {
   const person = (await recipients([userId])).get(userId)
-  return person && {
-    email: person.email,
-    confirmed: person.confirmed,
-    on: !person.off.has('all'),
-    kinds: Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k, !person.off.has(k)])) as Record<NotificationKind, boolean>,
-  }
+  return person && { email: person.email, confirmed: person.confirmed, on: person.on, kinds: person.kinds }
 }
 
 export async function setNotification(userId: string, kind: NotificationKind | 'all', on: boolean) {
-  await (on
-    ? exec('DELETE FROM notification_opt_outs WHERE user_id = ? AND kind = ?', [userId, kind])
-    : // From `user`, so that a link in an old email does nothing once the account is gone.
-      exec('INSERT IGNORE INTO notification_opt_outs (user_id, kind) SELECT id, ? FROM `user` WHERE id = ?', [kind, userId]))
+  // From `user`, so that a link in an old email does nothing once the account is gone.
+  await exec(
+    'INSERT INTO notification_opt_outs (user_id, kind, is_on) SELECT id, ?, ? FROM `user` WHERE id = ? ON DUPLICATE KEY UPDATE is_on = ?',
+    [kind, on, userId, on],
+  )
 }
 
 // ---------------------------------------------------------------- the first run
@@ -142,11 +137,14 @@ export type FoundPractice = PracticeNews & { userId: string; eventId: number }
 /** Coming practices with people who haven't answered: those tomorrow, and those that may have only just asked them. */
 export async function unansweredPractices(today: string, tomorrow: string, newsSince: Date): Promise<FoundPractice[]> {
   const rows = await query<{
-    user_id: string; event_id: number; start_date: string; start_time: string | null; seen_at: Date; silent: 0 | 1; added_at: Date | null
+    user_id: string; event_id: number; start_date: string; start_time: string | null; seen_at: Date; silent: 0 | 1; added_at: Date | null; nudged_at: Date | null
   }>(
     `SELECT p.user_id, e.id AS event_id, e.start_date, e.start_time, n.seen_at, n.silent,
             (SELECT MAX(l.added_at) FROM hub_event_roster l LEFT JOIN sailors ls ON ls.id = l.sailor_id
-              WHERE l.event_id = e.id AND (l.user_id = p.user_id OR ls.user_id = p.user_id)) AS added_at
+              WHERE l.event_id = e.id AND (l.user_id = p.user_id OR ls.user_id = p.user_id)) AS added_at,
+            -- One that's still waiting to go out counts as sent now.
+            (SELECT MAX(COALESCE(x.sent_at, UTC_TIMESTAMP())) FROM notifications x
+              WHERE x.user_id = p.user_id AND x.kind = 'practices' AND x.thing LIKE CONCAT('event:', e.id, ':nudge:%') AND x.status IN ('waiting', 'sent')) AS nudged_at
        FROM hub_events e
        JOIN team_hubs h ON h.team_id = e.team_id AND h.enabled
        JOIN notification_news n ON n.about = 'practice' AND n.ref_id = e.id
@@ -159,6 +157,7 @@ export async function unansweredPractices(today: string, tomorrow: string, newsS
   )
   return rows.map((r) => ({
     userId: r.user_id, eventId: r.event_id, startDate: r.start_date, startTime: r.start_time, seenAt: r.seen_at, silent: !!r.silent, addedAt: r.added_at,
+    nudgedAt: r.nudged_at,
   }))
 }
 

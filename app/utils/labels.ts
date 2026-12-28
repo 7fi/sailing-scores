@@ -1,4 +1,5 @@
 import type { EntrySailor, TeamRef } from '~~/shared/types/api'
+import type { AttendanceMark } from '~~/shared/types/hub'
 import { seasonName } from '~~/shared/utils/format'
 
 export const regattaTypeLabels: Record<string, string> = {
@@ -36,6 +37,9 @@ export const divisionFills: Record<string, string> = {
 }
 
 export const rsvpAnswers: Record<string, string> = { going: 'Going', maybe: 'Maybe', not_going: 'Not going' }
+
+/** Who came to a practice: on the buttons a manager marks people with, and about someone. */
+export const attendanceMarks: Record<AttendanceMark, string> = { there: 'There', late: 'Late', missed: 'Missed', excused: 'Excused' }
 
 /** Kinds of event in a team's hub. */
 export const hubEventKinds: Record<string, string> = {

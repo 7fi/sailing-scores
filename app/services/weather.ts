@@ -1,23 +1,15 @@
 /**
  * Open-Meteo (https://open-meteo.com): forecasts, past weather and water conditions.
- * Every call to it goes through this module. It is called directly (from the browser, or the server
+ * Every call a page makes to it goes through this module; the scripts that store past wind are in
+ * server/db/wind/. It is called directly (from the browser, or the server
  * while rendering), not through this app's API. Free, no key; the data is CC BY 4.0, so pages that
  * show it credit Open-Meteo.
  */
-import { addDays } from '~~/shared/utils/weekend'
+import { FORECAST, HOURLY_WIND, UNITS, windRequests } from '~~/shared/utils/openMeteo'
 import { summarizeDays, type HourlyWind, type WindSummary } from '~~/shared/utils/wind'
 
-const FORECAST = 'https://api.open-meteo.com/v1/forecast'
-const ARCHIVE = 'https://archive-api.open-meteo.com/v1/archive'
 const MARINE = 'https://marine-api.open-meteo.com/v1/marine'
-
-/** Knots and °F, with times local to each place. */
-const UNITS = { wind_speed_unit: 'kn', temperature_unit: 'fahrenheit', timezone: 'auto' } as const
-const HOURLY_WIND = 'wind_speed_10m,wind_gusts_10m,wind_direction_10m'
 const CURRENT = 'wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,weather_code'
-/** The forecast endpoint also serves recent past days; older dates come from the archive. */
-const FORECAST_PAST_DAYS = 80
-const FORECAST_AHEAD_DAYS = 15
 
 export interface Conditions {
   /** Local time of the reading, "2026-12-09T18:45". */
@@ -121,24 +113,9 @@ export async function waterConditions(latitude: number, longitude: number) {
   }
 }
 
-async function hourlyWind(url: string, latitude: number, longitude: number, start: string, end: string) {
-  const res = await $fetch<{ hourly: HourlyWind }>(url, {
-    query: {
-      latitude: latitude.toFixed(4),
-      longitude: longitude.toFixed(4),
-      hourly: HOURLY_WIND,
-      start_date: start,
-      end_date: end,
-      ...UNITS,
-    },
-  })
-  return summarizeDays(res.hourly)
-}
-
 /**
  * Wind during sailing hours on each day from `start` to `end`: what blew on past days, the forecast
- * for coming ones. Uses at most two requests (the archive for older days, the forecast endpoint for
- * recent and coming ones). Days more than 15 days ahead are left out.
+ * for coming ones. Days more than 15 days ahead are left out.
  */
 export async function windOnDays(
   latitude: number,
@@ -147,19 +124,10 @@ export async function windOnDays(
   end: string,
   today: string,
 ): Promise<Map<string, WindSummary>> {
-  const recentFrom = addDays(today, -FORECAST_PAST_DAYS)
-  const lastDay = addDays(today, FORECAST_AHEAD_DAYS)
-  const requests: Promise<WindSummary[]>[] = []
-  if (start < recentFrom) {
-    const archiveEnd = end < recentFrom ? end : addDays(recentFrom, -1)
-    requests.push(hourlyWind(ARCHIVE, latitude, longitude, start, archiveEnd))
-  }
-  if (end >= recentFrom && start <= lastDay) {
-    const from = start < recentFrom ? recentFrom : start
-    const to = end > lastDay ? lastDay : end
-    requests.push(hourlyWind(FORECAST, latitude, longitude, from, to))
-  }
-  const days = (await Promise.all(requests)).flat()
+  const answers = await Promise.all(
+    windRequests(latitude, longitude, start, end, today).map(({ url, query }) => $fetch<{ hourly: HourlyWind }>(url, { query })),
+  )
+  const days = answers.flatMap((a) => summarizeDays(a.hourly))
   return new Map(days.filter((d) => d.date >= start && d.date <= end).map((d) => [d.date, d]))
 }
 

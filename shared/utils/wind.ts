@@ -37,6 +37,8 @@ export interface WindSummary {
   /** Lightest and strongest hourly wind during sailing hours, knots. */
   min: number
   max: number
+  /** Over those hours, to a tenth of a knot. */
+  average: number
   gust: number | null
   /** Where it mostly blew from, e.g. "SW". */
   direction: string | null
@@ -67,6 +69,7 @@ export function summarizeDays(hourly: HourlyWind): WindSummary[] {
       date,
       min: Math.round(Math.min(...d.speeds)),
       max: Math.round(Math.max(...d.speeds)),
+      average: Math.round((d.speeds.reduce((sum, x) => sum + x, 0) / d.speeds.length) * 10) / 10,
       gust: d.gusts.length ? Math.round(Math.max(...d.gusts)) : null,
       direction: dir == null ? null : compass(dir),
     }

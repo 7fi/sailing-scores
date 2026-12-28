@@ -1,8 +1,11 @@
 import type { H3Event } from 'h3'
 import type { HubMessage } from '../../shared/types/hub'
-import { hubMembership } from '../db/queries/hub'
+import { todayIn } from '../../shared/utils/weekend'
+import { hubMembership, hubPeople } from '../db/queries/hub'
+import type { CarRequest } from '../db/queries/hubCars'
 import { channelReaders, hubChannel, openChannel } from '../db/queries/hubChannels'
 import { findTeam } from '../db/queries/teams'
+import type { Clock } from '../notifications/rules'
 
 /**
  * The signed-in user and the team from /api/hub/[team], if its hub is on and they're on the team.
@@ -20,6 +23,22 @@ export async function hubManagerContext(event: H3Event) {
   const ctx = await hubContext(event)
   if (!ctx.manager) fail(403, "Only the team's managers can do that.")
   return ctx
+}
+
+/** Now, where the team is: hub dates and times are its local time. */
+export const hubClock = (): Clock => ({ now: new Date(), timeZone: useRuntimeConfig().timezone })
+
+/** Who wants to change the cars of the event from [id], with the team's people. */
+export async function carContext(event: H3Event, { managersOnly = false } = {}): Promise<{ req: CarRequest; people: Awaited<ReturnType<typeof hubPeople>> }> {
+  const { user, team, manager } = await (managersOnly ? hubManagerContext(event) : hubContext(event))
+  const req = { teamId: team.id, eventId: requireIdParam(event, 'id'), userId: user.id, manager, today: todayIn(useRuntimeConfig().timezone) }
+  return { req, people: await hubPeople(team.id) }
+}
+
+/** Tell everyone with the hub open that an event's cars changed, and answer with how they are now. */
+export function carsChanged<T>({ teamId, eventId }: CarRequest, answer: T): T {
+  sendToHub(teamId, { type: 'cars', eventId })
+  return answer
 }
 
 /** The signed-in user and the channel from [id], which they must be able to read. The same rules as hubContext, in one query. */

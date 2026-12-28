@@ -1,10 +1,15 @@
 /** A team's private hub: chat, events, and the live updates while it's open. */
-import type { Hub, HubEvent, HubEventDetails, HubMessage, HubMessagePage, HubPerson, HubRegattaOption, HubStreamEvent, RsvpAnswer } from '~~/shared/types/hub'
+import type {
+  Hub, HubAttendance, HubEarlierCars, HubEvent, HubEventDetails, HubMessage, HubMessagePage, HubPerson, HubRegattaOption, HubRides, HubStreamEvent, RsvpAnswer,
+} from '~~/shared/types/hub'
 import type { Pair } from '~~/shared/utils/pairs'
-import type { HubChannelInput, HubEventInput, HubNewEventInput, HubPairMoveInput, HubRegattaEventInput } from '~~/shared/validation/schemas'
+import type {
+  HubAttendanceInput, HubCarChangeInput, HubCarInput, HubChannelInput, HubEventInput, HubNewEventInput, HubPairMoveInput, HubRegattaEventInput, HubRideInput,
+} from '~~/shared/validation/schemas'
 
 const hubPath = (team: string) => `/api/hub/${team}`
 const channelPath = (team: string, id: number) => `${hubPath(team)}/channels/${id}`
+const eventPath = (team: string, id: number) => `${hubPath(team)}/events/${id}`
 const switchPath = (team: string) => `/api/manage/teams/${team}/hub`
 
 // ---------------------------------------------------------------- the switch, on the team's manage page
@@ -114,3 +119,40 @@ export const fetchRegattaOptions = (team: string) => $fetch<{ regattas: HubRegat
 
 export const addHubRegatta = (team: string, regattaId: number) =>
   $fetch<{ id: number }>(`${hubPath(team)}/events/regattas`, { method: 'POST', body: { regattaId } })
+
+// ---------------------------------------------------------------- who came
+
+/** Email the people who haven't answered a practice. */
+export const remindUnanswered = (team: string, id: number) => $fetch(`${eventPath(team, id)}/reminders`, { method: 'POST' })
+
+export const saveAttendance = (team: string, id: number, body: HubAttendanceInput) => $fetch(`${eventPath(team, id)}/attendance`, { method: 'PUT', body })
+
+/** Back to not knowing who came. */
+export const clearAttendance = (team: string, id: number, version: number) =>
+  $fetch(`${eventPath(team, id)}/attendance`, { method: 'DELETE', query: { version } })
+
+/** Who came to practices in a season, or between two dates. For a sailor, only their own. */
+export const useAttendance = (team: MaybeRefOrGetter<string>, period: MaybeRefOrGetter<{ season?: string; from?: string; to?: string }>) =>
+  useFetch<HubAttendance>(() => `${hubPath(toValue(team))}/attendance`, { query: computed(() => toValue(period)) })
+
+// ---------------------------------------------------------------- cars. Each change answers with everyone's places as they are now.
+
+export const addCar = (team: string, id: number, body: HubCarInput) => $fetch<HubRides>(`${eventPath(team, id)}/cars`, { method: 'POST', body })
+
+/** Send only what changed. */
+export const updateCar = (team: string, id: number, car: number, body: HubCarChangeInput) =>
+  $fetch<HubRides>(`${eventPath(team, id)}/cars/${car}`, { method: 'PUT', body })
+
+/** `seen`: how many passengers the user saw in it. */
+export const removeCar = (team: string, id: number, car: number, seen: number) =>
+  $fetch<HubRides>(`${eventPath(team, id)}/cars/${car}`, { method: 'DELETE', query: { seen } })
+
+/** Give someone a place in a car, or take theirs. */
+export const moveInCars = (team: string, id: number, body: HubRideInput) => $fetch<HubRides>(`${eventPath(team, id)}/rides`, { method: 'PUT', body })
+
+/** Earlier events with cars to copy. */
+export const fetchEarlierCars = (team: string, id: number) => $fetch<{ events: HubEarlierCars[] }>(`${eventPath(team, id)}/cars/earlier`)
+
+/** `left`: the cars that weren't copied, by name. */
+export const copyCars = (team: string, id: number, from: number, people: boolean) =>
+  $fetch<{ rides: HubRides; added: number; left: string[] }>(`${eventPath(team, id)}/cars/copy`, { method: 'POST', body: { from, people } })

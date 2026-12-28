@@ -76,6 +76,11 @@ describe('practices', () => {
     expect(letter.subject).toBe('Are you going tomorrow? Practice, Tue Dec 8')
     expect(letterText(letter)).toContain('Tomorrow, Tue Dec 8 · 3:30–6 pm')
   })
+  it('say so when a manager is asking again', () => {
+    const letter = practicesLetter([practice(7, '2026-12-08')], site, clock, true)
+    expect(letter.subject).toBe('Reminder: are you going tomorrow? Practice, Tue Dec 8')
+    expect(letter.intro).toEqual(["Northeastern is still waiting to hear if you're going."])
+  })
   it('repeated 20 times are one email', () => {
     const letter = practicesLetter(Array.from({ length: 20 }, (_, i) => practice(i + 1, `2026-12-${String(i + 10)}`)), site, clock)
     expect(letter.subject).toBe('Are you going? 20 practices, Dec 10–29')

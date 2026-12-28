@@ -20,7 +20,8 @@ const site = config.public.siteName
       <h2 class="mb-1 text-base font-semibold text-slate-900">Sailing results</h2>
       <p>
         Regatta results are public records. For each sailor the site shows their name, team, class year and the races they
-        sailed, as published by the regattas' scorers. If a record is yours, you can link it to your account and correct your
+        sailed, as published by the regattas' scorers. From those the site works out rankings, stats and how two sailors did
+        against each other, which are public too. If a record is yours, you can link it to your account and correct your
         name and class year from your profile.
       </p>
     </section>
@@ -58,10 +59,11 @@ const site = config.public.siteName
       <h2 class="mb-1 text-base font-semibold text-slate-900">Email</h2>
       <p>
         We write to your email address to confirm that it's yours, to let you set a new password when someone asks for one,
-        and, once you've confirmed it, to tell you about results, practices, rosters, sailor claims and requests to manage a team. You can turn
-        those notifications off, all or some, on your <NuxtLink to="/profile#notifications">profile</NuxtLink> or with the link
-        at the end of each one. We keep a list of which ones you were sent and when, so that you don't get any twice. We don't
-        send advertising, and we don't track whether you open an email or what you click in it.
+        and, once you've confirmed it, to tell you about practices, rosters, sailor claims and requests to manage a
+        team, and about results if you ask for them. You choose which of those notifications you get on your
+        <NuxtLink to="/profile#notifications">profile</NuxtLink>, and the link at the end of each one stops them. We keep a
+        list of which ones you were sent and when, so that you don't get any twice. We don't send advertising, and we don't
+        track whether you open an email or what you click in it.
       </p>
       <p class="mt-2">
         <a href="https://aws.amazon.com/ses/" rel="noopener">Amazon SES</a>, part of Amazon Web Services, delivers our email,
@@ -79,6 +81,12 @@ const site = config.public.siteName
         read in each channel. Only the team's managers and the sailors on its roster can open them, and a private channel
         only the people in it; none of it appears on the public site. The site's admins have no page for reading it, but
         it is not encrypted from the people who run the database. When you delete a message its text is erased.
+      </p>
+      <p class="mt-2">
+        The team's managers can note who came to each practice, was late, missed it or was excused, including sailors who
+        don't have an account. You can see your own; only the managers see everyone's. For the cars to an event we store
+        whose they are, who drives and rides in them, and when and where they leave, which the whole team can see. That
+        can include the name of a driver who isn't on the team, such as a parent, if someone types it in.
       </p>
       <p class="mt-2">
         A team's coaches, captains and managers can write private notes about its sailors, whether or not the team has

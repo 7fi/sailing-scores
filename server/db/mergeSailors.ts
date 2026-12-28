@@ -25,6 +25,10 @@ const LISTS: Record<string, { key: string[]; rest?: string[] }> = {
   hub_event_roster: { key: ['event_id'] },
   hub_channel_members: { key: ['channel_id'] },
   hub_pairs: { key: ['event_id'], rest: ['pair', 'seat'] },
+  hub_attendance: { key: ['event_id'], rest: ['mark'] },
+  // A sailor can own several, so each car is its own key.
+  hub_cars: { key: ['id'] },
+  hub_car_people: { key: ['event_id', 'trip'], rest: ['car_id', 'driver'] },
 }
 type ListRow = Record<string, string | number> & { both: 0 | 1 }
 

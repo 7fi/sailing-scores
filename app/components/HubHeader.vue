@@ -2,7 +2,7 @@
 /**
  * Top of the team's private pages: whose hub it is, the way back to the public team page, and the
  * tabs. The Manage tab is also open to people outside the hub (site admins, and managers whose hub is
- * off), who get no Events and Chat.
+ * off), who get no Events, Attendance and Chat.
  */
 const props = defineProps<{
   team: { slug: string; schoolName: string }
@@ -29,6 +29,7 @@ const tabs = computed(() => [
           label: props.toAnswer ? `Events (${props.toAnswer})` : 'Events',
           active: route.path === base.value || under(`${base.value}/events`),
         },
+        { path: `${base.value}/attendance`, label: 'Attendance', active: under(`${base.value}/attendance`) },
         { path: `${base.value}/chat`, label: props.unread ? `Chat (${props.unread})` : 'Chat', active: under(`${base.value}/chat`) },
       ]
     : []),

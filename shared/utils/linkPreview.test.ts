@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { PublicProfile, RankingPage, RankingRow, RegattaSummary, StandingRow } from '../types/api'
-import { rankingPreview, regattaPreview, sailorPreview, teamPreview } from './linkPreview'
+import type { Comparison, PublicProfile, RankingPage, RankingRow, RegattaSummary, SailorStats, StandingRow } from '../types/api'
+import { comparisonPreview, rankingPreview, regattaPreview, sailorPreview, statsPreview, teamPreview } from './linkPreview'
 
 const team = (slug: string) => ({ slug, schoolName: slug[0]!.toUpperCase() + slug.slice(1) })
 const row = (slug: string, position: number | null, points: number | null, more: Partial<StandingRow> = {}): StandingRow => ({
@@ -56,6 +56,17 @@ describe('sailors and teams', () => {
   })
   it('leaves out what nobody knows', () => {
     expect(sailorPreview({ ...profile, team: null, gradYear: null, ranks: [] })).toEqual({ title: 'Ann Lee', description: '', team: null })
+  })
+  it('sums up stats, and says when a link is to only some of them', () => {
+    const stats = { sailor: { name: 'Ann Lee', team: team('yale') }, kind: 'fleet', filters: {}, total: { share: 0.694, races: 801, regattas: 65 } } as unknown as SailorStats
+    expect(statsPreview(stats)).toEqual({ title: 'Ann Lee: stats', description: 'Beat 69% of the boats in 801 races at 65 regattas', team: team('yale') })
+    expect(statsPreview({ ...stats, kind: 'team', filters: { wind: 'heavy' }, total: { ...stats.total!, races: 1, regattas: 1 } }).description).toBe('Won 69% in 1 of their team races at 1 regatta')
+    expect(statsPreview({ ...stats, total: null }).description).toBe('No races with results yet.')
+  })
+  it('has the score between two sailors', () => {
+    const two = { a: { sailor: { name: 'Ann Lee', team: team('yale') } }, b: { sailor: { name: 'Bo Diaz', team: null } }, records: [{ kind: 'fleet', a: 9, b: 3 }, { kind: 'team', a: 19, b: 7 }] } as unknown as Comparison
+    expect(comparisonPreview(two)).toEqual({ title: 'Ann Lee and Bo Diaz', description: 'Against each other: 9–3 in fleet races, 19–7 in team races', team: team('yale') })
+    expect(comparisonPreview({ ...two, records: [] }).description).toBe("They've never raced each other.")
   })
   it('describes a team in a season', () => {
     expect(teamPreview(team('yale'), { season: 'Fall 2026', ranks: [{ list: 'open', position: 1 }], regattas: 14, best: 1 })).toMatchObject({

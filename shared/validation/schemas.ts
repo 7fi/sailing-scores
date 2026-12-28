@@ -7,7 +7,11 @@ import { ROTATION_STYLES } from '../scoring/rotation'
 import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate } from '../utils/calendar'
-import { COACH_NOTE_MAX, HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
+import { DIVISION_GROUPS, FLEET_GROUPS, RACING_KINDS, WIND_GROUPS } from '../utils/sailorStats'
+import {
+  ATTENDANCE_MARKS, COACH_NOTE_MAX, HUB_CAR_MODES, HUB_EVENT_KINDS, MANAGER_ROLES, MAX_CAR_SEATS, MAX_DAYS_EARLY, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES,
+  REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS,
+} from './constants'
 
 const id = z.number().int().positive()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
@@ -306,6 +310,7 @@ const eventDetails = {
   endTime: time.nullable(),
   location: optionalText(255),
   notes: optionalText(5000),
+  cars: z.enum(HUB_CAR_MODES),
   ...audience,
 }
 const needsStart = (e: { startTime: string | null; endTime: string | null }) => !e.endTime || !!e.startTime
@@ -349,3 +354,59 @@ export const hubPairMoveInput = z.object({
   to: z.object({ pair: id.nullable(), seat: z.enum(PAIR_SEATS) }).nullable(),
 })
 export type HubPairMoveInput = z.infer<typeof hubPairMoveInput>
+
+/** Who came to a practice. Anyone left out has no mark. `version` is the one the manager was looking at. */
+export const hubAttendanceInput = z.object({
+  version: z.number().int().min(0),
+  marks: z
+    .array(z.object({ person: personKey, mark: z.enum(ATTENDANCE_MARKS) }))
+    .min(1, 'Mark at least one person')
+    .max(500)
+    .refine((marks) => new Set(marks.map((m) => m.person)).size === marks.length, 'Someone is marked twice'),
+})
+export type HubAttendanceInput = z.infer<typeof hubAttendanceInput>
+
+/** A car for an event. `driver` is someone on the roster, `driverName` someone who isn't, and neither: no driver yet. */
+export const hubCarInput = z.object({
+  /** Whose it is. Null for one that's nobody's, such as a rental, which then has a name. */
+  owner: personKey.nullable(),
+  name: optionalText(80),
+  driver: personKey.nullable(),
+  driverName: optionalText(80),
+  seats: z.number('Give the number of seats').int('Give the number of seats').min(0, 'Give the number of seats').max(MAX_CAR_SEATS, `A car can have at most ${MAX_CAR_SEATS} seats`),
+  /** Counted from the event's first day: -1 is the day before. */
+  leavesDay: z.number().int().min(-MAX_DAYS_EARLY, 'That day is too long before the event').max(60),
+  leavesAt: time.nullable(),
+  leavesFrom: optionalText(255),
+  note: optionalText(500),
+})
+export type HubCarInput = z.infer<typeof hubCarInput>
+/** Only what changed, so that two people editing a car don't undo each other. */
+export const hubCarChangeInput = hubCarInput.partial()
+export type HubCarChangeInput = z.infer<typeof hubCarChangeInput>
+
+/** Put someone in a car, note that they don't need one ('own'), or neither (null). */
+export const hubRideInput = z.object({
+  person: personKey,
+  to: z.union([z.object({ car: id, drives: z.boolean() }), z.literal('own')]).nullable(),
+})
+export type HubRideInput = z.infer<typeof hubRideInput>
+
+/** Copy the cars of an earlier event, with or without the people in them. */
+export const hubCopyCarsInput = z.object({ from: id, people: z.boolean() })
+
+/**
+ * What of a sailor's stats to show, from the address of the page. Anything that isn't a choice counts as not
+ * chosen, so that an old or mistyped link still opens.
+ */
+const slug = z.string().min(1).max(96).optional().catch(undefined)
+export const sailorStatsQuery = z.object({
+  racing: z.enum(RACING_KINDS).optional().catch(undefined),
+  season: z.string().regex(/^[fs]\d{2}$/).optional().catch(undefined),
+  role: z.enum(PAIR_SEATS).optional().catch(undefined),
+  division: z.enum(DIVISION_GROUPS).optional().catch(undefined),
+  wind: z.enum(WIND_GROUPS).optional().catch(undefined),
+  fleet: z.enum(FLEET_GROUPS).optional().catch(undefined),
+  venue: slug,
+  partner: slug,
+})

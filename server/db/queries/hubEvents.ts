@@ -3,15 +3,19 @@
  * added by themselves (addTeamRegattas), and managers can add others it's going to, since
  * techscore doesn't list a regatta's teams until it has scores.
  */
-import type { HubEvent, HubEventDetails, HubEventKind, HubPerson, HubRegattaOption, RsvpAnswer } from '../../../shared/types/hub'
+import type { AttendanceMark, HubCarMode, HubEvent, HubEventDetails, HubEventKind, HubPerson, HubRegattaOption, RsvpAnswer } from '../../../shared/types/hub'
 import { repeatDates } from '../../../shared/utils/calendar'
 import { addDays } from '../../../shared/utils/weekend'
 import type { HubEventInput, HubNewEventInput, HubRegattaEventInput } from '../../../shared/validation/schemas'
+import type { Clock } from '../../notifications/rules'
 import { connExec, query, queryOne, withTransaction, type Conn } from '../../utils/db'
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
 import { isCoach, isManager, isOnRoster, listedPeople, peopleByKey, setPeople } from './hub'
+import { eventMarks, hasBegun } from './hubAttendance'
+import { eventRides } from './hubCars'
 import { answerCounts, eventAnswers, eventPairs, keepInPairs } from './hubPractices'
+import { reminderState } from './hubReminders'
 import { summariesByIds } from './regattas'
 
 /** A year of practices three times a week. */
@@ -32,17 +36,28 @@ interface EventRow {
   roster_count: number
   asks_rsvp: 0 | 1
   has_pairs: 0 | 1
+  cars: HubCarMode
   on_roster: 0 | 1
   answer: RsvpAnswer | null
+  ride: 'driver' | 'rider' | 'own' | null
+  my_mark: AttendanceMark | null
+  attendance_at: Date | null
   can_chat: 0 | 1
   channel_id: number
 }
+
+/** The viewer's own row of a table with a sailor_id and a user_id. `u` is the viewer. */
+const own = (table: string, column: string) =>
+  `(SELECT ${column} FROM ${table} o LEFT JOIN sailors os ON os.id = o.sailor_id
+     WHERE o.event_id = e.id AND (o.user_id = u.id OR os.user_id = u.id) LIMIT 1)`
 
 /** Events for the user `u`, whose id comes first in the parameters. */
 const EVENTS = `
   SELECT e.id, e.regatta_id, e.kind, COALESCE(e.title, r.name) AS title,
          COALESCE(e.start_date, r.start_date) AS start_date, COALESCE(e.end_date, r.end_date) AS end_date,
-         e.start_time, e.end_time, e.location, e.notes, e.everyone, e.asks_rsvp, e.has_pairs, c.id AS channel_id,
+         e.start_time, e.end_time, e.location, e.notes, e.everyone, e.asks_rsvp, e.has_pairs, e.cars, e.attendance_at, c.id AS channel_id,
+         IF(e.cars = 'off', NULL, ${own('hub_car_people', "CASE WHEN o.car_id IS NULL THEN 'own' WHEN o.driver THEN 'driver' ELSE 'rider' END")}) AS ride,
+         IF(e.attendance_at IS NULL, NULL, ${own('hub_attendance', 'o.mark')}) AS my_mark,
          (SELECT COUNT(*) FROM hub_event_roster n WHERE n.event_id = e.id) AS roster_count,
          COALESCE((SELECT a.answer FROM hub_rsvps a WHERE a.event_id = e.id AND a.user_id = u.id), IF(${isCoach('e.team_id', 'u.id')}, 'going', NULL)) AS answer,
          ${isOnRoster('e', 'u.id')} AS on_roster, ${isOnRoster('e', 'u.id')} OR ${isManager('e.team_id', 'u.id')} AS can_chat
@@ -52,10 +67,32 @@ const EVENTS = `
     LEFT JOIN regattas r ON r.id = e.regatta_id
    WHERE e.removed_at IS NULL`
 
-async function toEvents(rows: EventRow[]): Promise<HubEvent[]> {
-  const [regattas, counts] = await Promise.all([
+/** Who is looking, and when. */
+export interface Viewer {
+  userId: string
+  manager: boolean
+  clock: Clock
+}
+
+/** How many came to each practice that has been marked, and how many were on its list. */
+async function attendanceCounts(eventIds: number[]) {
+  if (!eventIds.length) return new Map<number, { came: number; people: number }>()
+  const rows = await query<{ id: number; came: number; people: number }>(
+    "SELECT event_id AS id, COUNT(IF(mark IN ('there', 'late'), 1, NULL)) AS came, COUNT(*) AS people FROM hub_attendance WHERE event_id IN (?) GROUP BY event_id",
+    [eventIds],
+  )
+  return new Map(rows.map(({ id, came, people }) => [id, { came, people }]))
+}
+
+const isGoing = (e: EventRow) => !!e.on_roster && !(e.asks_rsvp && e.answer === 'not_going')
+const isPractice = (e: EventRow) => e.kind === 'practice'
+const started = (e: EventRow, clock: Clock) => hasBegun(e.start_date, e.start_time, clock)
+
+async function toEvents(rows: EventRow[], { manager, clock }: Viewer): Promise<HubEvent[]> {
+  const [regattas, counts, attendance] = await Promise.all([
     summariesByIds(rows.flatMap((r) => r.regatta_id ?? [])),
     answerCounts(rows.filter((r) => r.asks_rsvp).map((r) => r.id)),
+    attendanceCounts(manager ? rows.filter((r) => isPractice(r) && r.attendance_at).map((r) => r.id) : []),
   ])
   return rows.map((e) => ({
     id: e.id,
@@ -75,35 +112,47 @@ async function toEvents(rows: EventRow[]): Promise<HubEvent[]> {
     goingCount: counts.get(e.id)?.going ?? 0,
     maybeCount: counts.get(e.id)?.maybe ?? 0,
     hasPairs: !!e.has_pairs,
+    cars: e.cars,
+    ride: e.cars !== 'off' && isGoing(e) ? (e.ride ?? 'none') : null,
+    myMark: isPractice(e) ? e.my_mark : null,
+    attendance: attendance.get(e.id) ?? null,
+    toMark: manager && isPractice(e) && !e.attendance_at && started(e, clock),
   }))
 }
 
 /** The team's events that touch these dates, in order. Either end can be open. */
-export async function hubEvents(teamId: number, userId: string, from: string | null, to: string | null): Promise<HubEvent[]> {
+export async function hubEvents(teamId: number, viewer: Viewer, from: string | null, to: string | null): Promise<HubEvent[]> {
   const rows = await query<EventRow>(
     `${EVENTS} AND e.team_id = ?
        ${from ? 'AND COALESCE(e.end_date, r.end_date) >= ?' : ''}
        ${to ? 'AND COALESCE(e.start_date, r.start_date) <= ?' : ''}
      ORDER BY start_date, e.start_time IS NOT NULL, e.start_time, title`,
-    [userId, teamId, ...(from ? [from] : []), ...(to ? [to] : [])],
+    [viewer.userId, teamId, ...(from ? [from] : []), ...(to ? [to] : [])],
   )
-  return toEvents(rows)
+  return toEvents(rows, viewer)
 }
 
-export async function hubEvent(teamId: number, eventId: number, userId: string, people: HubPerson[]): Promise<HubEventDetails> {
-  const row = await queryOne<EventRow>(`${EVENTS} AND e.team_id = ? AND e.id = ?`, [userId, teamId, eventId])
+export async function hubEvent(teamId: number, eventId: number, viewer: Viewer, people: HubPerson[]): Promise<HubEventDetails> {
+  const row = await queryOne<EventRow>(`${EVENTS} AND e.team_id = ? AND e.id = ?`, [viewer.userId, teamId, eventId])
   if (!row) notFound('Event')
-  const [[event], roster, answers, pairs] = await Promise.all([
-    toEvents([row]),
+  const begun = started(row, viewer.clock)
+  const [[event], listed, given, pairs, marking] = await Promise.all([
+    toEvents([row], viewer),
     row.everyone ? [] : listedPeople('hub_event_roster', row.id, people),
     row.asks_rsvp ? eventAnswers(row.id) : new Map<string, RsvpAnswer>(),
     row.has_pairs ? eventPairs(row.id, people) : [],
+    viewer.manager && isPractice(row) && (begun || row.attendance_at) ? eventMarks(row.id, people, viewer.clock.timeZone) : null,
   ])
-  const answered = (row.everyone ? people : roster).flatMap((p) => {
-    const answer = (p.userId && answers.get(p.userId)) || (row.asks_rsvp && p.role === 'coach' && 'going')
-    return answer ? [[p.key, answer] as const] : []
-  })
-  return { ...event!, notes: row.notes, roster, answers: Object.fromEntries(answered), pairs, channelId: row.channel_id, canChat: !!row.can_chat }
+  const roster = row.everyone ? people : listed
+  const answerOf = (p: HubPerson) => (p.userId && given.get(p.userId)) || (row.asks_rsvp && p.role === 'coach' ? 'going' : null)
+  const answers = Object.fromEntries(roster.flatMap((p) => (answerOf(p) ? [[p.key, answerOf(p)!] as const] : [])))
+  const [rides, reminder] = await Promise.all([
+    row.cars === 'off' ? { cars: [], own: [] } : eventRides(row.id, people, roster.filter((p) => answers[p.key] !== 'not_going')),
+    viewer.manager && row.asks_rsvp && !begun
+      ? reminderState({ id: row.id, startDate: row.start_date, startTime: row.start_time }, roster.filter((p) => !answers[p.key]), viewer.clock)
+      : null,
+  ])
+  return { ...event!, notes: row.notes, roster: listed, answers, pairs, rides, marking, reminder, channelId: row.channel_id, canChat: !!row.can_chat }
 }
 
 /** The event's regatta (null for the team's own events), or 404. */
@@ -149,7 +198,8 @@ export function createEvents(teamId: number, userId: string, input: HubNewEventI
         [
           {
             team_id: teamId, kind: input.kind, title: input.title, start_date: date, end_date: addDays(date, days), start_time: input.startTime,
-            end_time: input.endTime, location: input.location, notes: input.notes, everyone: input.everyone, ...practiceParts(input), created_by: userId,
+            end_time: input.endTime, location: input.location, notes: input.notes, everyone: input.everyone, cars: input.cars, ...practiceParts(input),
+            created_by: userId,
           },
         ],
       )
@@ -164,14 +214,14 @@ export function createEvents(teamId: number, userId: string, input: HubNewEventI
 /** Change an event. For a regatta, `input` has only the team's own details. */
 export async function updateEvent(eventId: number, input: HubEventInput | HubRegattaEventInput, people: HubPerson[]) {
   const roster = input.everyone ? [] : peopleByKey(input.people, people, await listedPeople('hub_event_roster', eventId, people))
-  const { startTime, endTime, location, notes, everyone } = input
+  const { startTime, endTime, location, notes, everyone, cars } = input
   const own =
     'title' in input
       ? { kind: input.kind, title: input.title, start_date: input.startDate, end_date: input.endDate, ...practiceParts(input) }
       : {}
   await withTransaction(async (conn) => {
     await connExec(conn, 'UPDATE hub_events SET ? WHERE id = ?', [
-      { ...own, start_time: startTime, end_time: endTime, location, notes, everyone },
+      { ...own, start_time: startTime, end_time: endTime, location, notes, everyone, cars },
       eventId,
     ])
     await setPeople(conn, 'hub_event_roster', [eventId], roster)
