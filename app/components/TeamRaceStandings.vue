@@ -96,7 +96,7 @@ const byGroup = {
     <section v-if="sailed.length && !compact" class="min-w-0">
       <SectionHeading>Head to head</SectionHeading>
       <TeamRaceGrid :teams="standings" :standings="standings" :rounds="racing.rounds" :races="countedRaces(racing)" :marked="followedIds" total />
-      <p class="mt-1.5 text-xs text-slate-500">Read across: each team's races won and lost against the team above. Hover or tap one to see its races.</p>
+      <p class="mt-1.5 text-xs text-slate-500">Read across: each team's races won and lost against the team above. Hover or tap one to see its races. <NuxtLink to="/scoring#team-racing">How team racing works</NuxtLink></p>
     </section>
   </div>
 </template>

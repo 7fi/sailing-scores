@@ -81,6 +81,7 @@ const listed = computed(() => (focus.value ? props.racing.races.filter((r) => r.
       </div>
       <p class="mt-1.5 text-xs text-slate-500">
         W 1-2-5 means the team's three boats finished 1st, 2nd and 5th, and it won. Hover or tap a race to see who sailed it.
+        <NuxtLink to="/scoring#team-racing">How team racing works</NuxtLink>
       </p>
       <FollowedNote v-if="live" :boats="followed" />
 

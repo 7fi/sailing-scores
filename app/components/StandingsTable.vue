@@ -67,6 +67,7 @@ const columns = computed<Column<StandingRow>[]>(() => [
       <li v-for="n in notes" :key="n.entryId">
         <span class="text-slate-700">* {{ entryText({ ...n, name: n.entryName }) }}:</span> {{ n.tiebreakNote }}
       </li>
+      <li><NuxtLink to="/scoring#ties">How ties are broken</NuxtLink></li>
     </ul>
     <FollowedNote v-if="live" :boats="followed" :singlehanded="single" />
   </div>

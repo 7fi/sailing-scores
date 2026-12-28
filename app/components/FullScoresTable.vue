@@ -197,7 +197,8 @@ const hoveredSailors = computed(() => {
       </div>
       <p class="mt-1.5 text-xs text-slate-500">
         <template v-if="hasUncounted">Grey races don't count yet: only races every division has completed count (PR 22(c)). </template>
-        <template v-if="!regatta.singlehanded">Hover or tap a score to see who sailed it.</template>
+        <template v-if="!regatta.singlehanded">Hover or tap a score to see who sailed it. </template>
+        <NuxtLink to="/scoring#codes">What the codes mean</NuxtLink>
       </p>
       <FollowedNote v-if="live" :boats="followed" :singlehanded="regatta.singlehanded" />
 
