@@ -42,10 +42,16 @@ useSeoMeta({ title: () => (q.value ? `Search: ${q.value}` : 'Search') })
         </SectionHeading>
         <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
           <template v-if="kind === 'regattas'">
-            <li v-for="r in data.regattas" :key="`${r.season}/${r.slug}`" class="row flex items-baseline justify-between gap-2 px-2 py-1">
+            <li v-for="r in data.regattas" :key="`${r.season}/${r.slug}`" class="row px-2 py-1">
               <RowLink :to="`/${r.season}/${r.slug}`" />
-              <NuxtLink :to="`/${r.season}/${r.slug}`" class="truncate font-medium">{{ r.name }}</NuxtLink>
-              <span class="shrink-0 text-xs text-slate-500">{{ seasonName(r.season) }} · {{ dateRange(r.startDate, r.startDate) }}</span>
+              <span class="flex items-baseline justify-between gap-2">
+                <NuxtLink :to="`/${r.season}/${r.slug}`" class="truncate font-medium">{{ r.name }}</NuxtLink>
+                <span class="shrink-0 text-xs text-slate-500">{{ seasonName(r.season) }} · {{ dateRange(r.startDate, r.startDate) }}</span>
+              </span>
+              <span class="flex justify-between gap-2 sm:hidden">
+                <RegattaLeader :regatta="r" />
+                <StatusLabel :status="r.status" class="shrink-0 text-xs leading-4" />
+              </span>
             </li>
           </template>
           <template v-else-if="kind === 'teams'">

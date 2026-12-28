@@ -1,7 +1,8 @@
-import type { SearchKind, SearchResults } from '../../../shared/types/api'
+import type { RegattaLeader, RegattaStatus, SearchKind, SearchResults, TeamRef } from '../../../shared/types/api'
 import { normalizeForMatch } from '../../../shared/utils/match'
 import { matchTeams } from '../../../shared/utils/teamNames'
 import { query } from '../../utils/db'
+import { hostsJson, leaderJson, parseLeader, parseTeamRefs } from './teamRef'
 
 /** How many of each kind to list, and how many when all of one kind are asked for. */
 const FEW = 10
@@ -29,6 +30,17 @@ export function booleanQuery(q: string): string {
 /** SQL for a name as words to match: no apostrophes, and hyphens as spaces, so "obrien" finds O'Brien and "smith" finds Lee-Smith. */
 const asWords = (name: string) =>
   `CONCAT(' ', REPLACE(REPLACE(REPLACE(REPLACE(${name}, '''', ''), '\u2019', ''), '-', ' '), '.', ' '), ' ')`
+
+interface RegattaHit {
+  name: string
+  season: string
+  slug: string
+  start_date: string
+  status: RegattaStatus
+  hosts: TeamRef[] | string | null
+  leader: RegattaLeader | string | null
+  total: number
+}
 
 interface SailorHit {
   first_name: string
@@ -76,8 +88,9 @@ export async function search(q: string, all?: SearchKind): Promise<SearchResults
   const bq = booleanQuery(q)
   const [regattas, teams, sailors, venues] = await Promise.all([
     bq
-      ? query<{ name: string; season: string; slug: string; start_date: string; total: number }>(
-          `SELECT r.name, s.slug AS season, r.slug, r.start_date, COUNT(*) OVER () AS total
+      ? query<RegattaHit>(
+          `SELECT r.name, s.slug AS season, r.slug, r.start_date, r.status, COUNT(*) OVER () AS total,
+                  ${hostsJson('r')} AS hosts, ${leaderJson('r')} AS leader
              FROM regattas r JOIN seasons s ON s.id = r.season_id
             WHERE MATCH (r.name) AGAINST (? IN BOOLEAN MODE)
             ORDER BY r.start_date DESC LIMIT ?`,
@@ -100,7 +113,15 @@ export async function search(q: string, all?: SearchKind): Promise<SearchResults
   ])
   const matching = normalizeForMatch(q).length > 1 ? matchTeams(teams, q) : []
   return {
-    regattas: regattas.map((r) => ({ name: r.name, season: r.season, slug: r.slug, startDate: r.start_date })),
+    regattas: regattas.map((r) => ({
+      name: r.name,
+      season: r.season,
+      slug: r.slug,
+      startDate: r.start_date,
+      status: r.status,
+      hosts: parseTeamRefs(r.hosts),
+      leader: parseLeader(r.leader),
+    })),
     teams: matching.slice(0, limit('teams')),
     sailors: sailors.rows.map((s) => ({
       name: `${s.first_name} ${s.last_name}`,

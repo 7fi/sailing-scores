@@ -66,7 +66,7 @@ const byGroup = {
         <template #cell-team="{ row }">
           <span class="flex items-center sm:pr-4 sm:whitespace-nowrap">
             <TeamLink :team="row.team" :suffix="row.entryName" stack />
-            <Hint v-if="row.tiebreakNote" :text="row.tiebreakNote" mark class="ml-0.5 text-navy-500"><sup>*</sup></Hint>
+            <Hint v-if="row.tiebreakNote" :text="row.tiebreakNote" mark class="ml-0.5 text-navy-500">*</Hint>
           </span>
         </template>
         <template #cell-record="{ row }">

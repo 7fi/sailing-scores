@@ -27,12 +27,13 @@ const byWeek = {
 }
 
 const columns = computed<Column<RegattaSummary>[]>(() => [
-  // Widths are hints so that stacked tables (home page, one per weekend) line up.
-  { key: 'name', label: 'Regatta', sort: (r) => r.name, class: 'w-[34%]' },
+  // Widths are hints so that stacked tables (home page, one per weekend) line up. A phone has no room for the
+  // columns after the date: the name takes what the date leaves, and what they say goes on a line under both.
+  { key: 'name', label: 'Regatta', sort: (r) => r.name, class: 'max-sm:w-full max-sm:max-w-0 max-sm:align-top sm:w-[34%]' },
   { key: 'host', label: 'Host', sort: (r) => r.hosts[0]?.schoolName ?? null, class: 'hidden w-[26%] md:table-cell' },
   { key: 'type', label: 'Type', sort: (r) => r.type, class: 'hidden 2xl:table-cell' },
   { key: 'teams', label: 'Teams', sort: (r) => r.entryCount, firstDir: 'desc', align: 'right', class: 'hidden w-16 lg:table-cell' },
-  { key: 'date', label: 'Date', sort: (r) => r.startDate, class: 'w-28 whitespace-nowrap' },
+  { key: 'date', label: 'Date', sort: (r) => r.startDate, class: 'whitespace-nowrap max-sm:min-w-23 max-sm:align-top sm:w-28' },
   ...(props.showStatus
     ? [{ key: 'status', label: 'Status', sort: (r: RegattaSummary) => r.status, class: 'hidden w-28 sm:table-cell' }]
     : []),
@@ -54,6 +55,7 @@ const columns = computed<Column<RegattaSummary>[]>(() => [
       <!-- Most are called "… Team Race". -->
       <span v-if="row.scoring === 'team' && !/team rac/i.test(row.name)" class="ml-1.5 text-xs whitespace-nowrap text-slate-500">Team racing</span>
       <span v-else-if="row.singlehanded && !/single\s?-?hand/i.test(row.name)" class="ml-1.5 text-xs whitespace-nowrap text-slate-500">Singlehanded</span>
+      <RegattaLeader :regatta="row" class="sm:hidden" />
     </template>
     <template #cell-host="{ row }">
       <span class="flex max-w-48 items-center gap-1">
@@ -68,8 +70,9 @@ const columns = computed<Column<RegattaSummary>[]>(() => [
       ><span class="text-slate-600 tabular-nums">{{ row.entryCount }}</span></template
     >
     <template #cell-date="{ row }"
-      ><span class="whitespace-nowrap text-slate-600">{{ dateRange(row.startDate, row.endDate, showYear) }}</span></template
-    >
+      ><span class="whitespace-nowrap text-slate-600">{{ dateRange(row.startDate, row.endDate, showYear) }}</span>
+      <StatusLabel :status="row.status" class="block text-xs leading-4 sm:hidden" />
+    </template>
     <template #cell-status="{ row }"><StatusLabel :status="row.status" /></template>
     <template #cell-leader="{ row }">
       <TeamBurgee v-if="row.leader" :slug="row.leader.slug" size="sm" />

@@ -66,9 +66,12 @@ export interface RegattaSummary {
   venue: { slug: string; name: string; latitude: number | null; longitude: number | null } | null
   boatClass: string | null
   hosts: TeamRef[]
-  /** Team in first place, once scores exist. */
-  leader: TeamRef | null
+  /** Who's in first place, once scores exist. */
+  leader: RegattaLeader | null
 }
+
+/** `sailor` is who sailed at a singlehanded regatta, where that's known. `tied` counts the entries sharing first place. */
+export type RegattaLeader = TeamRef & { sailor: string | null; tied: number }
 
 /** Races won, lost and tied in team racing. A penalty can take off half a win, or more wins than a team has. */
 export interface TeamRecord {
@@ -363,7 +366,7 @@ export interface SailorRacing {
 }
 
 export interface SearchResults {
-  regattas: { name: string; season: string; slug: string; startDate: string }[]
+  regattas: Pick<RegattaSummary, 'name' | 'season' | 'slug' | 'startDate' | 'status' | 'hosts' | 'leader'>[]
   teams: (TeamRef & { nickname: string })[]
   sailors: { name: string; slug: string; team: TeamRef | null; gradYear: number | null }[]
   venues: { name: string; slug: string; city: string | null }[]

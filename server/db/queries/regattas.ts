@@ -1,9 +1,9 @@
 import type { Division, FinishCode } from '../../../shared/scoring'
 import { query, queryOne } from '../../utils/db'
-import type { EntrySailor, FullScores, RegattaStatus, RegattaSummary, RegattaType, RpRow, ScoredSoFar, Scoring, StandingRow, TeamRacing, TeamRef } from '../../../shared/types/api'
+import type { EntrySailor, FullScores, RegattaLeader, RegattaStatus, RegattaSummary, RegattaType, RpRow, ScoredSoFar, Scoring, StandingRow, TeamRacing, TeamRef } from '../../../shared/types/api'
 import { racesSailed } from '../../../shared/utils/liveChanges'
 import { teamRacing } from './teamRacing'
-import { entrySailorJson, parseEntrySailor, parseTeamRef, parseTeamRefs, teamRefJson } from './teamRef'
+import { entrySailorJson, hostsJson, leaderJson, parseEntrySailor, parseLeader, parseTeamRefs } from './teamRef'
 
 interface SummaryRow {
   id: number
@@ -26,7 +26,7 @@ interface SummaryRow {
   venue_name: string | null
   boat_class: string | null
   hosts: TeamRef[] | string | null
-  leader: TeamRef | string | null
+  leader: RegattaLeader | string | null
 }
 
 /** Shared SELECT for regatta lists. Callers append a fixed WHERE/ORDER clause; values go in params. */
@@ -34,13 +34,7 @@ const SUMMARY_SELECT = `
   SELECT r.id, r.slug, s.slug AS season_slug, r.name, r.start_date, r.end_date, r.status, r.type,
          r.scoring, r.participant, r.division_count, r.singlehanded, r.entry_count, r.races_counted,
          v.slug AS venue_slug, v.name AS venue_name, v.latitude AS venue_latitude, v.longitude AS venue_longitude, b.name AS boat_class,
-         (SELECT JSON_ARRAYAGG(${teamRefJson('t')})
-            FROM regatta_hosts h JOIN teams t ON t.id = h.team_id
-           WHERE h.regatta_id = r.id) AS hosts,
-         (SELECT ${teamRefJson('t')}
-            FROM entry_results er JOIN entries e ON e.id = er.entry_id JOIN teams t ON t.id = e.team_id
-           WHERE er.regatta_id = r.id AND er.position = 1
-           ORDER BY t.school_name LIMIT 1) AS leader
+         ${hostsJson('r')} AS hosts, ${leaderJson('r')} AS leader
     FROM regattas r
     JOIN seasons s ON s.id = r.season_id
     LEFT JOIN venues v ON v.id = r.venue_id
@@ -67,7 +61,7 @@ export function toSummary(row: SummaryRow): RegattaSummary {
       : null,
     boatClass: row.boat_class,
     hosts: parseTeamRefs(row.hosts),
-    leader: parseTeamRef(row.leader),
+    leader: parseLeader(row.leader),
   }
 }
 
