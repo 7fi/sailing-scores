@@ -288,7 +288,8 @@ export interface ResultFact {
   teamId: number
   school: string
   entryName: string
-  /** How many teams were in it. */
+  singlehanded: boolean
+  /** How many boats were in it. */
   of: number
   position: number | null
   /** Team racing: races won and lost. */
@@ -303,11 +304,11 @@ export async function resultFacts(whose: 'own' | 'followed', userId: string, reg
   const mine = whose === 'own' ? 's.user_id = ?' : 's.id IN (SELECT f.sailor_id FROM follows f WHERE f.follower_id = ?)'
   const rows = await query<{
     entry_id: number; regatta_id: number; regatta: string; season: string; slug: string; start_date: string; end_date: string; scoring: string
-    division_count: number; entry_count: number; team_id: number; school_name: string; entry_name: string
+    division_count: number; singlehanded: 0 | 1; entry_count: number; team_id: number; school_name: string; entry_name: string
     position: number | null; wins: number | null; losses: number | null; ties: number | null; sailor: string; divisions: string
   }>(
     `SELECT e.id AS entry_id, r.id AS regatta_id, r.name AS regatta, se.slug AS season, r.slug, r.start_date, r.end_date, r.scoring,
-            r.division_count, r.entry_count, e.team_id, t.school_name, e.name AS entry_name, er.position, er.wins, er.losses, er.ties,
+            r.division_count, r.singlehanded, r.entry_count, e.team_id, t.school_name, e.name AS entry_name, er.position, er.wins, er.losses, er.ties,
             CONCAT(s.first_name, ' ', s.last_name) AS sailor,
             (SELECT GROUP_CONCAT(DISTINCT x.division) FROM rp_entries rp JOIN races x ON x.id = rp.race_id
               WHERE rp.entry_id = e.id AND rp.sailor_id = s.id) AS divisions
@@ -330,7 +331,7 @@ export async function resultFacts(whose: 'own' | 'followed', userId: string, reg
     const sailed = new Set(aboard.flatMap((a) => a.divisions.split(',')))
     return {
       regattaId: r.regatta_id, regatta: r.regatta, season: r.season, slug: r.slug, startDate: r.start_date, endDate: r.end_date,
-      teamId: r.team_id, school: r.school_name, entryName: r.entry_name, of: r.entry_count, position: r.position,
+      teamId: r.team_id, school: r.school_name, entryName: r.entry_name, singlehanded: !!r.singlehanded, of: r.entry_count, position: r.position,
       record: r.wins == null ? null : { wins: r.wins, losses: r.losses!, ties: r.ties! },
       divisions: r.scoring === 'team' || r.division_count < 2 ? [] : places.filter((p) => p.entry_id === r.entry_id && sailed.has(p.division)),
       sailors: [...new Set(aboard.map((a) => a.sailor))],

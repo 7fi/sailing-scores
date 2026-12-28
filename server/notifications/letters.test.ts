@@ -10,7 +10,7 @@ const clock = { now: new Date('2026-12-07T15:00:00Z'), timeZone: 'America/New_Yo
 
 const result = (over: Partial<ResultFact> = {}): ResultFact => ({
   regattaId: 1, regatta: 'Admiral Moore Trophy', season: 'f26', slug: 'moore', startDate: '2026-12-05', endDate: '2026-12-06', teamId: 5,
-  school: 'Northeastern', entryName: 'Huskies 2', of: 18, position: 3, record: null, divisions: [{ division: 'A', position: 1 }], sailors: ['Jane Doe'], ...over,
+  school: 'Northeastern', entryName: 'Huskies 2', singlehanded: false, of: 18, position: 3, record: null, divisions: [{ division: 'A', position: 1 }], sailors: ['Jane Doe'], ...over,
 })
 
 describe('names', () => {
@@ -52,6 +52,10 @@ describe('results', () => {
     const letter = resultsLetter('own', [result({ divisions: [], record: { wins: 9, losses: 4, ties: 0 }, entryName: 'Huskies' })], site)
     expect(letter.sections![0]!.items[0]).toMatchObject({ title: 'Northeastern: 3rd of 18', lines: ['9–4 in team races'] })
     expect(resultsLetter('own', [result({ position: null })], site).subject).toBe('Your results at the Admiral Moore Trophy')
+  })
+  it("of a singlehanded regatta leave out which of the school's boats it was", () => {
+    const letter = resultsLetter('own', [result({ divisions: [], singlehanded: true, position: 1 })], site)
+    expect(letter.sections![0]!.items[0]).toMatchObject({ title: 'Northeastern: 1st of 18', lines: [] })
   })
 })
 

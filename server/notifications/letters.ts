@@ -27,7 +27,8 @@ function someOf<T>(all: T[], item: (x: T) => LetterItem, one: string): LetterIte
 // ---------------------------------------------------------------- results
 
 const place = (r: ResultFact) => (r.position ? `${ordinal(r.position)} of ${r.of}` : null)
-const teamName = (r: ResultFact) => [r.school, entryNumber(r.entryName)].filter(Boolean).join(' ')
+/** "Brown 2". At a singlehanded regatta the boat is a sailor's, so its number says nothing. */
+const teamName = (r: ResultFact) => [r.school, !r.singlehanded && entryNumber(r.entryName)].filter(Boolean).join(' ')
 const divisionLines = (r: ResultFact) => [
   ...(r.divisions.length ? [r.divisions.map((d) => `${ordinal(d.position)} in ${d.division} division`).join(', ')] : []),
   ...(r.record ? [`${recordText(r.record)} in team races`] : []),
@@ -153,6 +154,6 @@ export function claimsLetter(claims: ClaimFact[], site: string): Letter {
           },
         ]
       : [],
-    button: toReview.length || linked ? { label: toReview.length ? 'Review' : 'Your profile', url: `${site}/profile` } : undefined,
+    button: toReview.length || linked ? { label: toReview.length ? 'Review' : 'Your profile', url: `${site}/profile${toReview.length ? '#claims' : ''}` } : undefined,
   }
 }
