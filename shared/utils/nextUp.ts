@@ -21,8 +21,8 @@ export function pickNext<T extends Pick<NextRegatta, 'part'> & { regatta: { star
 }
 
 /** What someone who has just registered still has to do for this page to have something of theirs, if anything. */
-export function startHint(me: Pick<Me, 'sailor' | 'claim' | 'teams' | 'asked' | 'following'>, startedAs: StartedAs | null): 'ask' | 'sailor' | 'coach' | null {
+export function startHint(me: Pick<Me, 'isAdmin' | 'sailor' | 'claim' | 'teams' | 'asked' | 'following'>, startedAs: StartedAs | null): 'ask' | 'sailor' | 'coach' | null {
   if (me.sailor || me.claim || me.teams.length || me.asked.length) return null
   if (startedAs === 'sailor' || startedAs === 'coach') return startedAs
-  return !startedAs && !me.following.length ? 'ask' : null
+  return !startedAs && !me.following.length && !me.isAdmin ? 'ask' : null
 }

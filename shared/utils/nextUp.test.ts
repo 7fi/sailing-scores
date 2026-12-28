@@ -35,10 +35,11 @@ describe('pickNext', () => {
 
 describe('startHint', () => {
   const team = { slug: 'brown', schoolName: 'Brown', role: 'coach' as const }
-  const nobody = { sailor: null, claim: null, teams: [], asked: [], following: [] }
+  const nobody = { isAdmin: false, sailor: null, claim: null, teams: [], asked: [], following: [] }
   it('asks someone who has said nothing and has nothing', () => {
     expect(startHint(nobody, null)).toBe('ask')
     expect(startHint({ ...nobody, following: ['ana-lee'] }, null)).toBeNull()
+    expect(startHint({ ...nobody, isAdmin: true }, null)).toBeNull()
     expect(startHint(nobody, 'skipped')).toBeNull()
     expect(startHint(nobody, 'spectator')).toBeNull()
   })
