@@ -54,10 +54,21 @@ export function listenToHub(team: string, onEvent: (event: HubStreamEvent) => vo
       wait = Math.min(wait * 2, 60_000)
     }
   }
-  connect()
-  return () => {
+  function disconnect() {
     clearTimeout(retry)
     source?.close()
+  }
+  // A page someone has left can be kept for the back button, with its connection. A browser opens only a few to one site.
+  const back = (e: PageTransitionEvent) => {
+    if (e.persisted) connect()
+  }
+  connect()
+  window.addEventListener('pagehide', disconnect)
+  window.addEventListener('pageshow', back)
+  return () => {
+    window.removeEventListener('pagehide', disconnect)
+    window.removeEventListener('pageshow', back)
+    disconnect()
   }
 }
 
