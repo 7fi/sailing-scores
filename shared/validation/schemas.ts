@@ -3,6 +3,7 @@
  * pages import only the inferred types.
  */
 import { z } from 'zod'
+import { CHAMPIONSHIP_KEYS } from '../championships/names'
 import { ROTATION_STYLES } from '../scoring/rotation'
 import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
@@ -372,6 +373,20 @@ export const hubPairMoveInput = z.object({
   to: z.object({ pair: id.nullable(), seat: z.enum(PAIR_SEATS) }).nullable(),
 })
 export type HubPairMoveInput = z.infer<typeof hubPairMoveInput>
+
+/** A place at a national championship: a team's, or a sailor's where they sail alone. */
+export const championshipCorrectionInput = z
+  .object({
+    year: z.number().int().min(2000).max(2099),
+    championship: z.enum(CHAMPIONSHIP_KEYS),
+    teamId: id.nullable(),
+    /** Their slug. */
+    sailor: z.string().max(96).nullable(),
+    isIn: z.boolean(),
+    note: z.string().trim().max(120, 'Keep the note under 120 characters').transform((n) => n || null),
+  })
+  .refine((c) => (c.championship.endsWith('singlehanded') ? !!c.sailor : c.teamId !== null), { message: 'Choose who it is' })
+export type ChampionshipCorrectionInput = z.infer<typeof championshipCorrectionInput>
 
 /** Who came to a practice. Anyone left out has no mark. `version` is the one the manager was looking at. */
 export const hubAttendanceInput = z.object({

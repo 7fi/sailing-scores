@@ -1,4 +1,5 @@
-import type { Comparison, PublicProfile, RankingPage, RegattaSummary, SailorResult, SailorStats, StandingRow, TeamRef } from '../types/api'
+import { stateText, yearLabel } from '../championships/text'
+import type { ChampionshipYear, Comparison, PublicProfile, RankingPage, RegattaSummary, SailorResult, SailorStats, StandingRow, TeamRef } from '../types/api'
 import { dateRange, ordinal, pts, shortEntryName } from './format'
 import { ranksText, type RankingList } from './rankings'
 
@@ -111,3 +112,9 @@ export function rankingPreview(title: string, page: RankingPage, conference: str
     team: rows[0]?.team,
   }
 }
+
+/** The winners so far, then where the others stand. */
+export const championshipsPreview = ({ year, championships }: ChampionshipYear): LinkPreview => ({
+  title: `National championships ${yearLabel(year)}: who's in and how`,
+  description: championships.map((c) => `${c.name}: ${stateText(c)}`).join('. '),
+})

@@ -29,8 +29,9 @@ const LISTS: Record<string, { key: string[]; rest?: string[] }> = {
   // A sailor can own several, so each car is its own key.
   hub_cars: { key: ['id'] },
   hub_car_people: { key: ['event_id', 'trip'], rest: ['car_id', 'driver'] },
+  championship_corrections: { key: ['year', 'championship', 'team_id'], rest: ['is_in', 'note', 'created_by'] },
 }
-type ListRow = Record<string, string | number> & { both: 0 | 1 }
+type ListRow = Record<string, string | number | null> & { both: 0 | 1 }
 
 interface Details {
   first_name: string
