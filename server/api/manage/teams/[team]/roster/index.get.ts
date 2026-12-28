@@ -1,4 +1,4 @@
-import { findSeasonOrFail, manageRoster } from '../../../../../db/queries/manageTeams'
+import { findSeasonOrFail, manageRoster } from '../../../../../db/queries/rosters'
 import { currentSeason, listSeasons } from '../../../../../db/queries/seasons'
 
 /** The roster editor for `?season=` (default: the current season). Lists every season, so managers can set up the next one. */

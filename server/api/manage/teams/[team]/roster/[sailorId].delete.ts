@@ -1,4 +1,4 @@
-import { findSeasonOrFail, removeFromRoster } from '../../../../../db/queries/manageTeams'
+import { findSeasonOrFail, removeFromRoster } from '../../../../../db/queries/rosters'
 
 /** DELETE ?season=f26 */
 export default defineEventHandler(async (event) => {

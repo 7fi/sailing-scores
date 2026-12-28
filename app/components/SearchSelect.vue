@@ -61,14 +61,18 @@ const place = ref<Record<string, string>>({})
 function position() {
   const r = input.value?.getBoundingClientRect()
   if (!r) return
-  const below = window.innerHeight - r.bottom
+  // A phone's keyboard covers the bottom of the page without making the window any shorter.
+  const view = window.visualViewport
+  const page = document.documentElement.clientHeight
+  const bottom = view ? Math.min(page, view.offsetTop + view.height) : page
+  const below = bottom - r.bottom
   const maxWidth = window.innerWidth - r.left - 8
   const style: Record<string, string> = {
     left: `${r.left}px`,
     minWidth: `${Math.min(Math.max(r.width, 224), maxWidth)}px`,
     maxWidth: `${maxWidth}px`,
   }
-  if (below < 200 && r.top > below) style.bottom = `${window.innerHeight - r.top + 2}px`
+  if (below < 200 && r.top > below) style.bottom = `${page - r.top + 2}px`
   else style.top = `${r.bottom + 2}px`
   style.maxHeight = `${Math.min(256, Math.max(below, r.top) - 12)}px`
   place.value = style
@@ -77,6 +81,7 @@ watch(open, (isOpen) => {
   const method = isOpen ? 'addEventListener' : 'removeEventListener'
   window[method]('scroll', position, { capture: true, passive: true } as AddEventListenerOptions)
   window[method]('resize', position)
+  window.visualViewport?.[method]('resize', position)
   if (isOpen) position()
 })
 onBeforeUnmount(() => (open.value = false))
@@ -146,6 +151,9 @@ function onEscape(e: KeyboardEvent) {
       type="text"
       role="combobox"
       autocomplete="off"
+      autocapitalize="off"
+      autocorrect="off"
+      enterkeyhint="done"
       spellcheck="false"
       aria-autocomplete="list"
       :aria-label="label"
@@ -154,7 +162,7 @@ function onEscape(e: KeyboardEvent) {
       :aria-activedescendant="open && results.length ? optionId(active) : undefined"
       :placeholder="placeholder"
       :required="required && model === null"
-      class="input w-full"
+      class="input w-full max-sm:h-9 max-sm:text-base"
       :class="clearable && selected ? 'pr-6' : ''"
       @focus="onFocus"
       @click="open || show()"
@@ -191,7 +199,7 @@ function onEscape(e: KeyboardEvent) {
           :key="item.value"
           role="option"
           :aria-selected="i === active"
-          class="flex cursor-pointer items-center gap-1.5 px-2 py-0.5"
+          class="flex cursor-pointer items-center gap-1.5 px-2 py-0.5 max-sm:py-1.5"
           :class="[i === active ? 'bg-navy-50' : '', item.value === model && !resetOnPick ? 'font-medium' : '']"
           @mousedown.prevent="pick(item)"
           @mousemove="active = i"

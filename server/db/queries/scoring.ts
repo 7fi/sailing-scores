@@ -3,7 +3,7 @@
  * refuses if it is final, and recomputes results in the same transaction.
  */
 import { DIVISIONS, type Division } from '../../../shared/scoring'
-import type { ManageEntrySailors, ManageRp, RegattaAccess } from '../../../shared/types/api'
+import type { LastLineup, ManageEntrySailors, ManageRp, RegattaAccess } from '../../../shared/types/api'
 import { isBlankFinish, validateRaceFinishes } from '../../../shared/validation/finishes'
 import { inTwoBoats, lineupWarnings, validateRp, type AlsoSailing } from '../../../shared/validation/rp'
 import type { PenaltyInput, RaceInput, RpInput } from '../../../shared/validation/schemas'
@@ -11,8 +11,10 @@ import { connExec, connQuery, query, queryOne, withTransaction, type Conn } from
 import { fail, rejectIf } from '../../utils/http'
 import { notFound } from '../../utils/params'
 import { recomputeRegatta } from '../recompute'
-import type { RegattaRow } from '../types'
+import { list } from '../statements'
+import type { RegattaRow, SeasonRow } from '../types'
 import { isFleetRacing, lockFleetRegatta, lockOpenRegatta } from './manageRegattas'
+import { notOnRoster } from './rosters'
 
 const regattaDivisions = (row: RegattaRow) => DIVISIONS.slice(0, row.division_count) as Division[]
 
@@ -145,6 +147,34 @@ function seasonRoster(teamId: number, seasonId: number) {
   )
 }
 
+const seasonOf = async (row: RegattaRow) => (await queryOne<SeasonRow>('SELECT id, slug, name, start_date, end_date FROM seasons WHERE id = ?', [row.season_id]))!
+
+/**
+ * Who sailed for the team at its last regatta before this one with as many divisions, of the same kind: a women's
+ * lineup is no use at a coed regatta, or a team race's at a fleet race.
+ */
+async function lastLineup(row: RegattaRow, entry: { team_id: number; name: string }): Promise<LastLineup | null> {
+  const last = await queryOne<{ entry_id: number; name: string; start_date: string; end_date: string }>(
+    `SELECT e.id AS entry_id, r.name, r.start_date, r.end_date
+       FROM entries e JOIN regattas r ON r.id = e.regatta_id
+      WHERE e.team_id = ? AND r.start_date < ? AND r.division_count = ? AND r.participant = ? AND r.singlehanded = 0
+        AND (r.scoring = 'team') = ? AND EXISTS(SELECT 1 FROM rp_entries rp WHERE rp.entry_id = e.id)
+      ORDER BY r.start_date DESC, e.name = ? DESC, r.id DESC, e.name
+      LIMIT 1`,
+    [entry.team_id, row.start_date, row.division_count, row.participant, !isFleetRacing(row), entry.name],
+  )
+  if (!last) return null
+  const lines = await query<LastLineup['lines'][number]>(
+    `SELECT ra.division, rp.role, rp.sailor_id AS sailorId, CONCAT(s.first_name, ' ', s.last_name) AS name, COUNT(*) AS races
+       FROM rp_entries rp JOIN races ra ON ra.id = rp.race_id JOIN sailors s ON s.id = rp.sailor_id
+      WHERE rp.entry_id = ?
+      GROUP BY ra.division, rp.role, rp.sailor_id
+      ORDER BY races DESC, MIN(ra.number), rp.sailor_id`,
+    [last.entry_id],
+  )
+  return { regatta: { name: last.name, startDate: last.start_date, endDate: last.end_date }, lines }
+}
+
 /** Which of these sailors are down for another boat at the regatta, or for another regatta on the same days. */
 async function alsoSailing(row: RegattaRow, entryId: number, sailorIds: number[]): Promise<AlsoSailing[]> {
   if (!sailorIds.length) return []
@@ -177,8 +207,10 @@ async function crewCountOf(row: RegattaRow) {
 
 export async function manageRp(row: RegattaRow, entryId: number): Promise<ManageRp> {
   const entry = await entryWithTeam(row.id, entryId)
-  const [roster, races, rp, crewCount] = await Promise.all([
+  const [roster, teammates, last, races, rp, crewCount] = await Promise.all([
     seasonRoster(entry.team_id, row.season_id),
+    seasonOf(row).then((season) => notOnRoster(entry.team_id, season)),
+    lastLineup(row, entry),
     racesSailed(row, entryId),
     query<{ division: Division; sailor_id: number; role: 'skipper' | 'crew'; races: string }>(
       `SELECT ra.division, rp.sailor_id, rp.role, GROUP_CONCAT(ra.number ORDER BY ra.number) AS races
@@ -190,6 +222,7 @@ export async function manageRp(row: RegattaRow, entryId: number): Promise<Manage
     ),
     crewCountOf(row),
   ])
+  const others = teammates.filter((s) => !s.left)
   const byDivision: ManageRp['races'] = {}
   for (const r of races) (byDivision[r.division] ??= []).push(r.number)
   const lines: ManageRp['lines'] = {}
@@ -201,8 +234,10 @@ export async function manageRp(row: RegattaRow, entryId: number): Promise<Manage
     crewCount,
     races: byDivision,
     roster: roster.map((s) => ({ id: s.id, name: `${s.first_name} ${s.last_name}`, gradYear: s.grad_year })),
+    others: others.map(({ id, name, gradYear }) => ({ id, name, gradYear })),
+    last,
     lines,
-    elsewhere: await alsoSailing(row, entryId, roster.map((s) => s.id)),
+    elsewhere: await alsoSailing(row, entryId, [...roster, ...others].map((s) => s.id)),
   }
 }
 
@@ -210,7 +245,8 @@ export async function manageRp(row: RegattaRow, entryId: number): Promise<Manage
  * Replace an entry's RP. Each division is checked against the roster, the races sailed and the
  * boat's crew count, and no sailor may be in two boats in the same race. In team racing the divisions
  * are the team's three boats. A lineup that breaks the
- * rules on substitutions is only saved if the user has confirmed it.
+ * rules on substitutions is only saved if the user has confirmed it. The team's own sailors who weren't on the
+ * season's roster are put on it: they sailed, and the same people edit both.
  */
 export function saveRp(regattaId: number, entryId: number, input: RpInput) {
   return withTransaction(async (conn) => {
@@ -218,12 +254,14 @@ export function saveRp(regattaId: number, entryId: number, input: RpInput) {
     const entry = await entryWithTeam(regattaId, entryId)
     const divisions = regattaDivisions(row)
     const teamRacing = !isFleetRacing(row)
-    const [roster, races, crewCount] = await Promise.all([
+    const chosen = [...new Set(Object.values(input.divisions).flatMap((lines) => lines.map((l) => l.sailorId)))]
+    const [roster, teammates, races, crewCount] = await Promise.all([
       seasonRoster(entry.team_id, row.season_id),
+      query<{ id: number; first_name: string; last_name: string }>('SELECT id, first_name, last_name FROM sailors WHERE team_id = ? AND id IN (?)', [entry.team_id, list(chosen)]),
       racesSailed(row, entryId),
       crewCountOf(row),
     ])
-    const names = new Map(roster.map((s) => [s.id, `${s.first_name} ${s.last_name}`]))
+    const names = new Map([...roster, ...teammates].map((s) => [s.id, `${s.first_name} ${s.last_name}`]))
     const numberOf = new Map(races.map((r) => [r.id, r.number]))
 
     const errors: string[] = []
@@ -274,7 +312,10 @@ export function saveRp(regattaId: number, entryId: number, input: RpInput) {
     }
 
     await connExec(conn, 'DELETE FROM rp_entries WHERE entry_id = ?', [entryId])
-    if (rows.length) await connExec(conn, 'INSERT INTO rp_entries (race_id, entry_id, sailor_id, role) VALUES ?', [rows])
+    if (!rows.length) return
+    await connExec(conn, 'INSERT INTO rp_entries (race_id, entry_id, sailor_id, role) VALUES ?', [rows])
+    const sailed = [...new Set(rows.map((r) => r[2]))]
+    await connExec(conn, 'INSERT IGNORE INTO roster_entries (team_id, season_id, sailor_id) VALUES ?', [sailed.map((id) => [entry.team_id, row.season_id, id])])
   })
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ClaimFact, EventFact, ResultFact } from '../db/queries/notifications'
+import type { ClaimFact, EventFact, RequestFact, ResultFact } from '../db/queries/notifications'
 import { letterText } from '../email/letter'
 import { claimsLetter, names, practicesLetter, resultsLetter, rostersLetter } from './letters'
 import { addressed } from './job'
@@ -128,4 +128,24 @@ it('every notification can be stopped, from the email and from the mail program'
   expect(email.text).toContain(`Stop these emails: ${url}`)
   expect(email.html).toContain(`href="${url}"`)
   expect(readUnsubscribeToken(new URL(url).searchParams.get('token'), 's3cret', clock.now)).toEqual({ userId: 'ann', kind: 'followed_results' })
+})
+
+describe('requests to manage a team', () => {
+  const request = (id: number, outcome: RequestFact['outcome'], note = ''): RequestFact => ({
+    id, outcome, role: 'coach', note, team: { slug: 'brown', schoolName: 'Brown' }, by: { name: 'Ann Lee', email: 'ann@brown.edu' },
+  })
+  it('says what was decided, and where to go', () => {
+    const yes = claimsLetter([], site, [request(1, 'approved')])
+    expect(yes.subject).toBe('Your request to manage Brown was approved')
+    expect(yes.button?.url).toBe(`${site}/hub/brown/manage`)
+    const no = claimsLetter([], site, [request(1, 'rejected')])
+    expect(no.subject).toBe('Your request to manage Brown was turned down')
+    expect(no.button).toBeUndefined()
+  })
+  it('shows who asks, with their address and what they wrote', () => {
+    const letter = claimsLetter([], site, [request(1, null, 'Head coach since 2019')])
+    expect(letter.subject).toBe('Request to manage Brown')
+    expect(letter.sections?.[0]?.items[0]).toMatchObject({ title: 'Ann Lee, as a coach of Brown', lines: ['ann@brown.edu', '“Head coach since 2019”'] })
+    expect(letter.button?.url).toBe(`${site}/profile#requests`)
+  })
 })

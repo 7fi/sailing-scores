@@ -118,7 +118,7 @@ watch(() => props.race.id, () => (more.value = hasMore()), { flush: 'post' })
             v-for="p in places"
             :key="p"
             type="button"
-            class="h-10 rounded border text-base font-semibold tabular-nums disabled:cursor-default sm:h-8"
+            class="h-12 touch-manipulation rounded border text-base font-semibold tabular-nums disabled:cursor-default sm:h-8"
             :class="
               form.boats[p - 1]!.side === side
                 ? 'border-brand bg-brand text-white'

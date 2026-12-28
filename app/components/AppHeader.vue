@@ -36,9 +36,13 @@ const team = computed(() => {
   return (onHub.value && teams.find((t) => t.slug === route.params.team)) || teams[0]
 })
 
-/** Sailor claims waiting for the user, which their profile page lists. */
-const claims = computed(() => claimsWaiting(me.value))
-const claimsTitle = computed(() => `${claims.value} sailor ${claims.value === 1 ? 'claim' : 'claims'} to review`)
+/** Sailor claims and requests to manage a team waiting for the user, which their profile page lists. */
+const toReview = computed(() => claimsWaiting(me.value) + requestsWaiting(me.value))
+const reviewTitle = computed(() => {
+  const [claims, requests] = [claimsWaiting(me.value), requestsWaiting(me.value)]
+  const parts = [claims && `${claims} sailor ${claims === 1 ? 'claim' : 'claims'}`, requests && `${requests} ${requests === 1 ? 'request' : 'requests'} to manage a team`]
+  return `${parts.filter(Boolean).join(' and ')} to review`
+})
 
 async function logOut() {
   await endSession()
@@ -93,8 +97,8 @@ async function logOut() {
           </svg>
           <!-- Tablets have no room for the name beside every nav link: the icon stands alone there. -->
           <span class="truncate" :class="{ 'max-lg:sr-only': me.user }">{{ me.user ? me.user.name : 'Log in' }}</span>
-          <span v-if="claims" class="rounded-full bg-amber-500 px-1.5 text-[11px] leading-4 font-semibold text-black" :title="claimsTitle">
-            {{ claims }}<span class="sr-only"> {{ claimsTitle }}</span>
+          <span v-if="toReview" class="rounded-full bg-amber-500 px-1.5 text-[11px] leading-4 font-semibold text-black" :title="reviewTitle">
+            {{ toReview }}<span class="sr-only"> {{ reviewTitle }}</span>
           </span>
         </NuxtLink>
         <!-- The gap above the menu is padding, so the pointer can cross it without closing the menu. -->
@@ -134,7 +138,7 @@ async function logOut() {
         @click="open = !open"
       >
         <span class="sr-only">Menu</span>
-        <span v-if="claims" class="absolute top-0 right-0 size-2 rounded-full bg-amber-500" :title="claimsTitle" />
+        <span v-if="toReview" class="absolute top-0 right-0 size-2 rounded-full bg-amber-500" :title="reviewTitle" />
         <svg viewBox="0 0 20 20" class="size-5" fill="currentColor" aria-hidden="true">
           <path d="M3 5h14v1.5H3V5Zm0 4.25h14v1.5H3v-1.5Zm0 4.25h14V15H3v-1.5Z" />
         </svg>
@@ -149,7 +153,7 @@ async function logOut() {
       <NuxtLink
         :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
         class="block py-0.5 text-sm text-white/85 hover:text-white"
-        >{{ me.user ? `Your profile (${me.user.name})` : 'Log in' }}<span v-if="claims" class="ml-1.5 text-amber-500">{{ claimsTitle }}</span></NuxtLink
+        >{{ me.user ? `Your profile (${me.user.name})` : 'Log in' }}<span v-if="toReview" class="ml-1.5 text-amber-500">{{ reviewTitle }}</span></NuxtLink
       >
       <button v-if="me.user" type="button" class="block py-0.5 text-sm text-white/85 hover:text-white" @click="logOut">Log out</button>
     </div>

@@ -12,14 +12,14 @@ import type { NotificationKind } from '../../shared/types/api'
 import { NOTIFICATION_LABELS } from '../../shared/utils/notifications'
 import { addDays } from '../../shared/utils/weekend'
 import {
-  claimFacts, claimNews, eventFacts, finish, followedResults, forget, hasStartedBefore, noteError, noteNews, ownResults, recipients, resultFacts, rosterPlaces,
-  saveFindings, startTry, unansweredPractices, untry, waitingNotifications, wants, withNotificationLock, type Finding, type Recipient,
+  claimFacts, claimNews, eventFacts, finish, followedResults, forget, hasStartedBefore, noteError, noteNews, ownResults, recipients, requestFacts, requestNews, resultFacts, rosterPlaces,
+  saveFindings, startTry, unansweredPractices, untry, waitingNotifications, wants, withNotificationLock, type ClaimFact, type Finding, type Recipient, type RequestFact,
 } from '../db/queries/notifications'
 import { letterEmail, type Letter } from '../email/letter'
 import { EmailError, type Email } from '../utils/email'
 import { claimsLetter, practicesLetter, resultsLetter, rostersLetter } from './letters'
 import {
-  hasStarted, isDayBefore, isNudge, isResultNews, MAX_ATTEMPTS, newsSince, planEmail, practiceNews, resultsSince, RETRY_MINUTES, thingId, things, today,
+  hasStarted, isAboutRequest, isDayBefore, isNudge, isResultNews, MAX_ATTEMPTS, newsSince, planEmail, practiceNews, resultsSince, RETRY_MINUTES, thingId, things, today,
   type Clock, type Waiting,
 } from './rules'
 import { unsubscribeToken } from './unsubscribe'
@@ -60,8 +60,8 @@ async function findNews(clock: Clock) {
   const [ended, since] = [resultsSince(clock), newsSince(clock)]
   await noteNews({ endedSince: ended, today: day, now: clock.now, silent: first })
 
-  const [own, followed, practices, places, claims] = await Promise.all([
-    ownResults(ended), followedResults(ended), unansweredPractices(day, addDays(day, 1), since), rosterPlaces(day, since), claimNews(since),
+  const [own, followed, practices, places, claims, requests] = await Promise.all([
+    ownResults(ended), followedResults(ended), unansweredPractices(day, addDays(day, 1), since), rosterPlaces(day, since), claimNews(since), requestNews(since),
   ])
   const found: { userId: string; kind: NotificationKind; thing: string }[] = [
     ...own.filter((r) => isResultNews(r, clock)).map((r) => ({ userId: r.userId, kind: 'my_results' as const, thing: things.result(r.regattaId) })),
@@ -72,6 +72,7 @@ async function findNews(clock: Clock) {
     }),
     ...places.map((p) => ({ userId: p.userId, kind: 'rosters' as const, thing: things.event(p.eventId) })),
     ...claims.map((c) => ({ userId: c.userId, kind: 'claims' as const, thing: c.toReview ? things.toReview(c.claimId) : things.decided(c.claimId) })),
+    ...requests.map((r) => ({ userId: r.userId, kind: 'claims' as const, thing: r.toReview ? things.requestToReview(r.requestId) : things.requestDecided(r.requestId) })),
   ]
   if (!found.length && !first) return
 
@@ -174,8 +175,16 @@ async function write(kind: NotificationKind, person: Recipient, about: string[],
         (f) => rostersLetter(f, site, clock),
         (e) => [things.event(e.id)],
       )
-    case 'claims':
-      return letterFor(await claimFacts(person.id, ids), (f) => claimsLetter(f, site), (c) => [c.outcome ? things.decided(c.id) : things.toReview(c.id)])
+    case 'claims': {
+      const [requestThings, claimThings] = [about.filter(isAboutRequest), about.filter((t) => !isAboutRequest(t))]
+      const [claims, requests] = await Promise.all([claimFacts(person.id, claimThings.map(thingId)), requestFacts(person.id, requestThings.map(thingId))])
+      const isClaim = (f: ClaimFact | RequestFact): f is ClaimFact => 'sailor' in f
+      return letterFor(
+        [...claims, ...requests],
+        (f) => claimsLetter(f.filter(isClaim), site, f.filter((x) => !isClaim(x)) as RequestFact[]),
+        (f) => [isClaim(f) ? (f.outcome ? things.decided(f.id) : things.toReview(f.id)) : f.outcome ? things.requestDecided(f.id) : things.requestToReview(f.id)],
+      )
+    }
   }
 }
 

@@ -2,7 +2,8 @@
 import { eventDates, timeRange } from '../../shared/utils/calendar'
 import { dateRange, entryNumber, ordinal } from '../../shared/utils/format'
 import { recordText } from '../../shared/utils/teamRacing'
-import type { ClaimFact, EventFact, ResultFact } from '../db/queries/notifications'
+import type { ClaimFact, EventFact, RequestFact, ResultFact } from '../db/queries/notifications'
+import { REQUEST_LIMITS } from '../../shared/validation/constants'
 import { oneLine, type Letter, type LetterItem } from '../email/letter'
 import { isDayBefore, type Clock } from './rules'
 
@@ -137,28 +138,65 @@ const outcomeText = ({ outcome, sailor }: ClaimFact) =>
     ? `Your account is now linked to ${sailorText(sailor)}. Your results are on your profile, where you can also correct your name and class year.`
     : `Your claim on ${sailorText(sailor)} was declined. If you think that's a mistake, talk to a manager of the team, then claim it again.`
 
-export function claimsLetter(claims: ClaimFact[], site: string): Letter {
+const asRole = { coach: 'a coach', captain: 'a captain', manager: 'a manager' }
+
+const requestsText = (n: number) =>
+  `${n === 1 ? 'Someone asks' : 'People ask'} to manage a team. If you know they should, approve it: they can then edit its roster and score its regattas. Turn it down if you can't tell.`
+
+const requestOutcomeText = ({ outcome, team, role }: RequestFact) =>
+  outcome === 'approved'
+    ? `You're now ${asRole[role]} of ${team.schoolName} on the site. You can edit its roster, name who sailed, and score the regattas it hosts.`
+    : `Your request to manage ${team.schoolName} was turned down. If you think that's a mistake, talk to someone who manages the team. You can ask again after ${REQUEST_LIMITS.waitDays} days.`
+
+/** Claims on sailors and requests to manage teams: one person can have both waiting. */
+export function claimsLetter(claims: ClaimFact[], site: string, requests: RequestFact[] = []): Letter {
   const mine = claims.filter((c) => c.outcome)
   const toReview = claims.filter((c) => !c.outcome)
+  const answered = requests.filter((r) => r.outcome)
+  const asking = requests.filter((r) => !r.outcome)
   const subjects = [
     ...mine.slice(0, 1).map((c) => `Your claim on ${c.sailor.name} was ${c.outcome === 'approved' ? 'approved' : 'declined'}`),
     ...(toReview.length ? [toReview.length === 1 ? `Sailor claim to review: ${toReview[0]!.sailor.name}` : `${count(toReview.length, 'sailor claim')} to review`] : []),
+    ...answered.slice(0, 1).map((r) => `Your request to manage ${r.team.schoolName} was ${r.outcome === 'approved' ? 'approved' : 'turned down'}`),
+    ...(asking.length ? [asking.length === 1 ? `Request to manage ${asking[0]!.team.schoolName}` : `${count(asking.length, 'request')} to manage teams`] : []),
   ]
   const linked = mine.some((c) => c.outcome === 'approved')
+  const team = answered.find((r) => r.outcome === 'approved')?.team
   return {
     subject: subjects.join('. '),
-    intro: [...mine.map(outcomeText), ...(toReview.length ? [reviewText(toReview.length)] : [])],
-    sections: toReview.length
-      ? [
-          {
-            items: someOf(
-              toReview,
-              (c) => ({ title: sailorText(c.sailor), url: `${site}/profile/${c.sailor.slug}`, lines: [`Claimed by ${oneLine(c.by.name, 100)}, ${c.by.email}`] }),
-              'claim',
-            ),
-          },
-        ]
-      : [],
-    button: toReview.length || linked ? { label: toReview.length ? 'Review' : 'Your profile', url: `${site}/profile${toReview.length ? '#claims' : ''}` } : undefined,
+    intro: [
+      ...mine.map(outcomeText),
+      ...(toReview.length ? [reviewText(toReview.length)] : []),
+      ...answered.map(requestOutcomeText),
+      ...(asking.length ? [requestsText(asking.length)] : []),
+    ],
+    sections: [
+      {
+        items: someOf(
+          toReview,
+          (c) => ({ title: sailorText(c.sailor), url: `${site}/profile/${c.sailor.slug}`, lines: [`Claimed by ${oneLine(c.by.name, 100)}, ${c.by.email}`] }),
+          'claim',
+        ),
+      },
+      {
+        items: someOf(
+          asking,
+          (r) => ({
+            title: `${oneLine(r.by.name, 100)}, as ${asRole[r.role]} of ${r.team.schoolName}`,
+            url: `${site}/teams/${r.team.slug}`,
+            lines: [r.by.email, ...(r.note ? [`“${oneLine(r.note, 200)}”`] : [])],
+          }),
+          'request',
+        ),
+      },
+    ].filter((s) => s.items.length),
+    button:
+      toReview.length || asking.length
+        ? { label: 'Review', url: `${site}/profile#${toReview.length ? 'claims' : 'requests'}` }
+        : team
+          ? { label: 'Open the team', url: `${site}/hub/${team.slug}/manage` }
+          : linked
+            ? { label: 'Your profile', url: `${site}/profile` }
+            : undefined,
   }
 }

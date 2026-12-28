@@ -385,8 +385,37 @@ export interface Me {
   following: string[]
   /** Sailor claims waiting for this user to decide, by the sailor's team (null: none). */
   claimsWaiting: { team: string | null; count: number }[]
+  /** Teams they've asked to manage and haven't heard about. */
+  asked: (TeamRef & { role: ManagerRole })[]
+  /** Requests to manage a team waiting for this user to decide. */
+  requestsWaiting: { team: string; count: number }[]
   /** This site can send email: without it there are no password resets or notifications to offer. */
   canEmail: boolean
+}
+
+/** Someone asking to manage a team, with what helps to tell whether they should. */
+export interface TeamRequest {
+  id: number
+  team: TeamRef
+  role: ManagerRole
+  note: string
+  createdAt: string
+  /** How often they've been turned down for this team before. */
+  refused: number
+  /** Who manages the team now. */
+  managers: { name: string; role: ManagerRole }[]
+  user: {
+    name: string
+    email: string
+    /** They've followed a link sent to that address. */
+    confirmed: boolean
+    /** When the account was made. */
+    since: string
+    sailor: { slug: string; name: string; gradYear: number | null; school: string | null } | null
+    manages: (TeamRef & { role: ManagerRole })[]
+    /** Their address's domain, unless anyone can have one there, and how many others on the team have one too. */
+    domain: { name: string; others: number } | null
+  }
 }
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
@@ -507,9 +536,19 @@ export interface ManageRp {
   /** Race numbers sailed in each division. */
   races: Partial<Record<Division, number[]>>
   roster: { id: number; name: string; gradYear: number | null }[]
+  /** The team's other sailors who haven't graduated. One of them in the RP goes on the season's roster too. */
+  others: { id: number; name: string; gradYear: number | null }[]
+  last: LastLineup | null
   lines: Partial<Record<Division, { sailorId: number; role: 'skipper' | 'crew'; races: number[] }[]>>
   /** Sailors on the roster who are down for another boat here, or for another regatta on the same days. */
   elsewhere: AlsoSailing[]
+}
+
+/** Who sailed at a team's last regatta before this one of the same kind. */
+export interface LastLineup {
+  regatta: { name: string; startDate: string; endDate: string }
+  /** `races` is how many. */
+  lines: { division: Division; role: 'skipper' | 'crew'; sailorId: number; name: string; races: number }[]
 }
 
 /** For naming the sailors at a singlehanded regatta. */
@@ -528,8 +567,63 @@ export interface ManageRoster {
   season: { slug: string; name: string }
   seasons: { slug: string; name: string }[]
   roster: { id: number; slug: string; name: string; gradYear: number | null; claimed: boolean; races: number }[]
-  /** The team's sailors who aren't on this season's roster. */
-  others: { id: number; slug: string; name: string; gradYear: number | null }[]
+  /** The team's sailors who aren't on this season's roster, those who sailed most recently first. */
+  others: RosterCandidate[]
+  /** The roster before this one, while this one is empty. */
+  previous: { season: { slug: string; name: string }; sailors: (RosterCandidate & { /** Their team now, if it isn't this one. */ movedTo: string | null })[] } | null
+}
+
+/** The private notes on one of a team's sailors that the user can read (server/db/queries/coachNotes.ts). */
+export interface CoachNotes {
+  team: TeamRef
+  sailor: { slug: string; name: string; gradYear: number | null }
+  today: string
+  /** The coaches a shared note is shown to, besides the user. */
+  coaches: string[]
+  /** `author` is null for the user's own. */
+  notes: { id: number; date: string; body: string; shared: boolean; author: string | null; mayDelete: boolean }[]
+}
+
+/** A sailor the user can read notes on. */
+export interface NotedSailor {
+  id: number
+  slug: string
+  name: string
+  notes: number
+}
+
+export interface RosterCandidate {
+  id: number
+  slug: string
+  name: string
+  gradYear: number | null
+  /** The latest season they were on a roster. */
+  lastSeason: string | null
+  /** Probably graduated by this season (shared/utils/roster.ts). */
+  left: boolean
+}
+
+/** A sailor someone typed in could be. */
+export interface RosterMatch {
+  id: number
+  name: string
+  gradYear: number | null
+  team: TeamRef | null
+  lastSeason: string | null
+  onRoster: boolean
+}
+
+/** Names looked up for a roster, in the order given. */
+export interface RosterReview {
+  people: {
+    firstName: string
+    lastName: string
+    gradYear: number | null
+    /** Likeliest first. */
+    matches: RosterMatch[]
+    /** Who it is, `new` for someone without a record, or null if a person has to say. */
+    pick: number | 'new' | null
+  }[]
 }
 
 // ---------------------------------------------------------------- venues

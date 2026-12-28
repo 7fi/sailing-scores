@@ -4,8 +4,11 @@ import type { Column } from '~/types/table'
 import { raceRanges } from '~~/shared/utils/format'
 import { countedRaces, recordText, winPercent, winShare } from '~~/shared/utils/teamRacing'
 
-/** A team racing regatta's ranking: each team's record, and how it did against every other team (not with `compact`). */
-const props = defineProps<{ standings: StandingRow[]; racing: TeamRacing; compact?: boolean }>()
+/**
+ * A team racing regatta's ranking: each team's record, and how it did against every other team (not with `compact`).
+ * `plain` has no links.
+ */
+const props = defineProps<{ standings: StandingRow[]; racing: TeamRacing; compact?: boolean; plain?: boolean }>()
 
 const ranked = computed(() => props.standings.some((s) => s.position != null))
 const sailed = computed(() => countedRaces(props.racing).filter((r) => r.result))
@@ -41,13 +44,13 @@ const byGroup = {
     <!-- As wide as the table, so long notes under it wrap instead of taking room from the grid. -->
     <div class="xl:w-min">
       <p v-if="!ranked && standings.length" class="mb-1 text-[13px] text-slate-500">No races scored yet.</p>
-      <DataTable :columns="columns" :rows="standings" :row-key="(r) => r.entryId" :row-link="(r) => `/teams/${r.team.slug}`" :group="ranked && groups > 1 ? byGroup : undefined" fit>
+      <DataTable :columns="columns" :rows="standings" :row-key="(r) => r.entryId" :row-link="plain ? undefined : (r) => `/teams/${r.team.slug}`" :group="ranked && groups > 1 ? byGroup : undefined" fit>
         <template #cell-position="{ row }">
           <span class="font-semibold tabular-nums">{{ row.position ?? '–' }}</span>
         </template>
         <template #cell-team="{ row }">
           <span class="flex items-center sm:pr-4 sm:whitespace-nowrap">
-            <TeamLink :team="row.team" :suffix="row.entryName" stack />
+            <TeamLink :team="row.team" :suffix="row.entryName" :plain="plain" stack />
             <sup v-if="row.tiebreakNote" class="ml-0.5 text-navy-500" :title="row.tiebreakNote">*</sup>
           </span>
         </template>

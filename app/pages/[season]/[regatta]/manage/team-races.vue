@@ -76,6 +76,14 @@ async function clear() {
   }
 }
 
+/** The same races for the phone's list. */
+const raceOptions = computed(() => races.value.map((r) => ({ value: String(r.number), label: `${buttonTitle(r)}${r.result && !draftOf(r) ? ', sailed' : ''}` })))
+const selectedNumber = computed({
+  get: () => String(selected.value?.number ?? ''),
+  set: (number) => void select(races.value.find((r) => String(r.number) === number)),
+})
+const showStandings = ref(false)
+
 const buttonTitle = (race: ManageTeamRace) => `Race ${race.number}: ${names(race).join(' and ')}${draftOf(race) ? ', not saved yet' : ''}`
 const sailed = computed(() => races.value.filter((r) => r.result))
 const showSailOff = () => select(races.value.find((r) => racing.value.rounds[r.round]!.sailOff && isOpen(r)))
@@ -89,8 +97,9 @@ const showSailOff = () => select(races.value.find((r) => racing.value.rounds[r.r
     </p>
     <div v-else class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-2">
       <div class="min-w-0">
-        <SectionHeading>Races</SectionHeading>
-        <div class="w-fit max-w-full rounded border border-slate-200 bg-surface">
+        <SectionHeading class="max-sm:hidden">Races</SectionHeading>
+        <RaceStepper v-model="selectedNumber" :races="raceOptions" class="sm:hidden" />
+        <div class="w-fit max-w-full rounded max-sm:hidden border border-slate-200 bg-surface">
           <div v-for="r in rounds" :key="r.round.id" class="flex border-t border-slate-100 first:border-t-0">
             <span class="w-20 shrink-0 truncate bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-500 sm:w-28" :title="r.round.name">{{ r.round.name }}</span>
             <div class="flex flex-wrap">
@@ -111,7 +120,7 @@ const showSailOff = () => select(races.value.find((r) => racing.value.rounds[r.r
             </div>
           </div>
         </div>
-        <p v-if="!locked" class="mt-1 text-xs text-slate-500">Grey races haven't been sailed. A dot marks results that aren't saved yet.</p>
+        <p v-if="!locked" class="mt-1 text-xs text-slate-500 max-sm:hidden">Grey races haven't been sailed. A dot marks results that aren't saved yet.</p>
 
         <form v-if="selected" class="mt-3" @submit.prevent="save">
           <SectionHeading>
@@ -126,15 +135,21 @@ const showSailOff = () => select(races.value.find((r) => racing.value.rounds[r.r
             Someone else saved race {{ selected.number }} after you started on it. Saving replaces what they entered.
           </p>
           <div v-if="!locked" class="mt-2 flex flex-wrap items-center gap-2">
-            <button type="submit" class="btn btn-primary max-sm:px-4 max-sm:py-1.5" :disabled="saving || !input || !!problems.length">
+            <button type="submit" class="btn btn-primary max-sm:hidden" :disabled="saving || !input || !!problems.length">
               {{ saving ? 'Saving…' : `Save race ${selected.number}` }}
             </button>
-            <button v-if="selected.result" type="button" class="btn btn-danger" :disabled="saving || removal.pending.value" @click="clear">Clear result</button>
+            <button v-if="selected.result" type="button" class="btn btn-danger max-sm:h-11" :disabled="saving || removal.pending.value" @click="clear">Clear result</button>
           </div>
           <p v-if="draft && !saving" class="mt-1 text-xs text-slate-500">
             Not saved yet. This result is kept on this device until you save it or
             <button type="button" class="btn-link" @click="discard">discard it</button>.
           </p>
+          <div v-if="!locked" class="sticky bottom-0 z-10 -mx-3 mt-2 flex gap-1.5 border-t border-slate-200 bg-page px-3 py-1.5 sm:hidden">
+            <button type="submit" class="btn btn-primary h-12 flex-1 justify-center text-base" :disabled="saving || !input || !!problems.length">
+              {{ saving ? 'Saving…' : `Save race ${selected.number}` }}
+            </button>
+            <button type="button" class="btn h-12 px-3 text-sm" @click="showStandings = true">Standings</button>
+          </div>
         </form>
 
         <section v-if="!locked && drafts.lost.value.length" class="mt-3">
@@ -156,6 +171,9 @@ const showSailOff = () => select(races.value.find((r) => racing.value.rounds[r.r
         <TeamRaceStandings :standings="data.standings" :racing="racing" compact />
         <TeamRacePlaces v-if="!locked" class="mt-3" />
       </section>
+      <AppDialog v-model="showStandings" title="Standings">
+        <TeamRaceStandings :standings="data.standings" :racing="racing" compact plain />
+      </AppDialog>
       <section v-if="sailed.length" class="min-w-0 lg:col-span-2">
         <SectionHeading>Results</SectionHeading>
         <TeamRaceList :races="sailed" :standings="data.standings" :rounds="racing.rounds" />

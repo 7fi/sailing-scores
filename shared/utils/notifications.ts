@@ -7,7 +7,7 @@ export const NOTIFICATION_LABELS: Record<NotificationKind, { name: string; when:
   followed_results: { name: 'Sailors you follow', when: 'A regatta they sailed is final.' },
   practices: { name: 'Practices to answer', when: "Your team asks who's going. Again the day before, or when a manager reminds you, if you haven't said." },
   rosters: { name: 'Team rosters', when: "You're put on the roster of a team event or regatta." },
-  claims: { name: 'Sailor claims', when: 'Your claim is approved or declined, or one is waiting for you as a team manager.' },
+  claims: { name: 'Claims and requests', when: 'Your sailor claim or request to manage a team is answered, or one is waiting for you to decide.' },
 }
 
 /** Which emails someone gets, from what they've turned on or off ('all' is the switch over all of them). */

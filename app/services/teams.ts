@@ -1,6 +1,6 @@
-/** Teams, their regattas and rosters, and the team managers' roster and manager editing. */
-import type { ManageRoster, TeamManagers } from '~~/shared/types/api'
-import type { ManagerInput, RosterAddInput } from '~~/shared/validation/schemas'
+/** Teams, their regattas and rosters, the team managers' roster and manager editing, and asking to be one. */
+import type { ManageRoster, RosterReview, TeamManagers, TeamRequest } from '~~/shared/types/api'
+import type { ManagerInput, RosterAddInput, RosterReviewInput, TeamRequestInput } from '~~/shared/validation/schemas'
 
 /** `?season=` when one is chosen; otherwise the API uses the current season. */
 const seasonQuery = (season: MaybeRefOrGetter<string | undefined>) =>
@@ -39,8 +39,12 @@ export const useManagedRoster = (slug: MaybeRefOrGetter<string>, season: MaybeRe
 export const useTeamManagers = (slug: MaybeRefOrGetter<string>) =>
   useFetch<TeamManagers>(() => `${managePath(toValue(slug))}/managers`)
 
-/** Add existing sailors to a season's roster, or create a new sailor on it. */
-export const addToRoster = (team: string, body: RosterAddInput) => $fetch(`${managePath(team)}/roster`, { method: 'POST', body })
+/** Who a list of names could be. Saves nothing. */
+export const reviewRoster = (team: string, body: RosterReviewInput) => $fetch<RosterReview>(`${managePath(team)}/roster/review`, { method: 'POST', body })
+
+/** Add sailors to a season's roster, and people who don't have a record yet. */
+export const addToRoster = (team: string, body: RosterAddInput) =>
+  $fetch<{ added: number; created: number }>(`${managePath(team)}/roster`, { method: 'POST', body })
 
 export const removeFromRoster = (team: string, sailorId: number, season: string) =>
   $fetch(`${managePath(team)}/roster/${sailorId}`, { method: 'DELETE', query: { season } })
@@ -49,3 +53,13 @@ export const removeFromRoster = (team: string, sailorId: number, season: string)
 export const addTeamManager = (team: string, body: ManagerInput) => $fetch(`${managePath(team)}/managers`, { method: 'POST', body })
 
 export const removeTeamManager = (team: string, userId: string) => $fetch(`${managePath(team)}/managers/${userId}`, { method: 'DELETE' })
+
+/** Asking to manage a team, and deciding who may (server/db/queries/teamRequests.ts). */
+export const askToManage = (body: TeamRequestInput) => $fetch('/api/me/team-requests', { method: 'POST', body })
+
+export const withdrawTeamRequest = (team: string) => $fetch(`/api/me/team-requests/${team}`, { method: 'DELETE' })
+
+export const useTeamRequests = (team: MaybeRefOrGetter<string | undefined>, enabled: boolean) =>
+  useFetch<TeamRequest[]>('/api/manage/team-requests', { query: computed(() => ({ team: toValue(team) })), immediate: enabled })
+
+export const decideTeamRequest = (id: number, approve: boolean) => $fetch(`/api/manage/team-requests/${id}`, { method: 'POST', body: { approve } })

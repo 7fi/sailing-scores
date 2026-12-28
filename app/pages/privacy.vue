@@ -45,7 +45,12 @@ const site = config.public.siteName
         </li>
         <li>
           Your email address is not public. Only you and the site's admins can see it, and a team's managers see it when you
-          ask to link a sailor on their team or when they add you as a manager.
+          ask to link a sailor on their team, when you ask to manage it, or when they add you as a manager.
+        </li>
+        <li>
+          If you ask to manage a team, we keep the request: the role, your note, and what was decided. The site's admins and
+          the team's managers see it while it's open, with your name and email address, whether you've confirmed the
+          address, when you made your account, and the sailor and teams it's linked to, so that they can tell who you are.
         </li>
       </ul>
     </section>
@@ -54,8 +59,8 @@ const site = config.public.siteName
       <h2 class="mb-1 text-base font-semibold text-slate-900">Email</h2>
       <p>
         We write to your email address to confirm that it's yours, to let you set a new password when someone asks for one,
-        and, once you've confirmed it, to tell you about practices, rosters and sailor claims, and about results if you ask
-        for them. You choose which of those notifications you get on your
+        and, once you've confirmed it, to tell you about practices, rosters, sailor claims and requests to manage a
+        team, and about results if you ask for them. You choose which of those notifications you get on your
         <NuxtLink to="/profile#notifications">profile</NuxtLink>, and the link at the end of each one stops them. We keep a
         list of which ones you were sent and when, so that you don't get any twice. We don't send advertising, and we don't
         track whether you open an email or what you click in it.
@@ -76,14 +81,19 @@ const site = config.public.siteName
         read in each channel. Only the team's managers and the sailors on its roster can open them, and a private channel
         only the people in it; none of it appears on the public site. The site's admins have no page for reading it, but
         it is not encrypted from the people who run the database. When you delete a message its text is erased.
-        The team's managers can also compare how the team's skippers and crews do together, from the public results and from who
-        was paired in practice.
       </p>
       <p class="mt-2">
         The team's managers can note who came to each practice, was late, missed it or was excused, including sailors who
         don't have an account. You can see your own; only the managers see everyone's. For the cars to an event we store
         whose they are, who drives and rides in them, and when and where they leave, which the whole team can see. That
         can include the name of a driver who isn't on the team, such as a parent, if someone types it in.
+      </p>
+      <p class="mt-2">
+        A team's coaches, captains and managers can write private notes about its sailors, whether or not the team has
+        those pages turned on. We store the note, its date, who wrote it and who it's about. Only its author can read it,
+        or the team's coaches too if the author shares it with them. The sailor isn't told about it, and neither they nor
+        the site's admins have a page that shows it, but like the chat it is not encrypted from the people who run the
+        database. A note is erased when its author deletes it, or when the author's account or the sailor's record is deleted.
       </p>
     </section>
 
@@ -114,7 +124,7 @@ const site = config.public.siteName
       <p>
         You can change your name and class year at any time from your <NuxtLink to="/profile">profile</NuxtLink>, and stop
         following sailors from your <NuxtLink to="/following">Following</NuxtLink> page. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows, email settings and sessions; regatta results stay, as part of the public record, and so do messages
+        profile, follows, email settings, sessions, requests to manage a team and private notes about sailors; regatta results stay, as part of the public record, and so do messages
         you wrote to your team, without your name. Delete those first if you want them gone.
       </p>
     </section>
