@@ -20,7 +20,8 @@ const site = config.public.siteName
       <h2 class="mb-1 text-base font-semibold text-slate-900">Sailing results</h2>
       <p>
         Regatta results are public records. For each sailor the site shows their name, team, class year and the races they
-        sailed, as published by the regattas' scorers. If a record is yours, you can link it to your account and correct your
+        sailed, as published by the regattas' scorers. From those the site works out rankings, stats and how two sailors did
+        against each other, which are public too. If a record is yours, you can link it to your account and correct your
         name and class year from your profile.
       </p>
     </section>
@@ -75,6 +76,8 @@ const site = config.public.siteName
         read in each channel. Only the team's managers and the sailors on its roster can open them, and a private channel
         only the people in it; none of it appears on the public site. The site's admins have no page for reading it, but
         it is not encrypted from the people who run the database. When you delete a message its text is erased.
+        The team's managers can also compare how the team's skippers and crews do together, from the public results and from who
+        was paired in practice.
       </p>
     </section>
 

@@ -7,6 +7,7 @@ import { ROTATION_STYLES } from '../scoring/rotation'
 import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate } from '../utils/calendar'
+import { DIVISION_GROUPS, FLEET_GROUPS, RACING_KINDS, WIND_GROUPS } from '../utils/sailorStats'
 import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
 
 const id = z.number().int().positive()
@@ -312,3 +313,19 @@ export const hubPairMoveInput = z.object({
   to: z.object({ pair: id.nullable(), seat: z.enum(PAIR_SEATS) }).nullable(),
 })
 export type HubPairMoveInput = z.infer<typeof hubPairMoveInput>
+
+/**
+ * What of a sailor's stats to show, from the address of the page. Anything that isn't a choice counts as not
+ * chosen, so that an old or mistyped link still opens.
+ */
+const slug = z.string().min(1).max(96).optional().catch(undefined)
+export const sailorStatsQuery = z.object({
+  racing: z.enum(RACING_KINDS).optional().catch(undefined),
+  season: z.string().regex(/^[fs]\d{2}$/).optional().catch(undefined),
+  role: z.enum(PAIR_SEATS).optional().catch(undefined),
+  division: z.enum(DIVISION_GROUPS).optional().catch(undefined),
+  wind: z.enum(WIND_GROUPS).optional().catch(undefined),
+  fleet: z.enum(FLEET_GROUPS).optional().catch(undefined),
+  venue: slug,
+  partner: slug,
+})
