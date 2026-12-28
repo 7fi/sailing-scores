@@ -161,6 +161,42 @@ describe('followedRegattas', () => {
   })
 })
 
+describe('a singlehanded regatta', () => {
+  const boat = (entryId: number, name: string, position: number | null, points: number | null, whose: string | null): StandingRow => ({
+    entryId,
+    entryName: name,
+    team: team('harvard'),
+    sailor: whose ? sailor(whose) : null,
+    position,
+    points,
+    tiebreakNote: null,
+    divisions: {},
+  })
+  const nobodyRaced = { races: [], finishes: [], penalties: [] }
+  const base = { teamSlugs: ['harvard'], summary: { divisionCount: 1, singlehanded: true } as RegattaSummary, scores: nobodyRaced, rp: [], when: null }
+  const before = [boat(1, 'Harvard 1', null, null, 'ann'), boat(2, 'Harvard 2', null, null, null)]
+
+  it('knows whose boat it is before the first race', () => {
+    const out = sailorRegatta({ ...base, standings: before, slug: 'ann' })!
+    expect(out).toMatchObject({ posted: true, entryName: 'Harvard 1', teamEntries: 2 })
+    expect(show(out.boats[0]!.lineups)).toEqual([' ann*'])
+    expect(followedRegattas(new Set(['ann', 'bob']), { ...base, standings: before }).map((r) => r.entryName)).toEqual(['Harvard 1'])
+  })
+
+  it('may still be for a teammate while a boat of theirs has no name', () => {
+    expect(sailorRegatta({ ...base, standings: before, slug: 'bob' })).toMatchObject({ posted: false, boats: [] })
+    expect(sailorRegatta({ ...base, standings: [before[0]!, boat(2, 'Harvard 2', null, null, 'cy')], slug: 'bob' })).toBeNull()
+  })
+
+  it('compares sailors, and has no place in a division', () => {
+    const standings = [boat(1, 'Harvard 1', 2, 9, 'ann'), boat(2, 'Harvard 2', 1, 5, 'cy')]
+    const rp: RpRow[] = [{ entryId: 1, division: 'A', role: 'skipper', sailor: sailor('ann'), races: [1, 2] }]
+    const out = sailorRegatta({ ...base, standings, rp, slug: 'ann' })!
+    expect(out.boats[0]!.standing).toBeNull()
+    expect(out.standing).toMatchObject({ position: 2, ahead: { sailor: { slug: 'cy' }, gap: 4 } })
+  })
+})
+
 describe('team racing', () => {
   const race = (number: number, round: number, entryIds: [number, number], result: TeamRace['result']): TeamRace => ({
     number, round, entryIds, result, places: result ? ['1-2-6', '3-4-5'] : [null, null], codes: [null, null],
