@@ -23,12 +23,13 @@ npm run dev               # http://localhost:3000
 
 | Script | What it does |
 |---|---|
-| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, format and wind helpers, seats in cars, attendance counts, what notifications are due and what emails say |
+| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, format and wind helpers, sailors' stats, head to head records and pairs, seats in cars, attendance counts, what notifications are due and what emails say |
 | `npm run typecheck` | `nuxt typecheck` |
 | `npm run db:import` | Replaces all regatta data with real techscore results (see Importing real results) |
 | `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore) |
 | `npm run db:reset` | Drops every table, re-migrates and re-seeds (local dev only) |
 | `npm run db:sync -- --rotations` | Fetches techscore's sail rotations for regattas already stored that have none. Run it after an import. |
+| `npm run db:wind` | Fetches the wind of past regattas' days for sailors' stats (see Sailors' stats). Run it once, and after an import; the sync does new regattas. |
 | `npm run db:merge` | Merges the sailors listed in `server/db/knownDuplicates.ts`, or two you name (see Merging sailors) |
 | `npm run db:user` | Grants site admin or team manager to an existing account (see Accounts) |
 | `npm run rankings` | Works out the rankings from the results and saves them (see Rankings). Needs Python. |
@@ -91,6 +92,7 @@ Each run:
    - every 6 hours, later upcoming ones
 3. Fetches each one's full-scores, sailors and rotations pages with the ETags saved last time. Techscore is a static site, so an unchanged page costs one 304. A run with nothing to do makes 2 requests.
 4. For a regatta that changed, rewrites its entries, races, finishes, team penalties and RP in one transaction, rescores it with `recomputeRegatta`, and saves the new ETags in the same transaction. Entries and races keep their ids when they're still on techscore. A regatta without scores yet is stored with its details as scheduled, so it shows on the home page. Once its rotation is posted, the teams listed there become its entries.
+5. Stores the wind of regattas that finished in the last two weeks, if it isn't yet (see Sailors' stats). If Open-Meteo doesn't answer, the run says so, goes on, and the next one tries again.
 
 | Option | |
 |---|---|
@@ -213,6 +215,8 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/teams`, `/teams/[team]` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team), and one team's regattas, grouped by week, for a season (`?season=`, default current) |
 | `/teams/[team]/roster` | Roster and rankings: the team's skippers, crews and pairs, with class year, what they sailed that season and where they rank in the country, and the team's own place on each ranking over time. For a season (`?season=`, default current) with its last rankings, or as of the day of a past ranking (`?day=`), picked on the timeline or on a chart. |
 | `/profile/[slug]` | A sailor's public profile: name, team, class year, their latest regattas race by race, and their ranking and regattas together. A chart has their rank (or rating, `?chart=rating`) over time, with a bar under it for what each regatta did to the rating, as a skipper, as a crew or singlehanded (`?role=`). Under it is every regatta, with places and rating change; a click opens one to show who they sailed with and every race. Also everyone they've sailed with and everywhere they've sailed, with race counts, the regattas scored and teams managed. Signed-in users can follow them, here or from search results and team rosters. The slug of an account that has claimed a sailor redirects to the sailor. People who aren't sailors have no public profile (404). |
+| `/profile/[slug]/stats` | How they finish: over a career, and by season, role, division, wind, boats in the race, venue and partner, with fleet racing, singlehanded and team racing apart (`?racing=`). A click on any row, or the menus, narrows it all down (`?season=f25&wind=heavy&partner=…`). See Sailors' stats. |
+| `/compare/[one]/[other]` | Two sailors: how often each was ahead in the races both sailed and where, their ratings on one chart (`?role=`), and their stats side by side. It says if they've sailed together. With one name or none it asks who. Every profile has a Compare button, which is "Compare with me" for someone whose account has a sailor. |
 | `/profile` | Your own profile: edit your name and class year, see the regattas you score (one season at a time, `?season=`, starting with the latest you score in) and the sailor claims you can review, choose which emails you get, and change your password. Your email and the sailors you follow are only shown here. |
 | `/venues` | Every venue on a map (opening on the mainland; Hawaii is a pan away), then a table: location, regatta count, the team that has hosted there most, and the last and next regattas |
 | `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas |
@@ -227,11 +231,12 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `…/manage/rounds`, `…/team-races`, `…/team-penalties` | The same for a team racing regatta scored here, in place of Races, Rotation and Penalties: who races whom, results race by race, and wins taken off a record. |
 | `/hub/[team]` and under it | The team hub: private events, calendar and chat, for teams that turn it on (see Team hub). A 404 for everyone else. The team's name in the header opens it. |
 | `/hub/[team]/attendance` | Who came to practice, by season (`?season=`) or between two dates (`?from=` and `?to=`). Managers get everyone, those who come least first, and one person's practices with `?person=`. A sailor only ever gets their own. |
+| `/hub/[team]/pairs` | Which skippers and crews do best together, for the team's managers only (see Team hub). `?sailor=` shows one person's partners in order. |
 | `/hub/[team]/manage` | The hub's Manage tab: season roster, team managers, sailor claims to approve or reject, and the hub's switch and who gets in. Managers and site admins can open it whether or not the hub is on. `/teams/[team]/manage` redirects here. |
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
 
-Page state that is worth sharing or keeping on reload lives in the URL: table sorting (`?sort=teams&dir=desc`), filters (`?q=` on teams, rankings and admin users, `?all=1` on teams and rankings, `?conference=`, `?racing=team` and `?women=1` on rankings), a past ranking (`?day=`, on rankings and a team's roster), a sailor's chart (`?chart=rating` and `?role=`), the search (`?criteria=`), a full-scores division (`?division=`), one team's races in team racing (`?team=`) and the race open in the races editor (`?race=B3`, or `?race=12` in team racing).
+Page state that is worth sharing or keeping on reload lives in the URL: table sorting (`?sort=teams&dir=desc`), filters (`?q=` on teams, rankings and admin users, `?all=1` on teams and rankings, `?conference=`, `?racing=team` and `?women=1` on rankings), a past ranking (`?day=`, on rankings and a team's roster), a sailor's chart (`?chart=rating` and `?role=`), what a sailor's stats are of (`?racing=`, `?season=`, `?role=`, `?division=`, `?wind=`, `?fleet=`, `?venue=`, `?partner=`), the sailor picked under Pairs (`?sailor=`), the search (`?criteria=`), a full-scores division (`?division=`), one team's races in team racing (`?team=`) and the race open in the races editor (`?race=B3`, or `?race=12` in team racing).
 
 Every page is laid out for phones too. Wide tables drop their less important columns on small screens and move them under the name, and the RP editor turns into one card per entry.
 
@@ -240,7 +245,7 @@ Every page is laid out for phones too. Wide tables drop their less important col
 Live regatta pages refresh every 60 seconds. Regatta pages also show a line of wind for the regatta's days: the forecast for upcoming regattas, or what it blew for past ones.
 
 ### Weather
-Weather comes from [Open-Meteo](https://open-meteo.com). It needs no key. Every call goes through `app/services/weather.ts`, straight from the page, not through this app's API:
+Weather comes from [Open-Meteo](https://open-meteo.com). It needs no key. What pages show is fetched by the browser through `app/services/weather.ts`, not through this app's API. Only the wind behind sailors' stats is stored (see Sailors' stats), by the same rules, which are in `shared/utils/openMeteo.ts`:
 
 | API | Used for |
 |---|---|
@@ -252,12 +257,31 @@ Units are knots and °F, in each place's local time. A day's wind is summarized 
 
 Open-Meteo's free API is for non-commercial use, and its data is CC BY 4.0, so pages that show it link back to it. Maps are Leaflet, loaded only in the browser (`VenueMap.client.vue`), with Esri's Light Gray Canvas tiles and their label layer. They need no key and are credited on the map. OSM's own tile servers don't allow app traffic, and CARTO's basemaps now require an API key.
 
+### Sailors' stats
+
+`shared/utils/sailorStats.ts` works out everything on the stats and compare pages, from one query of every race a sailor sailed (`server/db/queries/sailorStats.ts`).
+
+- **Boats beaten** is the main number: the share of the other boats that finished behind them, averaged over races. A 9th of 18 and a 5th of 9 are about as good, where average places aren't. It doesn't know how good the fleet was; the ratings do.
+- **What counts.** A penalty or a race not finished (OCS, DSQ, DNF, RAF…) beats nobody. Races they didn't start or were given redress for (DNS, DNC, RDG, BKD, BYE) are left out, as in the rankings. Sail-offs are left out too. The page lists both kinds. In team racing the number is the share of races their team won, since techscore doesn't say which boat took which place.
+- **How sure it is.** Every number comes with its number of races and a range that the true one is in 80% of the time. Races at one regatta go well or badly together, so the range depends on regattas as much as races: a weekend of ten races says less than ten weekends' first races. How much results vary was measured on all of them (`REGATTA_SPREAD`, `RACE_SPREAD`). Under 10 races, numbers are fainter and dots hollow.
+- **Each breakdown ignores its own filter,** so with `?wind=heavy` the wind table still has the other winds to compare with.
+- **Wind** is the day's, not the race's: Open-Meteo's average from 10:00 to 16:00 at the venue, over the regatta's days. Under 6 kt is light and from 10 kt is heavy, which splits regattas into about 40%, 40% and 20%; model averages are lower than what sailors remember. A regatta with a light and a heavy day is mixed. One with a day missing isn't in any group.
+
+`wind_days` has the wind by place and day, not by regatta, so it survives a re-import, and correcting a venue's position fetches that venue's again. To fill it, once:
+```sh
+npm run db:wind                      # about 3,600 requests in 20 minutes, newest regattas first
+npm run db:wind -- --season f25      # or only some seasons
+```
+It stays under Open-Meteo's free limits (5,000 requests an hour, 10,000 a day), and can be stopped and run again.
+
+**Head to head** (`shared/utils/headToHead.ts`) counts every race both were in, in different boats: the same race of the same division, or in combined scoring any two divisions, since those start together. A boat with a penalty is behind one that finished. Races either didn't start aren't counted. Team races count when they were on opposite teams.
+
 ## Layout
 
 ```
 shared/scoring/      Pure TypeScript scoring engine (no DB) and its tests; team*.ts are team racing's
 shared/types/api.ts  Response shapes shared by server and app
-shared/utils/        slug, format and wind helpers
+shared/utils/        slug, format and wind helpers, and the arithmetic of stats, head to head and pairs
 shared/validation/   Request schemas (zod) and the finish and RP rules, shared by the API and the editors
 server/db/
   migrations/        Numbered .sql files; migrate.ts records them in schema_migrations
@@ -268,6 +292,7 @@ server/db/
   fakeRotations.ts   Made-up sail rotations for the seed's regattas
   import/            Real techscore results (npm run db:import) and the page parsers the sync shares
   sync/              Keeping up with techscore (npm run db:sync)
+  wind/              The wind of past regattas (npm run db:wind, and the sync's part)
   mergeSailors.ts    Merges two sailors and undoes it; merge.ts is npm run db:merge
   user.ts            Grants admin and team manager roles (npm run db:user)
 server/api/          Thin Nitro handlers
@@ -288,16 +313,16 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | Module | Covers |
 |---|---|
 | `weather.ts` | Open-Meteo: forecasts, past wind, water |
-| `search.ts` | The search page's results |
+| `search.ts` | The search page's results, and finding a sailor to compare with |
 | `auth.ts` | Register, log in, log out, change or reset a password, who is logged in |
-| `profiles.ts` | Sailors' public profiles, your own profile and home feed, following and its page, sailor claims |
+| `profiles.ts` | Sailors' public profiles, stats and comparisons, your own profile and home feed, following and its page, sailor claims |
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
 | `rankings.ts` | The rankings, and one sailor's (a team's come with its roster, in `teams.ts`) |
 | `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
 | `teamScoring.ts` | Running a team racing regatta: rounds and pairings, results, penalties on a record, ties |
 | `admin.ts` | Accounts and site admins |
 | `sailorMerges.ts` | Possible duplicate sailors, merging them and undoing it |
-| `hub.ts` | The team hub: channels, messages, events, and the live updates |
+| `hub.ts` | The team hub: channels, messages, events, pairs, and the live updates |
 | `notifications.ts` | Which emails you get, confirming your address, unsubscribe links |
 
 Reads are `useX()` functions that wrap `useFetch`, so pages still render on the server with the visitor's cookies. Writes are plain functions that return the `$fetch` promise.
@@ -331,6 +356,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
   - `team_rounds.ended`: over before every race was sailed. `counted` then says whether it still counts. A round that isn't `counted` and hasn't `ended` is a sail-off.
   - `team_rounds.places_from`: the first of the places its teams sail for, in a gold or silver group.
   - `regattas.qualifying_places`, `regattas.tie_orders` and `regattas.set_places`: how many teams go on from here, the orders of ties set by hand, and the places set by hand.
+- **Wind.** `wind_days` has a row for each place and day regattas were sailed: the range of hourly speeds from 10:00 to 16:00, their average, the strongest gust and the direction (see Sailors' stats).
 - **Placements.** Lists and profiles read the two results tables. Only the full-scores page reads `finishes`.
 - **Rankings.** `ranking_runs` has a row for each day that rankings were worked out for, and `team_rankings`, `sailor_rankings` and `pair_rankings` hold them. A team has a row for each list it's on, open or women's, fleet or team racing. `rating_changes` has what each regatta did to the rating of everyone who sailed it, saved with the first rankings that counted it. Only `npm run rankings` writes these, and every run is kept. The rankings, team and profile pages read them (`server/db/queries/rankings.ts`).
 
@@ -451,6 +477,11 @@ A team's private side: chat, events and a calendar. A team manager (or a site ad
 
 `shared/utils/cars.ts` has the rules for seats, used by both the page and the server.
 
+**Which pairs do best.** The Pairs tab is for the team's managers only: sailors on the team get a 403, and it isn't linked for them. A sailor's own partners and how they did with each are on their public stats page; what's private is the comparison. It has every pair with someone who's on the team now, from racing in the last five school years and from practices, with how they finish, how each does with others, their place in the pair ranking and how often they were paired in practice.
+- *Together* is how many more boats in 100 they beat than how each sails with other people says. Comparing averages would mislead, since coaches send their best pairs to the hardest regattas, so each result is taken to be the skipper, the crew, their form that year, the strength of the fleet, luck, and the pair itself, and the parts are worked out at once (`shared/utils/pairAnalysis.ts` says how). With few races it stays near zero.
+- How much each part matters was measured on 28,160 results since fall 2021: skippers differ by 13 boats in 100, crews by 3 and pairs by 2. So nearly every pair is "no clear difference", and that's what the page says.
+- *Expected*, the order of the list, is what they'd likely beat in the fleets the team usually races, from all of it. It's there for pairs who have only practiced too.
+
 **Live updates.** While a hub page is open, the browser holds one connection to `/api/hub/{team}/stream` (server-sent events). Everything is written with ordinary requests, then announced on the stream (`server/utils/hubStream.ts`). Who can read a channel is checked again for every message sent, so an open page stops getting messages as soon as its user loses access. The connection ends every 10 minutes and the browser reconnects, because Railway cuts any request at 15; after each reconnect the page fetches what it missed.
 
 The list of open connections is in the server's memory, so **run one instance of the site**. With more, messages would only arrive live for people on the instance that took them (others would see them on their next reconnect). To scale out, pass the events between instances in `sendToHub`, e.g. with Redis.
@@ -494,15 +525,17 @@ An address that doesn't exist, or whose owner marks an email as spam, goes on th
 
 **Accounts.** "Forgot your password?" sends a link that works once, for an hour. The answer is the same whether or not the address has an account. A new password logs out every device, and proves the address. Registering sends a link to confirm the address, which works for a day; nobody has to use it to log in, and it can be sent again from `/profile`. Limits: 3 reset requests a minute from one visitor and 5 emails an hour to one account, and 3 confirmation links an hour.
 
-**Notifications** go only to confirmed addresses, so accounts from before there was email get none until they confirm on `/profile`. Each kind has its own switch there, all on to begin with:
+**Notifications** go only to confirmed addresses, so accounts from before there was email get none until they confirm on `/profile`. Each kind has its own switch there:
 
-| Kind | Says |
-|---|---|
-| `my_results` | A regatta you sailed is final |
-| `followed_results` | A regatta that sailors you follow sailed is final |
-| `practices` | A practice asks whether you're going, once more the day before if you haven't answered, and when a manager reminds you |
-| `rosters` | You were put on the roster of an event or regatta for chosen people |
-| `claims` | Your sailor claim was decided or, for managers, one is waiting |
+| Kind | Says | At first |
+|---|---|---|
+| `my_results` | A regatta you sailed is final | off |
+| `followed_results` | A regatta that sailors you follow sailed is final | off |
+| `practices` | A practice asks whether you're going, once more the day before if you haven't answered, and when a manager reminds you | on |
+| `rosters` | You were put on the roster of an event or regatta for chosen people | on |
+| `claims` | Your sailor claim was decided or, for managers, one is waiting | on |
+
+What someone switches on or off is kept in `notification_opt_outs`; without a row it's as in the table (`NOTIFICATIONS_ON_AT_FIRST`).
 
 A job inside the site's server works them out every 5 minutes from what the database says (`server/notifications/job.ts`), because the sync writes results from another machine. Each run:
 1. **Finds what's new** and writes a row in `notifications` for each person, kind and thing, which is the table's key. A thing is therefore told once, even if a regatta is reopened and finalized again. If the kind is switched off the row is `skipped`, so turning it back on doesn't bring a backlog.

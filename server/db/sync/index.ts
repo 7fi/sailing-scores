@@ -21,6 +21,8 @@
  * with the teams it lists, and again whenever it changes. So are the documents on its notice board, as
  * links to techscore's copies.
  *
+ * The wind on the days of regattas that just finished is stored too, from Open-Meteo (server/db/wind/).
+ *
  * Fleet and team racing regattas are listed together but have different pages: fleet racing is read in
  * fetchRegatta.ts, team racing in fetchTeamRegatta.ts.
  *
@@ -34,6 +36,7 @@ import { dbConfigFromEnv, describeDb, poolOptions } from '../config'
 import { FLEET_SCORINGS, SINGLEHANDED_SCORING } from '../import/build'
 import { fetchBurgees } from '../import/burgees'
 import { list, together, type Statement } from '../statements'
+import { windOfNewRegattas } from '../wind/store'
 import { backfillRotations } from './backfillRotations'
 import { fetchRegatta } from './fetchRegatta'
 import { lookStatement, store, type Job, type Look, type Outcome, type State, type Why } from './job'
@@ -191,6 +194,8 @@ async function main() {
       const values = burgees.flatMap((b) => (images.has(b.code) ? [[b.id, images.get(b.code)!]] : []))
       if (values.length) await conn.query('INSERT IGNORE INTO burgees (team_id, image) VALUES ?', [values])
     }
+
+    if (!DRY_RUN) await windOfNewRegattas(conn, TODAY, log)
 
     const seconds = ((Date.now() - started) / 1000).toFixed(1)
     const breakdown = (Object.entries(counts) as [string, number][]).filter(([, n]) => n).map(([what, n]) => `${n} ${what}`)

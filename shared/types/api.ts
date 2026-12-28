@@ -7,6 +7,7 @@ import type { Rotation } from '../scoring/rotation'
 import type { TeamRaceInput } from '../scoring/teamRace'
 import type { RegattaMinimum, SetPlace, TeamTie } from '../scoring/teamRanking'
 import type { RankingList, SailorList } from '../utils/rankings'
+import type { RacingKind, StatDimension, StatFilters } from '../utils/sailorStats'
 import type { NOTIFICATION_KINDS } from '../validation/constants'
 import type { AlsoSailing } from '../validation/rp'
 
@@ -687,6 +688,106 @@ export interface SailorRankings {
   /** The one they race more in first. */
   roles: SailorRole[]
   pairs: { partner: SailorRef; role: 'skipper' | 'crew'; position: number; races: number }[]
+}
+
+// ---------------------------------------------------------------- a sailor's stats
+
+/** Some of a sailor's races, as numbers (shared/utils/sailorStats.ts). */
+export interface SailorStatsTally {
+  races: number
+  regattas: number
+  /** Of the other boats in each race, the share they beat, from 0 to 1. In team racing, the share of races won. */
+  share: number
+  /** 80% sure the true share is between these: far apart with few races. */
+  low: number
+  high: number
+  /** On average, with a penalty as the place it scored. Null in team racing. */
+  place: number | null
+  fleet: number | null
+  firsts: number
+  topThree: number
+  /** Races with an OCS, UFD or BFD. */
+  startPenalties: number
+  /** Team racing only. */
+  record: TeamRecord | null
+}
+
+export interface SailorStatsGroup extends SailorStatsTally {
+  /** "f25", "skipper", "light", or a venue's or sailor's slug. */
+  key: string
+  /** For venues and partners. */
+  name: string | null
+}
+
+export interface SailorStats {
+  sailor: ProfileRef & { gradYear: number | null }
+  /** The kinds of racing they've done, most races first. */
+  kinds: { kind: RacingKind; races: number }[]
+  /** The one the rest is about. */
+  kind: RacingKind
+  /** The filters in use. */
+  filters: StatFilters
+  /** Null when no races match. */
+  total: SailorStatsTally | null
+  /** Seasons are oldest first. Only what applies to this kind of racing. */
+  by: Partial<Record<StatDimension, SailorStatsGroup[]>>
+  /** Races with each code: first those counted in the numbers above, then those left out of them. */
+  penalties: { code: FinishCode; races: number }[]
+  leftOut: { code: FinishCode; races: number }[]
+  /** Of the races counted, how many have the day's wind stored. */
+  windKnown: number
+}
+
+// ---------------------------------------------------------------- two sailors compared
+
+/** Races two sailors were in against each other in one kind of racing, and how each did in them. */
+export interface HeadToHead {
+  kind: RacingKind
+  /** Of these, how many each was ahead in. `even` is both disqualified or not finishing, or a tie between teams. */
+  races: number
+  a: number
+  b: number
+  even: number
+  /** More races they were both in, where one didn't start or was given redress. */
+  leftOut: number
+  tallies: { a: SailorStatsTally | null; b: SailorStatsTally | null }
+}
+
+/** A regatta where two sailors raced each other. */
+export interface Meeting {
+  regatta: { season: string; slug: string; name: string; startDate: string }
+  kind: RacingKind
+  races: number
+  a: number
+  b: number
+  even: number
+  boats: Record<'a' | 'b', { roles: ('skipper' | 'crew')[]; divisions: Division[] }>
+}
+
+/** Races two sailors were in the same boat for, in one kind of racing. */
+export interface TogetherStats {
+  kind: RacingKind
+  /** What the first one was. */
+  roles: ('skipper' | 'crew')[]
+  seasons: string[]
+  tally: SailorStatsTally
+}
+
+export interface ComparedSailor {
+  sailor: SailorStats['sailor']
+  /** One for each kind of racing they've done, without venues and partners. */
+  stats: Pick<SailorStats, 'kind' | 'total' | 'by'>[]
+}
+
+export interface Comparison {
+  a: ComparedSailor
+  b: ComparedSailor
+  records: HeadToHead[]
+  /** Newest first. */
+  meetings: Meeting[]
+  together: TogetherStats[]
+  /** Team races they sailed on the same team in different boats. */
+  sameSide: number
 }
 
 // ---------------------------------------------------------------- profiles and following

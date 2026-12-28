@@ -1,5 +1,6 @@
 /** Shapes for the team hub (/api/hub): a team's private chat and events. */
 import type { CarPeople, Rides } from '../utils/cars'
+import type { PairResult } from '../utils/pairAnalysis'
 import type { Pair } from '../utils/pairs'
 import type { ATTENDANCE_MARKS, HUB_CAR_MODES, HUB_EVENT_KINDS, RSVP_ANSWERS } from '../validation/constants'
 import type { ManagerRole, RegattaSummary, TeamRef } from './api'
@@ -233,3 +234,28 @@ export type HubStreamEvent =
   | { type: 'practice'; eventId: number }
   /** An event's cars or who is in them changed. */
   | { type: 'cars'; eventId: number }
+
+/** Someone in a pair, on the team now or not any more. */
+export interface HubPairSailor {
+  slug: string
+  name: string
+  gradYear: number | null
+  onTeam: boolean
+}
+
+/** A skipper and crew: how they race together, against how each does with others (shared/utils/pairAnalysis.ts). */
+export interface HubPair extends Omit<PairResult, 'skipper' | 'crew'> {
+  skipper: HubPairSailor
+  crew: HubPairSailor
+  /** Their place in the pair ranking, if they're in it. */
+  position: number | null
+  /** Practices they were paired in so far, and the last one's date. */
+  practices: number
+  lastPractice: string | null
+}
+
+/** /api/hub/{team}/pairs, for the team's managers. */
+export interface HubPairs {
+  /** Every pair with someone who's on the team now, strongest first. */
+  pairs: HubPair[]
+}

@@ -23,6 +23,9 @@
   --division-b: #d97706;
   --division-c: #059669;
   --division-d: #7c3aed;
+  /* Two sailors compared (pages/compare). The first is blue wherever they show up. Checked for colorblind separation. */
+  --compare-a: #2f5c94;
+  --compare-b: #d97706;
   /* Added to the lightness of the team colors in the race by race chart. */
   --team-lift: 0;
 }
@@ -78,6 +81,7 @@
   --color-violet-800: #d4c7fd;
 
   --division-d: #8b5cf6;
+  --compare-a: #5b8fd0;
   --team-lift: 0.1;
 }
 
