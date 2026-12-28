@@ -572,6 +572,25 @@ export interface ManageRoster {
   previous: { season: { slug: string; name: string }; sailors: (RosterCandidate & { /** Their team now, if it isn't this one. */ movedTo: string | null })[] } | null
 }
 
+/** The private notes on one of a team's sailors that the user can read (server/db/queries/coachNotes.ts). */
+export interface CoachNotes {
+  team: TeamRef
+  sailor: { slug: string; name: string; gradYear: number | null }
+  today: string
+  /** The coaches a shared note is shown to, besides the user. */
+  coaches: string[]
+  /** `author` is null for the user's own. */
+  notes: { id: number; date: string; body: string; shared: boolean; author: string | null; mayDelete: boolean }[]
+}
+
+/** A sailor the user can read notes on. */
+export interface NotedSailor {
+  id: number
+  slug: string
+  name: string
+  notes: number
+}
+
 export interface RosterCandidate {
   id: number
   slug: string

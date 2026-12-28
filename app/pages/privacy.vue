@@ -80,6 +80,13 @@ const site = config.public.siteName
         only the people in it; none of it appears on the public site. The site's admins have no page for reading it, but
         it is not encrypted from the people who run the database. When you delete a message its text is erased.
       </p>
+      <p class="mt-2">
+        A team's coaches, captains and managers can write private notes about its sailors, whether or not the team has
+        those pages turned on. We store the note, its date, who wrote it and who it's about. Only its author can read it,
+        or the team's coaches too if the author shares it with them. The sailor isn't told about it, and neither they nor
+        the site's admins have a page that shows it, but like the chat it is not encrypted from the people who run the
+        database. A note is erased when its author deletes it, or when the author's account or the sailor's record is deleted.
+      </p>
     </section>
 
     <section>

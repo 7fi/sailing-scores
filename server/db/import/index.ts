@@ -402,7 +402,7 @@ const CORE_TABLES = [
   'pair_rankings', 'sailor_rankings', 'team_rankings', 'ranking_runs', 'notifications', 'notification_news',
   'hub_reads', 'hub_messages', 'hub_channel_members', 'hub_channels', 'hub_pairs', 'hub_rsvps', 'hub_event_roster', 'hub_events', 'hub_removed_sailors', 'team_hubs',
   'techscore_sync', 'regatta_notices', 'team_race_penalties', 'team_races', 'team_rounds', 'posted_sails', 'posted_rotations', 'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
-  'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_requests', 'team_managers', 'distinct_sailors', 'sailor_merges', 'sailors', 'burgees', 'teams',
+  'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_requests', 'coach_notes', 'team_managers', 'distinct_sailors', 'sailor_merges', 'sailors', 'burgees', 'teams',
   'boat_classes', 'venues', 'conferences',
 ]
 const INSERT_ORDER = [

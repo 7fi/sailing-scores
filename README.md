@@ -227,6 +227,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `…/manage/rounds`, `…/team-races`, `…/team-penalties` | The same for a team racing regatta scored here, in place of Races, Rotation and Penalties: who races whom, results race by race, and wins taken off a record. |
 | `/hub/[team]` and under it | The team hub: private events, calendar and chat, for teams that turn it on (see Team hub). A 404 for everyone else. The team's name in the header opens it. |
 | `/hub/[team]/manage` | The hub's Manage tab: season roster (copied from the last one, picked from the team's sailors or pasted), team managers, sailor claims and requests to manage the team, and the hub's switch and who gets in. Managers and site admins can open it whether or not the hub is on. `/teams/[team]/manage` redirects here. |
+| `/hub/[team]/manage/sailors/[sailor]` | Private notes on one of the team's sailors, linked from the roster on the Manage tab (see Coach notes). Only for people who manage the team: a 404 for everyone else, site admins included. |
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
 
@@ -297,6 +298,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `admin.ts` | Accounts and site admins |
 | `sailorMerges.ts` | Possible duplicate sailors, merging them and undoing it |
 | `hub.ts` | The team hub: channels, messages, events, and the live updates |
+| `notes.ts` | Private notes on a team's sailors |
 | `notifications.ts` | Which emails you get, confirming your address, unsubscribe links |
 
 Reads are `useX()` functions that wrap `useFetch`, so pages still render on the server with the visitor's cookies. Writes are plain functions that return the `$fetch` promise.
@@ -516,9 +518,9 @@ Techscore starts a new profile when a sailor transfers, and duplicate accounts m
 
 **Suggestions** (`shared/utils/duplicates.ts`) are records with the same name (ignoring case, accents and punctuation) and the same class year, or one close to it: up to 4 years apart at one school, 1 across schools. Pairs that were at two regattas at once, are of different genders, are both linked to accounts, or raced more than 8 years apart are left out. In the results up to fall 2026, about 700 pairs share a name and class year, while names that match with class years 5 or more apart (chance) come to about 10 to 30 pairs per year of gap, so nearly all of the 700 are one person. "Different people" stops a pair being suggested (`distinct_sailors`).
 
-**Merging** (`server/db/mergeSailors.ts`) moves everything of one record to the other: races, rosters, followers, claims, a linked account, and places in team hubs. The merged record moves from `sailors` to `sailor_merges`, so nothing else has to know about merges: its address redirects, and the sync gives its new results to the sailor kept. The kept record's name and address stay. The class year is the one on the record raced under last, and the team is the latest. If one of the records is linked to an account, the name and class year its owner set win. Two records that sailed in the same race, or are linked to two accounts, can't be merged.
+**Merging** (`server/db/mergeSailors.ts`) moves everything of one record to the other: races, rosters, followers, claims, a linked account, coaches' notes, and places in team hubs. The merged record moves from `sailors` to `sailor_merges`, so nothing else has to know about merges: its address redirects, and the sync gives its new results to the sailor kept. The kept record's name and address stay. The class year is the one on the record raced under last, and the team is the latest. If one of the records is linked to an account, the name and class year its owner set win. Two records that sailed in the same race, or are linked to two accounts, can't be merged.
 
-**Undoing** gives each record its own back. `rp_entries.recorded_as` says which record a race came in under, including races synced after the merge. RP saved by hand on this site after the merge stays with the kept sailor.
+**Undoing** gives each record its own back. `rp_entries.recorded_as` says which record a race came in under, including races synced after the merge. RP saved by hand on this site after the merge stays with the kept sailor, and so do coaches' notes written after it.
 
 `npm run db:merge` does the same from the command line for the pairs in `server/db/knownDuplicates.ts`; it can be run again and skips ones already merged or not in the database. `npm run db:import` makes the merges again after replacing the sailors.
 
@@ -546,7 +548,14 @@ Registering and logging in use Better Auth (email and password) at `/api/auth/**
 
 **Asking to manage a team.** Every team's page has “I coach this team” (`AskToManage.vue`, which can go on any page), for coaches, captains and team managers: a role and a note about how to tell. Requests are in `team_requests` (`server/db/queries/teamRequests.ts`), one open per person and team. Site admins decide them at `/admin/requests`, and so can the team's managers on its Manage tab; both have them on their profile and in the count in the header, with what helps to tell whether they're real: the address and whether it's confirmed, how many others on the team have one at the same school, the sailor and teams the account has, how old it is, who manages the team now, and earlier refusals. After a no, someone waits 30 days before asking about that team again. Nobody can have more than 3 open, or ask more than 5 times in 30 days (`REQUEST_LIMITS`). Adding someone by email answers their request too.
 
-**Coaches.** The roles can do the same, but only a coach of the team or a site admin can make someone a coach, by approving a request or on the Manage tab. A captain sees requests to be a captain or manager, not those to be a coach.
+**Coaches.** The roles can do the same, but only a coach of the team or a site admin can make someone a coach, by approving a request or on the Manage tab. A captain sees requests to be a captain or manager, not those to be a coach. That's because coaches can read the notes other coaches share.
+
+**Coach notes.** Anyone who manages a team can keep dated, plain-text notes on its sailors, with the hub on or off (`coach_notes`, `server/db/queries/coachNotes.ts`). A note is its author's alone, unless they share it with the people who have the coach role on that team. Captains, site admins and the sailor can't read it or find out it exists, even a sailor who coaches the team. Every query goes through one condition, `MAY_READ`, and the count beside a sailor on the Manage tab is only of notes that user can read. Only the author can change one.
+
+- *Someone stops managing the team:* they can't open their notes any more, and have them back if they return. The ones they shared stay with the coaches, who can then delete them.
+- *A sailor changes teams or leaves the roster:* notes stay with the team they were written for, and the new team sees nothing. The Manage tab lists sailors with notes who aren't on the roster it shows.
+- *Two records are merged:* notes move to the record that's kept, and go back if it's undone.
+- *The sailor's record or the author's account is deleted:* the notes are too.
 
 The first admin is granted from the command line, after the person has registered. After that, admins can grant site admin and team roles at `/admin/users`:
 
@@ -556,7 +565,7 @@ npm run db:user -- manager someone@example.com TEAM-SLUG captain
 npm run db:user -- list
 ```
 
-The seed and the import empty `team_managers`, `team_requests`, `regatta_scorers` and `sailor_claims` with the other core tables, and all follows, but leave accounts, profiles and `site_admins` alone. They also empty every team hub, since teams and sailors get new ids. After a reseed or a re-import, grant team managers again.
+The seed and the import empty `team_managers`, `team_requests`, `coach_notes`, `regatta_scorers` and `sailor_claims` with the other core tables, and all follows, but leave accounts, profiles and `site_admins` alone. They also empty every team hub, since teams and sailors get new ids. After a reseed or a re-import, grant team managers again.
 
 **Scoring a regatta.** Create it at `/regattas/new`. Its season comes from the start date, so an admin has to add the season first if none covers that date. Then open the regatta's Manage tab:
 - **Details:** name, dates, venue, boat, hosts, teams and scorers. Scoring format and division count are fixed once a race is scored.

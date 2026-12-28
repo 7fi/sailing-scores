@@ -7,7 +7,7 @@ import { ROTATION_STYLES } from '../scoring/rotation'
 import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate } from '../utils/calendar'
-import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
+import { COACH_NOTE_MAX, HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
 
 const id = z.number().int().positive()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
@@ -187,6 +187,14 @@ export const teamRequestInput = z.object({
   note: z.string().trim().max(REQUEST_NOTE_MAX, `Keep the note under ${REQUEST_NOTE_MAX} characters`),
 })
 export type TeamRequestInput = z.infer<typeof teamRequestInput>
+
+/** A private note on a sailor. Not shared unless its author says so. */
+export const coachNoteInput = z.object({
+  date: z.iso.date('Use YYYY-MM-DD'),
+  body: z.string().trim().min(1, 'Write something first').max(COACH_NOTE_MAX, `Keep a note under ${COACH_NOTE_MAX.toLocaleString('en-US')} characters`),
+  shared: z.boolean(),
+})
+export type CoachNoteInput = z.infer<typeof coachNoteInput>
 
 const typedPerson = {
   firstName: z.string().trim().min(1, 'Give everyone a first name').max(64),
