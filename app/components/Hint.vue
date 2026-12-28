@@ -39,7 +39,7 @@ onBeforeUnmount(() => clearTimeout(timer))
       type="button"
       class="cursor-help [text-transform:inherit] before:absolute before:content-['']"
       :class="[
-        cover ? '!static before:inset-0 before:z-10' : 'relative before:-inset-x-1.5 before:-inset-y-1',
+        cover ? '!static before:inset-0 before:z-10' : mark ? 'relative before:-inset-y-1.5 before:-right-2.5 before:-left-2' : 'relative before:-inset-x-1.5 before:-inset-y-1',
         (cover || cut) && 'max-w-full truncate align-bottom',
         !mark && !cover && !cut && 'underline decoration-slate-400 decoration-dotted underline-offset-2',
       ]"
