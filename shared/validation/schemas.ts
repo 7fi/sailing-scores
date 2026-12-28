@@ -260,6 +260,19 @@ export type MergeInput = z.infer<typeof mergeInput>
 export const distinctInput = z.object({ sailorIds: z.array(id).min(2).max(20), distinct: z.boolean() })
 export type DistinctInput = z.infer<typeof distinctInput>
 
+// ---------------------------------------------------------------- the season's schedule
+
+/** Make one regatta of two: `gone`, only here because of the schedule, goes into `keep`. */
+export const scheduleJoinInput = z.object({ keep: id, gone: id }).refine((v) => v.keep !== v.gone, 'Choose two different regattas')
+export type ScheduleJoinInput = z.infer<typeof scheduleJoinInput>
+
+export const scheduleApartInput = z.object({ regattaIds: z.tuple([id, id]) })
+
+/** Which regatta an event on a sheet is; null for one of its own. */
+export const schedulePlaceInput = z.object({ regattaId: id.nullable() })
+
+// ---------------------------------------------------------------- people
+
 /** The signed-in user's own details. A claimed sailor is renamed with the account. */
 export const myProfileInput = z.object({
   firstName: z.string().trim().min(1, 'Enter a first name').max(64),

@@ -15,6 +15,8 @@ useLiveRefresh(() => Promise.all([refresh(), refreshBoats()]), live)
 const changes = useLiveChanges(() => data.value)
 useSeoMeta({ title: () => data.value?.regatta.name ?? 'Regatta' })
 useLinkPreview(() => data.value && regattaPreview(data.value.regatta, undefined, data.value.standings))
+/** Before anyone is entered, an empty table says nothing the schedule doesn't. */
+const entered = computed(() => !!data.value?.standings.length || !data.value?.schedule)
 /** The charts need a couple of races before there's a story to tell. */
 const charts = computed(() => (data.value && !data.value.teamRacing ? data.value.progression.steps.length > 1 : false))
 </script>
@@ -22,8 +24,10 @@ const charts = computed(() => (data.value && !data.value.teamRacing ? data.value
 <template>
   <div v-if="data">
     <RegattaHeader :regatta="data.regatta" :updated="data.scored.changedAt" />
+    <RegattaSchedule v-if="data.schedule" :regatta="data.regatta" :schedule="data.schedule" />
     <LiveNote :live="live" :changes="changes" />
-    <TeamRaceStandings v-if="data.teamRacing" :standings="data.standings" :racing="data.teamRacing" :live="live" :changes="changes" :followed="boats" />
+    <template v-if="!entered" />
+    <TeamRaceStandings v-else-if="data.teamRacing" :standings="data.standings" :racing="data.teamRacing" :live="live" :changes="changes" :followed="boats" />
     <div v-else class="grid items-start gap-x-6 gap-y-4 xl:grid-cols-[auto_minmax(0,1fr)]">
       <StandingsTable :regatta="data.regatta" :standings="data.standings" :live="live" :changes="changes" :followed="boats" />
       <RaceProgressChart

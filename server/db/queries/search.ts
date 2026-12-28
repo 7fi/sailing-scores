@@ -92,8 +92,9 @@ export async function search(q: string, all?: SearchKind): Promise<SearchResults
           `SELECT r.name, s.slug AS season, r.slug, r.start_date, r.status, COUNT(*) OVER () AS total,
                   ${hostsJson('r')} AS hosts, ${leaderJson('r')} AS leader
              FROM regattas r JOIN seasons s ON s.id = r.season_id
-            WHERE MATCH (r.name) AGAINST (? IN BOOLEAN MODE)
-            ORDER BY r.start_date DESC LIMIT ?`,
+            WHERE MATCH (r.name) AGAINST (? IN BOOLEAN MODE) AND r.hidden_at IS NULL
+            -- The nearest in time, sailed or still to come.
+            ORDER BY ABS(DATEDIFF(r.start_date, CURRENT_DATE())), r.start_date DESC LIMIT ?`,
           [bq, limit('regattas')],
         )
       : [],

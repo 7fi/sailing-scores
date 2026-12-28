@@ -2,6 +2,7 @@
 import type { HubEvent } from '~~/shared/types/hub'
 import { monthGrid, timeLabel } from '~~/shared/utils/calendar'
 import { dayLabel } from '~~/shared/utils/format'
+import { isOff, standingLabel } from '~~/shared/utils/schedule'
 
 /** A month of the team's events, in Monday–Sunday weeks so a weekend regatta sits together. */
 const props = defineProps<{ month: string; events: HubEvent[]; today: string }>()
@@ -14,6 +15,7 @@ const weeks = computed(() =>
 )
 const hasRides = computed(() => props.events.some((e) => e.endDate >= props.today && e.ride && e.ride !== 'own'))
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const note = (e: HubEvent) => e.standing && standingLabel(e.standing)
 /** The start time, on the first day of the team's own events. */
 const time = (e: HubEvent, day: string) => (!e.regatta && e.startTime && e.startDate === day ? timeLabel(e.startTime) : null)
 </script>
@@ -47,8 +49,11 @@ const time = (e: HubEvent, day: string) => (!e.regatta && e.startTime && e.start
                 <NuxtLink
                   :to="`${base}/events/${e.id}`"
                   class="block truncate rounded-sm px-1 hover:no-underline"
-                  :class="e.onRoster && e.answer !== 'not_going' ? 'bg-brand text-white hover:bg-brand-strong' : 'bg-navy-100 text-navy-900 hover:bg-navy-50'"
-                  :title="e.title"
+                  :class="[
+                    e.onRoster && e.answer !== 'not_going' ? 'bg-brand text-white hover:bg-brand-strong' : 'bg-navy-100 text-navy-900 hover:bg-navy-50',
+                    { 'line-through': e.standing && isOff(e.standing) },
+                  ]"
+                  :title="note(e) ? `${e.title}: ${note(e)}` : e.title"
                 >
                   <TeamBurgee v-if="e.regatta?.hosts[0]" :slug="e.regatta.hosts[0].slug" size="xs" class="mr-0.5" />
                   <span v-if="time(e, day)" class="mr-1 text-xs opacity-80">{{ time(e, day) }}</span

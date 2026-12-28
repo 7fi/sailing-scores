@@ -9,6 +9,8 @@
  *   npm run db:sync -- --regatta f26/oberg   fetch and store these regattas in full, whatever changed (repeatable)
  *   npm run db:sync -- --dry-run             fetch and score, write nothing
  *   npm run db:sync -- --rotations           only fetch rotations, for every stored regatta missing one (or --season f25)
+ *   npm run db:sync -- --schedule            only read ICSA's and the conferences' schedules, now (also with --dry-run)
+ *   npm run db:sync -- --schedule --force    likewise, and believe a sheet that has lost most of its regattas
  *
  * Each run reads the season pages and techscore's upcoming schedule, then picks the regattas
  * worth a look: new ones, ones whose status changed, ones sailing about now, and (hourly) the
@@ -26,6 +28,10 @@
  * Fleet and team racing regattas are listed together but have different pages: fleet racing is read in
  * fetchRegatta.ts, team racing in fetchTeamRegatta.ts.
  *
+ * Every six hours a run ends with reading the season's schedule from ICSA's and the conferences' spreadsheets
+ * (../schedule), whatever became of the results. Nothing that goes wrong there counts as a failed run. A regatta
+ * the schedule had first becomes techscore's own once techscore lists it.
+ *
  * Meant to run every few minutes from a timer (see the README); a run that finds nothing to do
  * makes a handful of requests and prints one line. Exits non-zero if any regatta failed.
  */
@@ -35,7 +41,9 @@ import { todayIn } from '../../../shared/utils/weekend'
 import { dbConfigFromEnv, describeDb, poolOptions } from '../config'
 import { FLEET_SCORINGS, SINGLEHANDED_SCORING } from '../import/build'
 import { fetchBurgees } from '../import/burgees'
-import { list, together, type Statement } from '../statements'
+import { readSchedule, scheduleIsDue } from '../schedule/run'
+import { findPosted } from '../schedule/takeOver'
+import { batch, list, together, type Statement } from '../statements'
 import { windOfNewRegattas } from '../wind/store'
 import { backfillRotations } from './backfillRotations'
 import { fetchRegatta } from './fetchRegatta'
@@ -65,6 +73,7 @@ const RECENT_EVERY_MINUTES = 60
 const QUIET_EVERY_MINUTES = 6 * 60
 
 const log = (line: string) => console.log(line)
+const SCHEDULE = { today: TODAY, dryRun: DRY_RUN, force: args.includes('--force'), log }
 const minutesSince = (d: Date | undefined) => (d ? (Date.now() - d.getTime()) / 60_000 : Infinity)
 
 /** Why a listed regatta should be looked at on this run, or null to leave it. */
@@ -104,6 +113,21 @@ async function storedRegattas(conn: mysql.Connection, keys: string[]) {
   return stored
 }
 
+/**
+ * The regattas that were here from the season's schedule before techscore listed them, by techscore's key. Without them (if the
+ * matching fails, say), techscore's are stored as new ones, and the next reading of the schedule puts the two together.
+ */
+async function scheduledRegattas(conn: mysql.Connection, todo: Pick<Job, 'key'>[], listed: Map<string, ListedRegatta>, isNew: (key: string) => boolean) {
+  const keys = new Set(todo.map((t) => t.key).filter(isNew))
+  if (!keys.size) return new Map<string, NonNullable<Job['scheduled']>>()
+  try {
+    return await findPosted(batch(conn), [...listed.values()], (key) => keys.has(key))
+  } catch (err) {
+    log(`schedule: couldn't look for techscore's new regattas on it: ${err instanceof Error ? err.message.slice(0, 300) : err}`)
+    return new Map<string, NonNullable<Job['scheduled']>>()
+  }
+}
+
 /** Every regatta on the season pages and techscore's upcoming schedule, by key. */
 async function listRegattas(): Promise<Map<string, ListedRegatta>> {
   const [home, ...seasons] = await Promise.all([many('--season').length ? null : getPage(''), ...SEASONS.map((season) => getPage(`${season}/`))])
@@ -121,14 +145,16 @@ async function main() {
   const db = dbConfigFromEnv()
   const started = Date.now()
   const rotationsOnly = args.includes('--rotations')
+  const scheduleOnly = args.includes('--schedule')
   // Connecting takes several round trips, enough to read what techscore lists in the meantime.
-  const listing = rotationsOnly ? null : listRegattas()
+  const listing = rotationsOnly || scheduleOnly ? null : listRegattas()
   listing?.catch(() => {}) // Reported below, once connected.
   const conn = await mysql.createConnection({ ...poolOptions(db), multipleStatements: true })
   try {
     if (!listing) {
       const [[lock]] = await conn.query<mysql.RowDataPacket[]>(...LOCK)
       if (!lock?.got) return log(BUSY)
+      if (scheduleOnly) return void (await readSchedule(conn, SCHEDULE))
       const failed = await backfillRotations(conn, { seasons: many('--season'), dryRun: DRY_RUN, log })
       if (failed) process.exitCode = 1
       return
@@ -154,7 +180,8 @@ async function main() {
     }
     for (const key of REQUESTED) if (!listedRegattas.has(key)) todo.push({ key, listed: null, why: 'requested' })
     const stored = await storedRegattas(conn, todo.map((t) => t.key))
-    const jobs: Job[] = todo.map((t) => ({ ...t, prior: state.get(t.key), stored: stored.get(t.key), today: TODAY }))
+    const scheduled = await scheduledRegattas(conn, todo, listedRegattas, (key) => !stored.has(key))
+    const jobs: Job[] = todo.map((t) => ({ ...t, prior: state.get(t.key), stored: stored.get(t.key), scheduled: scheduled.get(t.key), today: TODAY }))
 
     // ---------------------------------------------------------- each regatta: fetched many at once, stored in turn
     const counts: Record<Outcome | 'failed', number> = { added: 0, updated: 0, unchanged: 0, skipped: 0, failed: 0 }
@@ -205,6 +232,11 @@ async function main() {
         ` · ${requestCount} requests · ${seconds} s · ${describeDb(db)}`,
     )
     if (counts.failed) process.exitCode = 1
+
+    // A run for particular regattas or seasons is about those.
+    if (!REQUESTED.size && !many('--season').length && (await scheduleIsDue(conn))) {
+      await readSchedule(conn, SCHEDULE).catch((err) => log(`schedule: not read: ${err instanceof Error ? err.message.slice(0, 300) : err}`))
+    }
   } finally {
     await conn.end()
   }
