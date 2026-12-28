@@ -17,7 +17,7 @@ export async function writeTeamRegatta(db: Batch, r: SyncedTeamRegatta): Promise
   const { built } = r
   const newTeams: WriteResult['newTeams'] = []
   const found = await lookUp(db, r, built.entries, built.rp.map((x) => x.sailorKey))
-  const { regattaId, created, season, stored } = await writeDetails(db, r, found, { scoring: 'team', division_count: BOATS.length })
+  const { regattaId, created, season, stored } = await writeDetails(db, r, found, { scoring: 'team', division_count: BOATS.length, singlehanded: false })
 
   const sailed = built.races.filter((race) => race.result)
   // A race is three boats of each team; `races` has a row for each, for the sailors aboard.
@@ -49,7 +49,7 @@ export async function writeTeamRegatta(db: Batch, r: SyncedTeamRegatta): Promise
   }
 
   const raceId = new Map(boats.map((b, i) => [`${b.division}${b.number}`, raceIds[i]!]))
-  const newSailors = await writeCrews(
+  const { added: newSailors } = await writeCrews(
     db,
     regattaId,
     season,

@@ -17,8 +17,10 @@ import { TEAM_PENALTY_TYPES } from '../../../shared/validation/constants'
 import type { FullScores } from './fullScores'
 import { cleanName } from './names'
 
-/** Techscore scorings that are fleet racing, which is all this site scores. */
-export const FLEET_SCORINGS = new Set(['2 Divisions', '3 Divisions', '4 Divisions', 'Combined'])
+/** Techscore's name for the scoring of a singlehanded regatta. */
+export const SINGLEHANDED_SCORING = 'Singlehanded'
+/** Techscore scorings that are fleet racing. */
+export const FLEET_SCORINGS = new Set(['1 Division', '2 Divisions', '3 Divisions', '4 Divisions', 'Combined', SINGLEHANDED_SCORING])
 
 export const CONFERENCES = [
   ['NEISA', 'New England Intercollegiate Sailing Association'],
@@ -62,8 +64,14 @@ export function regattaType(text: string): string {
 }
 
 const SINGLEHANDED = /laser|radial|ilca|sunfish|\(single\)/i
-/** Crews per boat for a boat class name ("FJ" 1, "Laser" 0, "Z420/Laser" 1). */
-export const crewCount = (boat: string) => (boat.split('/').every((b) => SINGLEHANDED.test(b)) ? 0 : 1)
+const KEELBOATS: [RegExp, number][] = [
+  [/j-?\s?(22|70|80)\b|sonar|colgate|gov cup|match race/i, 3],
+  [/j-?\s?105|navy 44|catalina 37|tartan|phrf/i, 9],
+  [/rhodes/i, 2],
+]
+/** The most crews a boat class takes, by its name ("FJ" 1, "Laser" 0, "Z420/Laser" 1, "J-70" 3). */
+export const crewCount = (boat: string) =>
+  boat.split('/').every((b) => SINGLEHANDED.test(b)) ? 0 : (KEELBOATS.find(([name]) => name.test(boat))?.[1] ?? 1)
 
 /** Host text ("Brown/Salve Regina") -> team links, given a lookup of team links by lowercase school name. */
 export function hostLinks(host: string, linkByName: (name: string) => string | undefined): string[] {
@@ -90,12 +98,14 @@ export interface RpLine {
 export interface BuiltRegatta {
   name: string
   combined: boolean
+  singlehanded: boolean
   divisionCount: number
   /** Count every race, as some older techscore regattas did; set when that matches techscore's standings better. */
   countAllRaces: boolean
   participant: 'coed' | 'women'
   type: string
-  entries: { teamLink: string; name: string }[]
+  /** `sailorKey`: whose boat it is, in a singlehanded regatta. */
+  entries: { teamLink: string; name: string; sailorKey: string | null }[]
   races: { division: Division; number: number }[]
   finishes: { entry: number; race: number; place: number | null; code: FinishCode | null; assignedPoints: number | null }[]
   penalties: { entry: number; division: Division; type: string; points: number; comment: string | null }[]
@@ -108,8 +118,36 @@ export interface BuiltRegatta {
   comparison: { samePlace: boolean; sameTotal: boolean }[]
 }
 
+/**
+ * Give each boat of a singlehanded regatta its name ("Bears 2"), which only the record of participation
+ * has: the scores show the sailor instead. Without one, it's the sailor's name.
+ */
+export function nameSinglehanded(page: FullScores, rpLines: RpLine[]): FullScores {
+  if (page.scoring !== SINGLEHANDED_SCORING) return page
+  // Someone can be entered in two boats, which have their names in the same order in both places.
+  const boats = new Map<string, Set<string>>()
+  for (const l of rpLines) {
+    const key = `${l.teamLink}|${l.sailorKey}`
+    boats.set(key, (boats.get(key) ?? new Set()).add(l.teamName))
+  }
+  const nextBoat = (key: string) => {
+    const [name] = boats.get(key) ?? []
+    if (name) boats.get(key)!.delete(name)
+    return name
+  }
+  return {
+    ...page,
+    entries: page.entries.map((e) => ({
+      ...e,
+      boatName: (e.sailor && nextBoat(`${e.teamLink}|${e.sailor.key}`)) || e.boatName || e.sailor?.name || e.school,
+    })),
+  }
+}
+
+/** `page` as nameSinglehanded gives it. */
 export function buildRegatta(page: FullScores, slug: string, rpLines: RpLine[]): BuiltRegatta {
   const combined = page.scoring === 'Combined'
+  const singlehanded = page.scoring === SINGLEHANDED_SCORING
   const divisionCount = Math.min(4, Math.max(1, ...page.divisions.map((d) => DIVISIONS.indexOf(d as Division) + 1)))
   const divisions = DIVISIONS.slice(0, divisionCount)
 
@@ -119,7 +157,7 @@ export function buildRegatta(page: FullScores, slug: string, rpLines: RpLine[]):
     let name = e.boatName.slice(0, 90)
     for (let n = 2; usedNames.has(`${e.teamLink}|${name.toLowerCase()}`); n++) name = `${e.boatName.slice(0, 90)} ${n}`
     usedNames.add(`${e.teamLink}|${name.toLowerCase()}`)
-    return { teamLink: e.teamLink, name }
+    return { teamLink: e.teamLink, name, sailorKey: (singlehanded && e.sailor?.key) || null }
   })
 
   // A division race exists once any boat has a score in it; in combined scoring divisions start together.
@@ -171,10 +209,19 @@ export function buildRegatta(page: FullScores, slug: string, rpLines: RpLine[]):
   const byName = new Map(page.entries.map((e, i) => [`${e.teamLink}|${e.boatName}`, i]))
   const byTeam = new Map<string, number | null>()
   page.entries.forEach((e, i) => byTeam.set(e.teamLink, byTeam.has(e.teamLink) ? null : i))
+  // Someone whose boat it is sailed it, even if the record of participation doesn't have them.
+  const recorded = new Set(rpLines.map((l) => `${l.teamLink}|${cleanName(l.teamName)}`))
+  const missing: RpLine[] = singlehanded
+    ? page.entries.flatMap((e) =>
+        e.sailor && !recorded.has(`${e.teamLink}|${cleanName(e.boatName)}`)
+          ? [{ teamLink: e.teamLink, teamName: e.boatName, division: 'A', races: null, role: 'skipper', sailorKey: e.sailor.key }]
+          : [],
+      )
+    : []
   const rp: BuiltRegatta['rp'] = []
   const seen = new Set<string>()
   let rpUnmatched = 0
-  for (const line of rpLines) {
+  for (const line of [...rpLines, ...missing]) {
     const entry = byName.get(`${line.teamLink}|${cleanName(line.teamName)}`) ?? byTeam.get(line.teamLink)
     const numbers = line.races ?? races.filter((r) => r.division === line.division).map((r) => r.number)
     for (const n of numbers) {
@@ -220,6 +267,7 @@ export function buildRegatta(page: FullScores, slug: string, rpLines: RpLine[]):
   return {
     name: (cleanName(page.name) || slug).slice(0, 160),
     combined,
+    singlehanded,
     divisionCount,
     countAllRaces,
     participant: /\bwomen/i.test(page.name) ? 'women' : 'coed',

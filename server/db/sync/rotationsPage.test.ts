@@ -32,6 +32,7 @@ describe('parseRotationsPage', () => {
     expect(page.rows).toHaveLength(6)
     expect(page.rows[0]).toEqual({
       teamLink: 'boston-college', school: 'Boston College', burgee: 'BC', boatName: 'Eagles', division: 'A',
+      sailor: null,
       sails: ['13', '13', '14'], colors: ['#080', null, null],
     })
     expect(page.rows[1]).toMatchObject({ boatName: 'Bears 1', sails: ['WWU12', 'SLO 103', null], colors: null })

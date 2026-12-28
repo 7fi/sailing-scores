@@ -32,7 +32,7 @@ import { seasonName } from '../../../shared/utils/format'
 import { dbConfigFromEnv, describeDb, poolOptions } from '../config'
 import { mergeByKey } from '../mergeByKey'
 import { recomputeRegatta } from '../recompute'
-import { CONFERENCES, NWICSA, buildRegatta, crewCount, hostLinks, type RpLine } from './build'
+import { CONFERENCES, NWICSA, buildRegatta, nameSinglehanded, crewCount, hostLinks, type RpLine } from './build'
 import { SCHOOL_CODES, fetchBurgees } from './burgees'
 import { parseFullScores, type FullScores } from './fullScores'
 import { baseNickname, cleanName, slugRegistry, splitName } from './names'
@@ -314,25 +314,29 @@ async function build() {
       role: row.Position === 'Crew' ? 'crew' : 'skipper',
       sailorKey: row.key,
     }))
-    const built = buildRegatta(page, slug, lines)
+    const built = buildRegatta(nameSinglehanded(page, lines), slug, lines)
 
     const slugger = regattaSlugs.get(season) ?? slugRegistry()
     regattaSlugs.set(season, slugger)
     const regattaId = add(
       'regattas',
       ['id', 'season_id', 'slug', 'source_key', 'name', 'start_date', 'end_date', 'venue_id', 'boat_class_id', 'scoring',
-        'division_count', 'count_all_races', 'participant', 'type', 'status', 'finalized_at'],
+        'division_count', 'singlehanded', 'count_all_races', 'participant', 'type', 'status', 'finalized_at'],
       [
         seasonIds.get(season)!, slugger(slug), key.slice(0, 96), built.name, page.start, page.end,
         venueIds.get(cleanName(page.location)) ?? null, boatIds.get(cleanName(page.boat)) ?? null,
-        built.combined ? 'combined' : 'standard', built.divisionCount, built.countAllRaces, built.participant, built.type,
+        built.combined ? 'combined' : 'standard', built.divisionCount, built.singlehanded, built.countAllRaces, built.participant, built.type,
         'final', `${page.end} 23:00:00`,
       ],
     )
     regattaIds.push(regattaId)
     for (const t of hostsFor(page.host)) add('regatta_hosts', ['regatta_id', 'team_id'], [regattaId, t.id])
 
-    const entryIds = built.entries.map((e) => add('entries', ['id', 'regatta_id', 'team_id', 'name'], [regattaId, teams.get(e.teamLink)!.id, e.name]))
+    const entryIds = built.entries.map((e) => 
+      add('entries', ['id', 'regatta_id', 'team_id', 'name', 'sailor_id'], [
+        regattaId, teams.get(e.teamLink)!.id, e.name, (e.sailorKey && sailors.get(e.sailorKey)?.id) || null,
+      ]),
+    )
     const raceIds = built.races.map((r) => add('races', ['id', 'regatta_id', 'division', 'number', 'status'], [regattaId, r.division, r.number, 'sailed']))
     for (const f of built.finishes) {
       add('finishes', ['id', 'race_id', 'entry_id', 'place', 'code', 'assigned_points'], [
@@ -343,7 +347,8 @@ async function build() {
       add('team_penalties', ['id', 'entry_id', 'division', 'type', 'points', 'comment'], [entryIds[p.entry]!, p.division, p.type, p.points, p.comment])
     }
     for (const line of built.rp) {
-      const sailor = sailors.get(line.sailorKey)!
+      const sailor = sailors.get(line.sailorKey)
+      if (!sailor) continue // On the scores, but not in the rating data.
       add('rp_entries', ['race_id', 'entry_id', 'sailor_id', 'role'], [raceIds[line.race]!, entryIds[line.entry]!, sailor.id, line.role])
       rosters.add(`${teams.get(built.entries[line.entry]!.teamLink)!.id}:${seasonIds.get(season)}:${sailor.id}`)
     }

@@ -110,7 +110,7 @@ describe('regattaStatus', () => {
 describe('buildRegatta RP', () => {
   const place = (n: number) => ({ kind: 'place' as const, place: n })
   const entry = (teamLink: string, boatName: string, p: number) => ({
-    place: p, teamLink, school: teamLink, burgee: null, boatName, penalties: [], penaltyPoints: 0, total: 0,
+    place: p, teamLink, school: teamLink, burgee: null, sailor: null, boatName, penalties: [], penaltyPoints: 0, total: 0,
     races: new Map([['A', new Map([[1, place(p)], [2, place(p)]])], ['B', new Map([[1, place(p)]])]]),
   })
   const page: FullScores = {

@@ -2,7 +2,7 @@
  * The reading half of the sync: fetch and score one regatta's pages, without touching the database,
  * so many regattas can be fetched at once while they're stored one at a time.
  */
-import { FLEET_SCORINGS, buildRegatta } from '../import/build'
+import { FLEET_SCORINGS, buildRegatta, nameSinglehanded } from '../import/build'
 import { parseDetails, parseFullScores } from '../import/fullScores'
 import { parseSailorsPage } from '../import/sailorsPage'
 import { fetchTeamRegatta } from './fetchTeamRegatta'
@@ -108,9 +108,10 @@ async function fetchFleetRegatta({ key, listed, why, prior, stored, today }: Job
   keep('sailors', sailors)
   const schools = new Map(page.entries.map((e) => [e.teamLink, e.school]))
   const rp = parseSailorsPage(sailors.status === 'changed' ? sailors.html : '', (link) => schools.get(link))
-  const built = buildRegatta(page, slug, rp.lines)
+  const named = nameSinglehanded(page, rp.lines)
+  const built = buildRegatta(named, slug, rp.lines)
   const status = regattaStatus(listed?.status ?? null, page.end ?? page.start, today)
-  return toStore({ key, season, slug, details: page, status, scores: { page, built, rp }, rotation: readRotation(posted) ?? null }, pages)
+  return toStore({ key, season, slug, details: page, status, scores: { page: named, built, rp }, rotation: readRotation(posted) ?? null }, pages)
 }
 
 function toStore(r: SyncedRegatta, pages: Record<string, Validators>): Change {
