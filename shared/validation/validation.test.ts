@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { nextEntryName, nextSlug } from '../utils/slug'
 import { validateRaceFinishes, type FinishInput, type RaceContext } from './finishes'
-import { lineupWarnings, parseRaceList, validateRp, type LineupContext, type RpContext, type RpLineInput } from './rp'
+import { inTwoBoats, lineupWarnings, parseRaceList, validateRp, type LineupContext, type RpContext, type RpLineInput } from './rp'
 
 const finish = (entryId: number, place: number | null, extra: Partial<FinishInput> = {}): FinishInput => ({
   entryId,
@@ -116,6 +116,20 @@ describe('validateRp', () => {
     expect(validateRp([{ sailorId: 11, role: 'crew', races: [1] }], { ...ctx, crewCount: 0 })).toEqual([
       'This boat class has no crew.',
     ])
+  })
+})
+
+describe('team racing RP', () => {
+  const roster = new Map([[1, 'Ann'], [2, 'Bo']])
+  const line = (sailorId: number, role: 'skipper' | 'crew', ...races: number[]): RpLineInput => ({ sailorId, role, races })
+
+  it('lets someone change boats between races, but not be in two at once', () => {
+    expect(inTwoBoats({ A: [line(1, 'skipper', 1, 2)], B: [line(1, 'skipper', 3), line(2, 'crew', 1)] }, roster)).toEqual([])
+    expect(inTwoBoats({ A: [line(1, 'skipper', 1, 2)], C: [line(1, 'crew', 2, 3)] }, roster)).toEqual(['Ann is in boats A and C in race 2.'])
+  })
+
+  it('only takes races the team sailed', () => {
+    expect(validateRp([line(1, 'skipper', 4)], { raceNumbers: [1, 2], crewCount: 1, roster, teamRacing: true })).toEqual(['Race 4 is not one this team has sailed.'])
   })
 })
 

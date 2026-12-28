@@ -1,6 +1,7 @@
 import type mysql from 'mysql2/promise'
 import type { Scoring } from '../../shared/types/api'
 import { DIVISIONS, scoreRegatta, type Division, type FinishCode, type ScoringInput } from '../../shared/scoring'
+import { recomputeTeamRegatta } from './recomputeTeam'
 import { oneByOne, type Runner, type Statement } from './statements'
 
 type Queryable = Pick<mysql.Connection, 'query'>
@@ -32,7 +33,7 @@ export async function loadScoringInput(conn: Queryable, regattaId: number, run: 
   ]
   const regatta = regattas[0]
   if (!regatta) throw new Error(`Regatta ${regattaId} not found`)
-  if (regatta.scoring === 'team') throw new Error(`Regatta ${regattaId} is team racing, which is scored on techscore`)
+  if (regatta.scoring === 'team') throw new Error(`Regatta ${regattaId} is team racing: see recomputeTeam.ts`)
 
   return {
     format: regatta.scoring,
@@ -54,11 +55,13 @@ export async function loadScoringInput(conn: Queryable, regattaId: number, run: 
 /**
  * Recompute scores for a regatta and rewrite every derived column and table:
  * finishes.points/explanation, races.counted, entry_results, entry_division_results,
- * regattas.entry_count/races_counted.
+ * regattas.entry_count/races_counted. Team racing has its own version of this in recomputeTeam.ts.
  *
  * Call inside a transaction, after any change to entries, races, finishes or penalties.
  */
 export async function recomputeRegatta(conn: Queryable, regattaId: number, run: Runner = oneByOne(conn)): Promise<void> {
+  const [[regatta]] = (await run([['SELECT scoring FROM regattas WHERE id = ?', [regattaId]]])) as [{ scoring: Scoring }[]]
+  if (regatta?.scoring === 'team') return recomputeTeamRegatta(conn, regattaId, run)
   const input = await loadScoringInput(conn, regattaId, run)
   await run(resultStatements(regattaId, input))
 }

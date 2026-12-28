@@ -4,6 +4,8 @@
  */
 import type { Division, FinishCode } from '../scoring'
 import type { Rotation } from '../scoring/rotation'
+import type { TeamRaceInput } from '../scoring/teamRace'
+import type { RegattaMinimum, TeamTie } from '../scoring/teamRanking'
 import type { RankingList, SailorList } from '../utils/rankings'
 import type { NOTIFICATION_KINDS } from '../validation/constants'
 import type { AlsoSailing } from '../validation/rp'
@@ -23,7 +25,7 @@ export type RegattaType =
   | 'showcase'
   | 'scrimmage'
 
-/** Fleet racing with divisions scored apart or together, or team racing (3 boats against 3), which only comes from techscore. */
+/** Fleet racing with divisions scored apart or together, or team racing (3 boats against 3). */
 export type Scoring = 'standard' | 'combined' | 'team'
 
 /** Who won a team race; null until it's sailed. */
@@ -86,12 +88,17 @@ export interface TeamRace {
   places: [string | null, string | null]
   /** Codes each team's boats were scored: "DNF", or "DNS,DNS,DNS". */
   codes: [string | null, string | null]
+  /** The scorer's, such as why the umpires gave the race to the other team. */
+  note?: string | null
 }
 
 /** Everything about a team racing regatta besides its teams and sailors. */
 export interface TeamRacing {
-  /** In sailing order. `counted` is false for a sail-off, which breaks a tie but isn't in the teams' records. */
-  rounds: { name: string; counted: boolean }[]
+  /**
+   * In sailing order. `counted` is false for a sail-off, which breaks a tie but isn't in the teams' records, and for a
+   * round that `ended` with too few of its races sailed.
+   */
+  rounds: { name: string; counted: boolean; ended?: boolean }[]
   /** In order of number, with those still to sail. */
   races: TeamRace[]
   /** Already in the results. `race` is a race's number, or "All" for one on the team's record. */
@@ -104,7 +111,7 @@ export interface TeamRaceBoat {
   color: string | null
 }
 
-/** A race in a posted team racing rotation. */
+/** A race in a team racing rotation. */
 export interface TeamRotationRace extends TeamRace {
   flight: number | null
   /** The boat class, at a regatta that sails several. */
@@ -119,7 +126,7 @@ export interface RegattaRotation {
   entries: { id: number; name: string; team: TeamRef; sailor?: EntrySailor | null }[]
   /** Null for team racing, which has `teamRacing` instead. */
   rotation: Rotation | null
-  teamRacing: { rounds: TeamRacing['rounds']; races: TeamRotationRace[] } | null
+  teamRacing: { rounds: TeamRacing['rounds']; races: TeamRotationRace[]; fromTechscore: boolean } | null
   /** Highest race number scored in each division; a division that hasn't raced is absent. */
   lastRaces: Partial<Record<Division, number>>
 }
@@ -453,7 +460,7 @@ export interface ManageRegatta {
     endDate: string
     venueId: number | null
     boatClassId: number | null
-    scoring: 'standard' | 'combined'
+    scoring: Scoring
     divisionCount: number
     singlehanded: boolean
     participant: 'coed' | 'women'
@@ -467,7 +474,27 @@ export interface ManageRegatta {
   finishes: ManageFinish[]
   penalties: { id: number; entryId: number; division: Division; type: string; points: number; comment: string | null }[]
   standings: StandingRow[]
+  /** Fleet racing's. A team racing regatta has its boats in `teamRacing`. */
   rotation: Rotation
+  teamRacing: ManageTeamRacing | null
+}
+
+/** Everything a TeamRacing has, with what the scorer needs to change it. */
+export interface ManageTeamRacing {
+  rounds: { id: number; name: string; sailOff: boolean; counted: boolean; ended: boolean; placesFrom: number | null }[]
+  races: ManageTeamRace[]
+  penalties: (TeamRacing['penalties'][number] & { id: number })[]
+  /** Teams the rules leave level or want a sail-off between. */
+  ties: TeamTie[]
+  minimum: RegattaMinimum
+  /** How many teams go on to another round or regatta. */
+  qualifyingPlaces: number | null
+}
+
+export interface ManageTeamRace extends TeamRotationRace {
+  id: number
+  /** What the scorer entered; null until it's sailed. */
+  entered: TeamRaceInput | null
 }
 
 export interface ManageRp {

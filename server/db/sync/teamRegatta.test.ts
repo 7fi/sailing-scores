@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseRecord, parseTeamRaces, parseTeamRanking, parseTeamRotation, parseTeamSailors } from './teamPages'
-import { buildTeamRegatta, countedRounds, recordChange } from './teamRegatta'
+import { buildTeamRegatta, countedRounds } from './teamRegatta'
 
 // Pages for a regatta of three teams, two of them Coast Guard's, in techscore's markup. Boston College and Bears 2
 // tie on wins and sail off for first in a round that isn't called one. Bears 1 loses a win to a penalty.
@@ -191,14 +191,5 @@ describe('countedRounds', () => {
 
   it("goes by the names when no choice adds up, and says how many records don't", () => {
     expect(countedRounds(['Round 1', 'Sailoff'], [won(0, 0, 1), won(1, 0, 1)], [record(9, 0), record(0, 1)], none)).toEqual({ counted: [true, false], recordsOff: 1 })
-  })
-})
-
-describe('recordChange', () => {
-  it('reads penalties on the record, and nothing from ones in a race', () => {
-    expect(recordChange('-2 wins, +2 losses')).toEqual({ wins: -2, losses: 2 })
-    expect(recordChange('-0.5 wins')).toEqual({ wins: -0.5, losses: 0 })
-    expect(recordChange('-1 win')).toEqual({ wins: -1, losses: 0 })
-    expect(recordChange('6 points (Orig: 6)')).toEqual({ wins: 0, losses: 0 })
   })
 })

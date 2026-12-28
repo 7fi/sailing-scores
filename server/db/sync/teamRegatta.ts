@@ -4,6 +4,7 @@
  * umpires' decisions and tiebreaks that the pages only partly show, so nothing here is scored again.
  */
 import type { TeamRaceResult } from '../../../shared/types/api'
+import { recordChange } from '../../../shared/utils/teamRacing'
 import type { PageSailor } from '../import/sailorsPage'
 import {
   parseTeamCrews,
@@ -65,12 +66,6 @@ interface Tally {
   wins: number
   losses: number
   ties: number
-}
-
-/** What a penalty on a team's record changes: "-2 wins, +2 losses". Nothing for one in a race ("8 points"). */
-export function recordChange(amount: string): Pick<Tally, 'wins' | 'losses'> {
-  const of = (what: string) => Number(new RegExp(`([+-]?\\d*\\.?\\d+)\\s+${what}`, 'i').exec(amount)?.[1] ?? 0)
-  return { wins: of('win'), losses: of('loss') }
 }
 
 /**

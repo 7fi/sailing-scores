@@ -138,7 +138,7 @@ function discard() {
   load()
 }
 const context = computed(() => ({
-  format: data.value.details.scoring,
+  format: combined.value ? ('combined' as const) : ('standard' as const),
   entryIds: data.value.entries.map((e) => e.id),
   divisionCount: divisions.value.length,
   divisions: selected.value.division ? [selected.value.division] : divisions.value,

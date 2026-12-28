@@ -42,3 +42,17 @@ export const winPercent = (r: TeamRecord) => {
   const share = winShare(r)
   return share == null ? '' : `${(share * 100).toFixed(1).replace('-', '−')}%`
 }
+
+/** What a penalty on a team's record changes: "-2 wins, +2 losses". Nothing for one in a race ("8 points"). */
+export function recordChange(amount: string): Pick<TeamRecord, 'wins' | 'losses'> {
+  const of = (what: string) => Number(new RegExp(`([+-]?\\d*\\.?\\d+)\\s+${what}`, 'i').exec(amount)?.[1] ?? 0)
+  return { wins: of('win'), losses: of('loss') }
+}
+
+/** The same the other way round, for wins taken off and losses added. */
+export const recordChangeText = (winsOff: number, lossesAdded: number) =>
+  [winsOff ? `-${winsOff} wins` : '', lossesAdded ? `+${lossesAdded} losses` : ''].filter(Boolean).join(', ')
+
+/** Why a round isn't in the teams' records; null if it is. */
+export const notCountedBecause = (round: TeamRacing['rounds'][number]) =>
+  round.counted ? null : round.ended ? 'not finished, so not in the records' : 'sail-off, not in the records'

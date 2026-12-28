@@ -15,6 +15,10 @@ export const REGATTA_TYPES = [
 ] as const
 export const MANAGER_ROLES = ['coach', 'captain', 'manager'] as const
 export const TEAM_PENALTY_TYPES = ['MRP', 'PFD', 'LOP', 'GDQ', 'OTHER'] as const
+/** On a team's record in team racing. Discretionary is techscore's word for wins a protest committee takes off (RRS D3.3(a)). */
+export const TEAM_RECORD_PENALTY_TYPES = ['MRP', 'PFD', 'LOP', 'GDQ', 'Discretionary', 'OTHER'] as const
+/** A round robin of some teams, a round for races added one by one, or a sail-off (a round robin that isn't in the records). */
+export const TEAM_ROUND_KINDS = ['round_robin', 'races', 'sail_off'] as const
 /** Kinds of event a team manager can add. Regattas are events too, but come from the site's regattas. */
 export const HUB_EVENT_KINDS = ['practice', 'workout', 'meeting', 'travel', 'social', 'other'] as const
 /** What people answer when a practice asks if they're going. */

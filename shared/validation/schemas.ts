@@ -4,9 +4,10 @@
  */
 import { z } from 'zod'
 import { ROTATION_STYLES } from '../scoring/rotation'
+import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate } from '../utils/calendar'
-import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, RSVP_ANSWERS, TEAM_PENALTY_TYPES } from './constants'
+import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
 
 const id = z.number().int().positive()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
@@ -19,7 +20,7 @@ export const regattaInput = z
     endDate: isoDate,
     venueId: id.nullable(),
     boatClassId: id.nullable(),
-    scoring: z.enum(['standard', 'combined']),
+    scoring: z.enum(['standard', 'combined', 'team']),
     divisionCount: z.number().int().min(1).max(4),
     singlehanded: z.boolean().default(false),
     participant: z.enum(['coed', 'women']),
@@ -31,6 +32,8 @@ export const regattaInput = z
     message: 'A singlehanded regatta has one division',
     path: ['divisionCount'],
   })
+  // Team racing has no divisions. It's stored with 3, for the boats a team sails in a race.
+  .transform((r) => (r.scoring === 'team' ? { ...r, divisionCount: TEAM_RACE_BOATS / 2 } : r))
 export type RegattaInput = z.infer<typeof regattaInput>
 
 /** Who a boat at a singlehanded regatta is entered for. */
@@ -82,6 +85,77 @@ export const penaltyInput = z.object({
   comment: z.string().trim().max(255).nullable(),
 })
 export type PenaltyInput = z.infer<typeof penaltyInput>
+
+// ---------------------------------------------------------------- team racing
+
+/** Three boats a team sails together: their sails, and a color to tell them from the others. */
+const boatSet = z.object({
+  sails: z.array(z.string().trim().max(8, 'Sails are at most 8 characters')).length(TEAM_RACE_BOATS / 2),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i, 'Choose a color').nullable(),
+})
+
+export const teamRoundInput = z
+  .object({
+    name: z.string().trim().min(1, 'Give the round a name').max(128),
+    kind: z.enum(TEAM_ROUND_KINDS),
+    /** Who sails it. In a round robin the first is the one the others go round. */
+    entryIds: z.array(id).max(48),
+    placesFrom: z.number().int().min(1).max(200).nullable(),
+    /** Each race takes two sets. Null if the races aren't split into flights. */
+    boatSets: z.array(boatSet).min(2).max(24).nullable(),
+  })
+  .refine((r) => r.kind === 'races' || new Set(r.entryIds).size >= 2, { message: 'Choose at least two teams', path: ['entryIds'] })
+  .refine((r) => !r.boatSets || r.boatSets.length % 2 === 0, { message: 'Give an even number of boat sets: each race takes two', path: ['boatSets'] })
+export type TeamRoundInput = z.infer<typeof teamRoundInput>
+
+export const teamRoundChanges = z.object({
+  name: z.string().trim().min(1, 'Give the round a name').max(128),
+  placesFrom: z.number().int().min(1).max(200).nullable(),
+  /** Over before every race was sailed. */
+  ended: z.boolean(),
+})
+export type TeamRoundChanges = z.infer<typeof teamRoundChanges>
+
+export const teamPairingInput = z.object({ entryIds: z.tuple([id, id]) })
+export const teamRoundMove = z.object({ by: z.union([z.literal(1), z.literal(-1)]) })
+/** A round's races that haven't been sailed, in the order to sail them. */
+export const teamRaceOrderInput = z.object({ raceIds: z.array(id).max(1000) })
+
+const teamRaceBoat = z.object({
+  place: z.number().int().min(1).max(TEAM_RACE_BOATS),
+  code: z.enum(TEAM_RACE_CODES).nullable(),
+  points: z.number().min(-99).max(99).nullable(),
+})
+const teamRaceSide = z.object({ boats: z.array(teamRaceBoat).length(TEAM_RACE_BOATS / 2), added: z.number().min(-99).max(99).nullable() })
+export const teamRaceInput = z.object({
+  sides: z.tuple([teamRaceSide, teamRaceSide]),
+  decided: z.enum(['team1', 'team2', 'tie']).nullable(),
+  note: z.string().trim().max(255, 'The note is at most 255 characters').nullable(),
+})
+
+export const teamPenaltyInput = z
+  .object({
+    entryId: id,
+    type: z.enum(TEAM_RECORD_PENALTY_TYPES),
+    winsOff: z.number().min(0).max(99).multipleOf(0.5, 'Take off whole or half wins'),
+    lossesAdded: z.number().min(0).max(99).multipleOf(0.5, 'Add whole or half losses'),
+    /** The race it's for; null for the whole regatta. */
+    race: z.number().int().positive().nullable(),
+    comment: z.string().trim().max(500).nullable(),
+  })
+  .refine((p) => p.winsOff || p.lossesAdded, { message: 'Take off a win or add a loss', path: ['winsOff'] })
+export type TeamPenaltyInput = z.infer<typeof teamPenaltyInput>
+
+export const qualifyingInput = z.object({ places: z.number().int().min(1).max(200).nullable() })
+/** The order of some tied teams, set by hand, or `remove` to go back to what the rules say. */
+export const tieOrderInput = z.object({
+  entryIds: z.array(id).min(2).max(48),
+  note: z.string().trim().max(120).nullable(),
+  remove: z.boolean(),
+})
+export type TieOrderInput = z.infer<typeof tieOrderInput>
+
+// ---------------------------------------------------------------- RP
 
 const rpLine = z.object({
   sailorId: id,

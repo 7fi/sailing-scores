@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addRecords, countedRaces, opponentOf, outcomeFor, recordText, tally, winPercent, winShare } from './teamRacing'
+import { addRecords, countedRaces, notCountedBecause, opponentOf, outcomeFor, recordChange, recordChangeText, recordText, tally, winPercent, winShare } from './teamRacing'
 
 const race = (a: number, b: number, result: 'team1' | 'team2' | 'tie' | null) => ({ entryIds: [a, b] as [number, number], result })
 const races = [race(1, 2, 'team1'), race(2, 1, 'team1'), race(3, 1, 'team2'), race(1, 3, 'tie'), race(2, 3, 'team1'), race(1, 2, null)]
@@ -40,4 +40,25 @@ describe('records', () => {
     expect(winShare({ wins: 0, losses: 0, ties: 0 })).toBeNull()
     expect(winPercent({ wins: 0, losses: 0, ties: 0 })).toBe('')
   })
+})
+
+describe('recordChange', () => {
+  it('reads penalties on the record, and nothing from ones in a race', () => {
+    expect(recordChange('-2 wins, +2 losses')).toEqual({ wins: -2, losses: 2 })
+    expect(recordChange('-0.5 wins')).toEqual({ wins: -0.5, losses: 0 })
+    expect(recordChange('-1 win')).toEqual({ wins: -1, losses: 0 })
+    expect(recordChange('6 points (Orig: 6)')).toEqual({ wins: 0, losses: 0 })
+  })
+
+  it('is written the way it is read', () => {
+    expect(recordChangeText(2, 2)).toBe('-2 wins, +2 losses')
+    expect(recordChangeText(0.5, 0)).toBe('-0.5 wins')
+    expect(recordChange(recordChangeText(0.5, 1))).toEqual({ wins: -0.5, losses: 1 })
+  })
+})
+
+it('says why a round is not in the records', () => {
+  expect(notCountedBecause({ name: 'Round 1', counted: true })).toBeNull()
+  expect(notCountedBecause({ name: 'Sail-off', counted: false })).toBe('sail-off, not in the records')
+  expect(notCountedBecause({ name: 'Round 2', counted: false, ended: true })).toBe('not finished, so not in the records')
 })
