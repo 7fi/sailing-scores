@@ -2,6 +2,7 @@
 import type { RankingRow } from '~~/shared/types/api'
 import { likelyWords, racesToBeRanked, type RankingList } from '~~/shared/utils/rankings'
 import { dateRange, ordinal } from '~~/shared/utils/format'
+import { rankingPreview } from '~~/shared/utils/linkPreview'
 import { useRanking } from '~/services/rankings'
 
 const TITLES: Record<string, string> = { teams: 'Team', skippers: 'Skipper', crews: 'Crew', pairs: 'Pair', singlehanded: 'Singlehanded' }
@@ -19,7 +20,8 @@ const list = computed<RankingList>(() => {
 })
 const { asked } = useRankingDay()
 const { data } = await useRanking(list, asked)
-useSeoMeta({ title: () => `${women.value ? "Women's " : ''}${TITLES[tab.value]}${teamRacing.value ? ' racing' : ''} rankings` })
+const title = computed(() => `${women.value ? "Women's " : ''}${TITLES[tab.value]}${teamRacing.value ? ' racing' : ''} rankings`)
+useSeoMeta({ title })
 
 /** Who's on the list and what their rating is, in a sentence or two. */
 const races = `${racesToBeRanked('skippers')} or more`
@@ -47,6 +49,7 @@ const womenChoices = computed(() => [
   { label: "Women's", query: { women: '1' }, picked: women.value },
 ])
 const conference = computed(() => (typeof route.query.conference === 'string' ? route.query.conference : ''))
+useLinkPreview(() => data.value && rankingPreview(title.value, data.value, conference.value))
 /** The ones on this list, and the one picked on another list even if nobody from it is on this one. */
 const conferenceChoices = computed(() => {
   const names = new Set([...(data.value?.rows ?? []).flatMap((r) => r.conference ?? []), conference.value])

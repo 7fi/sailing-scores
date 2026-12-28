@@ -1,4 +1,4 @@
-import type { EntrySailor, StandingRow, TeamRef } from '~~/shared/types/api'
+import type { EntrySailor, TeamRef } from '~~/shared/types/api'
 import { seasonName } from '~~/shared/utils/format'
 
 export const regattaTypeLabels: Record<string, string> = {
@@ -59,13 +59,6 @@ export const careerSpan = (s: { firstSeason: string | null; lastSeason: string |
 /** An entry in plain text: "Brown Bears 2", or at a singlehanded regatta "Anna Lee (Brown)". */
 export const entryText = (e: { name: string; team: TeamRef; sailor?: EntrySailor | null }) =>
   e.sailor ? `${e.sailor.name} (${e.team.schoolName})` : `${e.team.schoolName} ${e.name}`
-
-/** The same without what doesn't tell it apart: "Brown", "Brown 2" where the school has several boats, or "Anna Lee". */
-export function shortEntryName(e: Pick<StandingRow, 'team' | 'entryName' | 'sailor'>, all: Pick<StandingRow, 'team'>[]): string {
-  if (e.sailor) return e.sailor.name
-  if (all.filter((s) => s.team.slug === e.team.slug).length < 2) return e.team.schoolName
-  return `${e.team.schoolName} ${e.entryName.match(/\d+$/)?.[0] ?? e.entryName}`
-}
 
 /** "2" from "Bruins 2", for a school with several boats entered. A lone entry is just the school. */
 export const entryNumber = (entryName: string) => entryName.match(/\s(\d+)$/)?.[1]

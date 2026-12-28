@@ -231,6 +231,8 @@ Page state that is worth sharing or keeping on reload lives in the URL: table so
 
 Every page is laid out for phones too. Wide tables drop their less important columns on small screens and move them under the name, and the RP editor turns into one card per entry.
 
+**Link previews.** A link to a page shows a title, a line of text and a picture in messages and posts (Open Graph tags). Regattas have their places, sailors and teams where they rank, and rankings their top five, with a burgee; other pages have the site's description and photo. The texts are in `shared/utils/linkPreview.ts`, and pages add them with `useLinkPreview`. iMessage shows only the title and picture, so a finished regatta's top three are in its title. The address of the picture comes from the request, so there's nothing to set up.
+
 Live regatta pages refresh every 60 seconds. Regatta pages also show a line of wind for the regatta's days: the forecast for upcoming regattas, or what it blew for past ones.
 
 ### Weather

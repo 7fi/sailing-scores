@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DIVISIONS } from '~~/shared/scoring/types'
 import { dateRange, ordinal, pts } from '~~/shared/utils/format'
+import { teamPreview } from '~~/shared/utils/linkPreview'
 import { recordText } from '~~/shared/utils/teamRacing'
 import { weekOf } from '~~/shared/utils/weekend'
 import { useTeam } from '~/services/teams'
@@ -15,6 +16,7 @@ const best = computed(() => {
   const positions = (data.value?.regattas ?? []).flatMap((r) => r.entries.map((e) => e.position)).filter((p) => p != null)
   return positions.length ? Math.min(...positions) : null
 })
+useLinkPreview(() => data.value && teamPreview(data.value.team, { season: data.value.season.name, ranks: data.value.ranks, regattas: data.value.regattas.length, best: best.value }))
 /** Regattas in consecutive Monday–Sunday weeks (the API returns them newest first). */
 const weeks = computed(() => {
   const out: { start: string; label: string; regattas: NonNullable<typeof data.value>['regattas'] }[] = []

@@ -14,10 +14,7 @@ const { data: seasons } = await useSeasons()
 const { data: feed, refresh: refreshFeed } = await useHomeFeed(() => me.value.user?.id)
 const refreshAll = () => Promise.all([refresh(), me.value.user ? refreshFeed() : null])
 useLiveRefresh(refreshAll, () => !!data.value?.weeks.some((w) => w.regattas.some((r) => r.status === 'in_progress')))
-useSeoMeta({
-  title: '',
-  description: 'The best way to view college sailing scores: live standings, full scores, sail rotations and sailor records for ICSA fleet and team racing.',
-})
+useSeoMeta({ title: '' })
 
 const claims = computed(() => claimsWaiting(me.value))
 const signedIn = computed(() => !!me.value.user && !!feed.value)

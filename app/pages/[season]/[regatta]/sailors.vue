@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { regattaPreview } from '~~/shared/utils/linkPreview'
 import { useRegattaSailors } from '~/services/regattas'
 import { isSeasonSlug } from '~/utils/routes'
 
@@ -9,6 +10,7 @@ const regatta = computed(() => ({ season: String(route.params.season), slug: Str
 const { data, error } = await useRegattaSailors(regatta)
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Regatta not found', fatal: true })
 useSeoMeta({ title: () => (data.value ? `Sailors: ${data.value.regatta.name}` : 'Sailors') })
+useLinkPreview(() => data.value && regattaPreview(data.value.regatta, 'Sailors'))
 </script>
 
 <template>

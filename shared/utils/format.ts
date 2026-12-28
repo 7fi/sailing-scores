@@ -1,3 +1,5 @@
+import type { StandingRow } from '../types/api'
+
 const ordinalRules = new Intl.PluralRules('en-US', { type: 'ordinal' })
 const suffixes: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' }
 
@@ -57,3 +59,10 @@ export const seasonSlugFor = (startDate: string) => `${Number(startDate.slice(5,
 /** "2026-12-12" -> "Sat Dec 12" */
 export const dayLabel = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '')
+
+/** An entry without what doesn't tell it apart: "Yale", "Yale 2" where a school has several boats, or at a singlehanded regatta "Anna Lee". */
+export function shortEntryName(e: Pick<StandingRow, 'team' | 'entryName' | 'sailor'>, all: Pick<StandingRow, 'team'>[]): string {
+  if (e.sailor) return e.sailor.name
+  if (all.filter((s) => s.team.slug === e.team.slug).length < 2) return e.team.schoolName
+  return `${e.team.schoolName} ${e.entryName.match(/\d+$/)?.[0] ?? e.entryName}`
+}
