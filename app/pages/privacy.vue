@@ -8,7 +8,7 @@ const site = config.public.siteName
   <article class="max-w-2xl space-y-4 text-sm leading-6 text-slate-700">
     <header>
       <h1 class="text-xl font-bold tracking-tight text-slate-900">Privacy policy</h1>
-      <p class="text-[13px] text-slate-500">Last updated December 24, 2026</p>
+      <p class="text-[13px] text-slate-500">Last updated December 28, 2026</p>
     </header>
 
     <p>
@@ -50,6 +50,21 @@ const site = config.public.siteName
     </section>
 
     <section>
+      <h2 class="mb-1 text-base font-semibold text-slate-900">Email</h2>
+      <p>
+        We write to your email address to confirm that it's yours, to let you set a new password when someone asks for one,
+        and, once you've confirmed it, to tell you about results, practices, rosters and sailor claims. You can turn
+        those notifications off, all or some, on your <NuxtLink to="/profile#notifications">profile</NuxtLink> or with the link
+        at the end of each one. We keep a list of which ones you were sent and when, so that you don't get any twice. We don't
+        send advertising, and we don't track whether you open an email or what you click in it.
+      </p>
+      <p class="mt-2">
+        <a href="https://resend.com" rel="noopener">Resend</a> delivers our email, so it receives your address and what the
+        email says. That can include details from your team's private pages, such as when and where a practice is.
+      </p>
+    </section>
+
+    <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Private team pages</h2>
       <p>
         A team can turn on private pages for its own chat and events. We store the messages, the events with their notes
@@ -87,7 +102,7 @@ const site = config.public.siteName
       <p>
         You can change your name and class year at any time from your <NuxtLink to="/profile">profile</NuxtLink>, and stop
         following sailors from your <NuxtLink to="/following">Following</NuxtLink> page. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows and sessions; regatta results stay, as part of the public record, and so do messages
+        profile, follows, email settings and sessions; regatta results stay, as part of the public record, and so do messages
         you wrote to your team, without your name. Delete those first if you want them gone.
       </p>
     </section>
