@@ -116,7 +116,7 @@ const site = config.public.siteName
       <p>
         You can change your name and class year at any time from your <NuxtLink to="/profile">profile</NuxtLink>, and stop
         following sailors from your <NuxtLink to="/following">Following</NuxtLink> page. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows, email settings and sessions; regatta results stay, as part of the public record, and so do messages
+        profile, follows, email settings, sessions, requests to manage a team and private notes about sailors; regatta results stay, as part of the public record, and so do messages
         you wrote to your team, without your name. Delete those first if you want them gone.
       </p>
     </section>
