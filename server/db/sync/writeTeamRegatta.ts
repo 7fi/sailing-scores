@@ -3,6 +3,7 @@
  * venues are shared with fleet racing and written the same way (see write.ts); the ranking, rounds,
  * races and penalties are techscore's, and are replaced each time.
  */
+import { entryResultStatements } from '../results'
 import type { Batch, Statement } from '../statements'
 import type { BuiltTeamRegatta, TeamPages } from './teamRegatta'
 import { lookUp, teamIds, writeCrews, writeDetails, writeEntriesAndRaces, type SyncedRegatta, type WriteResult } from './write'
@@ -29,11 +30,11 @@ export async function writeTeamRegatta(db: Batch, r: SyncedTeamRegatta): Promise
     // Rounds, races and penalties hold entries by id, so they go first.
     ['DELETE FROM team_rounds WHERE regatta_id = ?', [regattaId]],
     ['DELETE p FROM team_race_penalties p JOIN entries e ON e.id = p.entry_id WHERE e.regatta_id = ?', [regattaId]],
-    ['DELETE FROM entry_results WHERE regatta_id = ?', [regattaId]],
     ['UPDATE regattas SET entry_count = ?, races_counted = ? WHERE id = ?', [built.entries.length, sailed.length, regattaId]],
   )
   if (!built.entries.length) {
     await writeEntriesAndRaces(db, regattaId, stored, new Map(), [], null)
+    db.later(...entryResultStatements(regattaId, []))
     return { regattaId, created, newTeams, newSailors: 0, rotation: null }
   }
 
@@ -61,12 +62,18 @@ export async function writeTeamRegatta(db: Batch, r: SyncedTeamRegatta): Promise
     built.sailors,
   )
 
-  if (built.results.length) {
-    db.later([
-      'INSERT INTO entry_results (entry_id, regatta_id, position, tiebreak_note, wins, losses, ties, rank_group) VALUES ?',
-      [built.results.map((x, i) => [entryIds[i], regattaId, x.place, x.tiebreak?.slice(0, 255) ?? null, x.wins, x.losses, x.ties, x.group])],
-    ])
-  }
+  db.later(
+    ...entryResultStatements(
+      regattaId,
+      built.results.map((x, i) => ({
+        entryId: entryIds[i]!,
+        position: x.place,
+        tiebreakNote: x.tiebreak,
+        record: { wins: x.wins, losses: x.losses, ties: x.ties },
+        group: x.group,
+      })),
+    ),
+  )
   if (built.races.length) {
     db.later([
       `INSERT INTO team_races (regatta_id, round_id, number, entry1_id, entry2_id, result, places1, places2, codes1, codes2, flight, boat, boats)

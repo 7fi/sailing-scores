@@ -41,7 +41,8 @@ const site = config.public.siteName
         </li>
         <li>
           Who you follow is only shown to you. It decides whose results are on your home and Following pages, and the
-          people you follow aren't told.
+          people you follow aren't told. You can follow sailors without an account too, and then the list is in your browser
+          (see Cookies and storage).
         </li>
         <li>
           Your email address is not public. Only you and the site's admins can see it, and a team's managers see it when you
@@ -101,10 +102,23 @@ const site = config.public.siteName
       <h2 class="mb-1 text-base font-semibold text-slate-900">Cookies and storage</h2>
       <p>
         There are two cookies: the session cookie, set when you log in and removed when you log out, and one that remembers
-        whether you chose light or dark mode, set when you switch and kept for a year. Your browser also remembers that you
-        have seen the privacy notice (in local storage). There is no advertising and no analytics or tracking, and
-        nothing is sold or shared for marketing.
+        whether you chose light or dark mode, set when you switch and kept for a year. There is no advertising and no
+        analytics or tracking, and nothing is sold or shared for marketing.
       </p>
+      <p class="mt-2">Your browser also keeps these in its own storage for the site, where only someone using the same browser finds them:</p>
+      <ul class="list-disc space-y-1 pl-5">
+        <li>
+          The sailors you follow without an account. The list is sent to us when a page needs their results, and we don't store it. When
+          you log in or register, they're added to your account and the list is removed from the browser.
+        </li>
+        <li>
+          The scores you last saw at a regatta that's being sailed, to show what's new when you come back. They stay in the browser
+          and are removed after two weeks, or sooner once you've seen the final scores.
+        </li>
+        <li>If you score regattas, race results you typed in and haven't saved yet.</li>
+        <li>That you have seen the privacy notice.</li>
+      </ul>
+      <p class="mt-2">Clearing this site's data in your browser removes all of it.</p>
     </section>
 
     <section>
@@ -123,7 +137,7 @@ const site = config.public.siteName
       <h2 class="mb-1 text-base font-semibold text-slate-900">Your choices</h2>
       <p>
         You can change your name and class year at any time from your <NuxtLink to="/profile">profile</NuxtLink>, and stop
-        following sailors from your <NuxtLink to="/following">Following</NuxtLink> page. To have your account deleted, ask a site admin. Deleting it removes your
+        following sailors from your <NuxtLink to="/following">Following</NuxtLink> page, with an account or without. To have your account deleted, ask a site admin. Deleting it removes your
         profile, follows, email settings, sessions, requests to manage a team and private notes about sailors; regatta results stay, as part of the public record, and so do messages
         you wrote to your team, without your name. Delete those first if you want them gone.
       </p>

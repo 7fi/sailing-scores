@@ -1,24 +1,34 @@
 <script setup lang="ts">
 import type { SailorRegatta } from '~~/shared/types/api'
 import { dateRange } from '~~/shared/utils/format'
-import { moreFollowedRecent, useFollowing } from '~/services/profiles'
+import { keptFollowing, moreFollowedRecent, moreKeptRecent, useFollowing } from '~/services/profiles'
 
 /**
  * What the sailors you follow are doing: racing now or this weekend, what their teams are entered
  * in, and their latest regattas race by race. Refreshes every minute while something is being scored.
+ * Without an account the list is this browser's, and the page from the server only makes room for it.
  */
-definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Following' })
 
 const route = useRoute()
 // In development, ?today=yyyy-mm-dd shows the page as it looked on that day.
 const today = computed(() => (import.meta.dev && typeof route.query.today === 'string' ? route.query.today : undefined))
-const { data, refresh } = await useFollowing(today)
+const me = useMe()
+const { data: account, refresh: refreshAccount } = await useFollowing(() => me.value.user?.id, today)
+const { data: kept, failed, refresh: refreshKept } = await useForKept((sailors) => keptFollowing(sailors, today.value))
+makeRoomForFollows()
+const { sailors } = useKeptFollows()
+const data = computed(() => (me.value.user ? account.value : kept.value))
+const refresh = () => (me.value.user ? refreshAccount() : refreshKept())
+
 const live = computed(() => [...(data.value?.current ?? []), ...(data.value?.unposted ?? [])].some((r) => r.regatta.status === 'in_progress'))
 useLiveRefresh(refresh, live)
 
 // The list as the page opened: someone you unfollow here stays in it, so a slip is one click to undo.
 const people = ref(data.value?.people ?? [])
+watch(data, (d) => {
+  if (d && !people.value.length) people.value = d.people
+})
 
 const nothingOn = computed(() => {
   const [a, b] = data.value?.weeks ?? ['', '']
@@ -34,7 +44,9 @@ const recent = computed(() => [...(data.value?.recent.regattas ?? []), ...older.
 const more = useAction()
 const showMore = () =>
   more.run(async () => {
-    const page = await moreFollowedRecent(next.value!, today.value)
+    const page = me.value.user
+      ? await moreFollowedRecent(next.value!, today.value)
+      : await moreKeptRecent(sailors.value, next.value!, today.value)
     older.value.push(...page.regattas)
     olderNext.value = page.next
   })
@@ -49,19 +61,26 @@ const cardKey = (r: SailorRegatta) => `${r.regatta.id}/${r.team.slug}/${r.entryN
 </script>
 
 <template>
-  <div v-if="data">
+  <div v-if="data || !me.user">
     <h1 class="mb-3 text-xl font-bold tracking-tight">Following</h1>
 
-    <div v-if="!people.length" class="max-w-xl space-y-2 text-[13px] text-slate-600">
+    <!-- Someone without an account may follow people the server doesn't know of: `follows` says so. -->
+    <p v-if="!me.user && !people.length" class="hidden text-[13px] text-slate-500 follows:block" role="status">
+      <template v-if="failed">
+        Couldn't load the sailors you follow. <button type="button" class="btn-link" @click="refresh()">Try again</button>
+      </template>
+      <template v-else>Loading the sailors you follow…</template>
+    </p>
+    <div v-if="!people.length" class="max-w-xl space-y-2 text-[13px] text-slate-600" :class="{ 'follows:hidden': !me.user }">
       <p>
         Follow a sailor to see their regattas here: where they're racing this weekend, who they're sailing with, and how
-        every race went. They aren't told.
+        every race went. They aren't told<template v-if="!me.user">, and you don't need an account</template>.
       </p>
       <SearchBox input-id="find-sailors" />
       <p>Search for a name, or open a <NuxtLink to="/teams">team</NuxtLink> and follow people from its roster.</p>
     </div>
 
-    <div v-else class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div v-else-if="data" class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div class="min-w-0 space-y-4">
         <section>
           <SectionHeading>Racing</SectionHeading>
@@ -108,6 +127,12 @@ const cardKey = (r: SailorRegatta) => `${r.regatta.id}/${r.team.slug}/${r.entryN
             <FollowButton :slug="p.slug" :name="p.name" text @changed="followChanged" />
           </li>
         </ul>
+        <p v-if="!me.user" class="mt-1.5 text-xs text-slate-500">
+          This list is kept in this browser only.
+          <NuxtLink :to="{ path: '/register', query: { next: '/following' } }">Register</NuxtLink> or
+          <NuxtLink :to="{ path: '/login', query: { next: '/following' } }">log in</NuxtLink> to have it on your other
+          devices<template v-if="me.canEmail">, and their results by email</template>.
+        </p>
       </aside>
     </div>
   </div>

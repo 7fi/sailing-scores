@@ -36,7 +36,7 @@ function toggleShown() {
   picked.value = allShown.value ? picked.value.filter((k) => !keys.has(k)) : [...new Set([...picked.value, ...keys])]
 }
 const name = useId()
-const note = (p: HubPerson) => p.role ?? (p.gradYear ? String(p.gradYear) : null)
+const note = (p: HubPerson) => [p.role ?? p.gradYear, p.userId ? null : 'no account yet'].filter(Boolean).join(', ')
 </script>
 
 <template>
@@ -55,8 +55,7 @@ const note = (p: HubPerson) => p.role ?? (p.gradYear ? String(p.gradYear) : null
       <div class="max-h-64 columns-2 gap-x-2 overflow-y-auto rounded border border-slate-200 bg-surface p-1 leading-5 sm:columns-3">
         <label v-for="p in shown" :key="p.key" class="flex break-inside-avoid items-center gap-1.5 px-1 hover:bg-slate-50">
           <input v-model="picked" type="checkbox" :value="p.key" />
-          <span class="truncate" :title="p.userId ? undefined : 'No account linked yet'"
-            >{{ p.name }} <span v-if="note(p)" class="text-xs text-slate-500">{{ note(p) }}</span></span
+          <span class="truncate">{{ p.name }} <span v-if="note(p)" class="text-xs text-slate-500">{{ note(p) }}</span></span
           >
         </label>
         <p v-if="!shown.length" class="px-1 text-slate-500">Nobody by that name.</p>

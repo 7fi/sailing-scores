@@ -17,8 +17,12 @@ const props = withDefaults(
     races: TeamRace[]
     rp?: RpRow[]
     total?: boolean
+    /** Teams to highlight, by entry id. */
+    marked?: Set<number>
+    /** Numbers of races that are new to the reader. */
+    fresh?: number[]
   }>(),
-  { rp: undefined, total: false },
+  { rp: undefined, total: false, marked: undefined, fresh: () => [] },
 )
 
 const meetings = computed(() => {
@@ -63,20 +67,22 @@ const { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard }
         <tr>
           <th scope="col" class="sticky left-0 z-10 bg-slate-50 px-2 py-1 text-left">Team</th>
           <th v-if="!total" scope="col" class="px-2 py-1 text-center">Record</th>
-          <th v-for="t in teams" :key="t.entryId" scope="col" class="px-1 py-1 text-center align-middle" :class="total ? 'min-w-9' : 'min-w-14'" :title="`${t.team.schoolName} ${t.entryName}`">
-            <TeamBurgee :slug="t.team.slug" size="sm" :label="shortTeamName(standings, t.entryId)" />
-            <span v-if="teamTag(standings, t.entryId)" class="ml-0.5 font-medium">{{ teamTag(standings, t.entryId) }}</span>
+          <th v-for="t in teams" :key="t.entryId" scope="col" class="px-1 py-1 text-center align-middle" :class="total ? 'min-w-9' : 'min-w-14'">
+            <Hint :text="`${t.team.schoolName} ${t.entryName}`" mark>
+              <TeamBurgee :slug="t.team.slug" size="sm" />
+              <span v-if="teamTag(standings, t.entryId)" class="ml-0.5 font-medium">{{ teamTag(standings, t.entryId) }}</span>
+            </Hint>
           </th>
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100">
-        <tr v-for="row in rows" :key="row.team.entryId">
-          <th scope="row" class="sticky left-0 z-10 bg-surface px-2 py-0.5 text-left font-normal whitespace-nowrap">
+        <tr v-for="row in rows" :key="row.team.entryId" :class="{ 'bg-navy-50': marked?.has(row.team.entryId) }">
+          <th scope="row" class="sticky left-0 z-10 px-2 py-0.5 text-left whitespace-nowrap" :class="marked?.has(row.team.entryId) ? 'bg-navy-50 font-semibold' : 'bg-surface font-normal'">
             <!-- Only the burgee and number fit beside the grid on a phone. -->
-            <span class="sm:hidden" :title="`${row.team.team.schoolName} ${row.team.entryName}`">
-              <TeamBurgee :slug="row.team.team.slug" size="sm" :label="shortTeamName(standings, row.team.entryId)" />
+            <Hint :text="`${row.team.team.schoolName} ${row.team.entryName}`" mark class="sm:hidden">
+              <TeamBurgee :slug="row.team.team.slug" size="sm" />
               <span v-if="teamTag(standings, row.team.entryId)" class="ml-0.5 text-[11px] text-slate-500">{{ teamTag(standings, row.team.entryId) }}</span>
-            </span>
+            </Hint>
             <TeamLink :team="row.team.team" :suffix="total ? teamTag(standings, row.team.entryId) : row.team.entryName" class="max-sm:hidden" />
           </th>
           <td v-if="!total" class="px-2 py-0.5 text-center font-semibold">{{ recordText(row.record) }}</td>
@@ -87,6 +93,7 @@ const { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard }
             :class="[
               cell.opponent.entryId === row.team.entryId ? 'bg-slate-100' : cell.sailed ? outcomeClass[cell.outcome] : 'text-faint',
               cell.races.length && 'cursor-default',
+              cell.races.some((r) => fresh.includes(r.number)) && 'fade-new',
               hovered?.cell === cell && 'outline-2 -outline-offset-2 outline-navy-500',
             ]"
             :data-meeting="cell.races.length ? '' : undefined"

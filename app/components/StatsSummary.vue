@@ -27,8 +27,8 @@ const codes = (list: SailorStats['penalties']) => list.map((c) => `${c.races} ${
 <template>
   <section>
     <dl class="grid overflow-hidden rounded border border-slate-200 bg-surface" :class="total.record ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'">
-      <div v-for="t in tiles" :key="t.label" class="-mr-px -mb-px border-r border-b border-slate-200 px-2.5 py-1.5" :title="t.title">
-        <dt class="text-xs text-slate-500">{{ t.label }}</dt>
+      <div v-for="t in tiles" :key="t.label" class="-mr-px -mb-px border-r border-b border-slate-200 px-2.5 py-1.5">
+        <dt class="text-xs text-slate-500"><Hint v-if="t.title" :text="t.title">{{ t.label }}</Hint><template v-else>{{ t.label }}</template></dt>
         <dd class="text-lg leading-6 font-semibold tabular-nums">{{ t.value }}</dd>
         <dd class="text-xs text-slate-500 tabular-nums">{{ t.note }}</dd>
       </div>

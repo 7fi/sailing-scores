@@ -67,9 +67,12 @@ export interface RegattaSummary {
   venue: { slug: string; name: string; latitude: number | null; longitude: number | null } | null
   boatClass: string | null
   hosts: TeamRef[]
-  /** Team in first place, once scores exist. */
-  leader: TeamRef | null
+  /** Who's in first place, once scores exist. */
+  leader: RegattaLeader | null
 }
+
+/** `sailor` is who sailed at a singlehanded regatta, where that's known. `tied` counts the entries sharing first place. */
+export type RegattaLeader = TeamRef & { sailor: string | null; tied: number }
 
 /** Races won, lost and tied in team racing. A penalty can take off half a win, or more wins than a team has. */
 export interface TeamRecord {
@@ -194,6 +197,14 @@ export interface FullScores {
     explanation: string | null
   }[]
   penalties: { entryId: number; division: Division; type: string; points: number; comment: string | null }[]
+}
+
+/** For the live view of a regatta: when its scores changed, and what a reader who comes back may not have seen. */
+export interface ScoredSoFar {
+  /** ISO time, or null with no races sailed. */
+  changedAt: string | null
+  /** Numbers of the races sailed, by division. Under '' where races aren't by division (racesSailed in utils/liveChanges.ts). */
+  races: Record<string, number[]>
 }
 
 export interface RpRow {
@@ -356,7 +367,7 @@ export interface SailorRacing {
 }
 
 export interface SearchResults {
-  regattas: { name: string; season: string; slug: string; startDate: string }[]
+  regattas: Pick<RegattaSummary, 'name' | 'season' | 'slug' | 'startDate' | 'status' | 'hosts' | 'leader'>[]
   teams: (TeamRef & { nickname: string })[]
   sailors: { name: string; slug: string; team: TeamRef | null; gradYear: number | null }[]
   venues: { name: string; slug: string; city: string | null }[]
@@ -961,6 +972,18 @@ export interface FollowedEntry {
   position: number | null
   sailors: { slug: string; name: string }[]
 }
+
+/** A boat at a regatta with sailors someone follows. They may be in it, if its team hasn't said who sails. */
+export interface FollowedBoat {
+  entryId: number
+  sailors: SailorRef[]
+}
+
+/**
+ * What the site answers about sailors followed without an account, from the list a browser sends it. `now` has
+ * the slug each of them has by now, or null if there's nobody by it, so that the browser can correct its list.
+ */
+export type ForKept<T> = T & { now: Record<string, string | null> }
 
 /** A page of regattas already sailed, newest first. */
 export interface FollowedRecent {

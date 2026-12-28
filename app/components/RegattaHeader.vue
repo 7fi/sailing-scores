@@ -4,8 +4,11 @@ import { dateRange, seasonName } from '~~/shared/utils/format'
 import { useRegattaAccess } from '~/services/scoring'
 import { regattaTypeLabels } from '~/utils/labels'
 
-/** `manage`: on a manage page, so the Manage tab shows without asking the server. */
-const props = defineProps<{ regatta: RegattaSummary; manage?: boolean }>()
+/**
+ * `manage`: on a manage page, so the Manage tab shows without asking the server. `updated`: when the scores last
+ * changed (ISO), shown while it's being sailed.
+ */
+const props = defineProps<{ regatta: RegattaSummary; manage?: boolean; updated?: string | null }>()
 const base = computed(() => `/${props.regatta.season}/${props.regatta.slug}`)
 
 // Whether to offer the Manage tab. Asked from the browser only, so public pages stay cacheable.
@@ -38,7 +41,13 @@ const details = computed(() => {
   <div class="mb-2">
     <div class="flex flex-wrap items-baseline gap-x-3">
       <h1 class="text-xl font-bold tracking-tight text-slate-900">{{ regatta.name }}</h1>
-      <StatusLabel :status="regatta.status" class="text-sm" />
+      <span class="text-sm">
+        <StatusLabel :status="regatta.status" />
+        <!-- NuxtTime puts the reader's own time in the server's HTML before it's drawn. -->
+        <span v-if="updated && regatta.status === 'in_progress'" class="text-slate-500">
+          · scores updated <NuxtTime :datetime="updated" locale="en-US" weekday="short" hour="numeric" minute="2-digit" />
+        </span>
+      </span>
     </div>
     <p class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-600">
       <NuxtLink :to="`/${regatta.season}`">{{ seasonName(regatta.season) }}</NuxtLink>

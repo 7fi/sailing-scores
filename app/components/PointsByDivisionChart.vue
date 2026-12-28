@@ -146,16 +146,15 @@ const describe = (r: (typeof rows.value)[number]) =>
         v-for="r in rows"
         :key="r.standing.entryId"
         role="listitem"
-        class="grid items-center gap-2 rounded-sm py-px"
+        class="relative grid items-center gap-2 rounded-sm py-px"
         :class="[cols, hovered === r.standing.entryId && 'bg-slate-50']"
-        :title="describe(r)"
         @pointerenter="hovered = r.standing.entryId"
         @pointerleave="hovered = null"
       >
         <span class="flex min-w-0 items-center gap-1 text-xs">
           <span class="w-4 shrink-0 text-right font-semibold tabular-nums">{{ r.standing.position }}</span>
           <TeamBurgee :slug="r.standing.team.slug" size="xs" />
-          <span class="truncate">{{ r.standing.team.schoolName }}</span>
+          <Hint :text="describe(r)" cover class="min-w-0">{{ r.standing.team.schoolName }}</Hint>
           <span v-if="/\d$/.test(r.standing.entryName)" class="shrink-0 text-slate-500">{{ r.standing.entryName.match(/\d+$/)![0] }}</span>
         </span>
         <span class="relative h-4 text-[10px] leading-none font-medium tabular-nums">

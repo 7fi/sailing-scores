@@ -85,7 +85,7 @@ const placingRows = computed(() => {
           <!-- Pairs change from race to race, so they come with how many races they sailed rather than which. -->
           <ul v-if="!sailor || team.lineups.length > 1" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
             <li v-for="(l, i) in team.lineups" :key="i" class="col-span-2 grid grid-cols-subgrid items-baseline">
-              <span class="text-xs text-slate-500 tabular-nums" :title="`Races ${raceRanges(l.races)}`">{{ l.races.length }} {{ l.races.length === 1 ? 'race' : 'races' }}</span>
+              <Hint class="text-xs text-slate-500 tabular-nums" :text="`${l.races.length === 1 ? 'Race' : 'Races'} ${raceRanges(l.races)}`">{{ l.races.length }} {{ l.races.length === 1 ? 'race' : 'races' }}</Hint>
               <span><LineupNames :sailors="l.sailors" /></span>
             </li>
           </ul>

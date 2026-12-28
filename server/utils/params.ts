@@ -18,3 +18,9 @@ export function requestToday(event: H3Event): string {
   if (import.meta.dev && typeof asked === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(asked)) return asked
   return todayIn(useRuntimeConfig().timezone)
 }
+
+/** `?skip=`, how many of a list the page already has. */
+export function requestSkip(event: H3Event): number {
+  const skip = Number(getQuery(event).skip)
+  return Number.isSafeInteger(skip) && skip > 0 ? skip : 0
+}

@@ -19,9 +19,9 @@ const hours = `${SAILING_HOURS.from}:00–${SAILING_HOURS.to}:00`
       <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
         <tr>
           <th scope="col" class="px-2 py-1 text-left">Day</th>
-          <th scope="col" class="px-2 py-1 text-right" :title="`Wind from ${hours}, knots`">Wind kt</th>
-          <th scope="col" class="px-2 py-1 text-right" title="Strongest gust in racing hours, knots">Gusts</th>
-          <th scope="col" class="px-2 py-1 text-left" title="Where the wind blows from">From</th>
+          <th scope="col" class="px-2 py-1 text-right"><Hint :text="`Wind from ${hours}, knots`">Wind kt</Hint></th>
+          <th scope="col" class="px-2 py-1 text-right"><Hint :text="`Strongest gust from ${hours}, knots`">Gusts</Hint></th>
+          <th scope="col" class="px-2 py-1 text-left"><Hint text="Where the wind blows from">From</Hint></th>
           <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Sky</th>
           <th scope="col" class="px-2 py-1 text-right">Temp °F</th>
           <th scope="col" class="hidden px-2 py-1 text-right sm:table-cell">Rain</th>

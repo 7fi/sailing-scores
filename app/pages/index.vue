@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { dateRange } from '~~/shared/utils/format'
-import { useHomeFeed } from '~/services/profiles'
+import { keptHighlights, useHomeFeed } from '~/services/profiles'
 import { useRecentRegattas } from '~/services/regattas'
 import { useSeasons } from '~/services/seasons'
 
@@ -12,12 +12,22 @@ const { data, refresh } = await useRecentRegattas()
 const { data: seasons } = await useSeasons()
 // The signed-in part: the user's own regattas, people they follow, regattas they score.
 const { data: feed, refresh: refreshFeed } = await useHomeFeed(() => me.value.user?.id)
-const refreshAll = () => Promise.all([refresh(), me.value.user ? refreshFeed() : null])
+// Without an account that's the sailors followed in this browser, which the server can't put in the page: its
+// layout goes by the `follows` variant until they've been looked up.
+const { data: kept, failed: keptFailed, refresh: refreshKept } = await useForKept(keptHighlights)
+makeRoomForFollows()
+const refreshAll = () => Promise.all([refresh(), me.value.user ? refreshFeed() : refreshKept()])
 useLiveRefresh(refreshAll, () => !!data.value?.weeks.some((w) => w.regattas.some((r) => r.status === 'in_progress')))
 useSeoMeta({ title: '' })
 
 const claims = computed(() => claimsWaiting(me.value))
 const signedIn = computed(() => !!me.value.user && !!feed.value)
+
+// How tall the list came out, so that the next visit leaves that much room while it loads.
+const { rememberHeight } = useKeptFollows()
+const keptList = ref<HTMLElement>()
+watch(kept, () => kept.value && keptList.value && rememberHeight(keptList.value.offsetHeight), { flush: 'post' })
+onMounted(() => kept.value && keptList.value && rememberHeight(keptList.value.offsetHeight))
 </script>
 
 <template>
@@ -36,7 +46,10 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
         </div>
       </div>
 
-      <div class="grid items-start gap-x-6 gap-y-5" :class="{ 'lg:grid-cols-[minmax(0,1fr)_22rem]': signedIn }">
+      <div
+        class="grid items-start gap-x-6 gap-y-5"
+        :class="signedIn ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : !me.user && 'follows:lg:grid-cols-[minmax(0,1fr)_22rem]'"
+      >
         <!-- Personal first on small screens, beside the schedule on large ones. -->
         <aside v-if="signedIn && feed" class="min-w-0 space-y-4 lg:order-2" aria-label="For you">
           <p v-if="claims" class="rounded border border-amber-500 bg-amber-50 px-2 py-1 text-[13px]">
@@ -66,20 +79,7 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
             </ul>
           </section>
 
-          <section>
-            <SectionHeading>
-              Sailors you follow
-              <NuxtLink v-if="me.following.length" to="/following" class="ml-auto font-medium normal-case">All</NuxtLink>
-            </SectionHeading>
-            <FollowedEntryList v-if="feed.following.length" :entries="feed.following" note-unposted />
-            <p v-else class="text-[13px] text-slate-500">
-              <template v-if="me.following.length">The sailors you follow haven't sailed a regatta yet.</template>
-              <template v-else>
-                Follow sailors from their profiles (find them with the search or on a team's roster) and their latest regattas
-                show up here.
-              </template>
-            </p>
-          </section>
+          <FollowedHighlights :entries="feed.following" />
 
           <section v-if="feed.scoring.length">
             <SectionHeading>
@@ -101,6 +101,11 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
           <p v-if="!me.sailor && !me.claim" class="text-[13px] text-slate-500">
             Sail in college regattas? Find yourself with the search and link your sailing record from your sailor profile.
           </p>
+        </aside>
+        <aside v-else-if="!me.user" class="hidden min-w-0 follows:block lg:order-2" aria-label="For you">
+          <div ref="keptList" :style="kept ? undefined : { minHeight: 'var(--follows-height, 5rem)' }">
+            <FollowedHighlights :entries="kept && kept.following" :failed="keptFailed" @retry="refreshKept" />
+          </div>
         </aside>
 
         <div class="min-w-0 space-y-5 lg:order-1">

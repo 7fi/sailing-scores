@@ -33,9 +33,9 @@ const rated = computed(() => props.roles.some((r) => r.changes.length))
 
 const opened = reactive(new Set<string>())
 const rowId = (key: string) => `regatta-${key.replace('/', '-')}`
-/** A click on a link in the row follows the link instead. */
+/** A click on a link or a hint in the row does what that does instead. */
 function onClick(e: MouseEvent, key: string) {
-  if ((e.target as Element).closest('a')) return
+  if ((e.target as Element).closest('a, [data-hint]')) return
   if (!opened.delete(key)) opened.add(key)
 }
 async function open(key: string) {
@@ -58,7 +58,7 @@ defineExpose({ open })
           <th scope="col" class="hidden px-2 py-1 text-left lg:table-cell">Races</th>
           <th scope="col" class="px-2 py-1 text-right"><span class="sm:hidden">Div</span><span class="hidden sm:inline">Division</span></th>
           <th scope="col" class="px-2 py-1 text-right">Overall</th>
-          <th v-if="rated" scope="col" class="px-2 py-1 text-right" title="How many points higher or lower it made their rating, when it was first counted">Rating</th>
+          <th v-if="rated" scope="col" class="px-2 py-1 text-right"><Hint text="How many points higher or lower it made their rating, when it was first counted">Rating</Hint></th>
         </tr>
       </thead>
       <!-- A body for each regatta, so that a row and what it opens to are one thing to point at. -->
@@ -95,7 +95,7 @@ defineExpose({ open })
           </td>
           <td class="px-2 py-1 text-right">
             <div v-for="b in r.boats" :key="`${b.division}${b.role}`">
-              <span v-if="b.record" class="whitespace-nowrap tabular-nums" title="The team's record in the races they sailed">{{ recordText(b.record) }}</span>
+              <Hint v-if="b.record" class="whitespace-nowrap tabular-nums" text="The team's record in the races they sailed">{{ recordText(b.record) }}</Hint>
               <Placement v-else-if="b.division" :position="b.divisionPosition" :of="b.regatta.entryCount" />
             </div>
           </td>
