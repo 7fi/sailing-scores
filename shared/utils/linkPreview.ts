@@ -60,11 +60,16 @@ export function sailorPreview(p: PublicProfile): LinkPreview {
   }
 }
 
-export function statsPreview({ sailor, kind, total }: SailorStats): LinkPreview {
+/** A link can be to some of their races only, such as those in heavy wind. */
+export function statsPreview({ sailor, kind, total, filters }: SailorStats): LinkPreview {
+  const race = kind === 'team' ? 'team race' : 'race'
+  const races = total && (Object.keys(filters).length ? `${total.races} of their ${race}s` : count(total.races, race))
   const share = total && `${Math.round(total.share * 100)}%`
   return {
     title: `${sailor.name}: stats`,
-    description: total ? `${kind === 'team' ? `Won ${share} of ${count(total.races, 'team race')}` : `Beat ${share} of the boats in ${count(total.races, 'race')}`} at ${count(total.regattas, 'regatta')}` : 'No races with results yet.',
+    description: total
+      ? `${kind === 'team' ? `Won ${share}` : `Beat ${share} of the boats`} in ${races} at ${count(total.regattas, 'regatta')}`
+      : 'No races with results yet.',
     team: sailor.team,
   }
 }
