@@ -2,6 +2,7 @@
  * Shapes returned by the public API (server/api). Shared so pages and components
  * can type their props without importing server code.
  */
+import type { ChampionshipKey } from '../championships/names'
 import type { Division, FinishCode } from '../scoring'
 import type { Rotation } from '../scoring/rotation'
 import type { TeamRaceInput } from '../scoring/teamRace'
@@ -1102,4 +1103,108 @@ export interface MergePreview {
 export interface MergeOutcome {
   merged: number[]
   failed: { id: number; error: string }[]
+}
+
+// ---------------------------------------------------------------- national championships
+
+/** A team in a championship, or its sailor where they sail alone. */
+export interface ChampionshipPerson {
+  team: TeamRef
+  sailor: EntrySailor | null
+}
+
+/** "Won the NEISA championship", and the regatta it's about. */
+export interface ChampionshipHow {
+  text: string
+  regatta?: VenueRegattaRef
+}
+
+export interface ChampionshipRow extends ChampionshipPerson {
+  /**
+   * What `how` rests on. `place`: a place by the order of finish; `passed`: one someone above didn't use;
+   * `conference`: one of its conference's, whose results aren't here; `chosen`: picked by its conference;
+   * `large`: picked by the committee; `noted`: said by a site admin. `finish` is only where it finished, which
+   * by the rules doesn't say how it got in, and `open` is for a championship anyone could enter.
+   */
+  way: 'place' | 'passed' | 'conference' | 'chosen' | 'large' | 'noted' | 'finish' | 'open'
+  how: ChampionshipHow[]
+  semifinal: { half: 'Eastern' | 'Western' | null; place: number; regatta: VenueRegattaRef } | null
+  final: number | null
+  /** In the final without sailing a semifinal, where others did. */
+  straight: boolean
+}
+
+export interface ChampionshipRegatta extends VenueRegattaRef {
+  stage: 'final' | 'east' | 'west' | 'semifinal'
+}
+
+export interface Championship {
+  key: ChampionshipKey
+  name: string
+  /**
+   * `upcoming`: nobody has a place yet; `qualifying`: some have; `field`: everyone is known; `racing`;
+   * `final`; `cancelled`; `missing`: it's over and its results aren't here.
+   */
+  state: 'upcoming' | 'qualifying' | 'field' | 'racing' | 'final' | 'cancelled' | 'missing'
+  /** The championship's own regattas here, in the order they're sailed. */
+  regattas: ChampionshipRegatta[]
+  startDate: string | null
+  endDate: string | null
+  venue: RegattaSummary['venue']
+  hosts: TeamRef[]
+  winner: ChampionshipPerson | null
+  /** How many places there are, when the rules say. */
+  total: number | null
+  /** Whether that year's rules are known. Without them, `how` only says where someone finished. */
+  hasRule: boolean
+  openEntry: boolean
+  /** Everyone in it, or before that's known, everyone with a place so far. */
+  rows: ChampionshipRow[]
+  /** Regattas that still have places to give. */
+  toCome: {
+    conference: string | null
+    places: number
+    named: string
+    regatta: (VenueRegattaRef & Pick<RegattaSummary, 'venue' | 'hosts'>) | null
+  }[]
+  /** Places a committee is still to give. */
+  atLarge: { places: number; announced: string | null } | null
+  /** First outside the places: of the field, or of the final. */
+  missed: (ChampionshipPerson & { from: 'field' | 'final'; place: number; at: string; regatta: VenueRegattaRef })[]
+  /** Who turned a place down, until the field is known. */
+  notGoing: (ChampionshipPerson & { note: string | null })[]
+  /** Conferences whose championship isn't here. */
+  noResults: string[]
+  /** Why it was called off. */
+  why: string | null
+  sources: { title: string; url: string }[]
+}
+
+export interface ChampionshipYear {
+  /** The school year by its fall. */
+  year: number
+  /** Years with championships, newest first. */
+  years: number[]
+  championships: Championship[]
+}
+
+/** What a site admin put right: someone in before the championship is here, or a place turned down. */
+export interface ChampionshipCorrection extends ChampionshipPerson {
+  id: number
+  key: ChampionshipKey
+  conference: string | null
+  isIn: boolean
+  note: string | null
+}
+
+/** For the admin's form: the year as it is now, with what's been put right in it. */
+export interface ManageChampionships extends ChampionshipYear {
+  corrections: ChampionshipCorrection[]
+}
+
+/** The championships a team is in, in one season. */
+export interface TeamNationals {
+  /** The school year, for the link. */
+  year: number
+  championships: { key: ChampionshipKey; name: string; provisional: boolean; who: { sailor: EntrySailor | null; how: ChampionshipHow[] }[] }[]
 }
