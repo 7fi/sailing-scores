@@ -4,8 +4,8 @@ import type { Column } from '~/types/table'
 import { raceRanges } from '~~/shared/utils/format'
 import { countedRaces, recordText, winPercent, winShare } from '~~/shared/utils/teamRacing'
 
-/** A team racing regatta's ranking: each team's record, and how it did against every other team. */
-const props = defineProps<{ standings: StandingRow[]; racing: TeamRacing }>()
+/** A team racing regatta's ranking: each team's record, and how it did against every other team (not with `compact`). */
+const props = defineProps<{ standings: StandingRow[]; racing: TeamRacing; compact?: boolean }>()
 
 const ranked = computed(() => props.standings.some((s) => s.position != null))
 const sailed = computed(() => countedRaces(props.racing).filter((r) => r.result))
@@ -15,7 +15,7 @@ const penalties = computed(() =>
   props.standings.flatMap((s) => props.racing.penalties.filter((p) => p.entryId === s.entryId && onRecord(p)).map((p) => ({ ...p, team: s }))),
 )
 const penalized = computed(() => new Set(penalties.value.map((p) => p.entryId)))
-const extra = computed(() => sailOffs(props.racing).filter((s) => s.races.length))
+const extra = computed(() => uncountedRounds(props.racing).filter((s) => s.races.length))
 
 const columns = computed<Column<StandingRow>[]>(() => [
   { key: 'position', label: '#', sort: (r) => r.position, align: 'right' },
@@ -70,11 +70,11 @@ const byGroup = {
           {{ p.type }}<template v-if="p.race !== 'All'"> in race {{ p.race }}</template>, {{ penaltyText(p.amount) }}<template v-if="p.comment"> ({{ p.comment }})</template>
         </li>
         <li v-for="s in extra" :key="s.name">
-          {{ s.name }} ({{ s.races.length === 1 ? 'race' : 'races' }} {{ raceRanges(s.races) }}) isn't in the records: it only decides places.
+          {{ s.name }} ({{ s.races.length === 1 ? 'race' : 'races' }} {{ raceRanges(s.races) }}) isn't in the records: {{ s.ended ? "it wasn't finished" : 'it only decides places' }}.
         </li>
       </ul>
     </div>
-    <section v-if="sailed.length" class="min-w-0">
+    <section v-if="sailed.length && !compact" class="min-w-0">
       <SectionHeading>Head to head</SectionHeading>
       <TeamRaceGrid :teams="standings" :standings="standings" :rounds="racing.rounds" :races="countedRaces(racing)" total />
       <p class="mt-1.5 text-xs text-slate-500">Read across: each team's races won and lost against the team above. Hover one to see its races.</p>

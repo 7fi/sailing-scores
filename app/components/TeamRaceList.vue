@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RpRow, StandingRow, TeamRace, TeamRacing } from '~~/shared/types/api'
-import { opponentOf, outcomeFor } from '~~/shared/utils/teamRacing'
+import { notCountedBecause, opponentOf, outcomeFor } from '~~/shared/utils/teamRacing'
 
 /**
  * Races one to a line: the two teams, where their boats finished and who won. With `focus` they're all
@@ -23,14 +23,14 @@ const byId = computed(() => new Map(props.standings.map((s) => [s.entryId, s])))
 const roundName = (i: number) => props.rounds[i]!.name.replace(/ race \d+$/i, '')
 /** Races in a row of the same round share a heading. */
 const sections = computed(() => {
-  const out: { name: string; counted: boolean; lines: { race: TeamRace; sides: { id: number; entry: StandingRow | undefined; outcome: ReturnType<typeof outcomeFor>; finish: string }[] }[] }[] = []
+  const out: { name: string; aside: string | null; lines: { race: TeamRace; sides: { id: number; entry: StandingRow | undefined; outcome: ReturnType<typeof outcomeFor>; finish: string }[] }[] }[] = []
   for (const race of props.races) {
     const ids = props.focus ? [props.focus, opponentOf(race, props.focus)] : race.entryIds
     const line = { race, sides: ids.map((id) => ({ id, entry: byId.value.get(id), outcome: outcomeFor(race, id), finish: finishText(race, id) })) }
-    const [name, { counted }] = [roundName(race.round), props.rounds[race.round]!]
+    const [name, aside] = [roundName(race.round), notCountedBecause(props.rounds[race.round]!)]
     const last = out.at(-1)
-    if (last?.name === name && last.counted === counted) last.lines.push(line)
-    else out.push({ name, counted, lines: [line] })
+    if (last?.name === name && last.aside === aside) last.lines.push(line)
+    else out.push({ name, aside, lines: [line] })
   }
   return out
 })
@@ -57,7 +57,7 @@ const { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard }
       <tbody v-for="(section, i) in sections" :key="i" class="divide-y divide-slate-100 border-t border-slate-100 first-of-type:border-t-0">
         <tr>
           <th colspan="5" scope="colgroup" class="bg-slate-100/80 px-2 py-0.5 text-left text-[11px] font-semibold tracking-wide text-slate-500">
-            {{ section.name }}<span v-if="!section.counted" class="font-normal"> · sail-off, not in the records</span>
+            {{ section.name }}<span v-if="section.aside" class="font-normal"> · {{ section.aside }}</span>
           </th>
         </tr>
         <tr
@@ -68,7 +68,7 @@ const { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard }
           @pointerenter="openCard($event, { race: line.race })"
           @pointerleave="scheduleClose"
         >
-          <td class="px-1.5 py-0.5 text-right text-slate-500 sm:px-2">{{ line.race.number }}</td>
+          <td class="px-1.5 py-0.5 text-right text-slate-500 sm:px-2">{{ line.race.number }}<sup v-if="line.race.note" :title="line.race.note">*</sup></td>
           <template v-for="(side, s) in line.sides" :key="side.id">
             <td class="px-1.5 py-0.5 sm:px-2" :class="{ 'border-l border-slate-100': s }">
               <span v-if="side.id === focus && side.outcome" class="inline-block w-5 rounded-sm text-center text-xs font-semibold" :class="outcomeClass[side.outcome]">{{ outcomeLetter[side.outcome] }}</span>

@@ -79,7 +79,7 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
         </li>
       </ul>
       <p class="mt-1 text-xs text-slate-500">
-        Races each pair sailed together, and the team's record in them<template v-if="racing.rounds.some((r) => !r.counted)"> without sail-offs</template>.
+        Races each pair sailed together, and the team's record in them<template v-if="racing.rounds.some((r) => !r.counted)"> without {{ racing.rounds.some((r) => r.ended && !r.counted) ? "rounds that don't count" : 'sail-offs' }}</template>.
       </p>
     </template>
   </div>
