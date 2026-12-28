@@ -5,6 +5,7 @@
 import type { Division, FinishCode } from '../scoring'
 import type { Rotation } from '../scoring/rotation'
 import type { RankingList } from '../utils/rankings'
+import type { AlsoSailing } from '../validation/rp'
 
 export type RegattaStatus = 'scheduled' | 'in_progress' | 'final'
 export type RegattaType =
@@ -434,6 +435,7 @@ export interface ManageRp {
   roster: { id: number; name: string; gradYear: number | null }[]
   lines: Partial<Record<Division, { sailorId: number; role: 'skipper' | 'crew'; races: number[] }[]>>
   /** Sailors on the roster who are down for another boat here, or for another regatta on the same days. */
+  elsewhere: AlsoSailing[]
 }
 
 export interface TeamManagers {

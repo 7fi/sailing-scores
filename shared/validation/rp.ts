@@ -1,3 +1,5 @@
+import type { Division } from '../scoring/types'
+
 /** One line of an entry's record of participation in one division: who sailed which races, in which role. */
 export interface RpLineInput {
   sailorId: number
@@ -66,6 +68,78 @@ export function validateRp(lines: RpLineInput[], ctx: RpContext): string[] {
     }
   }
   return errors
+}
+
+/** Someone on the roster who's also down to sail somewhere they can't be as well. */
+export interface AlsoSailing {
+  sailorId: number
+  /** Another boat of the college at this regatta ("Huskies 2"), or another regatta on the same days. */
+  entry?: string
+  regatta?: string
+}
+
+export interface LineupContext {
+  roster: Map<number, string>
+  /** Every division races at once, so race 3 of A and of B are the same race. */
+  combined: boolean
+  elsewhere: AlsoSailing[]
+}
+
+/**
+ * How far race numbers can overlap when someone moves from one division to another. Divisions take turns
+ * every race or few races, so A's race 4 can be before B's race 3.
+ */
+const TURNS = 2
+
+/**
+ * What a team's lineup breaks in ICSA's rules on substitutions, PR 14(b), at a fleet racing regatta:
+ *  - a skipper can't sail in another division afterwards
+ *  - a crew can move to another division once, as skipper or crew, and then has to stay there
+ *  - nobody can sail for two of a college's teams, or go to a regatta before their last one is over
+ *
+ * These are warnings, not errors: the record of participation has to say who really sailed, and a regatta
+ * chair can approve an emergency substitute (PR 14(c)).
+ */
+export function lineupWarnings(divisions: Partial<Record<Division, RpLineInput[]>>, { roster, combined, elsewhere }: LineupContext): string[] {
+  const sailed = new Map<number, Map<Division, { skippered: boolean; first: number; last: number }>>()
+  for (const [division, lines = []] of Object.entries(divisions) as [Division, RpLineInput[]][]) {
+    for (const line of lines) {
+      if (!line.races.length) continue
+      const theirs = sailed.get(line.sailorId) ?? new Map()
+      const before = theirs.get(division)
+      theirs.set(division, {
+        skippered: line.role === 'skipper' || !!before?.skippered,
+        first: Math.min(...line.races, before?.first ?? Infinity),
+        last: Math.max(...line.races, before?.last ?? 0),
+      })
+      sailed.set(line.sailorId, theirs)
+    }
+  }
+
+  const warnings: string[] = []
+  for (const [id, theirs] of sailed) {
+    const name = roster.get(id) ?? `Sailor ${id}`
+    const [a, b] = [...theirs.keys()].sort()
+    if (theirs.size > 2) warnings.push(`${name} sails in ${theirs.size} divisions. A crew can change division once (PR 14(b)(ii)).`)
+    else if (a && b) {
+      const moved = (from: Division, to: Division) => theirs.get(from)!.last < theirs.get(to)!.first + (combined ? 0 : TURNS)
+      const orders = ([[a, b], [b, a]] as const).filter(([from, to]) => moved(from, to))
+      const skippered = [a, b].filter((d) => theirs.get(d)!.skippered)
+      if (!orders.some(([from]) => !theirs.get(from)!.skippered)) {
+        warnings.push(
+          skippered.length
+            ? `${name} skippers in ${skippered.join(' and ')}, so can't sail in ${skippered.length > 1 ? 'both' : `${skippered[0] === a ? b : a} afterwards`} (PR 14(b)(i)).`
+            : `${name} goes back and forth between ${a} and ${b}. A crew can change division once (PR 14(b)(ii)).`,
+        )
+      }
+    }
+    for (const other of elsewhere) {
+      if (other.sailorId !== id) continue
+      if (other.entry) warnings.push(`${name} also sailed for ${other.entry} here. Nobody can sail for two of a college's teams (PR 14(b)(iii)).`)
+      if (other.regatta) warnings.push(`${name} also sailed at ${other.regatta} on these days. A regatta has to be over before going to another (PR 14(b)).`)
+    }
+  }
+  return warnings
 }
 
 /**
