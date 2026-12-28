@@ -27,10 +27,10 @@ export async function sailorRacing(slug: string, today: string, recentCount = 4)
 
   const [sailed, entered] = await Promise.all([
     query<{ id: number }>(
-      `SELECT DISTINCT e.regatta_id AS id FROM rp_entries rp
-         JOIN entries e ON e.id = rp.entry_id JOIN regattas r ON r.id = e.regatta_id
-        WHERE rp.sailor_id = ? AND r.start_date <= ? AND r.end_date >= ?`,
-      [sailor.id, ...window],
+      // Entries have a sailor at singlehanded regattas, where that's known before racing.
+      `SELECT DISTINCT r.id FROM entries e JOIN regattas r ON r.id = e.regatta_id
+        WHERE (e.sailor_id = ? OR e.id IN (SELECT entry_id FROM rp_entries WHERE sailor_id = ?)) AND r.start_date <= ? AND r.end_date >= ?`,
+      [sailor.id, sailor.id, ...window],
     ),
     query<{ id: number; team_slug: string }>(
       `SELECT DISTINCT r.id, t.slug AS team_slug FROM regattas r

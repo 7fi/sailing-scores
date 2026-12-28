@@ -50,6 +50,7 @@ export interface RegattaRow {
   boat_class_id: number | null
   scoring: Scoring
   division_count: number
+  singlehanded: 0 | 1
   participant: 'coed' | 'women'
   type: RegattaType
   status: RegattaStatus

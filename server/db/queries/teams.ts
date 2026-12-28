@@ -1,9 +1,10 @@
 import type { Division } from '../../../shared/scoring'
 import { query, queryOne } from '../../utils/db'
 import type { SeasonRow } from '../types'
-import type { TeamListItem, TeamRegatta, TeamRoster, TeamSailor } from '../../../shared/types/api'
+import type { EntrySailor, TeamListItem, TeamRegatta, TeamRoster, TeamSailor } from '../../../shared/types/api'
 import { rankedSailors } from './rankings'
 import { divisionPlacements, summariesByIds } from './regattas'
+import { entrySailorJson, parseEntrySailor } from './teamRef'
 
 /**
  * Every team, with whether it sailed in either of the two latest seasons that have had a
@@ -100,15 +101,18 @@ export async function teamRegattas(teamId: number, seasonId: number): Promise<Te
     entry_id: number
     regatta_id: number
     name: string
+    singlehanded: 0 | 1
+    sailor: EntrySailor | string | null
     position: number | null
     points: number | null
     wins: number | null
     losses: number | null
     ties: number | null
   }>(
-    `SELECT e.id AS entry_id, e.regatta_id, e.name, er.position, er.points, er.wins, er.losses, er.ties
+    `SELECT e.id AS entry_id, e.regatta_id, e.name, r.singlehanded, ${entrySailorJson('s')} AS sailor, er.position, er.points, er.wins, er.losses, er.ties
        FROM entries e
        JOIN regattas r ON r.id = e.regatta_id
+       LEFT JOIN sailors s ON s.id = e.sailor_id
        LEFT JOIN entry_results er ON er.entry_id = e.id
       WHERE e.team_id = ? AND r.season_id = ?
       ORDER BY r.start_date DESC, e.name`,
@@ -125,6 +129,7 @@ export async function teamRegattas(teamId: number, seasonId: number): Promise<Te
       .filter((e) => e.regatta_id === id)
       .map((e) => ({
         name: e.name,
+        ...(e.singlehanded ? { sailor: parseEntrySailor(e.sailor) } : {}),
         position: e.position,
         points: e.points,
         divisions: divisions.get(e.entry_id) ?? {},

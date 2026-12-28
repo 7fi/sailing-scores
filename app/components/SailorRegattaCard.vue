@@ -21,6 +21,8 @@ const r = computed(() => props.item.regatta)
 const to = computed(() => `/${r.value.season}/${r.value.slug}`)
 const firstName = computed(() => props.sailor.split(' ')[0])
 const scored = computed(() => props.item.standing?.points != null)
+/** Whether its boats have a division to go by. */
+const tagged = computed(() => r.value.divisionCount > 1)
 const team = computed(() => props.item.teamRacing ?? null)
 
 /** What the lineup texts need, for a boat or in team racing all of a team's. */
@@ -92,9 +94,9 @@ const placingRows = computed(() => {
       <template v-else>
         <div v-for="b in item.boats" :key="b.division" class="text-slate-700">
           <p>
-            <span class="mr-1 inline-flex align-middle"><DivisionTag :division="b.division" /></span>
-            <template v-if="sailor"><span class="inline-block first-letter:uppercase">{{ roleText(b) }}</span>{{ ' for ' }}</template>
-            <template v-else-if="!changed(b)"><LineupNames :sailors="own(b.lineups[0]!)" />{{ ' for ' }}</template>
+            <span v-if="tagged" class="mr-1 inline-flex align-middle"><DivisionTag :division="b.division" /></span>
+            <template v-if="sailor"><span class="inline-block first-letter:uppercase">{{ r.singlehanded ? 'singlehanded' : roleText(b) }}</span>{{ ' for ' }}</template>
+            <template v-else-if="!changed(b)"><LineupNames :sailors="own(b.lineups[0]!)" :roles="!r.singlehanded" />{{ ' for ' }}</template>
             <TeamLink :team="item.team" :suffix="entryNumber(item.entryName)" size="xs" />
             <template v-if="!changed(b) && others(b.lineups[0]!).length">{{ ' with ' }}<LineupNames :sailors="others(b.lineups[0]!)" /></template>
           </p>
@@ -135,13 +137,13 @@ const placingRows = computed(() => {
             <span v-if="row.placing.ahead" class="inline-flex min-w-0 items-center gap-1">
               <span class="whitespace-nowrap">{{ neighborText(row.placing.ahead, 'ahead') }}</span>
               <TeamBurgee :slug="row.placing.ahead.team.slug" size="xs" />
-              <span class="truncate">{{ row.placing.ahead.team.schoolName }} {{ entryNumber(row.placing.ahead.entryName) }}</span>
+              <span class="truncate">{{ row.placing.ahead.sailor?.name ?? row.placing.ahead.team.schoolName }} {{ row.placing.ahead.sailor ? '' : entryNumber(row.placing.ahead.entryName) }}</span>
               <span class="text-slate-400">({{ row.placing.ahead.position ? ordinal(row.placing.ahead.position) : '–' }})</span>
             </span>
             <span v-if="row.placing.behind" class="inline-flex min-w-0 items-center gap-1">
               <span class="whitespace-nowrap">{{ neighborText(row.placing.behind, 'behind') }}</span>
               <TeamBurgee :slug="row.placing.behind.team.slug" size="xs" />
-              <span class="truncate">{{ row.placing.behind.team.schoolName }} {{ entryNumber(row.placing.behind.entryName) }}</span>
+              <span class="truncate">{{ row.placing.behind.sailor?.name ?? row.placing.behind.team.schoolName }} {{ row.placing.behind.sailor ? '' : entryNumber(row.placing.behind.entryName) }}</span>
               <span class="text-slate-400">({{ row.placing.behind.position ? ordinal(row.placing.behind.position) : '–' }})</span>
             </span>
           </span>

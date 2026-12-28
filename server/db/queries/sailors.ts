@@ -4,6 +4,9 @@ import type { RegattaStatus, SailorPartner, SailorResult, SailorVenue, TeamRef }
 import { outcomeFor } from '../../../shared/utils/teamRacing'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
+/** SQL: the division a race `ra` of regatta `r` was in, where that says which boat it was. */
+const BOAT_DIVISION = "IF(r.scoring = 'team' OR r.division_count = 1, NULL, ra.division)"
+
 /**
  * Every boat a sailor sailed in, newest first: one row per regatta, division and role,
  * joined to the division and overall placement of that entry. A team racing regatta is one row per
@@ -18,6 +21,7 @@ export async function sailorResults(sailorId: number, limit?: number): Promise<S
     start_date: string
     status: RegattaStatus
     entry_count: number
+    singlehanded: 0 | 1
     entry_name: string
     team: TeamRef | string
     boat_division: Division | null
@@ -31,9 +35,10 @@ export async function sailorResults(sailorId: number, limit?: number): Promise<S
   }>(
     `SELECT e.id AS entry_id, ANY_VALUE(r.slug) AS regatta_slug, ANY_VALUE(s.slug) AS season_slug, ANY_VALUE(r.name) AS regatta_name,
             ANY_VALUE(r.start_date) AS start_date, ANY_VALUE(r.status) AS status, ANY_VALUE(r.entry_count) AS entry_count,
+            ANY_VALUE(r.singlehanded) AS singlehanded,
             ANY_VALUE(e.name) AS entry_name, ANY_VALUE(${teamRefJson('t')}) AS team,
-            IF(r.scoring = 'team', NULL, ra.division) AS boat_division, rp.role,
-            ANY_VALUE(edr.position) AS division_position, ANY_VALUE(er.position) AS overall_position,
+            ${BOAT_DIVISION} AS boat_division, rp.role,
+            ANY_VALUE(IF(r.division_count > 1, edr.position, NULL)) AS division_position, ANY_VALUE(er.position) AS overall_position,
             ANY_VALUE(r.scoring) = 'team' AS team_racing,
             SUM(rd.counted AND tr.result = IF(tr.entry1_id = e.id, 'team1', 'team2')) AS wins,
             SUM(rd.counted AND tr.result = IF(tr.entry1_id = e.id, 'team2', 'team1')) AS losses,
@@ -63,6 +68,7 @@ export async function sailorResults(sailorId: number, limit?: number): Promise<S
       startDate: r.start_date,
       status: r.status,
       entryCount: r.entry_count,
+      singlehanded: !!r.singlehanded,
     },
     entryName: r.entry_name,
     team: parseTeamRef(r.team)!,
@@ -102,7 +108,7 @@ const boatKey = (r: Pick<SailedRace, 'entry_id' | 'boat_division' | 'role'>) => 
 async function racesOf(sailorId: number, entryIds: number[]): Promise<SailedRace[]> {
   if (!entryIds.length) return []
   return query<SailedRace>(
-    `SELECT rp.entry_id, IF(r.scoring = 'team', NULL, ra.division) AS boat_division, rp.role, ra.number, f.points, f.code,
+    `SELECT rp.entry_id, ${BOAT_DIVISION} AS boat_division, rp.role, ra.number, f.points, f.code,
             p.slug AS partner_slug, CONCAT(p.first_name, ' ', p.last_name) AS partner, p.grad_year AS partner_year, other.role AS partner_role,
             rd.name AS round, rd.counted, tr.entry1_id, tr.entry2_id, tr.result,
             IF(tr.entry1_id = rp.entry_id, tr.places1, tr.places2) AS places, ${teamRefJson('ot')} AS opponent, oe.name AS opponent_entry

@@ -50,7 +50,7 @@ const mine = (entryId: number, division: Division) =>
       <NextBoat v-if="!final && boats.length" :boats="boats" :entries="data.entries" :rotation="rotation" :next="next" />
       <p class="mb-2 text-[13px] text-slate-600">
         {{ summary }}
-        <template v-if="!final && lastRace">Highlighted: the next race in each division.</template>
+        <template v-if="!final && lastRace">Highlighted: the next race{{ rotation.divisions.length > 1 ? ' in each division' : '' }}.</template>
       </p>
       <RotationTable
         :entries="data.entries"

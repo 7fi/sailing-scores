@@ -3,7 +3,7 @@
  * refuses if it is final, and recomputes results in the same transaction.
  */
 import { DIVISIONS, type Division } from '../../../shared/scoring'
-import type { ManageRp } from '../../../shared/types/api'
+import type { ManageEntrySailors, ManageRp, RegattaAccess } from '../../../shared/types/api'
 import { isBlankFinish, validateRaceFinishes } from '../../../shared/validation/finishes'
 import { lineupWarnings, validateRp, type AlsoSailing } from '../../../shared/validation/rp'
 import type { PenaltyInput, RaceInput, RpInput } from '../../../shared/validation/schemas'
@@ -66,6 +66,7 @@ export function saveRace(regattaId: number, input: RaceInput) {
       .filter((f) => !isBlankFinish(f))
       .map((f) => [raceIds.get(f.division), f.entryId, f.place, f.code, f.assignedPoints])
     await connExec(conn, 'INSERT INTO finishes (race_id, entry_id, place, code, assigned_points) VALUES ?', [values])
+    if (row.singlehanded) await recordSinglehanded(conn, regattaId)
 
     await recomputeRegatta(conn, regattaId)
     await syncStatus(conn, regattaId)
@@ -158,6 +159,7 @@ async function alsoSailing(row: RegattaRow, entryId: number, sailorIds: number[]
 }
 
 async function crewCountOf(row: RegattaRow) {
+  if (row.singlehanded) return 0
   if (!row.boat_class_id) return null
   const cls = await queryOne<{ crew_count: number }>('SELECT crew_count FROM boat_classes WHERE id = ?', [row.boat_class_id])
   return cls?.crew_count ?? null
@@ -264,5 +266,66 @@ export function saveRp(regattaId: number, entryId: number, input: RpInput) {
 
     await connExec(conn, 'DELETE FROM rp_entries WHERE entry_id = ?', [entryId])
     if (rows.length) await connExec(conn, 'INSERT INTO rp_entries (race_id, entry_id, sailor_id, role) VALUES ?', [rows])
+  })
+}
+
+// ---------------------------------------------------------------- singlehanded
+
+/** At a singlehanded regatta each entry's sailor sails every race, so the RP follows from who they are. */
+async function recordSinglehanded(conn: Conn, regattaId: number) {
+  await connExec(
+    conn,
+    `INSERT INTO rp_entries (race_id, entry_id, sailor_id, role)
+     SELECT ra.id, e.id, e.sailor_id, 'skipper'
+       FROM entries e JOIN races ra ON ra.regatta_id = e.regatta_id AND ra.status = 'sailed'
+      WHERE e.regatta_id = ? AND e.sailor_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM rp_entries rp WHERE rp.race_id = ra.id AND rp.entry_id = e.id)`,
+    [regattaId],
+  )
+}
+
+/** A singlehanded regatta's scorers can name every sailor, and a team's managers their own. */
+export const mayNameSailor = (access: RegattaAccess, entryId: number) => access.score || access.rpEntryIds.includes(entryId)
+
+export async function manageEntrySailors(row: RegattaRow, access: RegattaAccess): Promise<ManageEntrySailors> {
+  const all = await query<{ id: number; name: string; sailor_id: number | null; team_id: number; slug: string; school_name: string }>(
+    `SELECT e.id, e.name, e.sailor_id, t.id AS team_id, t.slug, t.school_name
+       FROM entries e JOIN teams t ON t.id = e.team_id
+      WHERE e.regatta_id = ? ORDER BY t.school_name, e.name`,
+    [row.id],
+  )
+  const entries = all.filter((e) => mayNameSailor(access, e.id))
+  const teams = new Map(entries.map((e) => [e.team_id, e.slug]))
+  const rosters = await Promise.all(
+    [...teams].map(async ([id, slug]) => {
+      const roster = await seasonRoster(id, row.season_id)
+      return [slug, roster.map((s) => ({ id: s.id, name: `${s.first_name} ${s.last_name}`, gradYear: s.grad_year }))] as const
+    }),
+  )
+  return {
+    entries: entries.map((e) => ({ id: e.id, name: e.name, team: { slug: e.slug, schoolName: e.school_name }, sailorId: e.sailor_id })),
+    rosters: Object.fromEntries(rosters),
+  }
+}
+
+/** Say who an entry at a singlehanded regatta is, in the races already sailed too. Null takes the name off. */
+export function setEntrySailor(regattaId: number, entryId: number, sailorId: number | null) {
+  return withTransaction(async (conn) => {
+    const row = await lockOpenRegatta(conn, regattaId)
+    if (!row.singlehanded) fail(409, "This regatta isn't singlehanded, so its sailors go in the RP.")
+    const entry = await entryWithTeam(regattaId, entryId)
+    if (sailorId != null) {
+      const sailor = (await seasonRoster(entry.team_id, row.season_id)).find((s) => s.id === sailorId)
+      if (!sailor) fail(422, `That sailor is not on ${entry.school_name}'s roster this season.`)
+      const [other] = await connQuery<{ name: string }>(
+        conn,
+        'SELECT name FROM entries WHERE regatta_id = ? AND sailor_id = ? AND id <> ?',
+        [regattaId, sailorId, entryId],
+      )
+      if (other) fail(422, `${sailor.first_name} ${sailor.last_name} is already entered as ${other.name}.`)
+    }
+    await connExec(conn, 'UPDATE entries SET sailor_id = ? WHERE id = ?', [sailorId, entryId])
+    await connExec(conn, 'DELETE FROM rp_entries WHERE entry_id = ?', [entryId])
+    await recordSinglehanded(conn, regattaId)
   })
 }

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { SailorResult, SailorRole } from '~~/shared/types/api'
 import { dateRange, pts, raceRanges } from '~~/shared/utils/format'
+import { sailorListOf } from '~~/shared/utils/rankings'
 import { recordText } from '~~/shared/utils/teamRacing'
 
 /**
  * A sailor's regattas, newest first, with a line for each division and role they sailed in it and what it did
  * to their rating. A click opens a row to who they sailed with and their scores. Team racing has no divisions, so
- * there it's the team's record in their races. On narrow screens the date and boat move under the regatta's
+ * there it's the team's record in their races, and a regatta with one division only has a place overall. On narrow screens the date and boat move under the regatta's
  * name, and the team and races columns drop out.
  */
 const props = defineProps<{ results: SailorResult[]; roles: SailorRole[] }>()
@@ -14,6 +15,8 @@ const props = defineProps<{ results: SailorResult[]; roles: SailorRole[] }>()
 const emit = defineEmits<{ point: [regatta: string | null] }>()
 
 const keyOf = (r: { season: string; slug: string }) => `${r.season}/${r.slug}`
+/** Which of their ratings a boat's result shows up in. */
+const listOf = (b: SailorResult) => sailorListOf(b.regatta.singlehanded ? 'singlehanded' : b.role)
 const regattas = computed(() => {
   const change = new Map(props.roles.flatMap((role) => role.changes.map((c) => [`${keyOf(c.regatta)} ${role.list}`, c.points])))
   return [...Map.groupBy(props.results, (r) => keyOf(r.regatta))].map(([key, boats]) => ({
@@ -22,7 +25,7 @@ const regattas = computed(() => {
     boats: boats.map((b, i) => ({
       ...b,
       // It's for the whole regatta, so the first boat in each role has it.
-      change: boats.findIndex((x) => x.role === b.role) === i ? change.get(`${key} ${b.role}s`) : undefined,
+      change: boats.findIndex((x) => x.role === b.role) === i ? change.get(`${key} ${listOf(b)}`) : undefined,
     })),
   }))
 })
@@ -73,14 +76,14 @@ defineExpose({ open })
               <span class="font-medium text-navy-700">{{ r.regatta.name }}</span>
             </button>
             <span v-for="b in r.boats" :key="`${b.division}${b.role}`" class="block pl-3.5 text-xs text-slate-500 sm:hidden">
-              {{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }} · {{ b.division ?? 'Team racing' }} {{ b.role }}
+              {{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }} · {{ b.regatta.singlehanded ? 'Singlehanded' : `${b.division ?? (b.record ? 'Team racing' : '')} ${b.role}` }}
             </span>
           </td>
           <td class="hidden px-2 py-1 whitespace-nowrap text-slate-600 sm:table-cell">{{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }}</td>
-          <td class="hidden px-2 py-1 whitespace-nowrap md:table-cell"><TeamLink :team="r.team" :suffix="entryNumber(r.entryName)" /></td>
+          <td class="hidden px-2 py-1 whitespace-nowrap md:table-cell"><TeamLink :team="r.team" :suffix="r.regatta.singlehanded ? null : entryNumber(r.entryName)" /></td>
           <td class="hidden px-2 py-1 whitespace-nowrap sm:table-cell">
             <div v-for="b in r.boats" :key="`${b.division}${b.role}`">
-              <span class="inline-flex items-center gap-1"><DivisionTag v-if="b.division" :division="b.division" /><span class="capitalize">{{ b.role }}</span></span>
+              <span class="inline-flex items-center gap-1"><DivisionTag v-if="b.division" :division="b.division" /><span class="capitalize">{{ b.regatta.singlehanded ? 'singlehanded' : b.role }}</span></span>
               <span v-if="b.record" class="ml-1 text-xs text-slate-500">team racing</span>
             </div>
           </td>
@@ -93,7 +96,7 @@ defineExpose({ open })
           <td class="px-2 py-1 text-right">
             <div v-for="b in r.boats" :key="`${b.division}${b.role}`">
               <span v-if="b.record" class="whitespace-nowrap tabular-nums" title="The team's record in the races they sailed">{{ recordText(b.record) }}</span>
-              <Placement v-else :position="b.divisionPosition" :of="b.regatta.entryCount" />
+              <Placement v-else-if="b.division" :position="b.divisionPosition" :of="b.regatta.entryCount" />
             </div>
           </td>
           <td class="px-2 py-1 text-right"><Placement :position="r.overallPosition" :of="r.regatta.entryCount" /></td>

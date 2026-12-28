@@ -5,6 +5,8 @@ import { raceRanges } from '~~/shared/utils/format'
 
 const props = defineProps<{ regatta: RegattaSummary; standings: StandingRow[]; rp: RpRow[] }>()
 
+/** With one division there's nothing to tell apart. */
+const multi = computed(() => props.regatta.divisionCount > 1)
 const divisions = computed(() => DIVISIONS.slice(0, props.regatta.divisionCount))
 
 /** Races sailed in each division, so race ranges only show for sailors who missed some. */
@@ -44,19 +46,19 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
       <li v-for="row in rows" :key="row.standing.entryId" class="min-w-0 rounded border border-slate-200 bg-surface text-[13px] leading-5">
         <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-2 py-1">
           <span class="w-5 text-right font-semibold tabular-nums">{{ row.standing.position ?? '–' }}</span>
-          <TeamLink :team="row.standing.team" :suffix="row.standing.entryName" />
+          <EntryLink :team="row.standing.team" :name="row.standing.entryName" :sailor="row.standing.sailor" />
         </div>
         <table class="w-full">
           <thead class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
             <tr>
-              <th scope="col" class="w-8 px-2 pt-1 text-left"><span class="sr-only">Division</span></th>
+              <th v-if="multi" scope="col" class="w-8 px-2 pt-1 text-left"><span class="sr-only">Division</span></th>
               <th scope="col" class="px-2 pt-1 text-left font-medium normal-case">Skipper</th>
               <th v-if="hasCrew" scope="col" class="px-2 pt-1 text-left font-medium normal-case">Crew</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="b in row.boats" :key="b.division" class="align-top">
-              <th scope="row" class="px-2 py-1 text-left"><DivisionTag :division="b.division" /></th>
+              <th v-if="multi" scope="row" class="px-2 py-1 text-left"><DivisionTag :division="b.division" /></th>
               <td v-for="role in roles" :key="role" class="px-2 py-1">
                 <div v-for="p in role === 'skipper' ? b.skippers : b.crews" :key="p.sailor.slug">
                   <NuxtLink :to="`/profile/${p.sailor.slug}`">{{ p.sailor.name }}</NuxtLink>
@@ -70,14 +72,14 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
         </table>
       </li>
     </ul>
-    <div v-if="rp.length" class="hidden max-w-full overflow-x-auto rounded border border-slate-200 bg-surface xl:block">
+    <div v-if="rp.length" class="hidden max-w-full overflow-x-auto rounded border border-slate-200 bg-surface xl:block" :class="{ 'w-fit': !multi }">
       <table class="min-w-full text-[13px] leading-5">
         <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
           <tr>
-            <th scope="col" rowspan="2" class="w-8 px-1.5 py-1 text-right align-bottom">#</th>
-            <th scope="col" rowspan="2" class="px-2 py-1 text-left align-bottom">Team</th>
+            <th scope="col" :rowspan="multi ? 2 : 1" class="w-8 px-1.5 py-1 text-right align-bottom">#</th>
+            <th scope="col" :rowspan="multi ? 2 : 1" class="px-2 py-1 text-left align-bottom">Team</th>
             <th
-              v-for="d in divisions"
+              v-for="d in multi ? divisions : []"
               :key="d"
               scope="colgroup"
               :colspan="roles.length"
@@ -85,8 +87,9 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
             >
               <span class="inline-flex items-center gap-1"><DivisionTag :division="d" /> Division</span>
             </th>
+            <th v-for="role in multi ? [] : roles" :key="role" scope="col" class="px-2 py-1 text-left capitalize">{{ role }}</th>
           </tr>
-          <tr>
+          <tr v-if="multi">
             <template v-for="d in divisions" :key="d">
               <th scope="col" class="border-l border-slate-200 px-2 pb-1 text-left font-medium normal-case">Skipper</th>
               <th v-if="hasCrew" scope="col" class="px-2 pb-1 text-left font-medium normal-case">Crew</th>
@@ -97,7 +100,7 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
           <tr v-for="row in rows" :key="row.standing.entryId" class="align-top">
             <td class="px-1.5 py-1 text-right font-semibold tabular-nums">{{ row.standing.position ?? '–' }}</td>
             <td class="px-2 py-1 whitespace-nowrap">
-              <TeamLink :team="row.standing.team" :suffix="row.standing.entryName" />
+              <EntryLink :team="row.standing.team" :name="row.standing.entryName" :sailor="row.standing.sailor" />
             </td>
             <template v-for="b in row.boats" :key="b.division">
               <td v-for="(role, i) in roles" :key="role" class="px-2 py-1 whitespace-nowrap" :class="{ 'border-l border-slate-100': i === 0 }">

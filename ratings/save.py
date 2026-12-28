@@ -1,4 +1,4 @@
-"""Writes one run's rankings to the database (server/db/migrations/020_rankings.sql and 021)."""
+"""Writes one run's rankings to the database (server/db/migrations/020_rankings.sql, 021 and 022)."""
 
 import json
 from dataclasses import asdict
@@ -37,7 +37,14 @@ def save(
                 if table is not None:
                     _insert(cursor, "team_rankings", {"run_id": run, "list": name}, table, ["team"], ["team_id"])
             parts = ["own_part", "team_part", "skippers_part"]
-            for role, table in (("skipper", rankings.skippers.assign(skippers_part=None)), ("crew", rankings.crews)):
+            for role, table in (
+                ("skipper", rankings.skippers),
+                ("crew", rankings.crews),
+                ("singlehanded", rankings.singlehanded),
+            ):
+                if table is None:
+                    continue
+                table = table if role == "crew" else table.assign(skippers_part=None)
                 _insert(
                     cursor,
                     "sailor_rankings",

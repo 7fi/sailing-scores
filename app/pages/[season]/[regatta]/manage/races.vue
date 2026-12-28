@@ -10,6 +10,9 @@ if (!data.value.access.score) await navigateTo(`${base.value}/manage/rp`, { repl
 
 const combined = computed(() => data.value.details.scoring === 'combined')
 const divisions = computed(() => DIVISIONS.slice(0, data.value.details.divisionCount) as Division[])
+const multi = computed(() => divisions.value.length > 1)
+/** A race's name on the page: with one division, only its number. */
+const raceName = (slot: RaceSlot) => (multi.value ? raceLabel(slot) : String(slot.number))
 /** Grid rows: one per division, or a single row in combined scoring (every division sails together). */
 const gridRows = computed<(Division | null)[]>(() => (combined.value ? [null] : divisions.value))
 
@@ -52,7 +55,7 @@ const selected = computed<RaceSlot>({
 })
 const slotTitle = (d: Division | null, n: number) => {
   const race = raceAt(d, n)
-  const label = raceLabel({ number: n, division: d })
+  const label = raceName({ number: n, division: d })
   if (draftAt(d, n)) return `Race ${label}: not saved yet`
   if (!race) return `Score race ${label}`
   return race.counted ? `Race ${label}` : `Race ${label}: not counted yet`
@@ -68,8 +71,7 @@ interface Row {
   key: string
   entryId: number
   division: Division
-  team: { slug: string; schoolName: string }
-  entryName: string
+  entry: (typeof data.value.entries)[number]
   /** The boat this team sails in this race, from the rotation. */
   sail: string
   /** v-model on a number input gives numbers once typed in, strings when empty. */
@@ -102,8 +104,7 @@ function load() {
         key,
         entryId: e.id,
         division: d,
-        team: e.team,
-        entryName: e.name,
+        entry: e,
         sail: sails.get(d)?.get(e.id) ?? '',
         place: f?.place != null ? String(f.place) : '',
         code: f?.code ?? '',
@@ -215,7 +216,7 @@ async function saveRace() {
 const removal = useAction()
 async function deleteRace() {
   const slot = { ...selected.value }
-  if (!confirm(`Delete race ${raceLabel(slot)}? Its finishes and the RP for it are deleted.`)) return
+  if (!confirm(`Delete race ${raceName(slot)}? Its finishes and the RP for it are deleted.`)) return
   const query = slot.division ? { number: slot.number, division: slot.division } : { number: slot.number }
   if (await removal.run(() => deleteRaceFinishes(key.value, query))) {
     drafts.discard(slot)
@@ -241,8 +242,8 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
             <tbody class="divide-y divide-slate-100">
               <tr v-for="d in gridRows" :key="d ?? 'all'">
                 <th scope="row" class="bg-slate-50 px-2 py-0.5 text-left text-[11px] font-semibold text-slate-500">
-                  <DivisionTag v-if="d" :division="d" />
-                  <span v-else>All</span>
+                  <DivisionTag v-if="d && multi" :division="d" />
+                  <span v-else>{{ multi ? 'All' : 'Race' }}</span>
                 </th>
                 <td v-for="n in numbers" :key="n" class="p-0">
                   <button
@@ -279,7 +280,7 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
 
         <form class="mt-3" @submit.prevent="saveRace">
           <SectionHeading>
-            Race {{ raceLabel(selected) }}
+            Race {{ raceName(selected) }}
             <span class="font-normal normal-case">
               {{ exists ? 'scored' : 'new' }} · places 1–{{ fleet }}{{ combined ? ' across all divisions' : '' }} · boats left
               blank score DNC
@@ -306,7 +307,7 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
                 <tr>
                   <th v-if="combined" scope="col" class="px-1 py-1 sm:px-1.5"><span class="sr-only">Division</span></th>
                   <th scope="col" class="px-2 py-1 text-right">Sail</th>
-                  <th scope="col" class="px-2 py-1 text-left">Team</th>
+                  <th scope="col" class="px-2 py-1 text-left">{{ data.details.singlehanded ? 'Sailor' : 'Team' }}</th>
                   <th v-if="!locked" scope="col" class="px-1 py-1"><span class="sr-only">Finish</span></th>
                   <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Place</th>
                   <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Code</th>
@@ -320,13 +321,13 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
                 <tr v-for="(r, i) in rows" :key="r.key">
                   <td v-if="combined" class="px-1 py-0.5 sm:px-1.5"><DivisionTag :division="r.division" /></td>
                   <td class="px-2 py-0.5 text-right font-semibold tabular-nums">{{ r.sail }}</td>
-                  <td class="px-2 py-0.5 sm:whitespace-nowrap"><TeamLink :team="r.team" :suffix="r.entryName" plain stack /></td>
+                  <td class="px-2 py-0.5 sm:whitespace-nowrap"><EntryLink :team="r.entry.team" :name="r.entry.name" :sailor="r.entry.sailor" plain stack /></td>
                   <td v-if="!locked" class="px-1 py-0.5">
                     <button
                       v-if="canFinish(r)"
                       type="button"
                       class="btn"
-                      :aria-label="`Finish sail ${r.sail}, ${r.team.schoolName} ${r.entryName}`"
+                      :aria-label="`Finish sail ${r.sail}, ${entryText(r.entry)}`"
                       @click="finish(r)"
                     >
                       Finish
@@ -342,12 +343,12 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
                       inputmode="numeric"
                       placeholder="–"
                       class="input w-14 tabular-nums"
-                      :aria-label="`Place for ${r.team.schoolName} ${r.entryName}${combined ? ` ${r.division}` : ''}`"
+                      :aria-label="`Place for ${entryText(r.entry)}${combined ? ` ${r.division}` : ''}`"
                       @keydown.enter.prevent="nextPlace(i)"
                     />
                   </td>
                   <td class="px-1 py-0.5 sm:px-1.5">
-                    <select v-model="r.code" class="input" :aria-label="`Code for ${r.team.schoolName} ${r.entryName}`">
+                    <select v-model="r.code" class="input" :aria-label="`Code for ${entryText(r.entry)}`">
                       <option value="">–</option>
                       <option v-for="c in codes" :key="c" :value="c">{{ c }}</option>
                     </select>
@@ -361,7 +362,7 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
                       step="0.1"
                       :placeholder="isRedressCode(r.code) ? 'avg' : 'n+1'"
                       class="input w-14 tabular-nums sm:w-16"
-                      :aria-label="`Assigned points for ${r.team.schoolName} ${r.entryName}`"
+                      :aria-label="`Assigned points for ${entryText(r.entry)}`"
                     />
                   </td>
                   <td v-if="exists" class="hidden px-2 py-0.5 text-right text-slate-600 tabular-nums sm:table-cell">{{ pts(r.points) }}</td>
@@ -374,11 +375,11 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
           </p>
           <FormErrors :errors="[...liveErrors, ...(draft?.errors ?? []), ...removal.errors.value]" class="mt-1" />
           <p v-if="changedSince && !draft?.errors" class="mt-1 text-[13px] text-amber-800">
-            Someone else saved race {{ raceLabel(selected) }} after you started on it. Saving replaces what they entered.
+            Someone else saved race {{ raceName(selected) }} after you started on it. Saving replaces what they entered.
           </p>
           <div v-if="!locked" class="mt-1.5 flex flex-wrap items-center gap-2">
             <button type="submit" class="btn btn-primary" :disabled="saving || !!liveErrors.length">
-              {{ saving ? 'Saving…' : `Save race ${raceLabel(selected)}` }}
+              {{ saving ? 'Saving…' : `Save race ${raceName(selected)}` }}
             </button>
             <button type="button" class="btn" :disabled="!finishOrder.length" @click="undoLast">Undo last finish</button>
             <button type="button" class="btn" :disabled="enteredCount === rows.length" @click="fillRemaining">Fill remaining places</button>

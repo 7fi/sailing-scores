@@ -42,6 +42,10 @@ class Settings:
     # model would treat 18 races in one weekend as 18 separate pieces of evidence.
     boat_weekend_spread: float = 50
     team_weekend_spread: float = 27
+    # How far someone alone in the boat is from how good a skipper they are. Tested on 2013-2019: 60, 150 and
+    # 200 predict singlehanded regattas a little worse than 100.
+    singlehanded_spread: float = 100
+    singlehanded_drift: float = 20
     # How much sailing at home might help. The results decide: about 23 points in fleet racing, and 55 to 70
     # in team racing.
     home_spread: float = 87
@@ -50,6 +54,8 @@ class Settings:
     # Tested: sailors with fewer races than this are overrated by 1 to 3 percentage points.
     minimum_races: int = 15
     minimum_races_months: int = 12
+    # Singlehanded: about one regatta's worth. Most sail only one or two a year.
+    singlehanded_minimum_races: int = 10
 
     # ------------------------------------------------------------ teams
     # A team is its best two skippers and best two crews (A and B division) this school year.

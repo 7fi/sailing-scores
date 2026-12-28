@@ -18,11 +18,11 @@ import { seasonName } from '../../../shared/utils/format'
 import { nextSlug, slugify } from '../../../shared/utils/slug'
 import { resultStatements } from '../recompute'
 import { list, type Batch, type Statement } from '../statements'
-import { NWICSA, crewCount, hostLinks, regattaType, type BuiltRegatta } from '../import/build'
+import { NWICSA, SINGLEHANDED_SCORING, crewCount, hostLinks, regattaType, type BuiltRegatta } from '../import/build'
 import { SCHOOL_CODES } from '../import/burgees'
 import type { FullScores, RegattaDetails } from '../import/fullScores'
 import { baseNickname, cleanName, splitName } from '../import/names'
-import type { SailorsPage } from '../import/sailorsPage'
+import type { PageSailor, SailorsPage } from '../import/sailorsPage'
 import { VENUE_LOCATIONS } from '../import/venueLocations'
 import { nameRows, type RotationsPage } from './rotationsPage'
 import { writeRotation, type RotationEntry } from './writeRotation'
@@ -325,7 +325,7 @@ export async function writeDetails(
   db: Batch,
   r: Pick<SyncedRegatta, 'key' | 'season' | 'slug' | 'details' | 'status'>,
   found: Found,
-  format: { scoring: Scoring; division_count?: number; count_all_races?: boolean },
+  format: { scoring: Scoring; division_count?: number; count_all_races?: boolean; singlehanded: boolean },
 ): Promise<{ regattaId: number; created: boolean; season: number; stored: StoredRows }> {
   const d = r.details
   const start = d.start!
@@ -388,7 +388,7 @@ export interface CrewLine {
 
 /**
  * Replace the record of participation, adding sailors this site doesn't have, and bring their season's
- * rosters and current teams up to date. Returns how many sailors were added.
+ * rosters and current teams up to date. Returns how many sailors were added, and their ids by stored key.
  */
 export async function writeCrews(
   db: Batch,
@@ -397,9 +397,9 @@ export async function writeCrews(
   found: Found,
   lines: CrewLine[],
   pageSailors: SailorsPage['sailors'],
-): Promise<number> {
+): Promise<{ added: number; ids: Map<string, number> }> {
   db.later(['DELETE rp FROM rp_entries rp JOIN entries e ON e.id = rp.entry_id WHERE e.regatta_id = ?', [regattaId]])
-  if (!lines.length) return 0
+  if (!lines.length) return { added: 0, ids: new Map() }
   const keys = [...new Set(lines.map((x) => x.sailorKey))]
   const teamOf = new Map(lines.map((x) => [x.sailorKey, x.teamId]))
   const sailors = await sailorIds(db, found.sailors, found.mergedSailors, pageSailors, keys, teamOf)
@@ -430,7 +430,17 @@ export async function writeCrews(
       [[...new Set(keys.map((k) => sailors.ids.get(sailorKey(k))))]],
     ],
   )
-  return sailors.added
+  return sailors
+}
+
+/** Say whose each boat is, in a singlehanded regatta. */
+function writeEntrySailors({ later }: Batch, boats: { entryId: number; sailorKey: string | null }[], ids: Map<string, number>) {
+  if (!boats.length) return
+  const values = boats.flatMap((b) => [b.entryId, b.sailorKey ? (ids.get(sailorKey(b.sailorKey)) ?? null) : null])
+  later([
+    `UPDATE entries SET sailor_id = CASE id ${boats.map(() => 'WHEN ? THEN ?').join(' ')} END WHERE id IN (?)`,
+    [...values, boats.map((b) => b.entryId)],
+  ])
 }
 
 /** Store a fleet racing regatta. Team racing has writeTeamRegatta. Leaves its last writes waiting in `db`. */
@@ -440,13 +450,16 @@ export async function writeRegatta(db: Batch, r: SyncedRegatta): Promise<WriteRe
   // Without scores, the rotation is the first list of who's sailing: it goes up before racing starts.
   const boats = r.scores || !r.rotation ? [] : [...new Map(nameRows(r.rotation).map((e) => [`${e.teamLink}|${e.name.toLowerCase()}`, e])).values()]
   const pageTeams: PageTeam[] = r.scores?.page.entries ?? boats
+  const singlehanded = r.details.scoring === SINGLEHANDED_SCORING
   const format = (built ? built.combined : r.details.scoring === 'Combined') ? 'combined' : 'standard'
   // Without scores, the division count comes from the scoring ("3 Divisions"); for combined ones, from the rotation if it's up.
-  const divisionCount = Math.min(4, built?.divisionCount ?? (Number(/^(\d)/.exec(r.details.scoring)?.[1]) || r.rotation?.divisions.length || 0))
+  const divisionCount = singlehanded ? 1 : Math.min(4, built?.divisionCount ?? (Number(/^(\d)/.exec(r.details.scoring)?.[1]) || r.rotation?.divisions.length || 0))
 
-  const found = await lookUp(db, r, pageTeams, (built?.rp ?? []).map((x) => x.sailorKey))
+  const entered: (PageSailor & { key: string })[] = singlehanded && !built ? boats.flatMap((b) => b.sailor ?? []) : []
+  const found = await lookUp(db, r, pageTeams, [...(built?.rp ?? []).map((x) => x.sailorKey), ...entered.map((s) => s.key)])
   const { regattaId, created, season, stored } = await writeDetails(db, r, found, {
     scoring: format,
+    singlehanded,
     ...(divisionCount ? { division_count: divisionCount } : {}),
     ...(built ? { count_all_races: built.countAllRaces } : {}),
   })
@@ -458,8 +471,15 @@ export async function writeRegatta(db: Batch, r: SyncedRegatta): Promise<WriteRe
   if (!r.scores || !built) {
     let entries: RotationEntry[] | undefined
     if (r.rotation && !stored.races.length) {
-      const { entryIds } = await writeEntriesAndRaces(db, regattaId, stored, await teamIds(db, found.teams, boats, newTeams), boats, null)
-      entries = boats.map((b, i) => ({ id: entryIds[i]!, name: b.name, link: b.teamLink }))
+      const teams = await teamIds(db, found.teams, boats, newTeams)
+      const { entryIds } = await writeEntriesAndRaces(db, regattaId, stored, teams, boats, null)
+      entries = boats.map((b, i) => ({ id: entryIds[i]!, name: b.name, link: b.teamLink, sailorKey: b.sailor?.key }))
+      if (entered.length) {
+        const keys = [...new Set(entered.map((s) => s.key))]
+        const teamOf = new Map(boats.flatMap((b) => (b.sailor ? [[b.sailor.key, teams.get(b.teamLink)!] as const] : [])))
+        const sailors = await sailorIds(db, found.sailors, found.mergedSailors, new Map(entered.map((s) => [s.key, s])), keys, teamOf)
+        writeEntrySailors(db, boats.map((b, i) => ({ entryId: entryIds[i]!, sailorKey: b.sailor?.key ?? null })), sailors.ids)
+      }
       db.later(...resultStatements(regattaId, { format, divisions, entryIds: entryIds.toSorted((a, b) => a - b), races: [], finishes: [], penalties: [] }))
     }
     return { regattaId, created, newTeams, newSailors: 0, rotation: await postRotation(entries) }
@@ -487,7 +507,7 @@ export async function writeRegatta(db: Batch, r: SyncedRegatta): Promise<WriteRe
       [built.penalties.map((p) => [entryIds[p.entry], p.division, p.type, p.points, p.comment])],
     ])
   }
-  const newSailors = await writeCrews(
+  const { added: newSailors, ids: sailorIdOf } = await writeCrews(
     db,
     regattaId,
     season,
@@ -499,8 +519,9 @@ export async function writeRegatta(db: Batch, r: SyncedRegatta): Promise<WriteRe
       sailorKey: x.sailorKey,
       role: x.role,
     })),
-    r.scores.rp.sailors,
+    new Map([...r.scores.page.entries.flatMap((e) => (e.sailor ? [[e.sailor.key, e.sailor] as const] : [])), ...r.scores.rp.sailors]),
   )
+  if (singlehanded) writeEntrySailors(db, built.entries.map((e, i) => ({ entryId: entryIds[i]!, sailorKey: e.sailorKey })), sailorIdOf)
   // Scored from what was just stored, rather than reading it back.
   db.later(
     ...resultStatements(regattaId, {
@@ -513,6 +534,6 @@ export async function writeRegatta(db: Batch, r: SyncedRegatta): Promise<WriteRe
       countAllRaces: built.countAllRaces,
     }),
   )
-  const rotation = await postRotation(built.entries.map((e, i) => ({ id: entryIds[i]!, name: e.name, link: e.teamLink })))
+  const rotation = await postRotation(built.entries.map((e, i) => ({ id: entryIds[i]!, name: e.name, link: e.teamLink, sailorKey: e.sailorKey })))
   return { regattaId, created, newTeams, newSailors, rotation }
 }

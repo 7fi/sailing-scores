@@ -31,6 +31,7 @@ const initial = computed<RegattaInput>(() => ({
   boatClassId: options.value?.boatClasses[0]?.id ?? null,
   scoring: 'standard',
   divisionCount: 2,
+  singlehanded: false,
   participant: 'coed',
   type: 'conference',
   hostTeamIds: mine.value.slice(0, 1),

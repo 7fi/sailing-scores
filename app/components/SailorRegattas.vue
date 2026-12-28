@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SailorResult, SailorRole } from '~~/shared/types/api'
 import { dateRange, ordinal } from '~~/shared/utils/format'
-import { likelyWords, RACES_TO_BE_RANKED, rankingPath, ratingText, signed } from '~~/shared/utils/rankings'
+import { likelyWords, listHeading, racesToBeRanked, rankingPath, ratingText, roleOf, signed } from '~~/shared/utils/rankings'
 import { useSailorRankings } from '~/services/rankings'
 
 /**
@@ -14,12 +14,9 @@ const { data } = await useSailorRankings(() => props.slug)
 
 const route = useRoute()
 const roles = computed(() => data.value?.roles ?? [])
-const role = computed(() => roles.value.find((r) => r.list === `${route.query.role}s`) ?? roles.value[0])
+const role = computed(() => roles.value.find((r) => roleOf(r.list) === route.query.role) ?? roles.value[0])
 const roleChoices = computed(() =>
-  roles.value.map((r, i) => {
-    const name = r.list === 'skippers' ? 'skipper' : 'crew'
-    return { label: name === 'skipper' ? 'Skipper' : 'Crew', query: { role: i ? name : undefined }, picked: r === role.value }
-  }),
+  roles.value.map((r, i) => ({ label: listHeading(r.list), query: { role: i ? roleOf(r.list) : undefined }, picked: r === role.value })),
 )
 const show = computed(() => (route.query.chart === 'rating' ? 'rating' : 'rank'))
 const chartChoices = computed(() => [
@@ -33,7 +30,7 @@ const parts = computed(() => {
   const r = role.value
   if (!r?.now) return []
   return [
-    ...(r.list === 'skippers' ? [{ label: 'Average ranked skipper', value: '1500' }] : []),
+    ...(r.list === 'crews' ? [] : [{ label: r.list === 'skippers' ? 'Average ranked skipper' : 'Average of those ranked', value: '1500' }]),
     { label: 'Own sailing', value: signed(r.now.parts.own) },
     ...(r.now.parts.skippers == null ? [] : [{ label: 'Usual skippers', value: signed(r.now.parts.skippers) }]),
   ]
@@ -60,7 +57,7 @@ const pointed = ref<string | null>(null)
             <span>Rating {{ ratingText(role.now.rating, role.list) }} ±{{ Math.round(role.now.margin) }}</span>
           </p>
           <p v-else-if="role.now">
-            {{ role.now.races }} of the {{ RACES_TO_BE_RANKED }} races in 12 months it takes to be ranked. Rating so far:
+            {{ role.now.races }} of the {{ racesToBeRanked(role.list) }} {{ role.list === 'singlehanded' ? 'singlehanded ' : '' }}races in 12 months it takes to be ranked. Rating so far:
             {{ ratingText(role.now.rating, role.list) }} ±{{ Math.round(role.now.margin) }}
           </p>
           <p v-else>
@@ -79,7 +76,7 @@ const pointed = ref<string | null>(null)
           </dl>
         </div>
         <div class="flex gap-2">
-          <ToggleLinks v-if="roles.length > 1" label="Skipper or crew" :choices="roleChoices" />
+          <ToggleLinks v-if="roles.length > 1" label="Place in the boat" :choices="roleChoices" />
           <ToggleLinks v-if="hasRank" label="What the chart shows" :choices="chartChoices" />
         </div>
       </div>

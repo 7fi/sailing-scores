@@ -6,6 +6,7 @@
 import { parse, type HTMLElement } from 'node-html-parser'
 import { burgeeCode } from './burgees'
 import { teamLinkFrom } from './names'
+import { sailorCell, type PageSailor } from './sailorsPage'
 
 export type Cell =
   | { kind: 'place'; place: number }
@@ -24,7 +25,10 @@ export interface PageEntry {
   school: string
   /** techscore's school code, from the burgee image on the team's total row. */
   burgee: string | null
+  /** "Terriers 2". Empty in singlehanded regattas, whose pages have the sailor instead (see nameSinglehanded). */
   boatName: string
+  /** Whose boat it is, in a singlehanded regatta. Null if techscore doesn't say. */
+  sailor: (PageSailor & { key: string }) | null
   /** division -> race number -> cell; a race the boat has no score in is absent. */
   races: Map<string, Map<number, Cell>>
   penalties: TeamPenalty[]
@@ -109,14 +113,21 @@ export function parseDetails(html: string): RegattaDetails | null {
   return d.name && d.start ? d : null
 }
 
+/** The boat's name from a cell that also has its school, and maybe its sailor: "Green Wave 7<br/><a>Tulane</a>". */
+function oneRowName(td: HTMLElement): string {
+  const others = td.querySelectorAll('a, .singlehanded-sailor-span').map((el) => text(el))
+  return others.reduce((name, other) => name.replace(other, ' '), text(td)).replace(/\s+/g, ' ').trim()
+}
+
 export function parseFullScores(html: string): FullScores | null {
   const doc = parse(html)
   const table = doc.querySelector('table.results')
   if (!table) return null
 
   const headers = table.querySelectorAll('thead th')
-  // Columns: tiebreak, place, team, division, one per race, team penalty, total.
-  const raceNumbers = headers.slice(4, -2).map((th) => Number(text(th)))
+  // Columns: tiebreak, place, team, division (if there's more than one), one per race, team penalty, total.
+  const firstRace = text(headers[3]) === 'Div.' ? 4 : 3
+  const raceNumbers = headers.slice(firstRace, -2).map((th) => Number(text(th)))
   const rows = table.querySelectorAll('tbody > tr')
   const perTeam = rows.findIndex((r) => r.classList.contains('totalrow')) + 1
   if (perTeam < 2) return null
@@ -126,22 +137,25 @@ export function parseFullScores(html: string): FullScores | null {
   for (let i = 0; i + perTeam <= rows.length; i += perTeam) {
     const group = rows.slice(i, i + perTeam)
     const first = group[0]!.querySelectorAll('td')
-    const link = first[2]?.querySelector('a')
+    const link = first[2]?.querySelectorAll('a').find((a) => a.getAttribute('href')?.includes('/schools/'))
     const teamLink = teamLinkFrom(link?.getAttribute('href')) ?? ''
-    const boatName = divisionCount > 1 ? text(group[1]!.querySelectorAll('td')[2]) : text(first[2])
+    const school = text(link)
+    // With several divisions the boat's name is on the second one's row. With one it's in the same cell as the school.
+    const boatName = divisionCount > 1 ? text(group[1]!.querySelectorAll('td')[2]) : oneRowName(first[2]!)
+    const sailorSpan = first[2]?.querySelector('.singlehanded-sailor-span')
     const races = new Map<string, Map<number, Cell>>()
     const penalties: TeamPenalty[] = []
     for (const row of group.slice(0, divisionCount)) {
       const tds = row.querySelectorAll('td')
-      const division = text(tds[3])
+      const division = firstRace === 4 ? text(tds[3]) : 'A'
       divisions.add(division)
       const scores = new Map<number, Cell>()
       raceNumbers.forEach((n, k) => {
-        const c = cell(tds[4 + k]!)
+        const c = cell(tds[firstRace + k]!)
         if (c) scores.set(n, c)
       })
       races.set(division, scores)
-      const penalty = tds[4 + raceNumbers.length]
+      const penalty = tds[firstRace + raceNumbers.length]
       const type = text(penalty)
       if (type) {
         const title = (penalty!.getAttribute('title') ?? '').trim()
@@ -154,9 +168,10 @@ export function parseFullScores(html: string): FullScores | null {
     entries.push({
       place: Number(text(first[1])),
       teamLink,
-      school: text(link),
+      school,
       burgee: img ? burgeeCode(img) : null,
       boatName,
+      sailor: sailorSpan ? sailorCell(sailorSpan, school) : null,
       races,
       penalties,
       penaltyPoints: penaltyTotal ? Number(/[\d.]+/.exec(text(penaltyTotal))?.[0] ?? 0) : 0,

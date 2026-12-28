@@ -1,13 +1,14 @@
 /** Sail rotations: read (public and manage pages) and save (scorers). See shared/scoring/rotation.ts. */
 import { effectiveRotation, postedRotation, type PostedBoat, type Rotation, type StoredRotation } from '../../../shared/scoring/rotation'
 import { DIVISIONS, type Division, type ScoringFormat } from '../../../shared/scoring/types'
-import type { MyBoat, RegattaRotation, RegattaSummary } from '../../../shared/types/api'
+import type { EntrySailor, MyBoat, RegattaRotation, RegattaSummary } from '../../../shared/types/api'
 import { validateRotation } from '../../../shared/validation/rotation'
 import type { RotationInput } from '../../../shared/validation/schemas'
 import { connExec, connQuery, query, queryOne, withTransaction } from '../../utils/db'
 import { rejectIf } from '../../utils/http'
 import { lockOpenRegatta } from './manageRegattas'
 import { teamRotation } from './teamRacing'
+import { entrySailorJson, parseEntrySailor } from './teamRef'
 
 interface RotationShape {
   id: number
@@ -61,9 +62,9 @@ export async function loadRotation(regatta: RotationShape, entryIds: number[]): 
 /** The public Rotation page: every team's sail in every race. */
 export async function regattaRotation(regatta: RegattaSummary): Promise<RegattaRotation> {
   const [entries, last] = await Promise.all([
-    query<{ id: number; name: string; slug: string; school_name: string }>(
-      `SELECT e.id, e.name, t.slug, t.school_name
-         FROM entries e JOIN teams t ON t.id = e.team_id
+    query<{ id: number; name: string; slug: string; school_name: string; sailor: EntrySailor | string | null }>(
+      `SELECT e.id, e.name, t.slug, t.school_name, ${entrySailorJson('s')} AS sailor
+         FROM entries e JOIN teams t ON t.id = e.team_id LEFT JOIN sailors s ON s.id = e.sailor_id
         WHERE e.regatta_id = ? ORDER BY t.school_name, e.name`,
       [regatta.id],
     ),
@@ -72,7 +73,12 @@ export async function regattaRotation(regatta: RegattaSummary): Promise<RegattaR
   const { scoring } = regatta
   return {
     regatta,
-    entries: entries.map((e) => ({ id: e.id, name: e.name, team: { slug: e.slug, schoolName: e.school_name } })),
+    entries: entries.map((e) => ({
+      id: e.id,
+      name: e.name,
+      team: { slug: e.slug, schoolName: e.school_name },
+      ...(regatta.singlehanded ? { sailor: parseEntrySailor(e.sailor) } : {}),
+    })),
     rotation: scoring === 'team' ? null : await loadRotation({ ...regatta, scoring }, entries.map((e) => e.id)),
     teamRacing: scoring === 'team' ? await teamRotation(regatta.id) : null,
     lastRaces: Object.fromEntries(last.map((l) => [l.division, l.n])),
@@ -93,9 +99,12 @@ export async function sailorBoats(regattaId: number, startDate: string, userId: 
     [regattaId, sailor.id],
   )
   if (sailed.length) return sailed.map((b) => ({ entryId: b.entry_id, division: b.division, confirmed: true }))
+  // At a singlehanded regatta it's known before racing who each boat is.
+  const own = await query<{ id: number }>('SELECT id FROM entries WHERE regatta_id = ? AND sailor_id = ?', [regattaId, sailor.id])
+  if (own.length) return own.map((e) => ({ entryId: e.id, division: null, confirmed: true }))
   const entries = await query<{ id: number }>(
     `SELECT e.id FROM entries e JOIN teams t ON t.id = e.team_id JOIN sailors s ON s.team_id = t.id
-      WHERE e.regatta_id = ? AND s.id = ? AND (s.grad_year IS NULL OR s.grad_year >= YEAR(?))
+      WHERE e.regatta_id = ? AND s.id = ? AND e.sailor_id IS NULL AND (s.grad_year IS NULL OR s.grad_year >= YEAR(?))
       ORDER BY e.name`,
     [regattaId, sailor.id, startDate],
   )

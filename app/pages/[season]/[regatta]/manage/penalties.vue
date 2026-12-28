@@ -8,6 +8,7 @@ const { data, key, base, refresh, locked } = useManageRegatta()
 if (!data.value.access.score) await navigateTo(`${base.value}/manage/rp`, { replace: true })
 
 const divisions = computed(() => DIVISIONS.slice(0, data.value.details.divisionCount) as Division[])
+const multi = computed(() => divisions.value.length > 1)
 const entryById = computed(() => new Map(data.value.entries.map((e) => [e.id, e])))
 
 const form = reactive({
@@ -34,13 +35,13 @@ async function remove(id: number) {
 
 <template>
   <div v-if="data.access.score">
-    <SectionHeading>Team penalties <span class="font-normal normal-case">PR 33(a): points added to one division</span></SectionHeading>
+    <SectionHeading>Team penalties <span class="font-normal normal-case">PR 33(a): points added to {{ multi ? 'one division' : 'the total' }}</span></SectionHeading>
     <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
       <table class="text-[13px] leading-5">
         <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
           <tr>
             <th scope="col" class="px-2 py-1 text-left">Team</th>
-            <th scope="col" class="px-2 py-1 text-left">Div</th>
+            <th v-if="multi" scope="col" class="px-2 py-1 text-left">Div</th>
             <th scope="col" class="px-2 py-1 text-left">Type</th>
             <th scope="col" class="px-2 py-1 text-right">Points</th>
             <th scope="col" class="px-2 py-1 text-left">Comment</th>
@@ -50,9 +51,14 @@ async function remove(id: number) {
         <tbody class="divide-y divide-slate-100">
           <tr v-for="p in data.penalties" :key="p.id">
             <td class="px-2 py-0.5 whitespace-nowrap">
-              <TeamLink v-if="entryById.get(p.entryId)" :team="entryById.get(p.entryId)!.team" :suffix="entryById.get(p.entryId)!.name" />
+              <EntryLink
+                v-if="entryById.get(p.entryId)"
+                :team="entryById.get(p.entryId)!.team"
+                :name="entryById.get(p.entryId)!.name"
+                :sailor="entryById.get(p.entryId)!.sailor"
+              />
             </td>
-            <td class="px-2 py-0.5"><DivisionTag :division="p.division" /></td>
+            <td v-if="multi" class="px-2 py-0.5"><DivisionTag :division="p.division" /></td>
             <td class="px-2 py-0.5">{{ p.type }}</td>
             <td class="px-2 py-0.5 text-right tabular-nums">{{ pts(p.points) }}</td>
             <td class="max-w-64 truncate px-2 py-0.5 text-slate-600">{{ p.comment }}</td>
@@ -70,7 +76,7 @@ async function remove(id: number) {
             </td>
           </tr>
           <tr v-if="!data.penalties.length">
-            <td colspan="6" class="px-2 py-3 text-center text-slate-500">No penalties.</td>
+            <td :colspan="multi ? 6 : 5" class="px-2 py-3 text-center text-slate-500">No penalties.</td>
           </tr>
         </tbody>
       </table>
@@ -81,10 +87,10 @@ async function remove(id: number) {
         <label for="pen-entry" class="field-label">Team</label>
         <select id="pen-entry" v-model="form.entryId" required class="input max-w-64">
           <option :value="null" disabled>Choose…</option>
-          <option v-for="e in data.entries" :key="e.id" :value="e.id">{{ e.team.schoolName }} {{ e.name }}</option>
+          <option v-for="e in data.entries" :key="e.id" :value="e.id">{{ entryText(e) }}</option>
         </select>
       </div>
-      <div>
+      <div v-if="multi">
         <label for="pen-div" class="field-label">Division</label>
         <select id="pen-div" v-model="form.division" class="input">
           <option v-for="d in divisions" :key="d" :value="d">{{ d }}</option>

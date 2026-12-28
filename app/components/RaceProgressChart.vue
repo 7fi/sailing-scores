@@ -15,6 +15,8 @@ const props = defineProps<{ regatta: RegattaSummary; standings: StandingRow[]; p
 
 const divisions = computed(() => DIVISIONS.slice(0, props.regatta.divisionCount) as Division[])
 const view = ref<ProgressView>('all')
+/** With only one division, races go by their number alone. */
+const labelView = computed<ProgressView>(() => (divisions.value.length > 1 ? view.value : divisions.value[0]!))
 const views = computed(() => [
   { key: 'all' as ProgressView, label: 'All divisions' },
   ...divisions.value.map((d) => ({ key: d as ProgressView, label: `${d} Division` })),
@@ -23,16 +25,6 @@ const views = computed(() => [
 const standingById = computed(() => new Map(props.standings.map((s) => [s.entryId, s])))
 /** Colors follow the team (its overall place), so switching divisions doesn't repaint anyone. */
 const colorById = computed(() => new Map(props.standings.map((s, i) => [s.entryId, teamColor(i)])))
-const repeatedSchools = computed(() => {
-  const seen = new Map<string, number>()
-  for (const s of props.standings) seen.set(s.team.slug, (seen.get(s.team.slug) ?? 0) + 1)
-  return new Set([...seen].filter(([, n]) => n > 1).map(([slug]) => slug))
-})
-/** "UC Santa Barbara 1" for a boat named "Gauchos 1": the number is what tells them apart. */
-const nameOf = (s: StandingRow) => {
-  if (!repeatedSchools.value.has(s.team.slug)) return s.team.schoolName
-  return `${s.team.schoolName} ${s.entryName.match(/\d+$/)?.[0] ?? s.entryName}`
-}
 
 const round1 = (x: number) => Math.round(x * 10) / 10
 const run = computed(() => runningTotals(props.progression, view.value))
@@ -48,7 +40,7 @@ const series = computed(() => {
       return {
         entryId: standing.entryId,
         standing,
-        name: nameOf(standing),
+        name: shortEntryName(standing, props.standings),
         color: colorById.value.get(standing.entryId)!,
         points,
         behind: points.map((p, i) => round1(p - sorted[i]![0]!)),
@@ -173,7 +165,7 @@ const tip = computed(() => {
   const flip = x(i) + 12 + 200 > plotRight.value
   return {
     s,
-    race: stepLabel(steps.value[i]!, view.value),
+    race: stepLabel(steps.value[i]!, labelView.value),
     line: `${place} · ${pts(s.points[i])} pts · ${gap}`,
     cx: x(i),
     cy: y(s.depth[i]!),
@@ -222,7 +214,7 @@ const tip = computed(() => {
               :y="m.top + plotH + 18"
               text-anchor="middle"
               class="fill-slate-500"
-              >{{ stepLabel(s, view) }}</text
+              >{{ stepLabel(s, labelView) }}</text
             >
           </template>
           <line v-if="tip" :x1="tip.cx" :x2="tip.cx" :y1="m.top" :y2="m.top + plotH" class="stroke-slate-300" shape-rendering="crispEdges" />
@@ -316,7 +308,7 @@ const tip = computed(() => {
     </div>
     <p class="mt-1 text-xs text-slate-500">
       Running leader at the top, last place at the bottom; the gaps between are in proportion to points. Hover a line or pick
-      a team to follow it.
+      a {{ regatta.singlehanded ? 'sailor' : 'team' }} to follow it.
     </p>
   </section>
 </template>

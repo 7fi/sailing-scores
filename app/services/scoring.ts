@@ -2,7 +2,7 @@
  * Running a regatta: details, teams, scorers, races, penalties and RP, for its scorers, the
  * managers of its teams, and site admins. Every write rescores the regatta on the server.
  */
-import type { ManageOptions, ManageRegatta, ManageRp } from '~~/shared/types/api'
+import type { ManageEntrySailors, ManageOptions, ManageRegatta, ManageRp } from '~~/shared/types/api'
 import type { PenaltyInput, RaceInput, RegattaInput, RotationInput, RpInput } from '~~/shared/validation/schemas'
 import type { RegattaKey } from './regattas'
 
@@ -33,6 +33,14 @@ export const setRegattaFinal = (r: RegattaKey, final: boolean) => $fetch(`${path
 export const addEntry = (r: RegattaKey, teamId: number) => $fetch(`${path(r)}/entries`, { method: 'POST', body: { teamId } })
 
 export const removeEntry = (r: RegattaKey, entryId: number) => $fetch(`${path(r)}/entries/${entryId}`, { method: 'DELETE' })
+
+/** The sailors at a singlehanded regatta: the entries the user may name one for, and who can sail for them. */
+export const useEntrySailors = (r: MaybeRefOrGetter<RegattaKey>) =>
+  useFetch<ManageEntrySailors>(() => `${path(toValue(r))}/entries/sailors`)
+
+/** Say who an entry is. The RP for the races already sailed follows. */
+export const setEntrySailor = (r: RegattaKey, entryId: number, sailorId: number | null) =>
+  $fetch(`${path(r)}/entries/${entryId}/sailor`, { method: 'PUT', body: { sailorId } })
 
 export const addScorer = (r: RegattaKey, email: string) => $fetch(`${path(r)}/scorers`, { method: 'POST', body: { email } })
 

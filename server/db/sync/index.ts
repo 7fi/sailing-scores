@@ -5,6 +5,7 @@
  *   npm run db:sync -- --season f25          check other seasons instead (repeatable)
  *   npm run db:sync -- --all                 check every regatta in those seasons, not just recent ones
  *   npm run db:sync -- --team-racing         only look at team racing regattas, say to add them to seasons stored without
+ *   npm run db:sync -- --one-division        likewise, only singlehanded and one-division regattas
  *   npm run db:sync -- --regatta f26/oberg   fetch and store these regattas in full, whatever changed (repeatable)
  *   npm run db:sync -- --dry-run             fetch and score, write nothing
  *   npm run db:sync -- --rotations           only fetch rotations, for every stored regatta missing one (or --season f25)
@@ -30,7 +31,7 @@ import 'dotenv/config'
 import mysql from 'mysql2/promise'
 import { todayIn } from '../../../shared/utils/weekend'
 import { dbConfigFromEnv, describeDb, poolOptions } from '../config'
-import { FLEET_SCORINGS } from '../import/build'
+import { FLEET_SCORINGS, SINGLEHANDED_SCORING } from '../import/build'
 import { fetchBurgees } from '../import/burgees'
 import { list, together, type Statement } from '../statements'
 import { backfillRotations } from './backfillRotations'
@@ -45,7 +46,12 @@ const args = process.argv.slice(2)
 const many = (flag: string) => args.flatMap((a, i) => (a === flag && args[i + 1] ? [args[i + 1]!] : []))
 const DRY_RUN = args.includes('--dry-run')
 const ALL = args.includes('--all')
-const TEAM_ONLY = args.includes('--team-racing')
+/** The kinds of regatta to look at, by techscore's scoring. */
+const SCORINGS = args.includes('--team-racing')
+  ? new Set([TEAM_SCORING])
+  : args.includes('--one-division')
+    ? new Set(['1 Division', SINGLEHANDED_SCORING])
+    : new Set([...FLEET_SCORINGS, TEAM_SCORING])
 const REQUESTED = new Set(many('--regatta').map((k) => k.replace(/^\/|\/$/g, '')))
 const TODAY = todayIn(process.env.NUXT_TIMEZONE || 'America/New_York')
 const SEASONS = many('--season').length ? many('--season') : currentSeasons(TODAY)
@@ -61,7 +67,7 @@ const minutesSince = (d: Date | undefined) => (d ? (Date.now() - d.getTime()) / 
 /** Why a listed regatta should be looked at on this run, or null to leave it. */
 function reason(r: ListedRegatta, s: State | undefined): Why | null {
   if (REQUESTED.has(r.key)) return 'requested'
-  if (r.scoring !== TEAM_SCORING && (TEAM_ONLY || !FLEET_SCORINGS.has(r.scoring))) return null
+  if (!SCORINGS.has(r.scoring)) return null
   if (ALL) return 'all'
   if (r.status == null) {
     // On the upcoming schedule: details change rarely, but the rotation goes up just before racing.

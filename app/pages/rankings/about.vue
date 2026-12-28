@@ -3,11 +3,12 @@ useSeoMeta({ title: 'How the rankings work' })
 
 /** From the tables in ratings/README.md, which are made by `python -m ratings.backtest`. Update both together. */
 const accuracy = [
-  { kind: 'Fleet racing, all', regattas: 273, right: '71%' },
+  { kind: 'Fleet racing, all', regattas: 274, right: '71%' },
   { kind: 'National championships', regattas: 10, right: '64%' },
   { kind: 'National semifinals', regattas: 20, right: '71%' },
-  { kind: 'Conference championships', regattas: 114, right: '76%' },
+  { kind: 'Conference championships', regattas: 115, right: '76%' },
   { kind: 'Interconference regattas', regattas: 129, right: '69%' },
+  { kind: 'Singlehanded', regattas: 84, right: '67%' },
   { kind: 'Team racing, all', regattas: 284, right: '73%' },
 ]
 </script>
@@ -27,7 +28,7 @@ const accuracy = [
         <ul class="list-disc space-y-1 pl-5">
           <li>
             <strong>Rating.</strong> A boat rated 100 points above another should beat it in 64% of races, and one 200 above in 76%.
-            1500 is the average ranked skipper, or in team racing the average ranked team.
+            1500 is the average ranked skipper, or on the singlehanded and team racing lists the average of those ranked there.
           </li>
           <li>
             <strong>Likely between.</strong> Results can't settle the exact order. The dot is the place someone has, and the bar covers
@@ -57,6 +58,9 @@ const accuracy = [
             <strong>Skippers, crews and pairs</strong> with 15 or more fleet races in the last 12 months, who have raced this school year.
           </li>
           <li>
+            <strong>Singlehanded</strong> takes 10 or more singlehanded races in the last 12 months. Those don't count toward the 15 for skippers.
+          </li>
+          <li>
             <strong>Teams</strong> with a skipper who has sailed 6 or more races for them this school year. A team is rated with its
             best two skippers and best two crews, whoever sails on the day.
           </li>
@@ -83,6 +87,7 @@ const accuracy = [
         <p class="mt-2">
           Everyone starts out average and has to race their way up or down. One great weekend moves a rating some of the way, and
           a great season most of it. OCS, DSQ, DNF and the like count as last. DNS, DNC, redress and breakdowns don't count.
+          Neither do keelboats with crews of two or more, or match races.
         </p>
       </section>
 
@@ -93,6 +98,15 @@ const accuracy = [
           rating is their own effect on the boat, plus a share of how good their usual skippers are (12%) and of their team's
           strength (25%). Nobody is overlooked for sailing with only one skipper. Crew positions are less certain than skippers',
           and their likely places show it.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="mb-1 text-base font-semibold text-slate-900">Singlehanded</h2>
+        <p>
+          Someone alone in the boat is much the same skipper as with a crew, so a singlehanded rating is their skipper rating plus how much
+          better or worse they do alone. A regatta of either kind moves both ratings, its own kind the most. That was right about who would finish
+          ahead 69% of the time at 135 singlehanded regattas, against 65% going by their skippering alone.
         </p>
       </section>
 
@@ -140,7 +154,7 @@ const accuracy = [
           </table>
         </div>
         <p class="mt-2">
-          The team ranked first before each of the last 10 fleet racing national championships won 7 of them, and the winner was in the top
+          The team ranked first before each of the last 10 fleet racing national championships won 6 of them, and the winner was in the top
           three of 9.
         </p>
       </section>

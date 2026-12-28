@@ -83,7 +83,7 @@ Some older techscore regattas count every race a division sailed instead of appl
 
 Each run:
 1. Reads the current season's page on techscore (`/f26/`), plus the previous season's during the first month of a new one, and techscore's home page for its upcoming schedule.
-2. Picks the regattas worth a look, fleet and team racing (other formats, such as singlehanded, are skipped):
+2. Picks the regattas worth a look, fleet and team racing, with or without divisions, and singlehanded:
    - ones it hasn't stored yet
    - ones whose status on the season page changed
    - ones that started between 3 days ago and tomorrow, or on the upcoming schedule that start by tomorrow (their rotation goes up just before racing)
@@ -98,6 +98,7 @@ Each run:
 | `--season f25` | Check these seasons instead of the current one (repeatable) |
 | `--all` | Check every regatta in the seasons, not just recent ones (unchanged pages still cost a 304) |
 | `--team-racing` | Only look at team racing regattas, for example to add them to past seasons stored without them |
+| `--one-division` | Only look at singlehanded and one-division regattas, likewise |
 | `--regatta f26/oberg` | Fetch and store these regattas in full, ignoring saved ETags (repeatable) |
 | `--rotations` | Only fetch rotations, for every stored regatta that isn't final or has none (every season, or the ones given with `--season`). It can be stopped and run again. |
 
@@ -112,6 +113,16 @@ What it changes and what it leaves:
 - `techscore_sync` holds what the sync last saw of each regatta: the season page status, the ETags, when it was checked, and why it was skipped if it was.
 
 Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. It makes up to 32 requests to techscore at a time (`PARALLEL` in `techscore.ts`) and stores regattas one at a time, in the order listed. The User-Agent is `sailing-scores-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
+
+### Singlehanded and one-division regattas
+
+These have one division (`regattas.division_count` is 1), so pages leave out the division and only have a place overall. At a singlehanded one (`regattas.singlehanded`) each boat is one sailor's: `entries.sailor_id` says whose, and pages show the sailor first and their school second. Techscore's scores have the sailor but not the boat's name ("Bears 2"), which comes from its record of participation (`nameSinglehanded`).
+
+A normal run picks up the current season's. To add those of every past season, about 680 regattas:
+```sh
+npm run db:sync -- --one-division --season f12 $(for y in {13..26}; do echo --season s$y --season f$y; done)
+```
+It can be stopped and run again. The rankings count the singlehanded and the doublehanded ones from the next run on; for past weeks, see step 3 under Rankings.
 
 ### Team racing
 
@@ -194,14 +205,14 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/seasons`, `/[season]` | Season list (not in the nav); regattas in one season, under a header row for each Monday–Sunday week (`f25`, `s26`, …; anything else is a 404). In a season with both kinds, `?racing=fleet` or `?racing=team` shows one. |
 | `/[season]/[regatta]` | Standings, with per-division points. For team racing, each team's record and how it did against every other team. |
 | `/[season]/[regatta]/full-scores` | Every race for every boat in one table (a line per division under each team), with codes, penalties and races not yet counted. `?division=A` shows one division ranked by division place. For team racing, a grid of results for each round, or every race in order with `?view=races`; hovering a race shows who sailed it. |
-| `/[season]/[regatta]/sailors` | Record of participation: skipper and crew per boat, with the races they sailed. For team racing, each team's pairs, with how many races they sailed and won. |
+| `/[season]/[regatta]/sailors` | Record of participation: skipper and crew per boat, with the races they sailed. Not for singlehanded regattas, where every page has the sailors. For team racing, each team's pairs, with how many races they sailed and won. |
 | `/[season]/[regatta]/rotation` | The sail rotation, as posted on techscore or set here: which boat each team sails in each race, one table per division (one when divisions share boats), with each division's next race highlighted. A signed-in sailor sees "Your next boat: 13" at the top and their row highlighted. Until they're on the record of participation (often not before the regatta ends) the site doesn't know which division they sail, so it lists their team's next boat in each. For team racing it lists each race's two teams and their boats, and the sailor's next race. |
 | `/[season]/[regatta]/notices` | Notice board: the documents the host posted on techscore, with links to them there. Ones techscore no longer has are listed without a link. |
-| `/rankings`, `/rankings/skippers`, `…/crews`, `…/pairs` | The rankings (see Rankings): place, change since the ranking before, rating, and the places it's likely between. Teams have an open and a women's ranking (`?women=1`), in fleet racing and in team racing (`?racing=team`). `?conference=` shows one conference, with places in it and nationally, `?q=` filters, `?day=` shows a past ranking (picked on the timeline, `RankingTimeline.vue`), and `?all=1` goes past the top 100. |
+| `/rankings`, `/rankings/skippers`, `…/crews`, `…/pairs`, `…/singlehanded` | The rankings (see Rankings): place, change since the ranking before, rating, and the places it's likely between. Teams have an open and a women's ranking (`?women=1`), in fleet racing and in team racing (`?racing=team`). `?conference=` shows one conference, with places in it and nationally, `?q=` filters, `?day=` shows a past ranking (picked on the timeline, `RankingTimeline.vue`), and `?all=1` goes past the top 100. |
 | `/rankings/about` | How the rankings work, who is on them and how accurate they are, in plain words. Its figures come from `ratings/README.md`: change both together. |
 | `/teams`, `/teams/[team]` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team), and one team's regattas, grouped by week, for a season (`?season=`, default current) |
 | `/teams/[team]/roster` | Roster and rankings: the team's skippers, crews and pairs, with class year, what they sailed that season and where they rank in the country, and the team's own place on each ranking over time. For a season (`?season=`, default current) with its last rankings, or as of the day of a past ranking (`?day=`), picked on the timeline or on a chart. |
-| `/profile/[slug]` | A sailor's public profile: name, team, class year, their latest regattas race by race, and their ranking and regattas together. A chart has their rank (or rating, `?chart=rating`) over time, with a bar under it for what each regatta did to the rating, as a skipper or as a crew (`?role=`). Under it is every regatta, with places and rating change; a click opens one to show who they sailed with and every race. Also everyone they've sailed with and everywhere they've sailed, with race counts, the regattas scored and teams managed. Signed-in users can follow them, here or from search results and team rosters. The slug of an account that has claimed a sailor redirects to the sailor. People who aren't sailors have no public profile (404). |
+| `/profile/[slug]` | A sailor's public profile: name, team, class year, their latest regattas race by race, and their ranking and regattas together. A chart has their rank (or rating, `?chart=rating`) over time, with a bar under it for what each regatta did to the rating, as a skipper, as a crew or singlehanded (`?role=`). Under it is every regatta, with places and rating change; a click opens one to show who they sailed with and every race. Also everyone they've sailed with and everywhere they've sailed, with race counts, the regattas scored and teams managed. Signed-in users can follow them, here or from search results and team rosters. The slug of an account that has claimed a sailor redirects to the sailor. People who aren't sailors have no public profile (404). |
 | `/profile` | Your own profile: edit your name and class year, see the regattas you score (one season at a time, `?season=`, starting with the latest you score in) and the sailor claims you can review, and change your password. Your email and the sailors you follow are only shown here. |
 | `/venues` | Every venue on a map (opening on the mainland; Hawaii is a pan away), then a table: location, regatta count, the team that has hosted there most, and the last and next regattas |
 | `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas |
@@ -210,7 +221,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/admin/users`, `/admin/sailors`, `/admin/seasons` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; sailors with more than one record, to merge (`?keep=slug&merge=slug` compares two); and the seasons. |
 | `/privacy` | The privacy policy. A notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
 | `/regattas/new` | Create a regatta (team managers and admins) |
-| `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp` | Scoring and RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. A regatta copied from techscore can only have its rotation changed; the rest links there. |
+| `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp`, `…/sailors` | Scoring and RP. A singlehanded regatta has a Sailors tab in place of RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. A regatta copied from techscore can only have its rotation changed; the rest links there. |
 | `/hub/[team]` and under it | The team hub: private events, calendar and chat, for teams that turn it on (see Team hub). A 404 for everyone else. The team's name in the header opens it. |
 | `/hub/[team]/manage` | The hub's Manage tab: season roster, team managers, sailor claims to approve or reject, and the hub's switch and who gets in. Managers and site admins can open it whether or not the hub is on. `/teams/[team]/manage` redirects here. |
 
@@ -280,6 +291,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 
 ### Data model notes
 - **Teams vs entries.** A team is the organization (usually a school). An `entry` is that team's boats in one regatta. A team can have several entries, e.g. "Huskies" and "Huskies 2".
+- **Singlehanded entries.** At a singlehanded regatta an entry is one sailor's boat, and `entries.sailor_id` says whose. It's null while nobody has said, and for every other regatta. `rp_entries` has them as the skipper of each race sailed, so everything that reads the RP works the same.
 - **Rosters.** `roster_entries` records which sailors were on which team each season. `sailors.team_id` is only the current team, so past rosters stay correct after transfers and graduation.
 - **Sailors and users.** Sailors are separate from login users. `sailors.user_id` is set once a user claims a sailor record, which keeps RP entry possible for sailors who never sign up.
 - **Profiles.** Every account gets a `profiles` row (created on first use) with its own slug and class year. It's private unless the account has claimed a sailor. Sailor slugs and profile slugs share one namespace under `/profile/`. Once an account has claimed a sailor, the sailor's slug, name and class year are the ones shown and edited.
@@ -349,9 +361,9 @@ Not built yet: notifications when the site isn't open (needs an email or web pus
 
 ## Rankings
 
-`npm run rankings` ranks teams, skippers, crews and skipper-crew pairs by strength from the last 4.5 years of results, with separate team racing lists. It's written in Python and explained in [ratings/README.md](ratings/README.md): how it works, how accurate it is, how to set it up and how to read the code. The site shows whatever has been saved. To start:
+`npm run rankings` ranks teams, skippers, crews, skipper-crew pairs and singlehanded sailors by strength from the last 4.5 years of results, with separate team racing lists. It's written in Python and explained in [ratings/README.md](ratings/README.md): how it works, how accurate it is, how to set it up and how to read the code. The site shows whatever has been saved. To start:
 
-1. Apply `020_rankings.sql` and `021_rating_changes.sql` (`npm run db:migrate`) **before** deploying the site's code: team pages and profiles read their tables, and fail without them.
+1. Apply `020_rankings.sql`, `021_rating_changes.sql` and `022_singlehanded.sql` (`npm run db:migrate`) **before** deploying the site's code: team pages and profiles read their tables, and fail without them.
 2. `npm run rankings`. Until then the rankings pages say there are none yet, and profiles leave them out.
 3. `npm run rankings -- --since 2022-08-01`, once, to fill in past weeks for the history charts and what past regattas did to each sailor's rating.
 4. Turn on the weekly timer.
@@ -396,6 +408,7 @@ The seed and the import empty `team_managers`, `regatta_scorers` and `sailor_cla
 - **Races:** finishes for one race at a time (every division together in combined scoring). A race is created when it's first saved, and boats left blank score DNC. Each save rescores the regatta in the same transaction (`recomputeRegatta`). The regatta moves from scheduled to in progress when its first race is scored.
 - **Penalties:** PR 33(a) team penalties.
 - **RP:** each entry's skippers and crews per division, with the races they sailed. Sailors come from the team's roster for the regatta's season. Each race takes at most one skipper and `boat_classes.crew_count` crews, and nobody can sail in two boats in the same race.
+- **Sailors**, in place of RP at a singlehanded regatta: whose each boat is, from the team's roster. The RP follows from it: they're down for every race sailed, before and after they were named. Pick Singlehanded under Divisions when creating the regatta.
 
 **Finalizing** needs at least one counted race. It locks details, teams, finishes, penalties and RP until an admin reopens the regatta. Scorers can still be changed.
 

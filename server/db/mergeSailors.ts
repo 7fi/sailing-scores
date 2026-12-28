@@ -131,6 +131,7 @@ export async function mergeSailors(conn: Conn, { keep: keepId, merge: mergeId, b
     'UPDATE rp_entries SET recorded_as = COALESCE(recorded_as, sailor_id), sailor_id = ? WHERE sailor_id = ?',
     [keepId, mergeId],
   )
+  await conn.query('UPDATE entries SET sailor_id = ? WHERE sailor_id = ?', [keepId, mergeId])
   const lists: Moved['lists'] = {}
   for (const [table, { key, rest = [] }] of Object.entries(LISTS)) {
     const same = key.map((c) => `k.${c} = t.${c}`).join(' AND ')
@@ -223,6 +224,12 @@ export async function undoMerge(conn: Conn, mergedId: number) {
   await conn.query('UPDATE rp_entries SET sailor_id = ?, recorded_as = NULLIF(recorded_as, ?) WHERE sailor_id = ? AND recorded_as IN (?)', [
     mergedId, mergedId, keepId, [mergedId, ...along],
   ])
+  // Singlehanded boats go back to whoever sailed them.
+  await conn.query(
+    `UPDATE entries e SET e.sailor_id = ?
+      WHERE e.sailor_id = ? AND EXISTS(SELECT 1 FROM rp_entries rp WHERE rp.entry_id = e.id AND rp.sailor_id = ?)`,
+    [mergedId, keepId, mergedId],
+  )
 
   for (const [table, list] of Object.entries(moved.lists)) {
     const { key, rest = [] } = LISTS[table]!

@@ -1,4 +1,4 @@
-"""Makes the published lists from the solved model: open and women's teams, skippers, crews and pairs."""
+"""Makes the published lists from the solved model: open and women's teams, skippers, crews, pairs and singlehanded."""
 
 from dataclasses import dataclass
 from datetime import date
@@ -27,6 +27,8 @@ class Rankings:
     skippers: pd.DataFrame  # sailor, team, races, ..., own_part, team_part
     crews: pd.DataFrame  # sailor, team, races, ..., own_part, team_part, skippers_part
     pairs: pd.DataFrame  # skipper, crew, team, races
+    # Like skippers. None if nobody has sailed singlehanded this school year.
+    singlehanded: pd.DataFrame | None = None  # sailor, team, races, ..., own_part, team_part
     # Added by team_racing.py, unless there are no team races on record.
     open_team_racing: pd.DataFrame | None = None  # team
     women_team_racing: pd.DataFrame | None = None  # team
@@ -48,6 +50,7 @@ def make_rankings(
     values = solution.values
     last_12_months = results.boats[results.boats.start_date >= months_before(day, settings.minimum_races_months)]
     squads = {role: squad(results.boats, sailors, role, day) for role in ("skipper", "crew")}
+    alone = squad(results.boats, sailors, "singlehanded", day)
 
     def rated(
         recipe: sparse.csr_matrix, plus: np.ndarray | float = 0, official: np.ndarray | None = None
@@ -82,6 +85,17 @@ def make_rankings(
     recipe = book.just("skipper", pairs.skipper) + book.just("crew", pairs.crew) + book.team_strength(pairs.team)
     pairs = pairs.join(rated(compared_with(average_skipper, recipe), AVERAGE_SKIPPER))
 
+    # ---------------------------------------------------------------- singlehanded: 1500 is the average of this list
+    singlehanded = listed(alone, last_12_months, "singlehanded") if len(alone) else None
+    if singlehanded is not None:
+        recipe = book.singlehanded_rating(singlehanded.sailor, singlehanded.team)
+        official = (singlehanded.races >= settings.singlehanded_minimum_races).to_numpy()
+        recipe = compared_with(average(recipe, official), recipe)
+        singlehanded = singlehanded.join(rated(recipe, AVERAGE_SKIPPER, official))
+        own = book.just("skipper", singlehanded.sailor) + book.just("singlehanded", singlehanded.sailor)
+        singlehanded["own_part"] = own @ values
+        singlehanded["team_part"] = singlehanded.rating - AVERAGE_SKIPPER - singlehanded.own_part
+
     # ---------------------------------------------------------------- teams: their best skippers and crews
     def rank_teams(skippers: pd.DataFrame, crews: pd.DataFrame) -> pd.DataFrame:
         skippers = regulars(skippers, settings.team_minimum_races)
@@ -93,7 +107,7 @@ def make_rankings(
 
     # The women's list is for teams that have sailed a women's regatta in the last 12 months.
     are_women = women(results.boats, sailors)
-    race_as_women = last_12_months.team[last_12_months.women]
+    race_as_women = last_12_months.team[last_12_months.women & ~last_12_months.singlehanded]
     women_squads = [
         everyone[everyone.sailor.isin(are_women) & everyone.team.isin(race_as_women)] for everyone in squads.values()
     ]
@@ -103,8 +117,10 @@ def make_rankings(
         "skippers": skippers,
         "crews": crews,
         "pairs": pairs,
+        "singlehanded": singlehanded,
     }
     # Best first, with those who have no position yet after everyone who does.
     for name, table in lists.items():
-        lists[name] = table.sort_values(["position", "rating"], ascending=[True, False], ignore_index=True)
+        if table is not None:
+            lists[name] = table.sort_values(["position", "rating"], ascending=[True, False], ignore_index=True)
     return Rankings(**lists)

@@ -4,7 +4,8 @@ import { raceRanges } from '~~/shared/utils/format'
 import { lineupWarnings, parseRaceList, validateRp, type RpLineInput } from '~~/shared/validation/rp'
 import { saveEntryRp, useEntryRp } from '~/services/scoring'
 
-const { data, key, locked } = useManageRegatta()
+const { data, key, base, locked } = useManageRegatta()
+if (data.value.details.singlehanded) await navigateTo(`${base.value}/manage/sailors`, { replace: true })
 const route = useRoute()
 const router = useRouter()
 
@@ -78,7 +79,7 @@ const parsed = computed(() => {
     for (const l of lines.value[d] ?? []) {
       if (l.sailorId == null) continue
       const races = parseRaceList(l.races)
-      if (!races) errors.push(`${d}: “${l.races}” isn't a race list. Use numbers and ranges, like 1-4, 7.`)
+      if (!races) errors.push(`${divisions.value.length > 1 ? `${d}: ` : ''}“${l.races}” isn't a race list. Use numbers and ranges, like 1-4, 7.`)
       else out.push({ sailorId: l.sailorId, role: l.role, races })
     }
     body[d] = out
@@ -145,7 +146,8 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
         <fieldset :disabled="locked" class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
           <section v-for="d in divisions" :key="d" class="rounded border border-slate-200 bg-surface">
             <h3 class="flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-2 py-1 text-[13px] font-semibold">
-              <DivisionTag :division="d" /> Division
+              <template v-if="divisions.length > 1"><DivisionTag :division="d" /> Division</template>
+              <template v-else>Who sailed</template>
               <span class="ml-auto text-xs font-normal text-slate-500">
                 {{ allRaces(d).length ? `Races ${raceRanges(allRaces(d))}` : 'No races sailed yet' }}
               </span>

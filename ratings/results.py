@@ -1,10 +1,13 @@
 """
 Reads fleet racing results from the database into two tables:
 
-boats     one row per skipper and crew in one division of one regatta ("a boat")
+boats     one row per skipper and crew in one division of one regatta ("a boat"). At a singlehanded regatta the
+          sailor is the skipper, and the crew is 0: nobody.
 finishes  one row per boat per race: where it finished, or that it didn't
 
-Only finished regattas are read. Team racing has its own ranking (team_racing.py).
+Only finished regattas are read. Team racing has its own ranking (team_racing.py). Boats with more than one
+crew are left out: a crew of four or eight isn't a skipper and a crew, and in testing those results didn't
+help predict the others. So is match racing, which techscore stores as one race with the final standings.
 """
 
 from dataclasses import dataclass
@@ -21,7 +24,7 @@ COUNTED_LAST = {"DNF", "RET", "OCS", "BFD", "UFD", "DSQ", "DNE", "RAF"}
 
 RESULTS_SQL = """
 SELECT g.id AS regatta, g.name AS regatta_name, g.type AS regatta_type,
-       g.participant = 'women' AS women, g.scoring = 'combined' AS combined,
+       g.participant = 'women' AS women, g.scoring = 'combined' AS combined, g.singlehanded,
        g.start_date, g.end_date, s.slug AS season,
        r.id AS race, r.number AS race_number, r.division,
        e.id AS entry, e.team_id AS team, t.conference_id AS conference,
@@ -33,7 +36,9 @@ SELECT g.id AS regatta, g.name AS regatta_name, g.type AS regatta_type,
   JOIN finishes f ON f.race_id = r.id
   JOIN entries e ON e.id = f.entry_id
   JOIN teams t ON t.id = e.team_id
- WHERE g.status = 'final' AND g.scoring <> 'team' AND g.start_date >= %s AND g.end_date < %s
+  LEFT JOIN boat_classes b ON b.id = g.boat_class_id
+ WHERE g.status = 'final' AND g.scoring <> 'team' AND COALESCE(b.crew_count, 1) <= 1
+   AND g.name NOT LIKE '%%match rac%%' AND g.start_date >= %s AND g.end_date < %s
 """
 
 # Two skippers (or crews) are on record for the same boat and race in about 40 cases. The first is used.
@@ -98,16 +103,16 @@ def tidy(rows: pd.DataFrame) -> Results:
     # different in every boat. They get a negative id of their own.
     weekend = rows.groupby(["entry", "division"]).ngroup() + 1
     rows["skipper"] = rows.skipper.fillna(-2 * weekend).astype(np.int64)
-    rows["crew"] = rows.crew.fillna(-2 * weekend - 1).astype(np.int64)
+    rows["crew"] = rows.crew.fillna(-2 * weekend - 1).astype(np.int64).mask(rows.singlehanded.astype(bool), 0)
     # A team without a conference is in one of its own.
     rows["conference"] = rows.conference.fillna(-rows.team).astype(np.int64)
     rows["half_year"] = [half_year(season) for season in rows.season]
-    for column in ("women", "home"):
+    for column in ("women", "singlehanded", "home"):
         rows[column] = rows[column].astype(bool)
 
     rows = rows.sort_values(["start_date", "regatta", "race", "place"], kind="stable")
     rows["boat"] = rows.groupby(BOAT, sort=False).ngroup()
-    about = ["regatta", "regatta_name", "regatta_type", "women", "start_date", "end_date", "half_year"]
+    about = ["regatta", "regatta_name", "regatta_type", "women", "singlehanded", "start_date", "end_date", "half_year"]
     boats = rows.drop_duplicates("boat")[[*about, *BOAT, "team", "conference", "home"]].reset_index(drop=True)
     boats["races"] = np.bincount(rows.boat)
     return Results(boats, rows[["race", "boat", "place", "finished"]].reset_index(drop=True))

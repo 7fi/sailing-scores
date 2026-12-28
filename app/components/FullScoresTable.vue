@@ -74,7 +74,7 @@ const sailorsIn = (entryId: number, division: Division, race: number) => {
 }
 
 /** The sailor list needs a single division on the table; the setting is kept in the URL meanwhile. */
-const canListSailors = computed(() => !combined.value && props.rp.some((r) => shown.value.includes(r.division)))
+const canListSailors = computed(() => !combined.value && !props.regatta.singlehanded && props.rp.some((r) => shown.value.includes(r.division)))
 const listSailors = computed({
   get: () => route.query.sailors === '1',
   set: (on) => navigateTo({ query: { ...route.query, sailors: on ? '1' : undefined } }, { replace: true }),
@@ -101,7 +101,7 @@ const hoveredSailors = computed(() => {
   if (!h) return []
   const { skippers, crews } = sailorsIn(h.team.standing.entryId, h.division, h.cell.number)
   return [
-    { label: 'Skipper', people: skippers },
+    { label: props.regatta.singlehanded ? 'Sailor' : 'Skipper', people: skippers },
     { label: 'Crew', people: crews },
   ].filter((g) => g.people.length)
 })
@@ -126,7 +126,7 @@ const hoveredSailors = computed(() => {
           <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
             <tr>
               <th scope="col" class="w-8 px-1.5 py-1 text-right">#</th>
-              <th scope="col" class="sticky left-0 z-10 bg-slate-50 px-2 py-1 text-left">Team</th>
+              <th scope="col" class="sticky left-0 z-10 bg-slate-50 px-2 py-1 text-left">{{ regatta.singlehanded ? 'Sailor' : 'Team' }}</th>
               <th v-if="combined" scope="col" class="px-1.5 py-1 text-center"><span class="sr-only">Division</span></th>
               <th v-for="n in numbers" :key="n" scope="col" class="min-w-9 px-0.5 py-1 text-center" :class="{ 'text-faint': !numberCounted(n) }" :title="numberCounted(n) ? `Race ${n}` : `Race ${n}: not counted yet (PR 22(c))`">
                 {{ n }}
@@ -143,7 +143,7 @@ const hoveredSailors = computed(() => {
                   {{ team.position ?? '–' }}
                 </td>
                 <td :rowspan="team.lines.length" :class="td" class="sticky left-0 z-10 bg-inherit px-2 pr-4 align-top whitespace-nowrap">
-                  <TeamLink :team="team.standing.team" :suffix="team.standing.entryName" />
+                  <EntryLink :team="team.standing.team" :name="team.standing.entryName" :sailor="team.standing.sailor" />
                   <ul v-if="canListSailors && listSailors" class="text-xs leading-4">
                     <li v-for="p in boatSailors(team.standing.entryId, line.division)" :key="`${p.role}:${p.sailor.slug}`">
                       <NuxtLink :to="`/profile/${p.sailor.slug}`">{{ p.sailor.name }}</NuxtLink>
@@ -180,7 +180,7 @@ const hoveredSailors = computed(() => {
       </div>
       <p class="mt-1.5 text-xs text-slate-500">
         <template v-if="hasUncounted">Grey races don't count yet: only races every division has completed count (PR 22(c)). </template>
-        Hover a score to see who sailed it.
+        <template v-if="!regatta.singlehanded">Hover a score to see who sailed it.</template>
       </p>
 
       <ClientOnly>

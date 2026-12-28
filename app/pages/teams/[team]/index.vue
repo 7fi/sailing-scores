@@ -94,7 +94,8 @@ const scoreLabel = computed(() => (data.value?.regattas.some(isTeamRacing) ? 'Sc
                     </span>
                   </td>
                   <td class="px-2 py-1 text-slate-600">
-                    <RowLink :to="`/${r.regatta.season}/${r.regatta.slug}`" />{{ e.name }}
+                    <RowLink :to="`/${r.regatta.season}/${r.regatta.slug}`" /><NuxtLink v-if="e.sailor" :to="`/profile/${e.sailor.slug}`">{{ e.sailor.name }}</NuxtLink
+                    ><template v-else>{{ e.name }}</template>
                   </td>
                   <td class="hidden px-2 py-1 text-right text-slate-600 whitespace-nowrap tabular-nums sm:table-cell">{{ e.record ? recordText(e.record) : pts(e.points) }}</td>
                   <td class="px-2 py-1 text-right"><Placement :position="e.position" :of="r.regatta.entryCount" /></td>

@@ -181,7 +181,7 @@ const regattaIds: number[] = []
 
 const regattaColumns = [
   'id', 'season_id', 'slug', 'name', 'start_date', 'end_date', 'venue_id', 'boat_class_id', 'scoring',
-  'division_count', 'participant', 'type', 'status', 'finalized_at',
+  'division_count', 'singlehanded', 'participant', 'type', 'status', 'finalized_at',
 ]
 
 interface Plan {
@@ -221,6 +221,7 @@ function createRegatta(season: (typeof seasons)[number], slugger: (s: string) =>
     boat.id,
     scoring,
     divisionCount,
+    singlehanded,
     women ? 'women' : 'coed',
     type,
     status,
@@ -366,6 +367,9 @@ async function main() {
       }
       console.log(`${name.padEnd(16)} ${t.rows.length}`)
     }
+    // At a singlehanded regatta each entry is its sailor.
+    await conn.query(`UPDATE entries e JOIN regattas r ON r.id = e.regatta_id AND r.singlehanded
+      SET e.sailor_id = (SELECT MIN(rp.sailor_id) FROM rp_entries rp WHERE rp.entry_id = e.id)`)
     // Account and sailor profiles share one slug namespace: move any account a new sailor now clashes with.
     await conn.query(`UPDATE profiles p JOIN sailors s ON s.slug = p.slug
       SET p.slug = LEFT(CONCAT(p.slug, '-', LEFT(REPLACE(p.user_id, '-', ''), 6)), 96)`)

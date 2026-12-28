@@ -25,6 +25,7 @@ def finish_rows(
             "regatta_type": "conference",
             "women": 0,
             "combined": 0,
+            "singlehanded": 0,
             "start_date": day,
             "end_date": day + timedelta(days=1),
             "season": "f25",

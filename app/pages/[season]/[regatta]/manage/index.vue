@@ -40,8 +40,8 @@ async function addEntry() {
     await refresh()
   }
 }
-async function removeEntry(entry: { id: number; name: string; team: { schoolName: string } }) {
-  if (!confirm(`Remove ${entry.team.schoolName} ${entry.name}? Its finishes, penalties and RP are deleted too.`)) return
+async function removeEntry(entry: (typeof data.value.entries)[number]) {
+  if (!confirm(`Remove ${entryText(entry)}? Its finishes, penalties and RP are deleted too.`)) return
   if (await entries.run(() => removeRegattaEntry(key.value, entry.id))) await refresh()
 }
 
@@ -68,7 +68,7 @@ async function deleteRegatta() {
 </script>
 
 <template>
-  <div v-if="data.access.score" class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+  <div v-if="data.access.score" class="grid grid-cols-[minmax(0,1fr)] items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
     <section>
       <SectionHeading>Details</SectionHeading>
       <fieldset v-if="options" :disabled="locked">
@@ -94,16 +94,16 @@ async function deleteRegatta() {
     <div class="space-y-4">
       <section>
         <SectionHeading>
-          Teams <span class="font-normal normal-case">{{ data.entries.length }}</span>
+          {{ data.details.singlehanded ? 'Boats' : 'Teams' }} <span class="font-normal normal-case">{{ data.entries.length }}</span>
         </SectionHeading>
         <ul v-if="data.entries.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
           <li v-for="e in data.entries" :key="e.id" class="flex items-center gap-2 px-2 py-0.5">
-            <TeamLink :team="e.team" :suffix="e.name" />
+            <EntryLink :team="e.team" :name="e.name" :sailor="e.sailor" />
             <button
               v-if="!locked"
               type="button"
               class="ml-auto px-1 text-slate-400 hover:text-red-700"
-              :aria-label="`Remove ${e.team.schoolName} ${e.name}`"
+              :aria-label="`Remove ${entryText(e)}`"
               :disabled="entries.pending.value"
               @click="removeEntry(e)"
             >
@@ -122,7 +122,10 @@ async function deleteRegatta() {
           />
           <button type="submit" class="btn" :disabled="teamToAdd === null || entries.pending.value">Add</button>
         </form>
-        <p v-if="!locked" class="mt-1 text-xs text-slate-500">Adding a team twice enters a second boat set (Huskies 2).</p>
+        <p v-if="!locked && data.details.singlehanded" class="mt-1 text-xs text-slate-500">
+          Add a team once for each of its sailors, then say who they are on the <NuxtLink :to="`${base}/manage/sailors`">Sailors</NuxtLink> tab.
+        </p>
+        <p v-else-if="!locked" class="mt-1 text-xs text-slate-500">Adding a team twice enters a second boat set (Huskies 2).</p>
         <FormErrors :errors="entries.errors.value" class="mt-1" />
       </section>
 

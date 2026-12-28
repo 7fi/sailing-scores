@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { raceSails, sailColor, sameInEveryDivision, type Rotation } from '~~/shared/scoring/rotation'
 import type { Division } from '~~/shared/scoring/types'
-import type { TeamRef } from '~~/shared/types/api'
+import type { RegattaRotation } from '~~/shared/types/api'
 
 /**
  * Every team's sail in every race, one table per division (one table when divisions share sails).
  * Races in a row sailed in the same boats share a column. `next` highlights each division's next race.
  */
 const props = defineProps<{
-  entries: { id: number; name: string; team: TeamRef }[]
+  entries: RegattaRotation['entries']
   rotation: Rotation
   /** Races to show. */
   races: number
@@ -64,7 +64,7 @@ const setLabel = (s: RaceSet, of: RaceSet[]) => (of.length === 1 ? 'All races' :
         <table class="text-[13px] leading-5 tabular-nums">
           <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500">
             <tr>
-              <th scope="col" class="sticky left-0 bg-slate-50 px-2 py-1 text-left uppercase">Team</th>
+              <th scope="col" class="sticky left-0 bg-slate-50 px-2 py-1 text-left uppercase">{{ entries.some((e) => e.sailor) ? 'Sailor' : 'Team' }}</th>
               <th
                 v-for="s in d.sets"
                 :key="s.first"
@@ -80,7 +80,7 @@ const setLabel = (s: RaceSet, of: RaceSet[]) => (of.length === 1 ? 'All races' :
           <tbody class="divide-y divide-slate-100">
             <tr v-for="r in d.rows" :key="r.entryId" :class="r.mine ? 'bg-navy-50 font-semibold' : ''">
               <td class="sticky left-0 px-2 py-0.5 whitespace-nowrap" :class="r.mine ? 'bg-navy-50' : 'bg-surface'">
-                <TeamLink v-if="r.entry" :team="r.entry.team" :suffix="r.entry.name" />
+                <EntryLink v-if="r.entry" :team="r.entry.team" :name="r.entry.name" :sailor="r.entry.sailor" />
               </td>
               <td
                 v-for="(c, i) in r.cells"

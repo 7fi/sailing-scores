@@ -7,13 +7,16 @@ import { parse, type HTMLElement } from 'node-html-parser'
 import { DIVISIONS, type Division } from '../../../shared/scoring/types'
 import { burgeeCode } from '../import/burgees'
 import { teamLinkFrom } from '../import/names'
+import { sailorCell, type PageSailor } from '../import/sailorsPage'
 
 export interface RotationRow {
   teamLink: string
   school: string
   burgee: string | null
-  /** "Terriers 2", without the school. */
+  /** "Terriers 2", without the school. In a singlehanded regatta, the sailor's name. */
   boatName: string
+  /** Whose boat it is, in a singlehanded regatta. */
+  sailor: (PageSailor & { key: string }) | null
   division: Division
   /** By race, from race 1; null where the page has none. */
   sails: (string | null)[]
@@ -59,13 +62,16 @@ export function parseRotationsPage(html: string): RotationsPage | null {
       })
       if (!sails.some(Boolean)) continue
       const school = text(link)
+      const span = team.querySelector('.singlehanded-sailor-span')
+      const sailor = span ? sailorCell(span, school) : null
       const img = tr.querySelector('img')?.getAttribute('src')
       divisions.add(division)
       rows.push({
         teamLink,
         school,
         burgee: img ? burgeeCode(img) : null,
-        boatName: text(team).slice(school.length).trim(),
+        boatName: sailor?.name ?? text(team).slice(school.length).trim(),
+        sailor,
         division,
         sails: Array.from(sails, (s) => s ?? null),
         colors: colors.some(Boolean) ? Array.from(colors, (c) => c ?? null) : null,

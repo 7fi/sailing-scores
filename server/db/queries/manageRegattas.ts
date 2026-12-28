@@ -3,7 +3,7 @@
  * Scores live in scoring.ts. Every write that changes results runs recomputeRegatta in the same transaction.
  */
 import type { Division, FinishCode, ScoringFormat } from '../../../shared/scoring'
-import type { ManageOptions, ManageRegatta, RegattaAccess, RegattaType } from '../../../shared/types/api'
+import type { EntrySailor, ManageOptions, ManageRegatta, RegattaAccess, RegattaType } from '../../../shared/types/api'
 import { nextEntryName, nextSlug, slugify } from '../../../shared/utils/slug'
 import { techscoreRegatta } from '../../../shared/utils/techscore'
 import type { RegattaInput } from '../../../shared/validation/schemas'
@@ -14,6 +14,7 @@ import { recomputeRegatta } from '../recompute'
 import type { RegattaRow } from '../types'
 import { standings, summariesByIds } from './regattas'
 import { loadRotation } from './rotations'
+import { entrySailorJson, parseEntrySailor } from './teamRef'
 
 export const FINAL_MESSAGE = 'This regatta is final, so it is locked. An admin can reopen it.'
 export const TECHSCORE_MESSAGE = 'This regatta is scored on techscore, and this site copies it. Make the change there.'
@@ -68,9 +69,9 @@ export async function manageRegatta(row: FleetRegattaRow, access: RegattaAccess)
   const id = row.id
   const [hosts, entries, scorers, races, finishes, penalties, table, summary] = await Promise.all([
     query<{ team_id: number }>('SELECT team_id FROM regatta_hosts WHERE regatta_id = ? ORDER BY team_id', [id]),
-    query<{ id: number; name: string; team_id: number; slug: string; school_name: string }>(
-      `SELECT e.id, e.name, t.id AS team_id, t.slug, t.school_name
-         FROM entries e JOIN teams t ON t.id = e.team_id
+    query<{ id: number; name: string; team_id: number; slug: string; school_name: string; sailor: EntrySailor | string | null }>(
+      `SELECT e.id, e.name, t.id AS team_id, t.slug, t.school_name, ${entrySailorJson('s')} AS sailor
+         FROM entries e JOIN teams t ON t.id = e.team_id LEFT JOIN sailors s ON s.id = e.sailor_id
         WHERE e.regatta_id = ? ORDER BY t.school_name, e.name`,
       [id],
     ),
@@ -125,12 +126,18 @@ export async function manageRegatta(row: FleetRegattaRow, access: RegattaAccess)
       boatClassId: row.boat_class_id,
       scoring: row.scoring,
       divisionCount: row.division_count,
+      singlehanded: !!row.singlehanded,
       participant: row.participant,
       type: row.type as RegattaType,
       hostTeamIds: hosts.map((h) => h.team_id),
     },
     finalizedAt: row.finalized_at ? new Date(row.finalized_at).toISOString() : null,
-    entries: entries.map((e) => ({ id: e.id, name: e.name, team: { id: e.team_id, slug: e.slug, schoolName: e.school_name } })),
+    entries: entries.map((e) => ({
+      id: e.id,
+      name: e.name,
+      team: { id: e.team_id, slug: e.slug, schoolName: e.school_name },
+      ...(row.singlehanded ? { sailor: parseEntrySailor(e.sailor) } : {}),
+    })),
     scorers,
     races: races.map((r) => ({ division: r.division, number: r.number, counted: !!r.counted })),
     finishes: finishes.map((f) => ({
@@ -195,6 +202,7 @@ const detailColumns = (input: RegattaInput) => [
   input.boatClassId,
   input.scoring,
   input.divisionCount,
+  input.singlehanded,
   input.participant,
   input.type,
 ]
@@ -220,8 +228,8 @@ export function createRegatta(input: RegattaInput, userId: string, isAdmin: bool
     const result = await connExec(
       conn,
       `INSERT INTO regattas (name, start_date, end_date, venue_id, boat_class_id, scoring, division_count,
-                             participant, type, season_id, slug, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             singlehanded, participant, type, season_id, slug, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [...detailColumns(input), season.id, slug, userId],
     )
     await setHosts(conn, result.insertId, input.hostTeamIds)
@@ -232,7 +240,7 @@ export function createRegatta(input: RegattaInput, userId: string, isAdmin: bool
 
 /**
  * Change a regatta's details. The URL (season and slug) stays the same, so the new start date
- * must fall in the same season; scoring and division count can't change once races exist.
+ * must fall in the same season; how it's scored and its divisions can't change once races exist.
  */
 export function updateRegatta(regattaId: number, input: RegattaInput) {
   return withTransaction(async (conn) => {
@@ -240,14 +248,15 @@ export function updateRegatta(regattaId: number, input: RegattaInput) {
     await checkReferences(conn, input)
     const season = await seasonFor(conn, input.startDate)
     if (season.id !== row.season_id) fail(422, `Those dates fall in ${season.name}. A regatta can't move to another season.`)
-    if (input.scoring !== row.scoring || input.divisionCount !== row.division_count) {
+    if (input.scoring !== row.scoring || input.divisionCount !== row.division_count || input.singlehanded !== !!row.singlehanded) {
       const [races] = await connQuery<{ n: number }>(conn, 'SELECT COUNT(*) AS n FROM races WHERE regatta_id = ?', [regattaId])
       if (races!.n) fail(409, 'Scoring and divisions are fixed once races are scored. Delete the races first.')
+      if (!input.singlehanded) await connExec(conn, 'UPDATE entries SET sailor_id = NULL WHERE regatta_id = ?', [regattaId])
     }
     await connExec(
       conn,
       `UPDATE regattas SET name = ?, start_date = ?, end_date = ?, venue_id = ?, boat_class_id = ?, scoring = ?,
-                           division_count = ?, participant = ?, type = ?
+                           division_count = ?, singlehanded = ?, participant = ?, type = ?
         WHERE id = ?`,
       [...detailColumns(input), regattaId],
     )
