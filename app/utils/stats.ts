@@ -12,8 +12,10 @@ export const statHeadings: Record<StatDimension, string> = {
   division: 'Division',
   wind: 'Wind',
   fleet: 'Boats in the race',
+  boat: 'Boat',
   venue: 'Venue',
   partner: 'Partner',
+  opponent: 'Opponent',
 }
 /** The choice of not choosing, in a menu. */
 export const statAnything: Record<StatDimension, string> = {
@@ -22,8 +24,10 @@ export const statAnything: Record<StatDimension, string> = {
   division: 'All divisions',
   wind: 'Any wind',
   fleet: 'Any number of boats',
+  boat: 'All boats',
   venue: 'All venues',
   partner: 'All partners',
+  opponent: 'All opponents',
 }
 
 const WINDS: Record<WindGroup, { name: string; note: string }> = {

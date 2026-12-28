@@ -837,10 +837,49 @@ export interface SailorStatsTally {
 }
 
 export interface SailorStatsGroup extends SailorStatsTally {
-  /** "f25", "skipper", "light", or a venue's or sailor's slug. */
+  /** "f25", "skipper", "light", or the slug of a boat, venue, sailor or team. */
   key: string
-  /** For venues and partners. */
+  /** For those with a slug. */
   name: string | null
+}
+
+/** A regatta to name and link to. */
+export interface RegattaMention {
+  season: string
+  slug: string
+  name: string
+  startDate: string
+}
+
+/** What stands out (shared/utils/sailorHighlights.ts). Each is null with too few races to say it. */
+export interface SailorHighlights {
+  best: { regatta: RegattaMention; tally: SailorStatsTally } | null
+  /** The most races won at one regatta. */
+  wins: { regatta: RegattaMention; won: number; races: number } | null
+  /** The longest run of races in the top three, or won in team racing. */
+  run: { races: number; from: RegattaMention; to: RegattaMention } | null
+  /** The middle half of their places. */
+  usual: { from: number; to: number } | null
+  /** Races right after one in the back half (or a loss), and how many of them were in the front half (or won). */
+  bounce: { races: number; good: number } | null
+  /** Average places in the first and the last third of their races at a regatta. */
+  thirds: { regattas: number; first: number; last: number } | null
+}
+
+export interface SailorFinishes {
+  /** Races in each place, from first on. */
+  places: number[]
+  /** Penalties and races not finished. */
+  none: number
+}
+
+/** Someone a sailor has raced against, both as skippers or both as crews. In team racing, whose team won. */
+export interface SailorRival {
+  sailor: SailorRef & { team: TeamRef | null }
+  races: number
+  ahead: number
+  behind: number
+  even: number
 }
 
 export interface SailorStats {
@@ -860,6 +899,11 @@ export interface SailorStats {
   leftOut: { code: FinishCode; races: number }[]
   /** Of the races counted, how many have the day's wind stored. */
   windKnown: number
+  highlights: SailorHighlights
+  /** Null in team racing. */
+  finishes: SailorFinishes | null
+  /** Those they've raced most, most races first. */
+  rivals: SailorRival[]
 }
 
 // ---------------------------------------------------------------- two sailors compared
@@ -879,7 +923,7 @@ export interface HeadToHead {
 
 /** A regatta where two sailors raced each other. */
 export interface Meeting {
-  regatta: { season: string; slug: string; name: string; startDate: string }
+  regatta: RegattaMention
   kind: RacingKind
   races: number
   a: number
@@ -899,7 +943,7 @@ export interface TogetherStats {
 
 export interface ComparedSailor {
   sailor: SailorStats['sailor']
-  /** One for each kind of racing they've done, without venues and partners. */
+  /** One for each kind of racing they've done, without boats, venues, partners and opponents. */
   stats: Pick<SailorStats, 'kind' | 'total' | 'by'>[]
 }
 
@@ -930,21 +974,6 @@ export interface UnlinkedRecord extends ProfileRef {
   lastSeason: string | null
 }
 
-/** Somewhere a sailor has raced. Fleet and team races both count, here and below. */
-export interface SailorVenue {
-  slug: string
-  name: string
-  regattas: number
-  races: number
-}
-
-/** Someone a sailor has shared a boat with. */
-export interface SailorPartner extends SailorRef {
-  /** What they were in those races. Both, if they've swapped. */
-  roles: ('skipper' | 'crew')[]
-  races: number
-}
-
 /**
  * /profile/{slug}: a sailor record, with results. For an account that hasn't claimed one, only its
  * owner gets this (on /profile). Nothing private: no email, nor who follows whom.
@@ -960,9 +989,6 @@ export interface PublicProfile {
   admin: boolean
   manages: (TeamRef & { role: ManagerRole })[]
   results: SailorResult[]
-  /** Where they've sailed and who with, most races first. */
-  venues: SailorVenue[]
-  partners: SailorPartner[]
   /** Regattas this account is a scorer of, newest first. */
   scoring: RegattaSummary[]
   /** Positions in the latest rankings. */

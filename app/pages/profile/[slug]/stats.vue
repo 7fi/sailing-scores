@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import type { SailorStats } from '~~/shared/types/api'
 import { statsPreview } from '~~/shared/utils/linkPreview'
-import { STAT_DIMENSIONS } from '~~/shared/utils/sailorStats'
+import { STAT_DIMENSIONS, type StatDimension } from '~~/shared/utils/sailorStats'
+import { ordinal } from '~~/shared/utils/format'
 import { useSailorStats } from '~/services/profiles'
+import { useSailorRankings } from '~/services/rankings'
 
 /** How a sailor finishes: over a career, or in any part of it picked with the menus and tables (?season=f25&wind=heavy). */
 const route = useRoute()
 const query = computed(() => Object.fromEntries(['racing', ...STAT_DIMENSIONS].map((k) => [k, route.query[k]])))
-const { data, error } = await useSailorStats(() => String(route.params.slug), query)
+const slug = () => String(route.params.slug)
+const [{ data, error }, { data: rankings }] = await Promise.all([useSailorStats(slug, query), useSailorRankings(slug)])
 if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: 'Profile not found', fatal: true })
 // As for the profile itself: an account's address, or that of a merged sailor.
 if (data.value && 'redirect' in data.value) await navigateTo({ path: `/profile/${data.value.redirect}/stats`, query: route.query }, { replace: true, redirectCode: 302 })
@@ -25,13 +28,17 @@ const kindChoices = computed(() =>
   })),
 )
 const seasons = computed(() => stats.value?.by.season ?? [])
+/** The short tables first, so that two next to each other are about as long. */
+const TABLES: StatDimension[] = ['role', 'division', 'wind', 'fleet', 'boat', 'season', 'venue', 'partner', 'opponent']
 /** What there's more than one of: a sailor who has only been in A division has nothing to compare there. */
 const breakdowns = computed(() =>
-  STAT_DIMENSIONS.flatMap((dimension) => {
+  TABLES.flatMap((dimension) => {
     const groups = stats.value?.by[dimension] ?? []
     return groups.length > 1 || (groups.length && stats.value!.filters[dimension]) ? [{ dimension, groups }] : []
   }),
 )
+/** Partners they're ranked with as a pair have that rank by their name. */
+const pairRanks = computed(() => Object.fromEntries((rankings.value?.pairs ?? []).map((p) => [p.partner.slug, `${ordinal(p.position)} as a pair`])))
 const pickSeason = (season: string) =>
   navigateTo({ query: { ...route.query, season: route.query.season === season ? undefined : season } }, { replace: true })
 </script>
@@ -52,14 +59,38 @@ const pickSeason = (season: string) =>
       </p>
       <StatsSummary v-else :stats="stats" />
 
+      <div v-if="stats.total" class="mt-4 grid items-start gap-x-6 gap-y-4 lg:grid-cols-2">
+        <!-- Two columns of their own, so that a short one leaves no gap under it. -->
+        <div class="min-w-0 space-y-4">
+          <section v-if="stats.finishes">
+            <SectionHeading>Where they finish</SectionHeading>
+            <div class="rounded border border-slate-200 bg-surface pt-1.5 pr-1 pb-1">
+              <StatsFinishes :finishes="stats.finishes" />
+            </div>
+          </section>
+          <StatsHighlights v-else :highlights="stats.highlights" team />
+          <section v-if="seasons.length > 1">
+            <SectionHeading>{{ team ? 'Races won, by season' : 'Boats beaten, by season' }}</SectionHeading>
+            <div class="rounded border border-slate-200 bg-surface pt-1.5 pr-1 pb-1">
+              <StatsSeasonChart :seasons="seasons" :team="team" :average="stats.total.share" :picked="stats.filters.season" @pick="pickSeason" />
+            </div>
+          </section>
+        </div>
+        <div class="min-w-0 space-y-4">
+          <StatsHighlights v-if="stats.finishes" :highlights="stats.highlights" :team="false" />
+          <StatsRivals :slug="stats.sailor.slug" :rivals="stats.rivals" :kind="stats.kind" />
+        </div>
+      </div>
       <div v-if="breakdowns.length" class="mt-4 grid items-start gap-x-6 gap-y-4 lg:grid-cols-2">
-        <section v-if="seasons.length > 1" class="min-w-0">
-          <SectionHeading>{{ team ? 'Races won, by season' : 'Boats beaten, by season' }}</SectionHeading>
-          <div class="rounded border border-slate-200 bg-surface pt-1.5 pr-1 pb-1">
-            <StatsSeasonChart :seasons="seasons" :team="team" :average="stats.total?.share" :picked="stats.filters.season" @pick="pickSeason" />
-          </div>
-        </section>
-        <StatsBreakdown v-for="b in breakdowns" :key="b.dimension" :dimension="b.dimension" :groups="b.groups" :team="team" :average="stats.total?.share">
+        <StatsBreakdown
+          v-for="b in breakdowns"
+          :key="b.dimension"
+          :dimension="b.dimension"
+          :groups="b.groups"
+          :team="team"
+          :average="stats.total?.share"
+          :notes="b.dimension === 'partner' ? pairRanks : undefined"
+        >
           <p v-if="b.dimension === 'wind'" class="mt-1 text-xs text-slate-500">
             The day's wind, not the race's: the average from 10:00 to 16:00 at the venue, over the regatta's days. It's from a weather model, which has less wind than a gusty
             course feels like.

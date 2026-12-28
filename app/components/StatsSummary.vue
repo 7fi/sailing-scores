@@ -14,10 +14,10 @@ const tiles = computed((): { label: string; value: string; note: string; title?:
   const of = (n: number) => `${n} of ${racesText(t.races)}`
   return [
     races,
-    { label: 'Boats beaten', value: percent(t.share), note: likely },
     { label: 'Average place', value: t.place!.toFixed(1), note: `of ${t.fleet!.toFixed(1)} boats` },
     { label: 'Won', value: finePercent(t.firsts, t.races), note: of(t.firsts) },
     { label: 'In the top three', value: finePercent(t.topThree, t.races), note: of(t.topThree) },
+    { label: 'Boats beaten', value: percent(t.share), note: likely, title: 'The share of the other boats that finished behind them. It compares big fleets with small ones, but not good ones with weak ones: the ratings do that.' },
     { label: 'Over early', value: finePercent(t.startPenalties, t.races), note: of(t.startPenalties), title: 'Starting penalties: OCS, UFD and BFD' },
   ]
 })
@@ -35,11 +35,7 @@ const codes = (list: SailorStats['penalties']) => list.map((c) => `${c.races} ${
     </dl>
     <p class="mt-1.5 text-[13px] text-slate-600">
       <template v-if="total.races < FEW_RACES">{{ total.races === 1 ? "That's one race" : `That's only ${racesText(total.races)}` }}, so luck has a lot to do with these numbers. </template>
-      <template v-if="stats.kind === 'team'">Whether their team won the races they sailed. Sail-offs aren't counted.</template>
-      <template v-else>
-        Boats beaten is the share of the other boats that finished behind them, so it's fair to compare big fleets with small ones. It doesn't know how good those boats were:
-        the ratings do.
-      </template>
+      <template v-if="stats.kind === 'team'">Whether their team won the races they sailed. Sail-offs aren't counted. </template>
       “Likely” is where the true number is, 80% of the time.
     </p>
     <p v-if="stats.penalties.length || stats.leftOut.length" class="text-[13px] text-slate-600">

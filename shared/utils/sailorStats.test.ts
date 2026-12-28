@@ -3,14 +3,18 @@ import { likelyRange, regattaWind, sailorStats, shareBeaten, tallyRaces, type St
 
 let regatta = 0
 const race = (r: Partial<StatRace> = {}): StatRace => ({
+  raceId: 1,
   regattaId: 1,
+  regatta: { season: 'f25', slug: 'moody', name: 'Moody', startDate: '2025-10-04' },
   kind: 'fleet',
   season: 'f25',
   role: 'skipper',
   division: 'A',
+  boat: { slug: 'fj', name: 'FJ' },
   venue: { slug: 'charles', name: 'Charles River' },
   wind: 'light',
   partners: [{ slug: 'ada', name: 'Ada' }],
+  opponent: null,
   fleet: 11,
   place: 1,
   code: null,
@@ -125,6 +129,21 @@ describe('sailorStats', () => {
     expect(by.partner!.map((g) => [g.name, g.races])).toEqual([['Ada', 5], ['Ben', 1]])
     expect(leftOut).toEqual([{ code: 'DNS', races: 1 }])
     expect(windKnown).toBe(5)
+  })
+
+  it('has opponents in team racing and boats in the others, each with its own name', () => {
+    // A college and a venue can have the same slug.
+    const yale = { slug: 'yale', name: 'Yale University' }
+    const venue = { slug: 'yale', name: 'Yale Corinthian' }
+    const some = [teamRace('win', { opponent: yale, venue }), teamRace('loss', { opponent: yale, venue }), teamRace('win', { opponent: { slug: 'mit', name: 'MIT' }, venue })]
+    const { by } = sailorStats(some)
+    expect(by.opponent!.map((g) => [g.key, g.name, g.races, g.share])).toEqual([['yale', 'Yale University', 2, 0.5], ['mit', 'MIT', 1, 1]])
+    expect(by.venue!.map((g) => g.name)).toEqual(['Yale Corinthian'])
+    expect(by.boat).toBeUndefined()
+    expect(sailorStats(some, { opponent: 'mit' }).total!.races).toBe(1)
+    const fleet = sailorStats([race(), race(), race({ boat: { slug: '420', name: '420' } }), race({ boat: null })]).by
+    expect(fleet.boat!.map((g) => [g.name, g.races])).toEqual([['FJ', 2], ['420', 1]])
+    expect(fleet.opponent).toBeUndefined()
   })
 
   it('filters everything but the breakdown the filter is in', () => {
