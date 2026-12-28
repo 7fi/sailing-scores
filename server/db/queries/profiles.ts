@@ -10,6 +10,7 @@ import type {
   PublicProfile,
   TeamRef,
 } from '../../../shared/types/api'
+import { addDays } from '../../../shared/utils/weekend'
 import type { StartInput } from '../../../shared/validation/schemas'
 import type { Clock } from '../../notifications/rules'
 import { SCORES, isSiteAdmin, managedTeams } from './access'
@@ -267,17 +268,20 @@ export async function setStartedAs(userId: string, name: string, as: StartInput[
 
 // ---------------------------------------------------------------- home page
 
+/** Finished regattas someone scored leave the home page after this. All of them are on their profile. */
+const SCORED_DAYS = 14
+
 export async function homeFeed(userId: string, today: string, clock: Clock): Promise<HomeFeed> {
   const [next, following, scoredIds] = await Promise.all([
     whatsNext(userId, clock),
     followedBy(userId).then((ids) => followedHighlights(ids, today)),
-    // Upcoming and in-progress regattas first (soonest first), then the latest finished ones.
+    // Upcoming and in-progress regattas first (soonest first), then what finished lately and may need a correction.
     query<{ id: number }>(
       `SELECT r.id FROM regattas r
-        WHERE ${SCORES}
+        WHERE ${SCORES} AND (r.status <> 'final' OR r.end_date >= ?)
         ORDER BY r.status = 'final', IF(r.status = 'final', NULL, r.start_date), r.start_date DESC
         LIMIT 5`,
-      [userId, userId],
+      [userId, userId, addDays(today, -SCORED_DAYS)],
     ),
   ])
   const summaries = await summariesByIds(scoredIds.map((r) => r.id))

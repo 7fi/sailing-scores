@@ -50,6 +50,13 @@ describe('hubEntry', () => {
     expect(hub(practice({ asksRsvp: true })).about).toBe("Say if you're going: https://scores.example/hub/northeastern/events/7")
   })
 
+  it("doesn't make someone look busy during what they aren't going to", () => {
+    expect(hub(practice({ asksRsvp: true, answer: null })).status).toBe('on')
+    expect(hub(practice({ asksRsvp: true, answer: 'going' })).status).toBe('on')
+    expect(hub(practice({ asksRsvp: true, answer: 'maybe' })).status).toBe('maybe')
+    expect(hub(practice({ asksRsvp: true, answer: 'not_going' })).status).toBe('maybe')
+  })
+
   it('says when to be at a regatta: where the team meets, else when to report', () => {
     const event = practice({ kind: 'regatta', regatta: regatta(), standing: standing(), startTime: null, endTime: null, location: null })
     expect(hub(event)).toMatchObject({ title: 'SNETR (report 10:30 am)', when: { start: '2027-03-20', end: '2027-03-21' }, location: 'Mystic Lake', status: 'on' })
@@ -64,6 +71,7 @@ describe('hubEntry', () => {
     const event = practice({ kind: 'regatta', regatta: regatta(), standing: standing(), startTime: null, endTime: null, location: null, everyone: false, onRoster: false })
     expect(hub(event)).toMatchObject({ status: 'maybe' })
     expect(hub(event).about).toContain("Who's going hasn't been picked yet")
+    expect(hub({ ...event, regatta: regatta({ status: 'final' }) }).about).not.toContain('picked')
     expect(hub({ ...event, standing: standing({ cancelled: true }) })).toMatchObject({ title: 'Called off: SNETR', status: 'off' })
     expect(hub({ ...event, standing: standing({ standing: 'dropped', droppedOn: '2027-02-01' }) })).toMatchObject({ title: 'Dropped Feb 1: SNETR', status: 'off' })
   })

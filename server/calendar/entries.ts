@@ -60,7 +60,7 @@ export function hubEntry(e: HubEvent, { notes, changed }: { notes: string | null
   const same = { uid: uid('hub-event', e.id), changed, url }
   if (e.regatta) {
     const { off, ...regatta } = regattaEntry(e.regatta, e.standing ?? null, { time: e.startTime, place: e.location })
-    const undecided = !e.everyone && !e.rosterCount
+    const undecided = !e.everyone && !e.rosterCount && e.regatta.status === 'scheduled'
     return {
       ...same,
       ...regatta,
@@ -77,7 +77,8 @@ export function hubEntry(e: HubEvent, { notes, changed }: { notes: string | null
     location: e.location,
     position: null,
     about: lines(notes, e.asksRsvp ? `Say if you're going: ${url}` : url),
-    status: e.onRoster ? 'on' : 'maybe',
+    // It stays in the calendar of someone who isn't going, without making them look busy.
+    status: e.onRoster && (!e.answer || e.answer === 'going') ? 'on' : 'maybe',
   }
 }
 
