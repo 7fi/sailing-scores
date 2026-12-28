@@ -68,7 +68,7 @@ async function deleteRegatta() {
 </script>
 
 <template>
-  <div v-if="data.access.score" class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+  <div v-if="data.access.score" class="grid grid-cols-[minmax(0,1fr)] items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
     <section>
       <SectionHeading>Details</SectionHeading>
       <fieldset v-if="options" :disabled="locked">

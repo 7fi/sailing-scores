@@ -32,10 +32,11 @@ const divisions = computed({
     form.singlehanded = value === 'singlehanded'
     form.divisionCount = value === 'singlehanded' ? 1 : Number(value)
     if (form.divisionCount === 1) form.scoring = 'standard'
-    if (!boats.value.some((b) => b.id === form.boatClassId)) form.boatClassId = null
+    if (form.singlehanded && !boats.value.some((b) => b.id === form.boatClassId && b.crewCount === 0)) form.boatClassId = null
   },
 })
-const boats = computed(() => props.options.boatClasses.filter((b) => !form.singlehanded || b.crewCount === 0))
+/** Those without a crew for a singlehanded regatta, and the one it was saved with. */
+const boats = computed(() => props.options.boatClasses.filter((b) => !form.singlehanded || b.crewCount === 0 || (props.initial.singlehanded && b.id === props.initial.boatClassId)))
 
 const teamById = computed(() => new Map(props.options.teams.map((t) => [t.id, t])))
 const venues = computed(() => venuePickItems(props.options.venues))
