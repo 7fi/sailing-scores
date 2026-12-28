@@ -349,3 +349,52 @@ describe('tiebreak procedure (PR 22(d))', () => {
     expect(entry(out, 2).tiebreakNote).toBe('Tied on 12: broken by best race scores')
   })
 })
+
+describe('boats behind a penalty (RRS A6)', () => {
+  const race = (row: Token[], extra: Partial<Parameters<typeof build>[0]> = {}) => {
+    const out = scoreRegatta(build({ entries: row.length, results: { A: [row] }, ...extra }))
+    return out.finishes.map((f) => f.points)
+  }
+
+  it('moves up everyone behind, and nobody ahead', () => {
+    expect(race([1, 2, { code: 'DSQ', place: 3 }, 4, 5])).toEqual([1, 2, 6, 3, 4])
+    expect(race([{ code: 'OCS', place: 1 }, 2, { code: 'RAF', place: 3 }, 4])).toEqual([5, 1, 5, 2])
+  })
+
+  it('says why, for a boat that moved up', () => {
+    const out = scoreRegatta(build({ entries: 3, results: { A: [[1, { code: 'DSQ', place: 2 }, 3]] } }))
+    expect(out.finishes.map((f) => f.explanation)).toEqual([null, 'DSQ: fleet + 1 (4)', 'Crossed the line 3rd, moved up for a penalty ahead'])
+  })
+
+  it('changes nothing where the penalty has no place, as in imported results', () => {
+    expect(race([1, 'DSQ', 2, 'DNF', 3])).toEqual([1, 6, 2, 6, 3])
+    expect(race([1, 'BKD', 3, 4])).toEqual([1, 5, 3, 4])
+  })
+
+  it('moves nobody for a breakdown, redress or a bye', () => {
+    expect(race([1, { code: 'BKD', place: 2, assigned: 1 }, 3, 4])).toEqual([1, 1, 3, 4])
+    expect(race([1, { code: 'RDG', place: 2 }, 3])).toEqual([1, 2, 3])
+  })
+
+  it('compares the average with the place after moving up', () => {
+    const out = scoreRegatta(build({ entries: 4, results: { A: [[4, 1, 2, 3], [{ code: 'BKD', place: 3 }, { code: 'DSQ', place: 1 }, 2, 4]] } }))
+    expect(pointsOf(out, 1)).toEqual([4, 2])
+  })
+
+  it('moves up only the boats that beat a penalty with points set by hand', () => {
+    expect(race([{ code: 'DSQ', place: 1, assigned: 3 }, 2, 3, 4])).toEqual([3, 1, 2, 4])
+    expect(race([{ code: 'DSQ', place: 1 }, { code: 'DSQ', place: 2, assigned: 4 }, 3, 4, 5, 6])).toEqual([7, 4, 1, 2, 3, 5])
+  })
+
+  it('never lets points set by hand better the finish', () => {
+    expect(race([1, 2, { code: 'DSQ', place: 3, assigned: 2 }, { code: 'RDG', place: 4, assigned: 5 }])).toEqual([1, 2, 3, 4])
+  })
+
+  it('counts every division together in combined scoring, and each on its own otherwise', () => {
+    const results: Partial<Record<Division, Token[][]>> = { A: [[{ code: 'OCS', place: 1 }, 3]], B: [[2, 4]] }
+    const combined = scoreRegatta(build({ format: 'combined', entries: 2, results }))
+    expect(combined.finishes.map((f) => f.points)).toEqual([5, 2, 1, 3])
+    const standard = scoreRegatta(build({ entries: 2, results: { A: [[{ code: 'OCS', place: 1 }, 2]], B: [[1, 2]] } }))
+    expect(standard.finishes.map((f) => f.points)).toEqual([3, 1, 1, 2])
+  })
+})

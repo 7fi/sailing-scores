@@ -7,6 +7,12 @@ import { query } from '../../utils/db'
 /** SQL: how many boats sail a race of regatta `r`. In combined scoring every division races together. */
 export const BOATS = "r.entry_count * IF(r.scoring = 'combined', r.division_count, 1)"
 
+/**
+ * SQL: the place a boat was scored in, given the alias of `finishes`. Null with a code, as techscore has it. The place
+ * stored is the one it crossed the line in, before a penalty ahead moved it up.
+ */
+export const placeOf = (f: string) => `IF(${f}.code IS NULL, COALESCE(${f}.points, ${f}.place), NULL)`
+
 /** SQL: which kind of racing regatta `r` is, as in shared/utils/sailorStats.ts. */
 export const RACING_KIND = "CASE WHEN r.scoring = 'team' THEN 'team' WHEN r.singlehanded THEN 'singlehanded' ELSE 'fleet' END"
 
@@ -48,7 +54,7 @@ export async function statRaces(sailorId: number): Promise<StatRace[]> {
     }>(
       `SELECT rp.race_id, rp.entry_id, r.id AS regatta_id, ${RACING_KIND} AS kind, se.slug AS season, rp.role,
               IF(r.scoring = 'team' OR r.division_count = 1, NULL, ra.division) AS division,
-              v.slug AS venue_slug, v.name AS venue, ${BOATS} AS fleet, f.place, f.code, f.points, tr.entry1_id, tr.entry2_id, tr.result
+              v.slug AS venue_slug, v.name AS venue, ${BOATS} AS fleet, ${placeOf('f')} AS place, f.code, f.points, tr.entry1_id, tr.entry2_id, tr.result
          FROM rp_entries rp
          JOIN races ra ON ra.id = rp.race_id
          JOIN regattas r ON r.id = ra.regatta_id

@@ -112,6 +112,9 @@ const KEY = 'touch-manipulation select-none rounded border font-semibold disable
             {{ c }}
           </button>
         </div>
+        <p v-if="boat.code && place(boat) != null" class="mt-1 text-xs text-slate-500">
+          {{ isRedressCode(boat.code) ? 'The boats behind keep their places.' : 'When you save, the boats behind move up a place.' }}
+        </p>
         <label v-if="boat.code" class="mt-3 flex items-center gap-2 text-[13px]">
           <input
             :key="boat.code"
