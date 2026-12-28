@@ -22,8 +22,8 @@ describe('wind helpers', () => {
       wind_direction_10m: [0, 220, 230, 225, 0, 90],
     })
     expect(days).toEqual([
-      { date: '2026-12-12', min: 8, max: 13, gust: 19, direction: 'SW' },
-      { date: '2026-12-13', min: 5, max: 5, gust: null, direction: 'E' },
+      { date: '2026-12-12', min: 8, max: 13, average: 10.3, gust: 19, direction: 'SW' },
+      { date: '2026-12-13', min: 5, max: 5, average: 5, gust: null, direction: 'E' },
     ])
   })
 
