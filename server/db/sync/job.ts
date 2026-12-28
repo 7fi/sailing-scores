@@ -1,5 +1,6 @@
 /** One regatta the sync is looking at: what's fetched of it, and storing that, for every kind of regatta. */
 import type mysql from 'mysql2/promise'
+import { takeOver } from '../schedule/takeOver'
 import { batch, type Batch, type Statement } from '../statements'
 import { describeNotices, noticeStatements, type FetchedNotices, type StoredNotice } from './notices'
 import type { RotationsPage } from './rotationsPage'
@@ -29,6 +30,8 @@ export interface Job {
   prior: State | undefined
   /** The regatta as this site has it already, if it does. */
   stored: { id: number; notices: StoredNotice[] } | undefined
+  /** The regatta the season's schedule had for it, which becomes techscore's. */
+  scheduled?: { id: number; name: string }
   today: string
 }
 
@@ -96,7 +99,7 @@ export async function store({ conn, dryRun, log, looks, burgees }: Store, job: J
   const notices = got.notices && describeNotices(got.notices.notices)
   const rotation = got.what === 'rotation' && (got.rotation ? `rotation for ${got.rotation.rows.length} boats` : 'no rotation')
   if (dryRun) {
-    if (got.what === 'regatta') say(`would store ${got.status}, ${got.summary}`)
+    if (got.what === 'regatta') say(`would store ${got.status}, ${got.summary}${job.scheduled ? `, as ${job.scheduled.name} from the schedule` : ''}`)
     if (rotation) say(`would store ${rotation}`)
     if (notices) say(`would store ${notices}`)
     return 'updated'
@@ -104,12 +107,14 @@ export async function store({ conn, dryRun, log, looks, burgees }: Store, job: J
 
   const db = batch(conn)
   db.later(['START TRANSACTION'])
+  const took = got.what === 'regatta' && !job.stored && !!job.scheduled && (await takeOver(db, job.scheduled.id, job.key))
   const result = got.what === 'regatta' ? await got.write(db) : null
   const unmatched = got.what === 'rotation' ? (await writeRotation(db, job.stored!.id, got.rotation)).unmatched : 0
   const regattaId = result?.regattaId ?? job.stored!.id
   await db.run([...(got.notices ? noticeStatements(regattaId, got.notices.notices) : []), lookStatement([look]), ['COMMIT']])
 
-  const outcome = result?.created ? 'added' : 'updated'
+  if (took) say(`took over ${job.scheduled!.name}, which was here from the schedule`)
+  const outcome = result?.created || took ? 'added' : 'updated'
   if (got.what === 'regatta' && result) {
     for (const t of result.newTeams) if (t.code) burgees.push({ id: t.id, code: t.code })
     const extras = [
