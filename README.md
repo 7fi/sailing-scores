@@ -503,15 +503,17 @@ An address that doesn't exist, or whose owner marks an email as spam, goes on th
 
 **Accounts.** "Forgot your password?" sends a link that works once, for an hour. The answer is the same whether or not the address has an account. A new password logs out every device, and proves the address. Registering sends a link to confirm the address, which works for a day; nobody has to use it to log in, and it can be sent again from `/profile`. Limits: 3 reset requests a minute from one visitor and 5 emails an hour to one account, and 3 confirmation links an hour.
 
-**Notifications** go only to confirmed addresses, so accounts from before there was email get none until they confirm on `/profile`. Each kind has its own switch there, all on to begin with:
+**Notifications** go only to confirmed addresses, so accounts from before there was email get none until they confirm on `/profile`. Each kind has its own switch there:
 
-| Kind | Says |
-|---|---|
-| `my_results` | A regatta you sailed is final |
-| `followed_results` | A regatta that sailors you follow sailed is final |
-| `practices` | A practice asks whether you're going, and once more the day before if you haven't answered |
-| `rosters` | You were put on the roster of an event or regatta for chosen people |
-| `claims` | Your sailor claim was decided or, for managers, one is waiting |
+| Kind | Says | At first |
+|---|---|---|
+| `my_results` | A regatta you sailed is final | off |
+| `followed_results` | A regatta that sailors you follow sailed is final | off |
+| `practices` | A practice asks whether you're going, and once more the day before if you haven't answered | on |
+| `rosters` | You were put on the roster of an event or regatta for chosen people | on |
+| `claims` | Your sailor claim was decided or, for managers, one is waiting | on |
+
+What someone switches on or off is kept in `notification_opt_outs`; without a row it's as in the table (`NOTIFICATIONS_ON_AT_FIRST`).
 
 A job inside the site's server works them out every 5 minutes from what the database says (`server/notifications/job.ts`), because the sync writes results from another machine. Each run:
 1. **Finds what's new** and writes a row in `notifications` for each person, kind and thing, which is the table's key. A thing is therefore told once, even if a regatta is reopened and finalized again. If the kind is switched off the row is `skipped`, so turning it back on doesn't bring a backlog.

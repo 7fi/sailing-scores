@@ -54,10 +54,11 @@ const site = config.public.siteName
       <h2 class="mb-1 text-base font-semibold text-slate-900">Email</h2>
       <p>
         We write to your email address to confirm that it's yours, to let you set a new password when someone asks for one,
-        and, once you've confirmed it, to tell you about results, practices, rosters and sailor claims. You can turn
-        those notifications off, all or some, on your <NuxtLink to="/profile#notifications">profile</NuxtLink> or with the link
-        at the end of each one. We keep a list of which ones you were sent and when, so that you don't get any twice. We don't
-        send advertising, and we don't track whether you open an email or what you click in it.
+        and, once you've confirmed it, to tell you about practices, rosters and sailor claims, and about results if you ask
+        for them. You choose which of those notifications you get on your
+        <NuxtLink to="/profile#notifications">profile</NuxtLink>, and the link at the end of each one stops them. We keep a
+        list of which ones you were sent and when, so that you don't get any twice. We don't send advertising, and we don't
+        track whether you open an email or what you click in it.
       </p>
       <p class="mt-2">
         <a href="https://aws.amazon.com/ses/" rel="noopener">Amazon SES</a>, part of Amazon Web Services, delivers our email,
