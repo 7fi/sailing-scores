@@ -50,6 +50,10 @@ const site = config.public.siteName
           ask to link a sailor on their team, when you ask to manage it, or when they add you as a manager.
         </li>
         <li>
+          After you register we ask whether you sail, coach or follow sailors. We keep the answer, or that you skipped it, only
+          to decide what your home page suggests. Nobody else sees it.
+        </li>
+        <li>
           If you ask to manage a team, we keep the request: the role, your note, and what was decided. The site's admins and
           the team's managers see it while it's open, with your name and email address, whether you've confirmed the
           address, when you made your account, and the sailor and teams it's linked to, so that they can tell who you are.
@@ -89,6 +93,12 @@ const site = config.public.siteName
         don't have an account. You can see your own; only the managers see everyone's. For the cars to an event we store
         whose they are, who drives and rides in them, and when and where they leave, which the whole team can see. That
         can include the name of a driver who isn't on the team, such as a parent, if someone types it in.
+      </p>
+      <p class="mt-2">
+        If you choose Add to calendar, we make a private address for your calendar program to read your team's events from,
+        with their notes, places and links. It needs no password, so anyone you give the address to can read them, and so can
+        the company behind your calendar, such as Google, Apple or Microsoft. It only ever has what you may see at that moment. You can
+        replace the address at any time, which ends the old one.
       </p>
       <p class="mt-2">
         A team's coaches, captains and managers can write private notes about its sailors, whether or not the team has
@@ -139,7 +149,7 @@ const site = config.public.siteName
       <p>
         You can change your name and class year at any time from your <NuxtLink to="/profile">profile</NuxtLink>, and stop
         following sailors from your <NuxtLink to="/following">Following</NuxtLink> page, with an account or without. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows, email settings, sessions, requests to manage a team and private notes about sailors; regatta results stay, as part of the public record, and so do messages
+        profile, follows, calendar address, email settings, sessions, requests to manage a team and private notes about sailors; regatta results stay, as part of the public record, and so do messages
         you wrote to your team, without your name. Delete those first if you want them gone.
       </p>
     </section>

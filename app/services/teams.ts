@@ -1,5 +1,5 @@
 /** Teams, their regattas and rosters, the team managers' roster and manager editing, and asking to be one. */
-import type { ManageRoster, RosterReview, TeamManagers, TeamRequest } from '~~/shared/types/api'
+import type { ManageRoster, RosterReview, TeamManagers, TeamRef, TeamRequest } from '~~/shared/types/api'
 import type { ManagerInput, RosterAddInput, RosterReviewInput, TeamRequestInput } from '~~/shared/validation/schemas'
 
 /** `?season=` when one is chosen; otherwise the API uses the current season. */
@@ -22,6 +22,10 @@ export const useTeamRoster = (
   season: MaybeRefOrGetter<string | undefined>,
   day: MaybeRefOrGetter<string | undefined>,
 ) => useFetch(() => `/api/teams/${toValue(slug)}/roster` as const, { query: computed(() => ({ season: toValue(season), day: toValue(day) })) })
+
+/** The same for a team that's picked on the page, asked for once it is. */
+export const usePickedRoster = (team: Ref<TeamRef | undefined>) =>
+  useAsyncData('picked-roster', () => (team.value ? $fetch(`/api/teams/${team.value.slug}/roster` as const) : Promise.resolve(null)), { immediate: false, watch: [team] })
 
 export interface ManagedTeam {
   slug: string

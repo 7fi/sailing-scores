@@ -10,8 +10,12 @@ import type {
   PublicProfile,
   TeamRef,
 } from '../../../shared/types/api'
+import { addDays } from '../../../shared/utils/weekend'
+import type { StartInput } from '../../../shared/validation/schemas'
+import type { Clock } from '../../notifications/rules'
 import { SCORES, isSiteAdmin, managedTeams } from './access'
 import { followedBy, followedHighlights, sailorsAt } from './following'
+import { whatsNext } from './next'
 import { sailorRanks } from './rankings'
 import { summariesByIds } from './regattas'
 import { sailorPartners, sailorResults, sailorVenues } from './sailors'
@@ -256,25 +260,33 @@ export function updateMyProfile(userId: string, input: { firstName: string; last
   })
 }
 
+/** Remember what someone said they're here for, which decides what the home page suggests. */
+export async function setStartedAs(userId: string, name: string, as: StartInput['as']) {
+  await ensureProfile(userId, name)
+  await exec('UPDATE profiles SET started_as = ? WHERE user_id = ?', [as, userId])
+}
+
 // ---------------------------------------------------------------- home page
 
-export async function homeFeed(userId: string, today: string): Promise<HomeFeed> {
-  const sailor = await queryOne<{ id: number }>('SELECT id FROM sailors WHERE user_id = ?', [userId])
-  const [results, following, scoredIds] = await Promise.all([
-    sailor ? sailorResults(sailor.id, 6) : Promise.resolve([]),
+/** Finished regattas someone scored leave the home page after this. All of them are on their profile. */
+const SCORED_DAYS = 14
+
+export async function homeFeed(userId: string, today: string, clock: Clock): Promise<HomeFeed> {
+  const [next, following, scoredIds] = await Promise.all([
+    whatsNext(userId, clock),
     followedBy(userId).then((ids) => followedHighlights(ids, today)),
-    // Upcoming and in-progress regattas first (soonest first), then the latest finished ones.
+    // Upcoming and in-progress regattas first (soonest first), then what finished lately and may need a correction.
     query<{ id: number }>(
       `SELECT r.id FROM regattas r
-        WHERE ${SCORES}
+        WHERE ${SCORES} AND (r.status <> 'final' OR r.end_date >= ?)
         ORDER BY r.status = 'final', IF(r.status = 'final', NULL, r.start_date), r.start_date DESC
         LIMIT 5`,
-      [userId, userId],
+      [userId, userId, addDays(today, -SCORED_DAYS)],
     ),
   ])
   const summaries = await summariesByIds(scoredIds.map((r) => r.id))
   return {
-    results,
+    next,
     following,
     scoring: scoredIds.map((r) => summaries.get(r.id)!),
   }

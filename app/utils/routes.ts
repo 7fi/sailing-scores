@@ -7,5 +7,5 @@ export const isSeasonSlug = (value: unknown) => typeof value === 'string' && SEA
 export const seasonQuery = (query: Record<string, unknown>) => (typeof query.season === 'string' ? { season: query.season } : {})
 
 /** Where to go after logging in: a path on this site from `?next=`, else the user's profile. */
-export const safeNext = (value: unknown) =>
-  typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : '/profile'
+export const safeNext = (value: unknown, otherwise = '/profile') =>
+  typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : otherwise

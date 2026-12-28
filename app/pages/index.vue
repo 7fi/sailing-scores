@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { dateRange } from '~~/shared/utils/format'
+import { startHint } from '~~/shared/utils/nextUp'
 import { keptHighlights, useHomeFeed } from '~/services/profiles'
 import { useRecentRegattas } from '~/services/regattas'
 import { useSeasons } from '~/services/seasons'
@@ -10,7 +11,7 @@ definePageMeta({ layout: false })
 const me = useMe()
 const { data, refresh } = await useRecentRegattas()
 const { data: seasons } = await useSeasons()
-// The signed-in part: the user's own regattas, people they follow, regattas they score.
+// The signed-in part: what's next for them, people they follow, regattas they score.
 const { data: feed, refresh: refreshFeed } = await useHomeFeed(() => me.value.user?.id)
 // Without an account that's the sailors followed in this browser, which the server can't put in the page: its
 // layout goes by the `follows` variant until they've been looked up.
@@ -20,8 +21,14 @@ const refreshAll = () => Promise.all([refresh(), me.value.user ? refreshFeed() :
 useLiveRefresh(refreshAll, () => !!data.value?.weeks.some((w) => w.regattas.some((r) => r.status === 'in_progress')))
 useSeoMeta({ title: '' })
 
-const claims = computed(() => claimsWaiting(me.value))
-const signedIn = computed(() => !!me.value.user && !!feed.value)
+/** Beside the schedule: who they follow and what they score. Someone with nothing here at all is told about following. */
+const beside = computed(() => {
+  if (!me.value.user || !feed.value) return null
+  const { following, scoring, next } = feed.value
+  const other = scoring.length || next.practices.length || next.regattas.length || next.latest || startHint(me.value, next.startedAs)
+  const follows = following.length > 0 || me.value.following.length > 0 || !other
+  return follows || scoring.length ? { follows, scoring } : null
+})
 
 // How tall the list came out, so that the next visit leaves that much room while it loads.
 const { rememberHeight } = useKeptFollows()
@@ -36,6 +43,7 @@ onMounted(() => kept.value && keptList.value && rememberHeight(keptList.value.of
       <HomeHero v-if="data" :totals="data.totals" :signed-in="!!me.user" />
     </template>
     <div v-if="data" class="space-y-5 pt-2">
+      <WhatsNext v-if="me.user && feed" :next="feed.next" @answered="refreshFeed()" />
       <div>
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h2 class="text-xl font-bold tracking-tight">Regattas</h2>
@@ -48,46 +56,19 @@ onMounted(() => kept.value && keptList.value && rememberHeight(keptList.value.of
 
       <div
         class="grid items-start gap-x-6 gap-y-5"
-        :class="signedIn ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : !me.user && 'follows:lg:grid-cols-[minmax(0,1fr)_22rem]'"
+        :class="beside ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : !me.user && 'follows:lg:grid-cols-[minmax(0,1fr)_22rem]'"
       >
         <!-- Personal first on small screens, beside the schedule on large ones. -->
-        <aside v-if="signedIn && feed" class="min-w-0 space-y-4 lg:order-2" aria-label="For you">
-          <p v-if="claims" class="rounded border border-amber-500 bg-amber-50 px-2 py-1 text-[13px]">
-            {{ claims === 1 ? 'A sailor is' : `${claims} sailors are` }} waiting for you to confirm who they are.
-            <NuxtLink to="/profile#claims">Review</NuxtLink>
-          </p>
-          <section v-if="feed.results.length">
-            <SectionHeading>
-              Your recent regattas
-              <NuxtLink to="/profile" class="ml-auto font-medium normal-case">All</NuxtLink>
-            </SectionHeading>
-            <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
-              <li
-                v-for="r in feed.results"
-                :key="`${r.regatta.season}/${r.regatta.slug}/${r.division}/${r.role}`"
-                class="row flex items-center gap-2 px-2 py-1"
-              >
-                <RowLink :to="`/${r.regatta.season}/${r.regatta.slug}`" />
-                <span class="min-w-0 flex-1">
-                  <NuxtLink :to="`/${r.regatta.season}/${r.regatta.slug}`" class="block truncate font-medium">{{ r.regatta.name }}</NuxtLink>
-                  <span class="text-xs text-slate-500">
-                    {{ dateRange(r.regatta.startDate, r.regatta.startDate, true) }} · {{ boatText(r) }}
-                  </span>
-                </span>
-                <Placement :position="r.overallPosition" :of="r.regatta.entryCount" />
-              </li>
-            </ul>
-          </section>
+        <aside v-if="beside" class="min-w-0 space-y-4 lg:order-2" aria-label="For you">
+          <FollowedHighlights v-if="beside.follows" :entries="feed!.following" />
 
-          <FollowedHighlights :entries="feed.following" />
-
-          <section v-if="feed.scoring.length">
+          <section v-if="beside.scoring.length">
             <SectionHeading>
               Regattas you score
               <NuxtLink to="/profile" class="ml-auto font-medium normal-case">All</NuxtLink>
             </SectionHeading>
             <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
-              <li v-for="r in feed.scoring" :key="r.id" class="row flex items-center gap-2 px-2 py-1">
+              <li v-for="r in beside.scoring" :key="r.id" class="row flex items-center gap-2 px-2 py-1">
                 <RowLink :to="`/${r.season}/${r.slug}`" />
                 <span class="min-w-0 flex-1">
                   <NuxtLink :to="`/${r.season}/${r.slug}`" class="block truncate font-medium">{{ r.name }}</NuxtLink>
@@ -97,10 +78,6 @@ onMounted(() => kept.value && keptList.value && rememberHeight(keptList.value.of
               </li>
             </ul>
           </section>
-
-          <p v-if="!me.sailor && !me.claim" class="text-[13px] text-slate-500">
-            Sail in college regattas? Find yourself with the search and link your sailing record from your sailor profile.
-          </p>
         </aside>
         <aside v-else-if="!me.user" class="hidden min-w-0 follows:block lg:order-2" aria-label="For you">
           <div ref="keptList" :style="kept ? undefined : { minHeight: 'var(--follows-height, 5rem)' }">

@@ -177,8 +177,11 @@ async function changePassword() {
           <button type="button" class="btn-link" :disabled="claimAction.pending.value" @click="withdraw">Withdraw</button>
         </p>
         <p v-else class="text-[13px] text-slate-600">
-          If you sail, <NuxtLink to="/search">search</NuxtLink> for yourself and choose “Link it to your account” on your
-          sailor profile. Your results then show here.
+          If you sail, <NuxtLink :to="{ path: '/welcome', query: { as: 'sailor', next: '/profile' } }">find your record</NuxtLink> and
+          link it to your account. Your results then show here.
+          <template v-if="!me.teams.length && !me.asked.length">
+            If you coach or run a team, <NuxtLink :to="{ path: '/welcome', query: { as: 'coach', next: '/profile' } }">ask to manage it</NuxtLink>.
+          </template>
         </p>
         <FormErrors :errors="claimAction.errors.value" />
       </section>
@@ -187,6 +190,11 @@ async function changePassword() {
         <ul class="text-[13px]">
           <li v-for="t in me.asked" :key="t.slug"><TeamLink :team="t" size="xs" /> <span class="text-slate-500">as {{ t.role }}, waiting for an answer</span></li>
         </ul>
+      </section>
+      <section v-if="me.sailor || me.teams.length">
+        <SectionHeading>Your calendar</SectionHeading>
+        <p class="mb-1.5 text-[13px] text-slate-600">See your team's practices, events and regattas in the calendar on your phone or computer.</p>
+        <AddToCalendar />
       </section>
       <NotificationSettings v-if="me.canEmail" />
       <section>
