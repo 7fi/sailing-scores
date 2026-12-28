@@ -4,6 +4,7 @@ import { scoreTeamRace, type TeamRaceInput } from '../../shared/scoring/teamRace
 import { rankTeams, type HandOrder, type SetPlace, type TeamRanking } from '../../shared/scoring/teamRanking'
 import type { TeamRaceResult } from '../../shared/types/api'
 import { recordChange } from '../../shared/utils/teamRacing'
+import { divisionResultStatements, entryResultStatements } from './results'
 import { oneByOne, type Runner, type Statement } from './statements'
 
 interface LoadedRanking {
@@ -59,15 +60,9 @@ export async function recomputeTeamRegatta(conn: Pick<mysql.Connection, 'query'>
     ['UPDATE team_rounds SET counted = id IN (?) WHERE regatta_id = ?', [countedRounds.length ? countedRounds : [0], regattaId]],
     ['UPDATE races SET counted = number IN (?) WHERE regatta_id = ?', [countedRaces.length ? countedRaces : [0], regattaId]],
     // Left from when it was fleet racing: the format can change until there are races.
-    ['DELETE FROM entry_division_results WHERE regatta_id = ?', [regattaId]],
-    ['DELETE FROM entry_results WHERE regatta_id = ?', [regattaId]],
+    ...divisionResultStatements(regattaId, []),
+    ...entryResultStatements(regattaId, ranking.teams.map((t) => ({ entryId: t.entryId, position: t.rank, tiebreakNote: t.tiebreakNote, record: t.record, group: t.group }))),
   ]
-  if (ranking.teams.length) {
-    statements.push([
-      'INSERT INTO entry_results (entry_id, regatta_id, position, tiebreak_note, wins, losses, ties, rank_group) VALUES ?',
-      [ranking.teams.map((t) => [t.entryId, regattaId, t.rank, t.tiebreakNote?.slice(0, 255) ?? null, t.record.wins, t.record.losses, t.record.ties, t.group])],
-    ])
-  }
   // Like techscore's, sail-offs and races of a round that doesn't count are among the races sailed.
   statements.push(['UPDATE regattas SET entry_count = ?, races_counted = ? WHERE id = ?', [entryIds.length, sailed.length, regattaId]])
   await run(statements)

@@ -1,6 +1,7 @@
 import type { Division, FinishCode } from '../../../shared/scoring'
 import { query, queryOne } from '../../utils/db'
-import type { EntrySailor, FullScores, RegattaStatus, RegattaSummary, RegattaType, RpRow, Scoring, StandingRow, TeamRef } from '../../../shared/types/api'
+import type { EntrySailor, FullScores, RegattaStatus, RegattaSummary, RegattaType, RpRow, ScoredSoFar, Scoring, StandingRow, TeamRacing, TeamRef } from '../../../shared/types/api'
+import { racesSailed } from '../../../shared/utils/liveChanges'
 import { teamRacing } from './teamRacing'
 import { entrySailorJson, parseEntrySailor, parseTeamRef, parseTeamRefs, teamRefJson } from './teamRef'
 
@@ -187,6 +188,28 @@ export async function standings(regattaId: number): Promise<StandingRow[]> {
 }
 
 // ---------------------------------------------------------------- full scores
+
+/**
+ * When a regatta's scores last changed (ISO): a result came out different (db/results.ts), or a race was added
+ * that doesn't count yet.
+ */
+export async function scoresChangedAt(regattaId: number): Promise<string | null> {
+  const [row] = await query<{ at: number | null }>(
+    `SELECT UNIX_TIMESTAMP(MAX(at)) AS at FROM (
+       SELECT MAX(computed_at) AS at FROM entry_results WHERE regatta_id = ?
+       UNION ALL SELECT MAX(computed_at) FROM entry_division_results WHERE regatta_id = ?
+       UNION ALL SELECT MAX(created_at) FROM races WHERE regatta_id = ?
+     ) x`,
+    [regattaId, regattaId, regattaId],
+  )
+  return row?.at ? new Date(Number(row.at) * 1000).toISOString() : null
+}
+
+/** For the live view, from scores already read. */
+export async function scoredSoFar(regatta: RegattaSummary, scored: Pick<FullScores, 'races'> | TeamRacing): Promise<ScoredSoFar> {
+  const races = racesSailed(regatta, scored)
+  return { races, changedAt: Object.values(races).some((r) => r.length) ? await scoresChangedAt(regatta.id) : null }
+}
 
 export async function fullScores(regattaId: number): Promise<FullScores> {
   const [races, finishes, penalties] = await Promise.all([

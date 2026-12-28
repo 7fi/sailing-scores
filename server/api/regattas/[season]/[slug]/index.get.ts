@@ -1,6 +1,6 @@
 import { DIVISIONS, type Division } from '../../../../../shared/scoring/types'
 import { raceProgression } from '../../../../../shared/scoring/progression'
-import { findRegatta, fullScores, standings } from '../../../../db/queries/regattas'
+import { findRegatta, fullScores, scoredSoFar, standings } from '../../../../db/queries/regattas'
 import { teamRacing } from '../../../../db/queries/teamRacing'
 
 export default defineEventHandler(async (event) => {
@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   if (!regatta) notFound('Regatta')
   if (regatta.scoring === 'team') {
     const [rows, racing] = await Promise.all([standings(regatta.id), teamRacing(regatta.id)])
-    return { regatta, standings: rows, teamRacing: racing }
+    return { regatta, scored: await scoredSoFar(regatta, racing), standings: rows, teamRacing: racing }
   }
   const [rows, scores] = await Promise.all([standings(regatta.id), fullScores(regatta.id)])
   const progression = raceProgression({
@@ -16,5 +16,5 @@ export default defineEventHandler(async (event) => {
     divisions: DIVISIONS.slice(0, regatta.divisionCount) as Division[],
     ...scores,
   })
-  return { regatta, standings: rows, progression, teamRacing: null }
+  return { regatta, scored: await scoredSoFar(regatta, scores), standings: rows, progression, teamRacing: null }
 })

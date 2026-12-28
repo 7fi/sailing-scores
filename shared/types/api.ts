@@ -195,6 +195,14 @@ export interface FullScores {
   penalties: { entryId: number; division: Division; type: string; points: number; comment: string | null }[]
 }
 
+/** For the live view of a regatta: when its scores changed, and what a reader who comes back may not have seen. */
+export interface ScoredSoFar {
+  /** ISO time, or null with no races sailed. */
+  changedAt: string | null
+  /** Numbers of the races sailed, by division. Under '' where races aren't by division (racesSailed in utils/liveChanges.ts). */
+  races: Record<string, number[]>
+}
+
 export interface RpRow {
   entryId: number
   division: Division

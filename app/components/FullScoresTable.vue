@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Division } from '~~/shared/scoring/types'
-import type { FullScores, RegattaSummary, RpRow, StandingRow } from '~~/shared/types/api'
+import type { FollowedBoat, FullScores, RegattaSummary, RpRow, StandingRow } from '~~/shared/types/api'
+import type { LiveChanges } from '~/composables/useLiveChanges'
 import { DIVISIONS } from '~~/shared/scoring/types'
 import { ordinal, pts, raceRanges } from '~~/shared/utils/format'
 
@@ -8,9 +9,14 @@ import { ordinal, pts, raceRanges } from '~~/shared/utils/format'
  * Every race for every boat in one table. By default each team has one line per division,
  * with the division score and the team total. `?division=A` narrows it to one division,
  * ranked by division place, and there `&sailors=1` lists each boat's sailors under the team name.
- * Hovering (or tapping) a score shows a card with who sailed it.
+ * Hovering (or tapping) a score shows a card with who sailed it. While it's being sailed (`live`), races and
+ * places new to the reader are marked (`changes`), and the boats of sailors the visitor follows are highlighted (`followed`).
  */
-const props = defineProps<{ regatta: RegattaSummary; standings: StandingRow[]; rp: RpRow[] } & FullScores>()
+const props = withDefaults(
+  defineProps<{ regatta: RegattaSummary; standings: StandingRow[]; rp: RpRow[]; live?: boolean; changes?: LiveChanges | null; followed?: FollowedBoat[] } & FullScores>(),
+  { changes: null, followed: () => [] },
+)
+const followedIds = computed(() => new Set(props.live ? props.followed.map((b) => b.entryId) : []))
 
 const route = useRoute()
 const divisions = computed(() => DIVISIONS.slice(0, props.regatta.divisionCount) as Division[])
@@ -28,6 +34,9 @@ const finishByKey = computed(() => new Map(props.finishes.map((f) => [`${f.raceI
 const numbers = computed(() => [...new Set(props.races.filter((r) => shown.value.includes(r.division)).map((r) => r.number))].sort((a, b) => a - b))
 /** A race number is greyed out in the header when none of the shown divisions count it yet. */
 const numberCounted = (n: number) => shown.value.some((d) => raceByKey.value.get(`${d}:${n}`)?.counted)
+
+const isNew = (division: Division, n: number) => props.live && !!props.changes?.races[multi.value ? division : '']?.includes(n)
+const numberIsNew = (n: number) => shown.value.some((d) => isNew(d, n))
 
 const teams = computed(() => {
   const d = selected.value
@@ -128,8 +137,8 @@ const hoveredSailors = computed(() => {
               <th scope="col" class="w-8 px-1.5 py-1 text-right">#</th>
               <th scope="col" class="sticky left-0 z-10 bg-slate-50 px-2 py-1 text-left">{{ regatta.singlehanded ? 'Sailor' : 'Team' }}</th>
               <th v-if="combined" scope="col" class="px-1.5 py-1 text-center"><span class="sr-only">Division</span></th>
-              <th v-for="n in numbers" :key="n" scope="col" class="min-w-9 px-0.5 py-1 text-center" :class="{ 'text-faint': !numberCounted(n) }" :title="numberCounted(n) ? `Race ${n}` : `Race ${n}: not counted yet (PR 22(c))`">
-                {{ n }}
+              <th v-for="n in numbers" :key="n" scope="col" class="min-w-9 px-0.5 py-1 text-center" :class="{ 'text-faint': !numberCounted(n), 'bg-navy-100 !text-navy-900': numberIsNew(n) }" :title="numberCounted(n) ? `Race ${n}` : `Race ${n}: not counted yet (PR 22(c))`">
+                {{ n }}<span v-if="numberIsNew(n)" class="sr-only"> new</span>
               </th>
               <th v-if="hasPenalties" scope="col" class="px-1.5 py-1 text-center">Pen</th>
               <th v-if="combined" scope="col" class="px-2 py-1 pl-3 text-right">Div</th>
@@ -137,14 +146,15 @@ const hoveredSailors = computed(() => {
             </tr>
           </thead>
           <tbody v-for="(team, ti) in teams" :key="team.standing.entryId" class="border-t border-slate-200 first-of-type:border-t-0">
-            <tr v-for="(line, li) in team.lines" :key="line.division" class="align-top" :class="ti % 2 ? 'bg-slate-50' : 'bg-surface'">
+            <tr v-for="(line, li) in team.lines" :key="line.division" class="align-top" :class="followedIds.has(team.standing.entryId) ? 'bg-navy-50' : ti % 2 ? 'bg-slate-50' : 'bg-surface'">
               <template v-if="li === 0">
-                <td :rowspan="team.lines.length" :class="td" class="px-1.5 text-right align-top font-semibold">
-                  {{ team.position ?? '–' }}
+                <td :rowspan="team.lines.length" :class="td" class="px-1.5 text-right align-top font-semibold whitespace-nowrap">
+                  <!-- Moves are overall, so not beside a division's places. -->
+                  <PlacesMoved v-if="live && !(multi && selected)" :position="team.position ?? null" :moved="changes?.moved[team.standing.entryId]" />{{ team.position ?? '–' }}
                 </td>
-                <td :rowspan="team.lines.length" :class="td" class="sticky left-0 z-10 bg-inherit px-2 pr-4 align-top whitespace-nowrap">
+                <td :rowspan="team.lines.length" :class="[td, { 'font-semibold': followedIds.has(team.standing.entryId) }]" class="sticky left-0 z-10 bg-inherit px-2 pr-4 align-top whitespace-nowrap">
                   <EntryLink :team="team.standing.team" :name="team.standing.entryName" :sailor="team.standing.sailor" />
-                  <ul v-if="canListSailors && listSailors" class="text-xs leading-4">
+                  <ul v-if="canListSailors && listSailors" class="text-xs leading-4 font-normal">
                     <li v-for="p in boatSailors(team.standing.entryId, line.division)" :key="`${p.role}:${p.sailor.slug}`">
                       <NuxtLink :to="`/profile/${p.sailor.slug}`">{{ p.sailor.name }}</NuxtLink>
                       <span class="ml-1 text-slate-400">{{ year(p.sailor.gradYear) }}</span>
@@ -156,7 +166,7 @@ const hoveredSailors = computed(() => {
               <td v-if="combined" :class="td" class="px-1.5 text-center text-[11px] font-semibold text-slate-500">
                 {{ line.division }}
               </td>
-              <td v-for="cell in line.cells" :key="cell.number" :class="[td, { 'text-faint': cell.race && !cell.race.counted }, cell.finish && 'cursor-default hover:bg-navy-100', hovered?.cell === cell && 'bg-navy-100']" class="min-w-9 px-0.5 text-center whitespace-nowrap" :data-score="cell.finish ? '' : undefined" @pointerenter="openCard($event, team, line, cell)" @pointerleave="scheduleClose">
+              <td v-for="cell in line.cells" :key="cell.number" :class="[td, { 'text-faint': cell.race && !cell.race.counted }, cell.finish && 'cursor-default hover:bg-navy-100', isNew(line.division, cell.number) && 'fade-new', hovered?.cell === cell && 'bg-navy-100']" class="min-w-9 px-0.5 text-center whitespace-nowrap" :data-score="cell.finish ? '' : undefined" @pointerenter="openCard($event, team, line, cell)" @pointerleave="scheduleClose">
                 <template v-if="cell.finish">
                   <span v-if="cell.finish.code" :class="cell.race!.counted ? 'text-red-700' : ''">
                     {{ pts(cell.finish.points) }}<sup class="ml-px text-[8px] font-medium">{{ cell.finish.code }}</sup>
@@ -182,6 +192,7 @@ const hoveredSailors = computed(() => {
         <template v-if="hasUncounted">Grey races don't count yet: only races every division has completed count (PR 22(c)). </template>
         <template v-if="!regatta.singlehanded">Hover a score to see who sailed it.</template>
       </p>
+      <FollowedNote v-if="live" :boats="followed" :singlehanded="regatta.singlehanded" />
 
       <ClientOnly>
         <Teleport to="body">

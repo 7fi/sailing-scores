@@ -121,6 +121,24 @@
   }
 }
 
+/* What's new at a live regatta: marked for a moment, without anything moving. */
+@layer components {
+  .fade-new {
+    animation: fade-new 4s ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fade-new {
+      animation: none;
+    }
+  }
+}
+@keyframes fade-new {
+  from,
+  25% {
+    background-color: var(--color-amber-100);
+  }
+}
+
 /* Forms: small controls to match the 13px tables. */
 @layer components {
   .input {

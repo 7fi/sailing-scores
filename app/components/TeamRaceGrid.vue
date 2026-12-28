@@ -17,8 +17,12 @@ const props = withDefaults(
     races: TeamRace[]
     rp?: RpRow[]
     total?: boolean
+    /** Teams to highlight, by entry id. */
+    marked?: Set<number>
+    /** Numbers of races that are new to the reader. */
+    fresh?: number[]
   }>(),
-  { rp: undefined, total: false },
+  { rp: undefined, total: false, marked: undefined, fresh: () => [] },
 )
 
 const meetings = computed(() => {
@@ -70,8 +74,8 @@ const { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard }
         </tr>
       </thead>
       <tbody class="divide-y divide-slate-100">
-        <tr v-for="row in rows" :key="row.team.entryId">
-          <th scope="row" class="sticky left-0 z-10 bg-surface px-2 py-0.5 text-left font-normal whitespace-nowrap">
+        <tr v-for="row in rows" :key="row.team.entryId" :class="{ 'bg-navy-50': marked?.has(row.team.entryId) }">
+          <th scope="row" class="sticky left-0 z-10 px-2 py-0.5 text-left whitespace-nowrap" :class="marked?.has(row.team.entryId) ? 'bg-navy-50 font-semibold' : 'bg-surface font-normal'">
             <!-- Only the burgee and number fit beside the grid on a phone. -->
             <span class="sm:hidden" :title="`${row.team.team.schoolName} ${row.team.entryName}`">
               <TeamBurgee :slug="row.team.team.slug" size="sm" :label="shortTeamName(standings, row.team.entryId)" />
@@ -87,6 +91,7 @@ const { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard }
             :class="[
               cell.opponent.entryId === row.team.entryId ? 'bg-slate-100' : cell.sailed ? outcomeClass[cell.outcome] : 'text-faint',
               cell.races.length && 'cursor-default',
+              cell.races.some((r) => fresh.includes(r.number)) && 'fade-new',
               hovered?.cell === cell && 'outline-2 -outline-offset-2 outline-navy-500',
             ]"
             :data-meeting="cell.races.length ? '' : undefined"
