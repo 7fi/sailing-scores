@@ -17,8 +17,6 @@
 export const SPREAD = { skipper: 0.128, skipperYear: 0.039, crew: 0.034, crewYear: 0.014, pair: 0.021, regatta: 0.118, race: 0.216 } as const
 /** How much less of a fleet is beaten for every 100 points that its teams are rated higher. */
 export const PER_100_POINTS = 0.097
-/** The fleet "average" stands for, in team ratings: about the middle of all regattas. */
-export const AVERAGE_FLEET = 1700
 const EIGHTY = 1.2816
 
 /** A skipper and crew in one boat at one regatta. */
@@ -59,31 +57,50 @@ export interface PairResult {
   effect: number
   low: number
   high: number
-  /** The share of an average fleet they'd be expected to beat now, all of it taken together. */
+  /** The share of the fleets this team usually races that they'd be expected to beat now, all of it taken together, and how far off that could be (80%). */
   expected: number
+  expectedMargin: number
 }
 
 export const pairKey = (skipper: number, crew: number) => `${skipper} ${crew}`
 
-/** L of L·Lᵀ = `a`, in place, for a symmetric positive definite matrix stored by rows. */
+/**
+ * L of L·Lᵀ = `a`, in place, for a symmetric positive definite matrix stored by rows. Skips zeros, of which there are
+ * many when columns that have nothing to do with each other come first.
+ */
 function cholesky(a: Float64Array, n: number) {
-  for (let j = 0; j < n; j++) {
-    for (let i = j; i < n; i++) {
-      let v = a[i * n + j]!
-      for (let k = 0; k < j; k++) v -= a[i * n + k]! * a[j * n + k]!
-      a[i * n + j] = i === j ? Math.sqrt(v) : v / a[j * n + j]!
+  for (let k = 0; k < n; k++) {
+    const d = Math.sqrt(a[k * n + k]!)
+    a[k * n + k] = d
+    const below: number[] = []
+    for (let i = k + 1; i < n; i++) if (a[i * n + k]) below.push(i)
+    for (const i of below) a[i * n + k]! /= d
+    for (const i of below) {
+      const v = a[i * n + k]!
+      for (const j of below) {
+        if (j > i) break
+        a[i * n + j]! -= v * a[j * n + k]!
+      }
     }
   }
 }
 
-/** Solves L·Lᵀ·x = b, starting at the first row where b isn't zero. */
-function solve(l: Float64Array, n: number, b: Float64Array, first = 0): Float64Array {
+/** x of L·x = b. */
+function forward(l: Float64Array, n: number, b: Float64Array): Float64Array {
   const x = b.slice()
+  // Nothing happens before the first row where b isn't zero.
+  const first = Math.max(0, b.findIndex((v) => v !== 0))
   for (let i = first; i < n; i++) {
     let v = x[i]!
     for (let k = first; k < i; k++) v -= l[i * n + k]! * x[k]!
     x[i] = v / l[i * n + i]!
   }
+  return x
+}
+
+/** x of L·Lᵀ·x = b. */
+function solve(l: Float64Array, n: number, b: Float64Array): Float64Array {
+  const x = forward(l, n, b)
   for (let i = n - 1; i >= 0; i--) {
     let v = x[i]!
     for (let k = i + 1; k < n; k++) v -= l[k * n + i]! * x[k]!
@@ -112,6 +129,8 @@ export function analyzePairs(outings: PairOuting[], pairs: { skipper: number; cr
     columns.set(key, { at: columns.size, spread })
     return columns.size - 1
   }
+  // Pairs first: no result is about two of them, which leaves zeros to skip.
+  for (const p of [...outings, ...pairs]) column(`p${pairKey(p.skipper, p.crew)}`, SPREAD.pair)
   const partsOf = (o: Pick<PairOuting, 'skipper' | 'crew' | 'year'>) => [
     column('average', 1),
     column(`s${o.skipper}`, SPREAD.skipper),
@@ -123,13 +142,16 @@ export function analyzePairs(outings: PairOuting[], pairs: { skipper: number; cr
   const rows = outings.map((o) => ({ o, parts: partsOf(o) }))
   const wanted = pairs.map((p) => ({ p, parts: partsOf({ ...p, year }) }))
 
+  const known = outings.filter((o) => o.strength != null)
+  const usual = known.length ? byRaces(known, (o) => o.strength!) : 0
+
   const n = columns.size
   const a = new Float64Array(n * n)
   const b = new Float64Array(n)
   for (const { at, spread } of columns.values()) a[at * n + at] = 1 / spread ** 2
   for (const { o, parts } of rows) {
     const weight = 1 / (SPREAD.regatta ** 2 + SPREAD.race ** 2 / o.races)
-    const share = o.share - 0.5 + (o.strength == null ? 0 : ((o.strength - AVERAGE_FLEET) / 100) * PER_100_POINTS)
+    const share = o.share - 0.5 + (o.strength == null ? 0 : ((o.strength - usual) / 100) * PER_100_POINTS)
     for (const i of parts) {
       b[i]! += weight * share
       for (const j of parts) a[i * n + j]! += weight
@@ -138,15 +160,20 @@ export function analyzePairs(outings: PairOuting[], pairs: { skipper: number; cr
   cholesky(a, n)
   const x = solve(a, n, b)
 
+  /** How far off the sum of some columns could be, 80% of the time. */
+  const margin = (parts: number[]) => {
+    const picked = new Float64Array(n)
+    for (const i of parts) picked[i] = 1
+    return EIGHTY * Math.sqrt(sum([...forward(a, n, picked)].map((v) => v * v)))
+  }
+
   const bySkipper = Map.groupBy(outings, (o) => o.skipper)
   const byCrew = Map.groupBy(outings, (o) => o.crew)
   const byPair = Map.groupBy(outings, (o) => pairKey(o.skipper, o.crew))
   return wanted.map(({ p, parts }) => {
     const together = byPair.get(pairKey(p.skipper, p.crew)) ?? []
     const pair = parts.at(-1)!
-    const unit = new Float64Array(n)
-    unit[pair] = 1
-    const off = EIGHTY * Math.sqrt(solve(a, n, unit, pair)[pair]!)
+    const off = margin([pair])
     const effect = x[pair]!
     return {
       ...p,
@@ -161,6 +188,7 @@ export function analyzePairs(outings: PairOuting[], pairs: { skipper: number; cr
       low: effect - off,
       high: effect + off,
       expected: Math.min(1, Math.max(0, 0.5 + sum(parts.map((i) => x[i]!)))),
+      expectedMargin: margin(parts),
     }
   })
 }

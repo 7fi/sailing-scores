@@ -51,20 +51,13 @@ async function claimProfile() {
 
 <template>
   <div>
-    <header class="mb-3 flex flex-wrap items-start gap-x-3 gap-y-2">
-      <TeamBurgee v-if="profile.team" :slug="profile.team.slug" size="md" class="mt-1" />
-      <div class="min-w-0 flex-1">
-        <h1 class="text-xl font-bold tracking-tight">{{ profile.name }}</h1>
-        <p class="text-[13px] text-slate-600">
-          <NuxtLink v-if="profile.team" :to="`/teams/${profile.team.slug}`">{{ profile.team.schoolName }}</NuxtLink>
-          <span v-if="profile.team && profile.gradYear"> · </span>
-          <template v-if="profile.gradYear">Class of {{ profile.gradYear }}</template>
-          <template v-if="profile.kind === 'sailor'">
-            <span v-if="profile.team || profile.gradYear"> · </span>{{ stats }}
-            <template v-if="profile.ranks.length"> · Ranked {{ ranksText(profile.ranks) }}</template>
-          </template>
-          <template v-if="profile.admin"><span v-if="profile.team || profile.gradYear || profile.kind === 'sailor'"> · </span>Site admin</template>
-        </p>
+    <SailorHeader :person="profile" :sails="profile.kind === 'sailor'">
+      <template v-if="profile.kind === 'sailor'">
+        <span v-if="profile.team || profile.gradYear"> · </span>{{ stats }}
+        <template v-if="profile.ranks.length"> · Ranked {{ ranksText(profile.ranks) }}</template>
+      </template>
+      <template v-if="profile.admin"><span v-if="profile.team || profile.gradYear || profile.kind === 'sailor'"> · </span>Site admin</template>
+      <template #details>
         <slot name="details" />
         <p v-if="claim" class="text-[13px] text-slate-600">
           <template v-if="claim === 'pending'">Your claim on this sailor is waiting for a team manager.</template>
@@ -77,13 +70,12 @@ async function claimProfile() {
           <template v-else>Is this you? <NuxtLink :to="loginTo">Log in</NuxtLink> to link it to your account.</template>
         </p>
         <FormErrors :errors="claimAction.errors.value" />
-      </div>
-      <div class="flex items-center gap-2">
+      </template>
+      <template #actions>
         <slot name="actions" />
         <NuxtLink v-if="me.isAdmin && profile.kind === 'sailor'" :to="`/admin/sailors?keep=${profile.slug}`" class="btn hover:no-underline">Merge</NuxtLink>
-        <FollowButton v-if="profile.kind === 'sailor'" :slug="profile.slug" :name="profile.name" />
-      </div>
-    </header>
+      </template>
+    </SailorHeader>
 
     <slot name="top" />
 

@@ -16,7 +16,8 @@ const schoolYear = (day: string) => Number(day.slice(0, 4)) - (Number(day.slice(
  */
 async function outings(sailorIds: number[], since: string): Promise<PairOuting[]> {
   const rows = await query<{ skipper: number; crew: number; regatta_id: number; start_date: string; races: number; share: number; place: number; fleet: number }>(
-    `SELECT IF(me.role = 'skipper', me.sailor_id, other.sailor_id) AS skipper, IF(me.role = 'skipper', other.sailor_id, me.sailor_id) AS crew,
+    // Joined in this order: left to choose, MySQL starts from every regatta there was, which takes several times as long.
+    `SELECT STRAIGHT_JOIN IF(me.role = 'skipper', me.sailor_id, other.sailor_id) AS skipper, IF(me.role = 'skipper', other.sailor_id, me.sailor_id) AS crew,
             r.id AS regatta_id, r.start_date, COUNT(*) AS races, AVG(IF(f.code IS NULL, (${BOATS} - f.place) / (${BOATS} - 1), 0)) AS share,
             AVG(f.points) AS place, AVG(${BOATS}) AS fleet
        FROM rp_entries me

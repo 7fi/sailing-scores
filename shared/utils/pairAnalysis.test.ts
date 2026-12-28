@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { AVERAGE_FLEET, SPREAD, analyzePairs, type PairOuting } from './pairAnalysis'
+import { SPREAD, analyzePairs, type PairOuting } from './pairAnalysis'
 
 let regatta = 0
 const outing = (skipper: number, crew: number, share: number, more: Partial<PairOuting> = {}): PairOuting => ({
-  skipper, crew, share, regattaId: ++regatta, year: 2026, races: 10, place: 1 + (1 - share) * 17, fleet: 18, strength: AVERAGE_FLEET, ...more,
+  skipper, crew, share, regattaId: ++regatta, year: 2026, races: 10, place: 1 + (1 - share) * 17, fleet: 18, strength: 1700, ...more,
 })
 const times = (n: number, make: () => PairOuting) => Array.from({ length: n }, make)
 const analyze = (outings: PairOuting[], skipper: number, crew: number) => analyzePairs(outings, [{ skipper, crew }], 2026)[0]!
@@ -46,6 +46,12 @@ describe('analyzePairs', () => {
     expect(many.effect).toBeLessThan(0.08)
   })
 
+  it('is surer of what to expect from people who have raced more', () => {
+    const [known, fresh] = analyzePairs([...even, outing(3, 13, 0.5)], [{ skipper: 1, crew: 11 }, { skipper: 3, crew: 13 }], 2026)
+    expect(known!.expectedMargin).toBeLessThan(0.08)
+    expect(fresh!.expectedMargin).toBeGreaterThan(known!.expectedMargin * 1.5)
+  })
+
   it("isn't fooled by one great weekend", () => {
     const r = analyze([...even, outing(1, 13, 1, { races: 3 }), ...times(6, () => outing(2, 13, 0.5))], 1, 13)
     expect(r.share).toBe(1)
@@ -54,7 +60,7 @@ describe('analyzePairs', () => {
   })
 
   it("doesn't hold it against a pair that they're sent to harder regattas", () => {
-    const hard = (o: PairOuting): PairOuting => ({ ...o, share: 0.5 - 0.194, strength: AVERAGE_FLEET + 200 })
+    const hard = (o: PairOuting): PairOuting => ({ ...o, share: 0.5 - 0.194, strength: 1900 })
     const r = analyze(even.map((o) => (o.skipper === 1 && o.crew === 11 ? hard(o) : o)), 1, 11)
     expect(r.share).toBeCloseTo(0.306)
     expect(r.effect).toBeCloseTo(0, 3)

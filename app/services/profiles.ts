@@ -1,8 +1,8 @@
 /**
- * Profiles: a sailor's public profile, the logged-in user's own details and home page feed, following,
+ * Profiles: a sailor's public profile, their stats, two sailors compared, the logged-in user's own details and home page feed, following,
  * and linking a sailing record to an account.
  */
-import type { AccountOverview, ClaimToReview, FollowedRecent, FollowingFeed, HomeFeed, MyProfile, PublicProfile, SailorRacing } from '~~/shared/types/api'
+import type { AccountOverview, ClaimToReview, Comparison, FollowedRecent, FollowingFeed, HomeFeed, MyProfile, PublicProfile, SailorRacing, SailorStats } from '~~/shared/types/api'
 import type { MyProfileInput } from '~~/shared/validation/schemas'
 
 /** An account that has claimed a sailor, or a sailor merged into another, answers with `redirect`: that sailor's slug. */
@@ -52,3 +52,10 @@ export const decideClaim = (id: number, approve: boolean) => $fetch(`/api/manage
 /** A sailor's current and recent regattas: who they sail with and how it's going. */
 export const useSailorRacing = (slug: MaybeRefOrGetter<string>, today?: MaybeRefOrGetter<string | undefined>) =>
   useFetch<SailorRacing>(() => `/api/profiles/${toValue(slug)}/racing`, { query: computed(() => ({ today: toValue(today) })) })
+
+/** How a sailor finishes, or did in the part of their races that `query` picks (?season=, ?venue= and so on). */
+export const useSailorStats = (slug: MaybeRefOrGetter<string>, query: MaybeRefOrGetter<Record<string, unknown>>) =>
+  useFetch<SailorStats | { redirect: string }>(() => `/api/profiles/${toValue(slug)}/stats`, { query: computed(() => toValue(query)) })
+
+/** Two sailors side by side. `redirect` has both slugs if either is an old address. */
+export const useComparison = (a: string, b: string) => useFetch<Comparison | { redirect: [string, string] }>(`/api/compare/${a}/${b}`)

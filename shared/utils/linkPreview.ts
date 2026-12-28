@@ -1,4 +1,4 @@
-import type { PublicProfile, RankingPage, RegattaSummary, SailorResult, StandingRow, TeamRef } from '../types/api'
+import type { Comparison, PublicProfile, RankingPage, RegattaSummary, SailorResult, SailorStats, StandingRow, TeamRef } from '../types/api'
 import { dateRange, ordinal, pts, shortEntryName } from './format'
 import { ranksText, type RankingList } from './rankings'
 
@@ -57,6 +57,24 @@ export function sailorPreview(p: PublicProfile): LinkPreview {
       latest && `Latest: ${placeText(latest)}`,
     ]),
     team: p.team,
+  }
+}
+
+export function statsPreview({ sailor, kind, total }: SailorStats): LinkPreview {
+  const share = total && `${Math.round(total.share * 100)}%`
+  return {
+    title: `${sailor.name}: stats`,
+    description: total ? `${kind === 'team' ? `Won ${share} of ${count(total.races, 'team race')}` : `Beat ${share} of the boats in ${count(total.races, 'race')}`} at ${count(total.regattas, 'regatta')}` : 'No races with results yet.',
+    team: sailor.team,
+  }
+}
+
+export function comparisonPreview({ a, b, records }: Comparison): LinkPreview {
+  const kinds = { fleet: 'fleet races', singlehanded: 'singlehanded races', team: 'team races' }
+  return {
+    title: `${a.sailor.name} and ${b.sailor.name}`,
+    description: records.length ? `Against each other: ${records.map((r) => `${r.a}–${r.b} in ${kinds[r.kind]}`).join(', ')}` : "They've never raced each other.",
+    team: a.sailor.team,
   }
 }
 

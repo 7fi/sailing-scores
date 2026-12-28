@@ -6,7 +6,7 @@ import { findSailorRecords } from '~/services/admin'
 defineProps<{ inputId: string }>()
 const model = defineModel<string | null>({ default: null })
 
-const found = ref<SailorRecord[]>([])
+const { found, search } = useTypedSearch(findSailorRecords)
 const chosen = ref<SailorRecord | null>(null)
 const items = computed(() => {
   const rest = found.value.filter((s) => s.slug !== chosen.value?.slug)
@@ -18,18 +18,6 @@ const items = computed(() => {
     burgee: s.team?.slug,
   }))
 })
-
-let timer: ReturnType<typeof setTimeout> | undefined
-let latest = 0
-function search(text: string) {
-  clearTimeout(timer)
-  timer = setTimeout(async () => {
-    const mine = ++latest
-    const sailors = text.trim() ? await findSailorRecords(text).catch(() => []) : []
-    if (mine === latest) found.value = sailors
-  }, 200)
-}
-onBeforeUnmount(() => clearTimeout(timer))
 
 // Set from the URL or by a swap: look up who it is.
 watch(
