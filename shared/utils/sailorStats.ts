@@ -56,7 +56,7 @@ export interface StatRace {
 // ---------------------------------------------------------------- groups
 
 /** Knots, averaged over 10:00 to 16:00. Forecast models have less wind than sailors feel in the gusts, so these are lower than they'd say. */
-export const WIND_LIMITS = { light: 6, heavy: 10 } as const
+export const WIND_LIMITS = { light: 6, heavy: 12 } as const
 const windOf = (average: number): WindGroup => (average < WIND_LIMITS.light ? 'light' : average < WIND_LIMITS.heavy ? 'medium' : 'heavy')
 
 /**
