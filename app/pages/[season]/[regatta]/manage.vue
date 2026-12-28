@@ -28,8 +28,17 @@ async function refresh() {
 }
 const final = computed(() => manage.value.regatta.status === 'final')
 const locked = computed(() => final.value || !!manage.value.techscoreUrl)
+const teamRacing = computed(() => manage.value.teamRacing)
 const drafts = useRaceDrafts(key, manage, refresh)
-provideManageRegatta({ data: manage, key, base, refresh, locked, drafts })
+const teamDrafts = useTeamRaceDrafts(key, manage, refresh)
+provideManageRegatta({ data: manage, key, base, refresh, locked, drafts, teamDrafts })
+/** Unsaved results of this regatta's kind of racing. Team races go by their number, which isn't their id. */
+const queue = computed(() => (teamRacing.value ? teamDrafts : drafts))
+const raceName = (id: string) => (teamRacing.value ? teamDrafts.numberOf(id) : id)
+
+// Some tabs are only for one kind of racing.
+const otherTabs = teamRacing.value ? ['races', 'rotation', 'penalties'] : ['rounds', 'team-races', 'team-penalties']
+if (otherTabs.some((tab) => route.path === `${base.value}/manage/${tab}`)) await navigateTo(`${base.value}/manage`, { replace: true })
 useSeoMeta({ title: () => `Manage: ${manage.value.regatta.name}` })
 
 const access = computed(() => manage.value.access)
@@ -38,30 +47,50 @@ const oneDivision = computed(() => manage.value.details.divisionCount === 1)
 const tabs = computed(() =>
   [
     access.value.score && { to: `${base.value}/manage`, label: 'Details' },
-    access.value.score && { to: `${base.value}/manage/races`, label: 'Races' },
-    access.value.score && { to: `${base.value}/manage/rotation`, label: 'Rotation' },
-    access.value.score && { to: `${base.value}/manage/penalties`, label: 'Penalties' },
+    ...(teamRacing.value
+      ? [
+          access.value.score && { to: `${base.value}/manage/rounds`, label: 'Rounds' },
+          access.value.score && { to: `${base.value}/manage/team-races`, label: 'Races' },
+          access.value.score && { to: `${base.value}/manage/team-penalties`, label: 'Penalties' },
+        ]
+      : [
+          access.value.score && { to: `${base.value}/manage/races`, label: 'Races' },
+          access.value.score && { to: `${base.value}/manage/rotation`, label: 'Rotation' },
+          access.value.score && { to: `${base.value}/manage/penalties`, label: 'Penalties' },
+        ]),
     // At a singlehanded regatta its scorers can name the sailors too.
     singlehanded.value && { to: `${base.value}/manage/sailors`, label: 'Sailors' },
     !singlehanded.value && access.value.rpEntryIds.length && { to: `${base.value}/manage/rp`, label: 'RP' },
   ].filter((t): t is { to: string; label: string } => !!t),
 )
 
-/** Races by their label ("B3"), which with one division is only the number. */
+/** A race's label ("B3"), which with one division is only the number. */
 const shown = (label: string) => (oneDivision.value ? label.replace(/^\D/, '') : label)
-const raceList = (labels: string[]) => `${labels.length === 1 ? 'race' : 'races'} ${labels.map(shown).join(', ')}`
+const raceList = (ids: string[]) => `${ids.length === 1 ? 'race' : 'races'} ${ids.map((id) => shown(raceName(id))).join(', ')}`
 
 /** Why the regatta can't be finalized yet. */
 const notReady = computed(() => {
-  const unsaved = Object.keys(drafts.drafts.value)
+  const unsaved = Object.keys(queue.value.drafts.value)
   if (unsaved.length) return `Save or discard what's typed in for ${raceList(unsaved)} first`
-  return manage.value.regatta.racesCounted ? undefined : `Score a race${oneDivision.value ? '' : ' in every division'} first`
+  return manage.value.regatta.racesCounted ? undefined : `Score a race${teamRacing.value || oneDivision.value ? '' : ' in every division'} first`
+})
+/** What finalizing a team racing regatta now would leave undone. It's the scorer's call. */
+const undone = computed(() => {
+  const t = teamRacing.value
+  if (!t) return []
+  const unfinished = t.rounds.filter((r, i) => !r.sailOff && !r.ended && t.races.some((x) => x.round === i && !x.result))
+  const nameOf = (id: number) => shortTeamName(manage.value.standings, id)
+  return [
+    ...unfinished.map((r) => `${r.name} has races that aren't sailed, so it may not count.`),
+    ...(t.minimum.met ? [] : ['Too few races were sailed for a regatta (PR 25(a)).']),
+    ...t.ties.filter((tie) => tie.need === 'sail_off' || tie.need === 'future_sail_off').map((tie) => tieText(tie, tie.entryIds.map(nameOf))),
+  ]
 })
 
 const status = useAction()
 async function setFinal(value: boolean) {
   const question = value
-    ? 'Finalize this regatta? Scores, teams, penalties and RP are locked until an admin reopens it.'
+    ? ['Finalize this regatta? Scores, teams, penalties and RP are locked until an admin reopens it.', ...undone.value].join('\n\n')
     : 'Reopen this regatta for changes?'
   if (!confirm(question)) return
   if (await status.run(() => setRegattaFinal(key.value, value))) await refresh()
@@ -97,7 +126,8 @@ async function setFinal(value: boolean) {
           <template v-else>An admin can reopen it.</template>
         </template>
         <template v-else-if="access.score">
-          {{ manage.regatta.racesCounted }} {{ manage.regatta.racesCounted === 1 ? 'race' : 'races' }} counted{{ oneDivision ? '' : ' per division' }}.
+          <template v-if="teamRacing">{{ manage.regatta.racesCounted }} of {{ teamRacing.races.length }} races sailed.</template>
+          <template v-else>{{ manage.regatta.racesCounted }} {{ manage.regatta.racesCounted === 1 ? 'race' : 'races' }} counted{{ oneDivision ? '' : ' per division' }}.</template>{{ ' ' }}
           <button
             type="button"
             class="btn-link"
@@ -111,16 +141,16 @@ async function setFinal(value: boolean) {
       </p>
       <FormErrors :errors="status.errors.value" />
     </div>
-    <div v-if="access.score && !locked && (drafts.waiting.value.length || drafts.refused.value.length)" class="mb-2 rounded border border-amber-500 bg-amber-50 px-2 py-1 text-[13px]" role="status">
-      <p v-if="drafts.waiting.value.length">
-        <b class="font-semibold">Not saved yet:</b> {{ raceList(drafts.waiting.value) }}, because the site can't be reached.
-        {{ drafts.waiting.value.length === 1 ? 'It stays' : 'They stay' }} on this device and will be saved once there's a connection.
-        <button type="button" class="btn-link" @click="drafts.retry">Try now</button>
+    <div v-if="access.score && !locked && (queue.waiting.value.length || queue.refused.value.length)" class="mb-2 rounded border border-amber-500 bg-amber-50 px-2 py-1 text-[13px]" role="status">
+      <p v-if="queue.waiting.value.length">
+        <b class="font-semibold">Not saved yet:</b> {{ raceList(queue.waiting.value) }}, because the site can't be reached.
+        {{ queue.waiting.value.length === 1 ? 'It stays' : 'They stay' }} on this device and will be saved once there's a connection.
+        <button type="button" class="btn-link" @click="queue.retry">Try now</button>
       </p>
-      <p v-if="drafts.refused.value.length">
+      <p v-if="queue.refused.value.length">
         <b class="font-semibold">Couldn't be saved:</b>
-        <template v-for="(label, i) in drafts.refused.value" :key="label">
-          {{ i ? ', ' : ' ' }}<NuxtLink :to="{ path: `${base}/manage/races`, query: { race: label } }">race {{ shown(label) }}</NuxtLink></template
+        <template v-for="(id, i) in queue.refused.value" :key="id">
+          {{ i ? ', ' : ' ' }}<NuxtLink :to="{ path: `${base}/manage/${teamRacing ? 'team-races' : 'races'}`, query: { race: raceName(id) } }">race {{ shown(raceName(id)) }}</NuxtLink></template
         >. Open it to see why.
       </p>
     </div>

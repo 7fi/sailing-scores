@@ -75,7 +75,7 @@ async function deleteRegatta() {
         <RegattaForm
           :initial="data.details"
           :options="options"
-          :format-locked="data.races.length > 0"
+          :format-locked="data.races.length > 0 || !!data.teamRacing?.rounds.length"
           :suggested-host-ids="data.details.hostTeamIds"
           submit-label="Save details"
           :pending="details.pending.value"
