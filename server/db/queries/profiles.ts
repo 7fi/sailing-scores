@@ -160,6 +160,21 @@ export async function publicProfile(
   }
 }
 
+export type FoundSailor = ProfileRef & { id: number; gradYear: number | null }
+
+/** The sailor a slug names, or where they are now. An account without a sailor is nobody. */
+export async function findSailor(slug: string): Promise<{ sailor: FoundSailor } | { redirect: string } | undefined> {
+  const found = await resolve(slug)
+  if (!found || 'redirect' in found) return found
+  if (found.target.kind !== 'sailor') return undefined
+  const row = await queryOne<{ id: number; slug: string; name: string; grad_year: number | null; team: TeamRef | string | null }>(
+    `SELECT s.id, s.slug, CONCAT(s.first_name, ' ', s.last_name) AS name, s.grad_year, IF(t.id IS NULL, NULL, ${teamRefJson('t')}) AS team
+       FROM sailors s LEFT JOIN teams t ON t.id = s.team_id WHERE s.id = ?`,
+    [found.target.sailorId],
+  )
+  return row && { sailor: { id: row.id, slug: row.slug, name: row.name, gradYear: row.grad_year, team: parseTeamRef(row.team) } }
+}
+
 // ---------------------------------------------------------------- following
 
 /** The sailor at /profile/{slug}. Only sailors can be followed. */
