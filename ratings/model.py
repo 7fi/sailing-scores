@@ -2,6 +2,7 @@
 What strength is made of. For a boat in a fleet race it's
 
     strength = skipper + crew + team + conference     who they are, drifting slowly over the years
+             + singlehanded, in place of the crew     how much better or worse they are alone in the boat
              + this boat this weekend                 how fast they happened to be
              + this team this weekend                 how fast all of their team happened to be
              + home water
@@ -13,6 +14,9 @@ last season, give or take 30". Give or take 184 means that about two thirds of s
 points of average and nearly all within twice that. Few races leave a sailor close to what the
 assumptions say; many races overrule them. That's what keeps one good weekend from putting someone at
 the top.
+
+Someone who sails singlehanded is the same skipper there as with a crew, give or take. That way each kind of
+result says something about the other, and in testing both were predicted better for it.
 
 Conferences rarely race each other, so what places one against another is the few regattas they share.
 Solving everything at once lets those results reach everyone who raced everyone who was there.
@@ -32,7 +36,11 @@ def fleet_racing_model(boats: pd.DataFrame, settings: Settings) -> "Model":
     s = settings
     model = Model(boats)
     model.add_drifting("skipper", boats.skipper, s.skipper_spread, s.skipper_drift)
-    model.add_drifting("crew", boats.crew, s.crew_spread, s.crew_drift)
+    model.add_drifting("crew", boats.crew, s.crew_spread, s.crew_drift, how_much=~boats.singlehanded)
+    alone = boats.skipper.where(boats.singlehanded, 0)
+    model.add_drifting(
+        "singlehanded", alone, s.singlehanded_spread, s.singlehanded_drift, how_much=boats.singlehanded
+    )
     model.add_drifting("team", boats.team, s.team_spread, s.team_drift)
     model.add_drifting("conference", boats.conference, s.conference_spread, s.conference_drift)
     model.add_one_off("boat_weekend", boats.groupby(["entry", "division"]).ngroup(), s.boat_weekend_spread)
@@ -72,8 +80,13 @@ class Model:
         # it should be close to zero), and give or take how much.
         self._assumed: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
 
-    def add_drifting(self, name: str, who: pd.Series, spread: float, drift: float) -> None:
-        """An unknown for each half-year each of them raced, starting near zero and drifting from there."""
+    def add_drifting(
+        self, name: str, who: pd.Series, spread: float, drift: float, how_much: pd.Series | int = 1
+    ) -> None:
+        """
+        An unknown for each half-year each of them raced, starting near zero and drifting from there. A boat
+        that this part isn't about has a `how_much` of 0, and then it doesn't matter who is there.
+        """
         steps, unknown = np.unique(np.column_stack([who, self.half_year]), axis=0, return_inverse=True)
         who, half_year = steps[:, 0], steps[:, 1]
         position = self.unknowns + np.arange(len(steps))
@@ -81,7 +94,7 @@ class Model:
         half_years_since = np.append(1, np.diff(half_year)).clip(1)
         close_to = np.where(raced_before, position - 1, -1)
         give_or_take = np.where(raced_before, drift * np.sqrt(half_years_since), spread)
-        self._add(name, who, unknown.ravel(), 1, close_to, give_or_take)
+        self._add(name, who, unknown.ravel(), how_much, close_to, give_or_take)
 
     def add_one_off(self, name: str, group: pd.Series, spread: float, how_much: pd.Series | int = 1) -> None:
         """One unknown for each group of boats, near zero and with nothing to do with the others."""

@@ -19,15 +19,25 @@ def months_before(day: date, months: int) -> date:
     return (pd.Timestamp(day) - pd.DateOffset(months=months)).date()
 
 
+def sailed(boats: pd.DataFrame, role: str) -> pd.DataFrame:
+    """
+    The boats that had someone we know in this role, with who it was as `sailor`. The roles are "skipper",
+    "crew" and "singlehanded": someone alone in the boat doesn't count as a skipper here.
+    """
+    alone = role == "singlehanded"
+    boats = boats[boats.singlehanded == alone].rename(columns={"skipper" if alone else role: "sailor"})
+    return boats[boats.sailor > 0]
+
+
 def squad(boats: pd.DataFrame, sailors: pd.DataFrame, role: str, day: date) -> pd.DataFrame:
     """
-    Everyone who has sailed for each team in this role ("skipper" or "crew") this school year, and how many
-    races they had. Until November 1, last spring's races count too, unless the sailor has graduated or has
+    Everyone who has sailed for each team in this role (see `sailed`) this school year, and how many races
+    they had. Until November 1, last spring's races count too, unless the sailor has graduated or has
     raced this fall for other teams only.
 
     `sailors` has everyone's grad_year, by id. Columns: sailor, team, races, last_raced.
     """
-    known = boats[boats[role] > 0].rename(columns={role: "sailor"})
+    known = sailed(boats, role)
     start = school_year_start(day)
     counted = known[known.start_date >= start]
     if day < date(start.year, RETURNING_UNTIL, 1):
@@ -44,11 +54,11 @@ def squad(boats: pd.DataFrame, sailors: pd.DataFrame, role: str, day: date) -> p
 
 def listed(everyone: pd.DataFrame, last_12_months: pd.DataFrame, role: str) -> pd.DataFrame:
     """
-    Who in the squads is on the skipper or crew list, with the team they raced for last and how many races
+    Who in the squads is on the list for this role, with the team they raced for last and how many races
     they had in this role in the last 12 months.
     """
     latest = everyone.sort_values("last_raced", kind="stable").drop_duplicates("sailor", keep="last")
-    races = last_12_months.groupby(role).races.sum()
+    races = sailed(last_12_months, role).groupby("sailor").races.sum()
     latest = latest.assign(races=latest.sailor.map(races).fillna(0).astype(int))
     return latest[["sailor", "team", "races"]].reset_index(drop=True)
 

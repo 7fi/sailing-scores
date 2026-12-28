@@ -48,6 +48,9 @@ def rating_changes(
         "skipper": (skippers.sailor, book.skipper_rating(skippers.sailor, skippers.team)),
         "crew": (crews.sailor, book.crew_rating(crews.sailor, crews.team, last_12_months, settings)),
     }
+    # Someone's singlehanded and skipper ratings share a part, so every regatta they steer at changes both.
+    if (alone := rankings.singlehanded) is not None:
+        recipes["singlehanded"] = (alone.sailor, book.singlehanded_rating(alone.sailor, alone.team))
 
     def from_new_skippers(regatta: int, crews: pd.Series) -> np.ndarray:
         """A crew's rating also changes with who they sail with, whatever the results."""
@@ -67,7 +70,7 @@ def rating_changes(
             row_of = pd.Series(np.arange(len(sailors)), index=sailors)
             new_skippers = from_new_skippers(regatta, sailors) if role == "crew" else np.zeros(len(sailors))
             # Usually one boat each, but some sail in two divisions, or with two crews.
-            for sailor, theirs in fleet.groupby(role).indices.items():
+            for sailor, theirs in fleet.groupby("crew" if role == "crew" else "skipper").indices.items():
                 if sailor not in row_of:
                     continue
                 row, each = row_of[sailor], fleet.index[theirs]

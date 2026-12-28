@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { bySeason, likelyText, likelyWords, listHeading, positionMarks, rankingPath, ranksText, ratingMarks, ratingText, signed } from './rankings'
+import { bySeason, likelyText, likelyWords, listHeading, positionMarks, rankingPath, ranksText, ratingMarks, ratingText, roleOf, SAILOR_LISTS, sailorListOf, signed } from './rankings'
 
 describe('ranking text', () => {
   it('names a position on each list', () => {
     expect(ranksText([{ list: 'open', position: 1 }, { list: 'women', position: 3 }])).toBe("1st open, 3rd women's")
     expect(ranksText([{ list: 'skippers', position: 12 }, { list: 'crews', position: 2 }])).toBe('12th skipper, 2nd crew')
+    expect(ranksText([{ list: 'singlehanded', position: 4 }])).toBe('4th singlehanded')
     expect(ranksText([])).toBe('')
     expect(listHeading('women-team-racing')).toBe("Women's team racing")
   })
@@ -27,6 +28,11 @@ describe('ranking text', () => {
     expect(rankingPath('open-team-racing')).toBe('/rankings?racing=team')
     expect(rankingPath('women-team-racing')).toBe('/rankings?racing=team&women=1')
     expect(rankingPath('pairs')).toBe('/rankings/pairs')
+    expect(rankingPath('singlehanded')).toBe('/rankings/singlehanded')
+  })
+  it('goes between a list and the place in the boat it is for', () => {
+    expect(SAILOR_LISTS.map(roleOf)).toEqual(['skipper', 'crew', 'singlehanded'])
+    expect(SAILOR_LISTS.map(roleOf).map(sailorListOf)).toEqual([...SAILOR_LISTS])
   })
 })
 

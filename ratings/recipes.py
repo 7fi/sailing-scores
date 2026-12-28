@@ -43,6 +43,10 @@ class RecipeBook:
         """Themselves and their team."""
         return self.just("skipper", skippers) + self.team_strength(teams)
 
+    def singlehanded_rating(self, sailors: pd.Series, teams: pd.Series) -> sparse.csr_matrix:
+        """The same, and how much better or worse they are alone in the boat."""
+        return self.skipper_rating(sailors, teams) + self.just("singlehanded", sailors)
+
     def crew_rating(
         self, crews: pd.Series, teams: pd.Series, last_12_months: pd.DataFrame, settings: Settings
     ) -> sparse.csr_matrix:

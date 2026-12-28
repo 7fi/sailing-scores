@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TeamRankings, TeamSailor } from '~~/shared/types/api'
-import { RACES_TO_BE_RANKED, ratingText } from '~~/shared/utils/rankings'
+import { racesToBeRanked, ratingText } from '~~/shared/utils/rankings'
 import type { Column } from '~/types/table'
 import { useTeamRoster } from '~/services/teams'
 
@@ -74,7 +74,7 @@ const dash = (n: number) => (n ? String(n) : '–')
           </DataTable>
         </section>
         <p v-if="rankings || data.others.length" class="-mt-1.5 text-xs md:col-span-2 text-slate-500">
-          <template v-if="rankings">Places are national, and take {{ RACES_TO_BE_RANKED }} races in 12 months.</template>
+          <template v-if="rankings">Places are national, and take {{ racesToBeRanked('skippers') }} races in 12 months.</template>
           <template v-if="data.others.length">
             Also on the roster:
             <template v-for="(s, i) in data.others" :key="s.slug">{{ i ? ', ' : '' }}<NuxtLink :to="`/profile/${s.slug}`">{{ s.name }}</NuxtLink></template

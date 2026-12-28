@@ -131,8 +131,10 @@ def warn_about_duplicates(db: pymysql.Connection, rankings: Rankings) -> None:
     """
     names = read_table(db, "SELECT id, LOWER(CONCAT(first_name, last_name)) AS name, slug FROM sailors")
     names = names.set_index("id")
-    for role in ("skippers", "crews"):
+    for role in ("skippers", "crews", "singlehanded"):
         table = getattr(rankings, role)
+        if table is None:
+            continue
         table = table.assign(name=table.sailor.map(names.name), slug=table.sailor.map(names.slug))
         same = table[table.duplicated(["name", "team"], keep=False)].sort_values("name")
         for (_, _), group in same.groupby(["name", "team"]):

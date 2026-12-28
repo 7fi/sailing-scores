@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { RankingRow } from '~~/shared/types/api'
-import { likelyWords, RACES_TO_BE_RANKED, type RankingList } from '~~/shared/utils/rankings'
+import { likelyWords, racesToBeRanked, type RankingList } from '~~/shared/utils/rankings'
 import { dateRange, ordinal } from '~~/shared/utils/format'
 import { useRanking } from '~/services/rankings'
 
-const TITLES: Record<string, string> = { teams: 'Team', skippers: 'Skipper', crews: 'Crew', pairs: 'Pair' }
-definePageMeta({ validate: (route) => ['', 'skippers', 'crews', 'pairs'].includes(String(route.params.list ?? '')) })
+const TITLES: Record<string, string> = { teams: 'Team', skippers: 'Skipper', crews: 'Crew', pairs: 'Pair', singlehanded: 'Singlehanded' }
+definePageMeta({ validate: (route) => ['', 'skippers', 'crews', 'pairs', 'singlehanded'].includes(String(route.params.list ?? '')) })
 
 const route = useRoute()
 const tab = computed(() => String(route.params.list || 'teams'))
@@ -22,7 +22,7 @@ const { data } = await useRanking(list, asked)
 useSeoMeta({ title: () => `${women.value ? "Women's " : ''}${TITLES[tab.value]}${teamRacing.value ? ' racing' : ''} rankings` })
 
 /** Who's on the list and what their rating is, in a sentence or two. */
-const races = `${RACES_TO_BE_RANKED} or more`
+const races = `${racesToBeRanked('skippers')} or more`
 const about: Record<RankingList, string> = {
   open: 'How strong each team is with its best two skippers and two crews of this school year.',
   women: "How strong each team is with its best two women skippers and two crews of this school year, for teams that sail women's regattas.",
@@ -31,6 +31,7 @@ const about: Record<RankingList, string> = {
   skippers: `Skippers who have raced this school year, with ${races} fleet races in the last 12 months.`,
   crews: `Crews who have raced this school year, with ${races} fleet races in the last 12 months. Ratings are points above or below the average ranked crew.`,
   pairs: `Skippers and crews with ${races} fleet races together in the last 12 months.`,
+  singlehanded: `Sailors who have raced singlehanded this school year, with ${racesToBeRanked('singlehanded')} or more singlehanded races in the last 12 months. How they do as skippers counts here too, for less.`,
 }
 /** Someone near the top who could belong higher or lower, to explain the bars with. */
 const example = computed(() => data.value?.rows.find((r) => r.best < r.position && r.position < r.worst))

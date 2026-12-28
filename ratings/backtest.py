@@ -5,7 +5,7 @@ Measures how accurate the ratings are, by making them predict regattas they have
     python -m ratings.backtest --team-racing         team racing, fall 2022 onward
 
 Each regatta is predicted from only what had happened by the week it was sailed. For fleet racing that's
-every national championship, conference championship and interconference regatta.
+every national championship, conference championship and interconference regatta, and every singlehanded one.
 
 To try other settings, add for example `--set skipper_spread=150 --from 2013-01-01 --to 2020-01-01` (for
 team racing, `--from 2019-01-01 --to 2022-08-01`). Those are the years the settings were chosen on. Don't
@@ -42,6 +42,8 @@ FLEET_RACING_KINDS = {
 
 
 def fleet_racing_kind(regatta: pd.Series) -> str | None:
+    if regatta.singlehanded:
+        return "Singlehanded"
     if regatta.regatta_type == "championship":
         return "National semifinals" if "semi" in regatta.regatta_name.lower() else "National championships"
     return FLEET_RACING_KINDS.get(regatta.regatta_type)
@@ -117,7 +119,8 @@ class Tester:
 def expected_strength(solution: Solution, boats: pd.DataFrame) -> np.ndarray:
     """How strong these boats should be, from who's in them, their team and whether they're at home."""
     home = solution.values[solution.parts["home"].first] * boats.home.to_numpy(float)
-    return home + sum(solution.latest(part, boats[part]) for part in ("skipper", "crew", "team", "conference"))
+    alone = solution.latest("singlehanded", boats.skipper) * boats.singlehanded.to_numpy(float)
+    return home + alone + sum(solution.latest(part, boats[part]) for part in ("skipper", "crew", "team", "conference"))
 
 
 def advantages_in_fleet_races(actual: Results, expected: np.ndarray) -> np.ndarray:

@@ -8,6 +8,7 @@ const tabs = [
   { path: '/rankings/skippers', label: 'Skippers' },
   { path: '/rankings/crews', label: 'Crews' },
   { path: '/rankings/pairs', label: 'Pairs' },
+  { path: '/rankings/singlehanded', label: 'Singlehanded' },
   { path: '/rankings/about', label: 'How it works' },
 ]
 /** The day and the choices above the table stay when you go to another ranking. */

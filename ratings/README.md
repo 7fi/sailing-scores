@@ -1,11 +1,11 @@
 # Ratings
 
-Ranks college sailing's teams, skippers, crews and pairs by how strong they are, from every finish in the last 4.5 years. It reads results from the site's database and saves the rankings back to it, in tables nothing else writes. The site shows them at `/rankings` and on team pages and profiles; `/rankings/about` explains them to visitors, with figures from this page.
+Ranks college sailing's teams, skippers, crews, pairs and singlehanded sailors by how strong they are, from every finish in the last 4.5 years. It reads results from the site's database and saves the rankings back to it, in tables nothing else writes. The site shows them at `/rankings` and on team pages and profiles; `/rankings/about` explains them to visitors, with figures from this page.
 
 ```sh
 python3.13 -m venv ratings/.venv
 ratings/.venv/bin/pip install -r ratings/requirements.txt
-npm run db:migrate                     # adds the ranking tables (020_rankings.sql and 021)
+npm run db:migrate                     # adds the ranking tables (020_rankings.sql, 021 and 022)
 
 npm run rankings                       # rankings as of today
 npm run rankings -- --day 2026-06-01   # as of another day, from only what had happened by then
@@ -17,7 +17,7 @@ It connects like the `db:*` scripts do, and prints which database that is first.
 
 ## How it works
 
-**1. A boat's strength is a sum.** Skipper + crew + team + conference, plus how fast that boat and that team happened to be that weekend, plus a bit for sailing at home. Every one of those is an unknown number.
+**1. A boat's strength is a sum.** Skipper + crew + team + conference (see Singlehanded below for a boat with no crew), plus how fast that boat and that team happened to be that weekend, plus a bit for sailing at home. Every one of those is an unknown number.
 
 **2. The races say which numbers fit.** 100 points ahead should win 64% of the time, as in chess ratings. The best numbers are the ones that make the finishing orders we saw as likely as possible.
 
@@ -32,6 +32,7 @@ It connects like the `db:*` scripts do, and prints which database that is first.
 | Skippers | skipper + team + conference | Raced this school year. Ranked with 15 races in 12 months. |
 | Crews | see Crews below | The same |
 | Pairs | skipper + crew + team + conference | 15 races together in 12 months |
+| Singlehanded | skipper + singlehanded + team + conference | Raced singlehanded this school year. Ranked with 10 singlehanded races in 12 months. |
 | Teams, open | team + conference + average of its best two skippers + average of its best two crews | Teams with a skipper who has 6 races for them this school year. Only sailors with 6 races count. |
 | Teams, women's | The same, with only women | The same, if the team raced a women's regatta in the last 12 months |
 | Team racing, open and women's | see Team racing below | Teams with 10 team races in 12 months |
@@ -41,6 +42,7 @@ It connects like the `db:*` scripts do, and prints which database that is first.
 ### Rules
 - OCS, DSQ, DNF and the like count as losing to every boat that finished. DNS, DNC, redress and breakdown scores are left out: they don't say how fast the boat was.
 - Only regattas that are final count. In combined scoring, divisions race each other.
+- Keelboat regattas, with crews of two or more, don't count. A crew of eight isn't a skipper and a crew: on 2015 to 2019 the boat rated higher won 62% of the time where 72% was expected, and counting them didn't help predict anything else. Match races don't count either, because techscore has only their final standings.
 - Until November 1, last spring's races count like this fall's, for sailors who haven't graduated or left for another team. Many teams' best sailors haven't raced yet in September, and without them the team ranking jumped around: over the falls of 2013 to 2019, a top-40 team typically moved 48 points a week, against 18 with this rule. In September the higher-ranked team finished ahead in 75.0% of cases, up from 73.3%; in October, 76.0%, down from 76.7%.
 - A team that still has an empty seat gets a stand-in: a skipper 37 points below average, or an average crew. That's how good the sailors who stepped in have been. Nobody fills two seats.
 - A sailor missing from the record of participation counts as an unknown person.
@@ -61,6 +63,11 @@ Results can't fully separate what a crew adds, because most sail with a few skip
 
 Both are in `settings.py`, and changing them changes only the crew list.
 
+### Singlehanded
+Someone alone in a boat is the same skipper as with a crew, give or take. So a singlehanded boat's strength has their skipper part and one more that is only about singlehanded sailing, and each kind of result moves both of a sailor's ratings, its own the most. The two lists are apart: singlehanded races don't get anyone onto the skipper list, and 1500 is the average of those ranked on each.
+
+On 135 singlehanded regattas from 2013 to 2019, the sailor rated higher finished ahead in 69.4% of cases, against 64.6% going only by how good a skipper they were. Regattas with crews were predicted slightly better for it too (69.1% against 68.9%).
+
 ### Women's
 Teams have a women's ranking, and skippers, crews and pairs don't. A sailor has one rating, from open and women's regattas together, so a women's list of them would be the same list in the same order with others left out. Most women who sail women's regattas race both: on December 26, 2026, 166 of the 184 ranked women skippers who had sailed a women's regatta that year had sailed open ones too.
 
@@ -79,23 +86,24 @@ How often the one rated higher won, for every two that met in a race:
 
 | Fleet racing, 2022-2026 | Regattas | Right | Expected |
 |---|---|---|---|
-| National championships | 10 | 63.7% | 64.6% |
-| National semifinals | 20 | 70.7% | 70.2% |
-| Conference championships | 114 | 76.1% | 76.3% |
-| Interconference | 129 | 69.0% | 69.4% |
-| **All** | **273** | **71.1%** | **71.4%** |
+| National championships | 10 | 63.6% | 64.6% |
+| National semifinals | 20 | 70.6% | 70.2% |
+| Conference championships | 115 | 76.2% | 76.2% |
+| Interconference | 129 | 69.2% | 69.3% |
+| **All of these** | **274** | **71.3%** | **71.3%** |
+| Singlehanded | 84 | 66.8% | 71.5% |
 
 | Team racing, fall 2022 to 2026 | Regattas | Right | Expected |
 |---|---|---|---|
-| National championships, open | 4 | 74.3% | 70.5% |
-| National championships, women's | 4 | 78.6% | 75.9% |
-| Conference championships | 48 | 78.2% | 76.3% |
-| Others | 228 | 71.2% | 74.8% |
-| **All** | **284** | **72.6%** | **74.9%** |
+| National championships, open | 4 | 74.6% | 70.6% |
+| National championships, women's | 4 | 78.3% | 75.8% |
+| Conference championships | 48 | 78.5% | 76.4% |
+| Others | 228 | 71.4% | 74.9% |
+| **All** | **284** | **72.8%** | **75.0%** |
 
 "Expected" is how often the favorites should win if the ratings are neither too sure nor too unsure. Boats at nationals are so evenly matched that about 65% is all that even right ratings would expect to get.
 
-The team ranking before each fleet racing nationals, which doesn't know who will sail, had the winner first in 7 of 10 and in the top three in 9. (The miss: the 2022 open champion was ranked 7th of the 18 there.)
+The team ranking before each fleet racing nationals, which doesn't know who will sail, had the winner first in 6 of 10 and in the top three in 9. (The miss: the 2022 open champion was ranked 7th of the 18 there.)
 
 ```sh
 ratings/.venv/bin/python -m ratings.backtest                 # fleet racing, about 2 minutes
@@ -110,6 +118,7 @@ What it's known to get wrong:
 - **Women skippers in open regattas** come out about 2 percentage points too strong.
 - **The ranges may be a little narrow.** In made-up leagues, 80% ranges held the truth 78% of the time with two boats to a race and about 72% in fleets of 12. On real regattas they've been right (80.8% of 2,342 regatta totals).
 - **Team racing ratings are a little too sure**, because they don't know who will sail.
+- **Singlehanded ratings are too sure.** Favorites won 67% of the time where 72% was expected. On 2013 to 2019 it was 69% and 72%.
 
 How all this was arrived at, and what else was tried (Elo, TrueSkill, wind, and more), is in the separate `sailing-rankings` research folder.
 
@@ -133,7 +142,7 @@ About 1,700 lines, counting the explanations, meant to be read in this order:
 | `backtest.py` | The accuracy tests above |
 | `tests/` | `league.py` makes up a league whose true strengths are known, to check that they're found |
 
-To check one sailor by hand, their row in `sailor_rankings` has what their rating is made of: `own_part`, `team_part` and, for crews, `skippers_part`. They add up to the rating, counting from 1500 for skippers and 0 for crews.
+To check one sailor by hand, their row in `sailor_rankings` has what their rating is made of: `own_part`, `team_part` and, for crews, `skippers_part`. They add up to the rating, counting from 0 for crews and 1500 for the others.
 
 The statistics have names, if you want to look them up: a Bayesian hierarchical model with a Plackett-Luce likelihood (the average of the forward and reversed orders), random walks over time, a MAP fit by Newton's method with conjugate gradients, and draws from the Laplace approximation for the ranges.
 

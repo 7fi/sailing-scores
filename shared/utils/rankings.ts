@@ -2,9 +2,11 @@ import { ordinal, seasonName, seasonSlugFor } from './format'
 
 /** The rankings, by their name in URLs (/api/rankings/open-team-racing). */
 export const TEAM_LISTS = ['open', 'women', 'open-team-racing', 'women-team-racing'] as const
-export const RANKING_LISTS = [...TEAM_LISTS, 'skippers', 'crews', 'pairs'] as const
+export const SAILOR_LISTS = ['skippers', 'crews', 'singlehanded'] as const
+export const RANKING_LISTS = [...TEAM_LISTS, ...SAILOR_LISTS, 'pairs'] as const
 
 export type TeamList = (typeof TEAM_LISTS)[number]
+export type SailorList = (typeof SAILOR_LISTS)[number]
 export type RankingList = (typeof RANKING_LISTS)[number]
 
 const isIn = <T extends string>(lists: readonly T[], value: string): value is T => (lists as readonly string[]).includes(value)
@@ -12,7 +14,11 @@ export const isRankingList = (value: string): value is RankingList => isIn(RANKI
 export const isTeamList = (list: RankingList): list is TeamList => isIn(TEAM_LISTS, list)
 
 /** Races in the last 12 months that it takes to be ranked, as in ratings/settings.py. */
-export const RACES_TO_BE_RANKED = 15
+export const racesToBeRanked = (list: RankingList) => (list === 'singlehanded' ? 10 : 15)
+
+/** A sailor's place in the boat, as in `?role=crew`. */
+export const roleOf = (list: SailorList) => (list === 'singlehanded' ? list : (list.slice(0, -1) as 'skipper' | 'crew'))
+export const sailorListOf = (role: 'skipper' | 'crew' | 'singlehanded'): SailorList => (role === 'singlehanded' ? role : `${role}s`)
 
 /** What someone on the list is called, for "1st open" or "12th skipper". */
 const NAMES: Record<RankingList, string> = {
@@ -22,6 +28,7 @@ const NAMES: Record<RankingList, string> = {
   'women-team-racing': "women's team racing",
   skippers: 'skipper',
   crews: 'crew',
+  singlehanded: 'singlehanded',
   pairs: 'pair',
 }
 

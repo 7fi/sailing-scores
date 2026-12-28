@@ -14,3 +14,7 @@ ALTER TABLE entries
 -- Keelboats take more than one crew. New ones get this from crewCount() in server/db/import/build.ts.
 UPDATE boat_classes SET crew_count = 3 WHERE crew_count = 1 AND name IN ('J-70', 'J-22', 'J-80', 'Sonar', 'Colgate 26', 'Match Race 3-4');
 UPDATE boat_classes SET crew_count = 9 WHERE crew_count = 1 AND name IN ('Catalina 37', 'Navy 44');
+
+-- The rankings get a list of those who sail singlehanded (ratings/README.md).
+ALTER TABLE sailor_rankings MODIFY role ENUM('skipper', 'crew', 'singlehanded') NOT NULL;
+ALTER TABLE rating_changes MODIFY role ENUM('skipper', 'crew', 'singlehanded') NOT NULL;
