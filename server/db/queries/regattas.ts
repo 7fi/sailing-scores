@@ -2,6 +2,7 @@ import type { Division, FinishCode } from '../../../shared/scoring'
 import { query, queryOne } from '../../utils/db'
 import type { EntrySailor, FullScores, RegattaLeader, RegattaStatus, RegattaSummary, RegattaType, RpRow, ScoredSoFar, Scoring, StandingRow, TeamRacing, TeamRef } from '../../../shared/types/api'
 import { racesSailed } from '../../../shared/utils/liveChanges'
+import { placeOf } from './sailorStats'
 import { teamRacing } from './teamRacing'
 import { entrySailorJson, hostsJson, leaderJson, parseEntrySailor, parseLeader, parseTeamRefs } from './teamRef'
 
@@ -221,7 +222,7 @@ export async function fullScores(regattaId: number): Promise<FullScores> {
       points: number | null
       explanation: string | null
     }>(
-      `SELECT f.race_id, f.entry_id, f.place, f.code, f.points, f.explanation
+      `SELECT f.race_id, f.entry_id, ${placeOf('f')} AS place, f.code, f.points, f.explanation
          FROM finishes f JOIN races r ON r.id = f.race_id
         WHERE r.regatta_id = ? AND r.status = 'sailed'`,
       [regattaId],

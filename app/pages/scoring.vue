@@ -139,12 +139,12 @@ for (let a = 1; a <= 6; a++) for (let b = a + 1; b <= 6; b++) for (let c = b + 1
     <ScoringSection id="codes" :title="title.codes">
       <p>
         Letters with a score say that something happened to the boat in that race. Most cost it one point more than there are boats in the
-        race: with 18 boats, 19 points. Judges can decide on other points.
+        race: with 18 boats, 19 points. The boats that finished behind it move up a place. Judges can decide on other points.
       </p>
       <CodeTable :codes="lastPlace" class="mt-2" />
       <p class="mt-3">
         With these three, the boat scores the average of its own other races in the division, or the points the judges give it. If it
-        finished better than its average, it keeps its finish.
+        finished better than that, it keeps its finish. The other boats' scores don't change, so two can have the same.
       </p>
       <CodeTable :codes="averaged" class="mt-2" />
     </ScoringSection>

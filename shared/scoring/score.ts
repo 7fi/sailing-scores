@@ -1,3 +1,4 @@
+import { ordinal } from '../utils/format'
 import {
   isPenaltyCode,
   isRedressCode,
@@ -31,6 +32,24 @@ export function scoredRaces(input: ScoringInput): ScoringRace[] {
 const key = (raceId: number, entryId: number) => `${raceId}:${entryId}`
 
 /**
+ * The place each boat is scored in, from the places they crossed the line in, for boats that raced each other. When a
+ * boat gets a penalty code, everyone behind it moves up one (RRS A6.1), or only those it still beats if its points were
+ * set by hand. BKD, RDG and BYE move nobody (RRS A6.2). Techscore does the same.
+ */
+export function scoredPlaces(finishes: ScoringFinish[]): Map<ScoringFinish, number> {
+  const line = finishes.filter((f) => f.place != null).sort((a, b) => a.place! - b.place!)
+  const places = new Map(line.map((f) => [f, f.place!]))
+  for (const f of line) {
+    if (!isPenaltyCode(f.code)) continue
+    const from = places.get(f)!
+    const to = f.assignedPoints == null ? Infinity : Math.max(from, Math.floor(f.assignedPoints))
+    for (const [other, place] of places) if (place > from && place <= to) places.set(other, place - 1)
+    places.set(f, to)
+  }
+  return places
+}
+
+/**
  * Compute points for every boat in every scored race.
  * Boats missing from a scored race are treated as DNC.
  */
@@ -42,6 +61,12 @@ export function scoreFinishes(input: ScoringInput): ScoredFinish[] {
     if (raceById.has(f.raceId)) finishByKey.set(key(f.raceId, f.entryId), f)
   }
   const nPlusOne = fleetSize(input) + 1
+  // Boats race those in their own division, or in combined scoring everyone with the same race number.
+  const places = new Map(
+    [...Map.groupBy(finishByKey.values(), (f) => (input.format === 'combined' ? raceById.get(f.raceId)!.number : f.raceId)).values()].flatMap(
+      (together) => [...scoredPlaces(together)],
+    ),
+  )
 
   interface Working {
     finish: ScoringFinish
@@ -60,9 +85,12 @@ export function scoreFinishes(input: ScoringInput): ScoredFinish[] {
         assignedPoints: null,
       }
       const missing = !finishByKey.has(key(race.id, entryId))
+      const place = places.get(finish) ?? null
       if (isPenaltyCode(finish.code) && finish.assignedPoints != null) {
-        // A penalty scored by hand instead of fleet + 1 (techscore allows it, e.g. a DSQ under PR 22).
-        working.push({ finish, points: finish.assignedPoints, explanation: `${finish.code}: assigned ${finish.assignedPoints}` })
+        // A penalty scored by hand instead of fleet + 1 (techscore allows it, e.g. a DSQ under PR 22). It never helps.
+        const points = Math.max(finish.assignedPoints, place ?? 0)
+        const than = points > finish.assignedPoints ? `, no better than finish ${place}` : ''
+        working.push({ finish, points, explanation: `${finish.code}: assigned ${finish.assignedPoints}${than}` })
       } else if (isPenaltyCode(finish.code)) {
         working.push({
           finish,
@@ -70,13 +98,16 @@ export function scoreFinishes(input: ScoringInput): ScoredFinish[] {
           explanation: missing ? `No finish recorded: DNC (${nPlusOne})` : `${finish.code}: fleet + 1 (${nPlusOne})`,
         })
       } else if (isRedressCode(finish.code)) {
-        if (finish.assignedPoints != null) {
+        if (finish.assignedPoints != null && place != null && place < finish.assignedPoints) {
+          working.push({ finish, points: place, explanation: `${finish.code}: finish ${place} better than assigned ${finish.assignedPoints}` })
+        } else if (finish.assignedPoints != null) {
           working.push({ finish, points: finish.assignedPoints, explanation: `${finish.code}: assigned ${finish.assignedPoints}` })
         } else {
           working.push({ finish, points: null, explanation: null })
         }
-      } else if (finish.place != null) {
-        working.push({ finish, points: finish.place, explanation: null })
+      } else if (place != null) {
+        const explanation = place < finish.place! ? `Crossed the line ${ordinal(finish.place!)}, moved up for a penalty ahead` : null
+        working.push({ finish, points: place, explanation })
       } else {
         working.push({ finish, points: nPlusOne, explanation: `No place or code: DNC (${nPlusOne})` })
       }
@@ -97,16 +128,17 @@ export function scoreFinishes(input: ScoringInput): ScoredFinish[] {
     for (const w of boatRaces) {
       if (w.points != null) continue
       const code = w.finish.code
+      const place = places.get(w.finish)
       if (fixed.length === 0) {
-        w.points = w.finish.place ?? nPlusOne
+        w.points = place ?? nPlusOne
         w.explanation = `${code}: no other races to average yet (${w.points})`
         continue
       }
       const raw = fixed.reduce((s, x) => s + x.points!, 0) / fixed.length
       const avg = roundHalfUp(raw)
-      if (w.finish.place != null && w.finish.place < avg) {
-        w.points = w.finish.place
-        w.explanation = `${code}: finish ${w.finish.place} better than average ${avg}`
+      if (place != null && place < avg) {
+        w.points = place
+        w.explanation = `${code}: finish ${place} better than average ${avg}`
       } else {
         w.points = avg
         w.explanation = `${code}: average ${round1(raw)} → ${avg}`

@@ -5,7 +5,7 @@ import { sailorStats, type RacingKind, type StatRace } from '../../../shared/uti
 import { outcomeFor } from '../../../shared/utils/teamRacing'
 import { query } from '../../utils/db'
 import type { FoundSailor } from './profiles'
-import { BOATS, RACING_KIND, statRaces } from './sailorStats'
+import { BOATS, placeOf, RACING_KIND, statRaces } from './sailorStats'
 
 /**
  * Every race both were in, in different boats. In combined scoring that's across divisions too, since they all
@@ -40,7 +40,7 @@ async function racesOfBoth(a: number, b: number): Promise<(HeadRace & { sameSide
             a.role AS a_role, b.role AS b_role, a.entry_id AS a_entry, b.entry_id AS b_entry,
             IF(r.scoring = 'team' OR r.division_count = 1, NULL, ar.division) AS a_division,
             IF(r.scoring = 'team' OR r.division_count = 1, NULL, br.division) AS b_division,
-            af.place AS a_place, af.code AS a_code, af.points AS a_points, bf.place AS b_place, bf.code AS b_code, bf.points AS b_points,
+            ${placeOf('af')} AS a_place, af.code AS a_code, af.points AS a_points, ${placeOf('bf')} AS b_place, bf.code AS b_code, bf.points AS b_points,
             tr.entry1_id, tr.entry2_id, tr.result
        FROM rp_entries a
        JOIN races ar ON ar.id = a.race_id

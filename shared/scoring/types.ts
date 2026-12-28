@@ -30,7 +30,10 @@ export interface ScoringRace {
 export interface ScoringFinish {
   raceId: number
   entryId: number
-  /** Finishing place as entered: in the division (standard) or the whole fleet (combined). */
+  /**
+   * Finishing place as entered: in the division (standard) or the whole fleet (combined). It's the order boats crossed
+   * the line, also with a code. Imported finishes have none with a code, and the others have moved up already.
+   */
   place: number | null
   code: FinishCode | null
   /** Points set by hand: for BKD/RDG/BYE instead of the average, for a penalty code instead of fleet + 1. */

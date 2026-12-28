@@ -294,7 +294,9 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
                   <th scope="col" class="px-2 py-1 text-left">{{ data.details.singlehanded ? 'Sailor' : 'Team' }}</th>
                   <th v-if="!locked" scope="col" class="px-1 py-1"><span class="sr-only">Finish</span></th>
                   <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Place</th>
-                  <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Code</th>
+                  <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">
+                    <Hint text="Give every boat the place it crossed the line in, also one with a code. The boats behind a penalty are scored a place better. Behind BKD, RDG or BYE they keep theirs.">Code</Hint>
+                  </th>
                   <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">
                     <Hint text="Points set by hand: for BKD, RDG or BYE instead of the average, for a penalty instead of fleet + 1"
                       ><span class="sm:hidden">Pts</span><span class="hidden sm:inline">Assigned</span></Hint

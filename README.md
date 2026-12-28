@@ -377,10 +377,11 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 - **Non-finishes:** DNC, DNS, DNF, RET, OCS, BFD, UFD, DSQ, DNE and RAF score fleet size + 1.
   - Standard scoring: fleet size is the number of entries.
   - Combined scoring (PR 21(a)(iii)): fleet size is entries × divisions.
+- **Boats behind a penalty (RRS A6.1, A6.2):** when a boat that crossed the line gets one of those codes, everyone behind it is scored a place better. BKD, RDG and BYE move nobody. [Techscore](https://github.com/openwebsolns/techscore/blob/main/lib/regatta/ICSAScorer.php) does the same, and its results show it. `finishes.place` stays the order they crossed the line and `points` has the place scored, so everything but the Races tab reads places through `placeOf()` (`server/db/queries/sailorStats.ts`). Imported finishes have moved up already, and have no place with a code.
 - **Missing boats:** a boat with no finish in a scored race is written back as an explicit DNC.
 - **PR 22(c):** the regatta score counts only races every division has completed. Each division counts its first *k* scored races. Extra races are still scored and shown greyed out. Regattas with `count_all_races` (some imported older regattas) count every race instead.
-- **PR 23(c)(i):** BKD, RDG and BYE score the boat's average over its other races in the division, rounded with .5 going up. The result is never worse than the actual finish. `assigned_points` overrides the average.
-- **Assigned points on penalty codes** replace fleet size + 1. The import uses them where techscore gave a penalty other points.
+- **PR 23(c)(i):** BKD, RDG and BYE score the boat's average over its other races in the division, rounded with .5 going up. `assigned_points` overrides the average. The result is never worse than the actual finish.
+- **Assigned points on penalty codes** replace fleet size + 1, and only the boats that then beat it move up. They're never better than the actual finish. The import uses them where techscore gave a penalty other points.
 - **PR 33(a):** team penalties (MRP, PFD, LOP, …) add points to one division, 20 by default.
 - **PR 22(d) tiebreaks:**
   1. The number of times each team scored better than another tied team.
