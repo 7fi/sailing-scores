@@ -39,6 +39,16 @@ describe('makePlan', () => {
     expect(plan.placed.map((p) => p.regatta)).toEqual([{ fresh: 0 }, { fresh: 1 }, { fresh: 0 }])
   })
 
+  it('takes a regatta the first time as it would the next', () => {
+    // SAISA has it down as a women's one, and ICSA as open.
+    const icsa = event(ICSA, 'McCarthy Cup', 'USF', 'Mar 6-7')
+    const saisa = event(SAISA, 'McCarthy Cup', 'USF', 'Mar 6-7', { format: '', grade: 'WA' })
+    const readings = [{ tab: ICSA, events: [icsa] }, { tab: SAISA, events: [saisa] }]
+    expect(makePlan(state(), readings, TODAY).placed.map((p) => p.regatta)).toEqual([{ fresh: 0 }, { fresh: 0 }])
+    const later = state({ events: [stored(ICSA, icsa, 7)], regattas: [regatta(7, icsa, true, { women: null })] })
+    expect(makePlan(later, readings, TODAY).placed.map((p) => p.regatta)).toEqual([{ id: 7 }, { id: 7 }])
+  })
+
   it("attaches the schedule to techscore's regatta or one made here, instead of adding it", () => {
     const here = regatta(7, VIETOR, false, { name: 'Vietor Memorial Trophy' })
     const plan = makePlan(state({ regattas: [here] }), [{ tab: ICSA, events: [VIETOR] }], TODAY)

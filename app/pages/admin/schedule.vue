@@ -141,7 +141,7 @@ const to = (r: { season: string; slug: string }) => `/${r.season}/${r.slug}`
 
       <section>
         <SectionHeading>Not added <span class="font-normal">{{ data.unmatched.length || '' }}</span></SectionHeading>
-        <p v-if="!data.unmatched.length" class="text-[13px] text-slate-500">Every coming event on the sheets has a regatta.</p>
+        <p v-if="!data.unmatched.length" class="text-[13px] text-slate-500">None.</p>
         <div v-else class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
           <table class="text-[13px] leading-5">
             <tbody class="divide-y divide-slate-100">

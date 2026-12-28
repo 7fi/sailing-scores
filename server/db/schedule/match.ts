@@ -173,7 +173,9 @@ function daysBetween(a: Subject, b: Subject): number {
 const sharedHost = (a: Subject, b: Subject): boolean | null =>
   a.hosts.length && b.hosts.length ? a.hosts.some((h) => b.hosts.some((o) => o.slug === h.slug)) : null
 
-const couldBe = (a: Subject, b: Subject) => a.racing === b.racing && (a.women == null || b.women == null || a.women === b.women)
+/** One is for women and the other isn't. When neither name says so, a cell for the format or level does, which can be a slip. */
+const womenDiffer = (a: Subject, b: Subject) => a.women != null && b.women != null && a.women !== b.women
+const couldBe = (a: Subject, b: Subject) => a.racing === b.racing && (!womenDiffer(a, b) || (inWomensName(a.name) == null && inWomensName(b.name) == null))
 
 /**
  * How alike two are, or null when they can't be the same. More than a day apart, they're never sure to be; if a
@@ -190,7 +192,8 @@ export function compare(a: Subject, b: Subject): Match | null {
   if (!near && (gap > NEAR || hosted === false)) return null
   const days = !near ? 0 : a.start === b.start ? 1 : gap === 0 ? 0.8 : 0.5
   // An unknown host says nothing, so the name has to carry it.
-  const score = (hosted == null ? 0.88 * name + 0.12 * days : 0.68 * name + 0.22 * Number(hosted) + 0.1 * days) - (a.women === b.women ? 0 : 0.05)
+  const against = womenDiffer(a, b) ? 0.15 : a.women === b.women ? 0 : 0.05
+  const score = (hosted == null ? 0.88 * name + 0.12 * days : 0.68 * name + 0.22 * Number(hosted) + 0.1 * days) - against
   return { score, sure: near && score >= SURE && name >= 0.45, near }
 }
 
