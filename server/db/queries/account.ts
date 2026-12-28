@@ -1,4 +1,4 @@
-import { connExec, connQuery, query, queryOne, withTransaction } from '../../utils/db'
+import { connExec, connQuery, exec, query, queryOne, withTransaction } from '../../utils/db'
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
 import { seasonSlugFor } from '../../../shared/utils/format'
@@ -14,7 +14,7 @@ const CLAIMS_TO_REVIEW = `
       WHERE c.status = 'pending'
         AND (? OR EXISTS(SELECT 1 FROM team_managers m WHERE m.team_id = s.team_id AND m.user_id = ?))`
 
-export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me> {
+export async function accountSummary(user: NonNullable<Me['user']>): Promise<Omit<Me, 'canEmail'>> {
   const isAdmin = await isSiteAdmin(user.id)
   const [teams, sailor, claim, hubs, following, claimsWaiting] = await Promise.all([
     managedTeams(user.id),
@@ -75,6 +75,11 @@ export async function accountOverview(userId: string, season?: string): Promise<
     : []
   const summaries = await summariesByIds(ids.map((r) => r.id))
   return { season: chosen?.slug ?? null, seasons, regattas: ids.map((r) => summaries.get(r.id)!) }
+}
+
+/** Stop every link for setting a new password that this account was sent. */
+export async function dropResetLinks(userId: string) {
+  await exec("DELETE FROM verification WHERE identifier LIKE 'reset-password:%' AND value = ?", [userId])
 }
 
 // ---------------------------------------------------------------- sailor claims

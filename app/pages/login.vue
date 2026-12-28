@@ -50,7 +50,8 @@ async function submit() {
       <FormErrors :errors="error ? [error] : []" />
       <button type="submit" class="btn btn-primary" :disabled="pending">Log in</button>
     </form>
-    <p class="mt-3 text-[13px] text-slate-600">
+    <p v-if="me.canEmail" class="mt-3 text-[13px]"><NuxtLink to="/forgot-password">Forgot your password?</NuxtLink></p>
+    <p class="text-[13px] text-slate-600" :class="me.canEmail ? 'mt-1' : 'mt-3'">
       No account? <NuxtLink :to="{ path: '/register', query: route.query }">Register</NuxtLink>
     </p>
   </div>

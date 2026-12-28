@@ -376,6 +376,8 @@ export interface Me {
   following: string[]
   /** Sailor claims waiting for this user to decide, by the sailor's team (null: none). */
   claimsWaiting: { team: string | null; count: number }[]
+  /** This site can send email: without it there are no password resets or notifications to offer. */
+  canEmail: boolean
 }
 
 export interface ClaimToReview {
