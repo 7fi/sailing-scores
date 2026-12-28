@@ -10,16 +10,15 @@
 import { randomUUID } from 'node:crypto'
 import type { NotificationKind } from '../../shared/types/api'
 import { NOTIFICATION_LABELS } from '../../shared/utils/notifications'
-import { addDays } from '../../shared/utils/weekend'
 import {
   claimFacts, claimNews, eventFacts, finish, followedResults, forget, hasStartedBefore, noteError, noteNews, ownResults, placeFacts, recipients, requestFacts, requestNews, resultFacts, rosterPlaces,
-  saveFindings, startTry, unansweredPractices, untry, waitingNotifications, wants, withNotificationLock, type ClaimFact, type Finding, type Recipient, type RequestFact,
+  saveFindings, startTry, teamOfEach, unansweredPractices, untry, waitingNotifications, wants, withNotificationLock, type ClaimFact, type Finding, type Recipient, type RequestFact,
 } from '../db/queries/notifications'
 import { letterEmail, type Letter } from '../email/letter'
 import { EmailError, type Email } from '../utils/email'
 import { claimsLetter, practicesLetter, resultsLetter, rostersLetter } from './letters'
 import {
-  hasStarted, isAboutRequest, isDayBefore, isLineup, isNudge, isResultNews, MAX_ATTEMPTS, newsSince, planEmail, practiceNews, resultsSince, RETRY_MINUTES, thingId, things, today,
+  clockOf, daysAround, hasStarted, isAboutRequest, isDayBefore, isLineup, isNudge, isResultNews, MAX_ATTEMPTS, newsSince, planEmail, practiceNews, resultsSince, RETRY_MINUTES, thingId, things, today,
   type Clock, type Waiting,
 } from './rules'
 import { unsubscribeToken } from './unsubscribe'
@@ -56,21 +55,22 @@ export async function runNotifications({ clock, ...rest }: JobOptions): Promise<
 /** Record everything there is to tell anyone. The very first time, only so that it's known: all of it is from before. */
 async function findNews(clock: Clock) {
   const first = !(await hasStartedBefore())
-  const day = today(clock)
+  // Each team's own day is looked at below.
+  const { from, to } = daysAround(clock)
   const [ended, since] = [resultsSince(clock), newsSince(clock)]
-  await noteNews({ endedSince: ended, today: day, now: clock.now, silent: first })
+  await noteNews({ endedSince: ended, practicesFrom: from, now: clock.now, silent: first })
 
   const [own, followed, practices, places, claims, requests] = await Promise.all([
-    ownResults(ended), followedResults(ended), unansweredPractices(day, addDays(day, 1), since), rosterPlaces(day, since), claimNews(since), requestNews(since),
+    ownResults(ended), followedResults(ended), unansweredPractices(from, to, since), rosterPlaces(from, since), claimNews(since), requestNews(since),
   ])
   const found: { userId: string; kind: NotificationKind; thing: string }[] = [
     ...own.filter((r) => isResultNews(r, clock)).map((r) => ({ userId: r.userId, kind: 'my_results' as const, thing: things.result(r.regattaId) })),
     ...followed.filter((r) => isResultNews(r, clock)).map((r) => ({ userId: r.userId, kind: 'followed_results' as const, thing: things.teamResult(r.regattaId, r.teamId) })),
     ...practices.flatMap((p) => {
-      const { ask, remind } = practiceNews(p, clock)
+      const { ask, remind } = practiceNews(p, clockOf(p.team, clock))
       return [...(ask ? [things.event(p.eventId)] : []), ...(remind ? [things.reminder(p.eventId)] : [])].map((thing) => ({ userId: p.userId, kind: 'practices' as const, thing }))
     }),
-    ...places.map((p) => ({ userId: p.userId, kind: 'rosters' as const, thing: things.event(p.eventId) })),
+    ...places.filter((p) => p.endDate >= today(clockOf(p.team, clock))).map((p) => ({ userId: p.userId, kind: 'rosters' as const, thing: things.event(p.eventId) })),
     ...claims.map((c) => ({ userId: c.userId, kind: 'claims' as const, thing: c.toReview ? things.toReview(c.claimId) : things.decided(c.claimId) })),
     ...requests.map((r) => ({ userId: r.userId, kind: 'claims' as const, thing: r.toReview ? things.requestToReview(r.requestId) : things.requestDecided(r.requestId) })),
   ]
@@ -92,10 +92,15 @@ async function findNews(clock: Clock) {
 // ---------------------------------------------------------------- sending
 
 async function sendWaiting(options: JobOptions, result: JobResult) {
-  for (const group of await waitingNotifications()) {
+  const waiting = await waitingNotifications()
+  const teams = await teamOfEach([...new Set(waiting.map(([first]) => first!.userId))])
+  for (const group of waiting) {
+    // The quiet hours are those of where they are.
+    const team = teams.get(group[0]!.userId)
+    const theirs = team ? clockOf(team, options.clock) : options.clock
     let rows = group
     while (rows.length) {
-      const plan = planEmail(rows, options.clock)
+      const plan = planEmail(rows, theirs)
       if (plan.do === 'drop') {
         await finish(rows[0]!, plan.rows.map((r) => r.thing), plan.status, plan.why)
         rows = rows.filter((r) => !plan.rows.includes(r))
@@ -165,13 +170,13 @@ async function write(kind: NotificationKind, person: Recipient, about: string[],
       return letterFor(await resultFacts('followed', person.id, ids), (f) => resultsLetter('followed', f, site), (r) => [things.teamResult(r.regattaId, r.teamId)])
     case 'practices':
       return letterFor(
-        (await eventFacts('practices', person.id, ids)).filter((e) => !hasStarted(e, clock)),
+        (await eventFacts('practices', person.id, ids)).filter((e) => !hasStarted(e, clockOf(e.team, clock))),
         (f) => practicesLetter(f, site, clock, about.every(isNudge)),
-        (e) => [things.event(e.id), ...(isDayBefore(e.startDate, clock) ? [things.reminder(e.id)] : []), ...about.filter((t) => isNudge(t) && thingId(t) === e.id)],
+        (e) => [things.event(e.id), ...(isDayBefore(e.startDate, clockOf(e.team, clock)) ? [things.reminder(e.id)] : []), ...about.filter((t) => isNudge(t) && thingId(t) === e.id)],
       )
     case 'rosters':
       return letterFor(
-        (await placeFacts(person.id, ids)).filter((e) => e.endDate >= today(clock)),
+        (await placeFacts(person.id, ids)).filter((e) => e.endDate >= today(clockOf(e.team, clock))),
         (f) => rostersLetter(f, site, clock),
         (e) => [...(e.listed ? [things.event(e.id)] : []), ...about.filter((t) => isLineup(t) && thingId(t) === e.id)],
       )

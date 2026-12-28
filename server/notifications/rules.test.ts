@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { goesOut, hasStarted, isNudge, isQuiet, isResultNews, localTime, MAX_ATTEMPTS, planEmail, practiceNews, resultsSince, thingId, things, today, type Clock, type Waiting } from './rules'
+import { addDays } from '../../shared/utils/weekend'
+import { clockOf, daysAround, goesOut, hasStarted, isDayBefore, isNudge, isQuiet, isResultNews, localTime, MAX_ATTEMPTS, planEmail, practiceNews, resultsSince, thingId, things, today, type Clock, type Waiting } from './rules'
 
 const HOUR = 60 * 60_000
 /** A moment in New York, which is on standard time (UTC-5) in December. */
@@ -24,6 +25,35 @@ describe('quiet hours', () => {
   })
   it('take the date from the zone too', () => {
     expect(today(at('2026-12-07T23:30'))).toBe('2026-12-07')
+  })
+})
+
+describe("a team's own time", () => {
+  const stanford = { slug: 'stanford', conference: 'PCCSC' }
+  const practice = { startDate: '2026-12-07', startTime: '15:30:00' }
+  it('decides when a practice has started, and what tomorrow is', () => {
+    // 16:00 in New York is 13:00 in California.
+    expect(hasStarted(practice, at('2026-12-07T16:00'))).toBe(true)
+    expect(hasStarted(practice, clockOf(stanford, at('2026-12-07T16:00')))).toBe(false)
+    expect(hasStarted(practice, clockOf(stanford, at('2026-12-07T18:30')))).toBe(true)
+    // Just after midnight in New York it's still the day before.
+    const late = clockOf(stanford, at('2026-12-07T00:30'))
+    expect(today(late)).toBe('2026-12-06')
+    expect(isDayBefore('2026-12-07', late)).toBe(true)
+  })
+  it('decides when their night is', () => {
+    expect(isQuiet(clockOf(stanford, at('2026-12-07T10:59')))).toBe(true)
+    expect(isQuiet(clockOf(stanford, at('2026-12-07T11:00')))).toBe(false)
+  })
+  it('is at most a day off, for which the job looks further than its own today and tomorrow', () => {
+    for (const team of [{ slug: 'hawaii', conference: 'PCCSC' }, { slug: 'dalhousie', conference: 'MAISA' }, stanford, { slug: 'new-one', conference: null }]) {
+      for (const hour of ['00', '05', '12', '23']) {
+        const site = at(`2026-12-07T${hour}:30`)
+        const { from, to } = daysAround(site)
+        const theirs = today(clockOf(team, site))
+        expect(theirs >= from && addDays(theirs, 1) <= to).toBe(true)
+      }
+    }
   })
 })
 

@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
   try {
     const owner = await calendarOwner(key)
     if (!owner) return refuse(event, 404, GONE)
-    ics = icsCalendar(await calendarOf(owner, { clock: hubClock(), site: siteUrl() }))
+    ics = icsCalendar(await calendarOf(owner, { clock: siteClock(), site: siteUrl() }))
   } catch (err) {
     console.error('Could not make a calendar:', err instanceof Error ? err.stack : err)
     return refuse(event, 503, 'The calendar could not be read. Try again in a while.', { 'retry-after': 600 })

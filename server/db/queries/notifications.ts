@@ -35,6 +35,25 @@ export async function recipients(userIds: string[]): Promise<Map<string, Recipie
   )
 }
 
+/** Enough about a team to know what time it is there (`clockOf` in server/notifications/rules.ts). */
+export interface Whereabouts {
+  slug: string
+  conference: string | null
+}
+
+/** The team each of these people sails for, or else manages. Not there: on no team. */
+export async function teamOfEach(userIds: string[]): Promise<Map<string, Whereabouts>> {
+  const rows = await query<Whereabouts & { user_id: string }>(
+    `SELECT u.id AS user_id, t.slug, c.abbreviation AS conference
+       FROM \`user\` u
+       JOIN teams t ON t.id = COALESCE((SELECT s.team_id FROM sailors s WHERE s.user_id = u.id), (SELECT MIN(m.team_id) FROM team_managers m WHERE m.user_id = u.id))
+       LEFT JOIN conferences c ON c.id = t.conference_id
+      WHERE u.id IN (?)`,
+    [list(userIds)],
+  )
+  return new Map(rows.map(({ user_id, ...team }) => [user_id, team]))
+}
+
 export const wants = (person: Recipient | undefined, kind: NotificationKind) =>
   !!person?.confirmed && person.on && person.kinds[kind]
 
@@ -76,14 +95,14 @@ export const hasStartedBefore = async () => !!(await queryOne("SELECT 1 FROM not
 
 // ---------------------------------------------------------------- finding what's new
 
-/** Note regattas that have become final and practices that have started asking who's coming. */
-export async function noteNews({ endedSince, today, now, silent }: { endedSince: string; today: string; now: Date; silent: boolean }) {
+/** Note regattas that have become final, and practices from `practicesFrom` on that have started asking who's coming. */
+export async function noteNews({ endedSince, practicesFrom, now, silent }: { endedSince: string; practicesFrom: string; now: Date; silent: boolean }) {
   const unseen = (about: string, id: string) => `NOT EXISTS(SELECT 1 FROM notification_news n WHERE n.about = '${about}' AND n.ref_id = ${id})`
   const [regattas, practices] = await Promise.all([
     query<{ id: number }>(`SELECT r.id FROM regattas r WHERE r.status = 'final' AND r.end_date >= ? AND ${unseen('regatta', 'r.id')}`, [endedSince]),
     query<{ id: number }>(
       `SELECT e.id FROM hub_events e WHERE e.asks_rsvp AND e.removed_at IS NULL AND e.start_date >= ? AND ${unseen('practice', 'e.id')}`,
-      [today],
+      [practicesFrom],
     ),
   ])
   const rows = [...regattas.map((r) => ['regatta', r.id, silent, now]), ...practices.map((p) => ['practice', p.id, silent, now])]
@@ -129,18 +148,22 @@ export async function followedResults(endedSince: string): Promise<FoundResult[]
   return rows.map(toFoundResult)
 }
 
+/** SQL: the team `t` of event `e`, and its conference `c`. */
+const WHERE_TEAM = 'JOIN teams t ON t.id = e.team_id LEFT JOIN conferences c ON c.id = t.conference_id'
+
 /** Whether practice `e` is waiting for an answer from `user`, who is on its team. Coaches count as going without one. */
 const awaitsAnswer = (user: string) => `(e.asks_rsvp AND ${isOnRoster('e', user)} AND NOT ${isCoach('e.team_id', user)}
   AND NOT EXISTS(SELECT 1 FROM hub_rsvps a WHERE a.event_id = e.id AND a.user_id = ${user}))`
 
-export type FoundPractice = PracticeNews & { userId: string; eventId: number }
+export type FoundPractice = PracticeNews & { userId: string; eventId: number; team: Whereabouts }
 
-/** Coming practices with people who haven't answered: those tomorrow, and those that may have only just asked them. */
-export async function unansweredPractices(today: string, tomorrow: string, newsSince: Date): Promise<FoundPractice[]> {
+/** Coming practices with people who haven't answered: those between two dates, and later ones that may have only just asked them. */
+export async function unansweredPractices(from: string, to: string, newsSince: Date): Promise<FoundPractice[]> {
   const rows = await query<{
     user_id: string; event_id: number; start_date: string; start_time: string | null; seen_at: Date; silent: 0 | 1; added_at: Date | null; nudged_at: Date | null
+    slug: string; conference: string | null
   }>(
-    `SELECT p.user_id, e.id AS event_id, e.start_date, e.start_time, n.seen_at, n.silent,
+    `SELECT p.user_id, e.id AS event_id, e.start_date, e.start_time, n.seen_at, n.silent, t.slug, c.abbreviation AS conference,
             (SELECT MAX(l.added_at) FROM hub_event_roster l LEFT JOIN sailors ls ON ls.id = l.sailor_id
               WHERE l.event_id = e.id AND (l.user_id = p.user_id OR ls.user_id = p.user_id)) AS added_at,
             -- One that's still waiting to go out counts as sent now.
@@ -148,36 +171,38 @@ export async function unansweredPractices(today: string, tomorrow: string, newsS
               WHERE x.user_id = p.user_id AND x.kind = 'practices' AND x.thing LIKE CONCAT('event:', e.id, ':nudge:%') AND x.status IN ('waiting', 'sent')) AS nudged_at
        FROM hub_events e
        JOIN team_hubs h ON h.team_id = e.team_id AND h.enabled
+       ${WHERE_TEAM}
        JOIN notification_news n ON n.about = 'practice' AND n.ref_id = e.id
        JOIN (SELECT team_id, user_id FROM team_managers
              UNION SELECT team_id, user_id FROM sailors WHERE user_id IS NOT NULL) p ON p.team_id = e.team_id
       WHERE e.removed_at IS NULL AND e.start_date >= ?
-        AND (e.start_date = ? OR n.seen_at >= ? OR EXISTS(SELECT 1 FROM hub_event_roster r WHERE r.event_id = e.id AND r.added_at >= ?))
+        AND (e.start_date <= ? OR n.seen_at >= ? OR EXISTS(SELECT 1 FROM hub_event_roster r WHERE r.event_id = e.id AND r.added_at >= ?))
         AND ${isMember('e.team_id', 'p.user_id')} AND ${awaitsAnswer('p.user_id')}`,
-    [today, tomorrow, newsSince, newsSince],
+    [from, to, newsSince, newsSince],
   )
   return rows.map((r) => ({
     userId: r.user_id, eventId: r.event_id, startDate: r.start_date, startTime: r.start_time, seenAt: r.seen_at, silent: !!r.silent, addedAt: r.added_at,
-    nudgedAt: r.nudged_at,
+    nudgedAt: r.nudged_at, team: { slug: r.slug, conference: r.conference },
   }))
 }
 
-/** `asked`: it's a practice they have to answer, so they'll be told about it that way. */
-export async function rosterPlaces(today: string, newsSince: Date): Promise<{ userId: string; eventId: number; asked: boolean }[]> {
-  const rows = await query<{ user_id: string; event_id: number; asked: 0 | 1 }>(
-    `SELECT DISTINCT u.id AS user_id, e.id AS event_id, e.asks_rsvp AND NOT ${isCoach('e.team_id', 'u.id')} AS asked
+/** People put on the rosters of events that end on `from` or later. `asked`: it's a practice they have to answer, so they'll be told about it that way. */
+export async function rosterPlaces(from: string, newsSince: Date): Promise<{ userId: string; eventId: number; endDate: string; team: Whereabouts; asked: boolean }[]> {
+  const rows = await query<Whereabouts & { user_id: string; event_id: number; end_date: string; asked: 0 | 1 }>(
+    `SELECT DISTINCT u.id AS user_id, e.id AS event_id, COALESCE(e.end_date, r.end_date) AS end_date, t.slug, c.abbreviation AS conference, e.asks_rsvp AND NOT ${isCoach('e.team_id', 'u.id')} AS asked
        FROM hub_event_roster l
        LEFT JOIN sailors s ON s.id = l.sailor_id
        JOIN \`user\` u ON u.id = COALESCE(l.user_id, s.user_id)
        JOIN hub_events e ON e.id = l.event_id
        JOIN team_hubs h ON h.team_id = e.team_id AND h.enabled
+       ${WHERE_TEAM}
        LEFT JOIN regattas r ON r.id = e.regatta_id
       WHERE l.added_at >= ? AND NOT e.everyone AND e.removed_at IS NULL AND COALESCE(e.end_date, r.end_date) >= ?
         -- Whoever made the event knows who they put on it.
         AND NOT (e.created_by <=> u.id) AND ${isMember('e.team_id', 'u.id')}`,
-    [newsSince, today],
+    [newsSince, from],
   )
-  return rows.map((r) => ({ userId: r.user_id, eventId: r.event_id, asked: !!r.asked }))
+  return rows.map((r) => ({ userId: r.user_id, eventId: r.event_id, endDate: r.end_date, team: { slug: r.slug, conference: r.conference }, asked: !!r.asked }))
 }
 
 /** Claims decided, for whoever made them, and claims waiting, for the managers of the sailor's team. */
@@ -348,7 +373,7 @@ export interface EventFact {
   startTime: string | null
   endTime: string | null
   location: string | null
-  team: { slug: string; schoolName: string }
+  team: { slug: string; schoolName: string; conference: string | null }
 }
 
 export interface PlaceFact extends EventFact {
@@ -375,13 +400,13 @@ export async function eventFacts(kind: 'practices' | 'rosters' | 'all', userId: 
   const about = { practices: `AND ${awaitsAnswer('u.id')}`, rosters: `AND NOT e.everyone AND ${isOnRoster('e', 'u.id')}`, all: '' }
   const rows = await query<{
     id: number; title: string; start_date: string; end_date: string; start_time: string | null; end_time: string | null
-    location: string | null; team_slug: string; school_name: string
+    location: string | null; team_slug: string; school_name: string; conference: string | null
   }>(
     `SELECT e.id, COALESCE(e.title, r.name) AS title, COALESCE(e.start_date, r.start_date) AS start_date,
-            COALESCE(e.end_date, r.end_date) AS end_date, e.start_time, e.end_time, e.location, t.slug AS team_slug, t.school_name
+            COALESCE(e.end_date, r.end_date) AS end_date, e.start_time, e.end_time, e.location, t.slug AS team_slug, t.school_name, c.abbreviation AS conference
        FROM hub_events e
        JOIN team_hubs h ON h.team_id = e.team_id AND h.enabled
-       JOIN teams t ON t.id = e.team_id
+       ${WHERE_TEAM}
        JOIN \`user\` u ON u.id = ?
        LEFT JOIN regattas r ON r.id = e.regatta_id
       WHERE e.id IN (?) AND e.removed_at IS NULL AND ${isMember('e.team_id', 'u.id')} ${about[kind]}
@@ -390,7 +415,7 @@ export async function eventFacts(kind: 'practices' | 'rosters' | 'all', userId: 
   )
   return rows.map((e) => ({
     id: e.id, title: e.title, startDate: e.start_date, endDate: e.end_date, startTime: e.start_time?.slice(0, 5) ?? null, endTime: e.end_time?.slice(0, 5) ?? null,
-    location: e.location, team: { slug: e.team_slug, schoolName: e.school_name },
+    location: e.location, team: { slug: e.team_slug, schoolName: e.school_name, conference: e.conference },
   }))
 }
 

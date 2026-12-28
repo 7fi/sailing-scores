@@ -43,7 +43,7 @@ export interface Hub {
     conference: { abbreviation: string; name: string } | null
   }
   manager: boolean
-  /** Today where the app runs (NUXT_TIMEZONE), so the server and the browser agree on it. */
+  /** Today where the team is, so the server and the browser agree on it. */
   today: string
   /** Channels by name, then event chats by date: those with messages, unread or from recent and coming events. */
   channels: HubChannel[]

@@ -3,6 +3,7 @@
  * everything here is about time, and takes it as an argument.
  */
 import type { NotificationKind } from '../../shared/types/api'
+import { teamZone } from '../../shared/utils/teamZone'
 import { addDays, todayIn } from '../../shared/utils/weekend'
 
 const MINUTE = 60_000
@@ -38,9 +39,14 @@ const RETRY_HOURS = 20
 
 export interface Clock {
   now: Date
-  /** Where the site is (NUXT_TIMEZONE). Practices are in the team's own time, which is taken to be the same. */
+  /** Of a team, for its events and people (`clockOf`), and otherwise of the site (NUXT_TIMEZONE). */
   timeZone: string
 }
+
+/** The same moment where a team is. */
+export const clockOf = (team: Parameters<typeof teamZone>[0], site: Clock): Clock => ({ ...site, timeZone: teamZone(team, site.timeZone) })
+/** Dates that are today or tomorrow for some team, whatever day it is at the site: Halifax is ahead of it, and Honolulu hours behind. */
+export const daysAround = (site: Clock) => ({ from: addDays(today(site), -1), to: addDays(today(site), 2) })
 
 const hoursAgo = (now: Date, hours: number) => new Date(now.getTime() - hours * HOUR)
 export const today = ({ now, timeZone }: Clock) => todayIn(timeZone, now)
