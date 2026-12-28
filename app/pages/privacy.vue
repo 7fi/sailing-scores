@@ -22,7 +22,8 @@ const site = config.public.siteName
         Regatta results are public records. For each sailor the site shows their name, team, class year and the races they
         sailed, as published by the regattas' scorers. From those the site works out rankings, stats and how two sailors did
         against each other, which are public too. If a record is yours, you can link it to your account and correct your
-        name and class year from your profile.
+        name and class year from your profile. For the national championships, the people who run the site can add how a team
+        or sailor got in or that they aren't going, which is public too.
       </p>
     </section>
 

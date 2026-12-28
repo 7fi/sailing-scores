@@ -246,6 +246,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/profile/[slug]/stats` | How they finish: over a career, and by season, role, division, wind, boats in the race, venue and partner, with fleet racing, singlehanded and team racing apart (`?racing=`). A click on any row, or the menus, narrows it all down (`?season=f25&wind=heavy&partner=…`). See Sailors' stats. |
 | `/compare/[one]/[other]` | Two sailors: how often each was ahead in the races both sailed and where, their ratings on one chart (`?role=`), and their stats side by side. It says if they've sailed together. With one name or none it asks who. Every profile has a Compare button, which is "Compare with me" for someone whose account has a sailor. |
 | `/profile` | Your own profile: edit your name and class year, see the regattas you score (one season at a time, `?season=`, starting with the latest you score in) and the sailor claims you can review, choose which emails you get, and change your password. Your email and the sailors you follow are only shown here. |
+| `/championships`, `/championships/[year]` | The ICSA national championships of a school year (`2026-27`; without one, the latest): when and where, who's in and how each got in, and the places still to be decided (see National championships). Linked from the season and regatta pages and from the page of a team that's in one. Site admins can put it right at the bottom. |
 | `/venues` | Every venue on a map (opening on the mainland; Hawaii is a pan away), then a table: location, regatta count, the team that has hosted there most, and the last and next regattas |
 | `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas, coming ones first |
 | `/search?criteria=` | This site's regattas, teams, sailors and venues: the first 10 of each with how many there are, and `?all=sailors` (or another kind) for the rest. Regattas and venues use MySQL FULLTEXT. Teams are also found by abbreviation or full name (`shared/utils/teamNames.ts`: URI, UConn, University of Vermont), here and in every team picker. Sailors are found by the start of any part of their name, with their team if you like ("anderson tufts"), most recent first. |
@@ -316,6 +317,7 @@ It stays under Open-Meteo's free limits (5,000 requests an hour, 10,000 a day), 
 
 ```
 shared/scoring/      Pure TypeScript scoring engine (no DB) and its tests; team*.ts are team racing's
+shared/championships/  Who gets into the national championships: each year's rules, which regatta is which, and what follows from the results (no DB)
 shared/types/api.ts  Response shapes shared by server and app
 shared/utils/        slug, format and wind helpers, and the arithmetic of stats and head to head
 shared/validation/   Request schemas (zod) and the finish and RP rules, shared by the API and the editors
@@ -355,6 +357,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `auth.ts` | Register, log in, log out, change or reset a password, who is logged in |
 | `profiles.ts` | Sailors' public profiles, stats and comparisons, your own profile and home feed, following (with and without an account) and its page, sailor claims |
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
+| `championships.ts` | The national championships, and what site admins put right there |
 | `rankings.ts` | The rankings, and one sailor's (a team's come with its roster, in `teams.ts`) |
 | `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
 | `teamScoring.ts` | Running a team racing regatta: rounds and pairings, results, penalties on a record, ties |
@@ -402,6 +405,8 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 - **Placements.** Lists and profiles read the two results tables. Only the full-scores page reads `finishes`.
 - **The schedule.** `schedule_events` has each event as each sheet lists it, and which regatta it is. `regatta_schedules` has what they say together about a regatta, and `regatta_schedule_teams` who has a berth, is waiting, or is out. `regatta_schedules.owned` means the regatta is only here because of the schedule, which may then change it. Entries are still who sailed: nothing from the schedule goes in `entries`. `server/db/queries/schedule.ts` answers questions about it: `comingForTeam` what's coming up for a team, `teamStandings` its place in given regattas, and `regattaSchedule` everything about one. `schedule_tabs` and `schedule_runs` are the readings' own.
 - **Rankings.** `ranking_runs` has a row for each day that rankings were worked out for, and `team_rankings`, `sailor_rankings` and `pair_rankings` hold them. A team has a row for each list it's on, open or women's, fleet or team racing. `rating_changes` has what each regatta did to the rating of everyone who sailed it, saved with the first rankings that counted it. Only `npm run rankings` writes these, and every run is kept. The rankings, team and profile pages read them (`server/db/queries/rankings.ts`).
+
+- **Championship corrections.** Who's in a national championship is worked out on each request and never stored. `championship_corrections` only has what a site admin says about a team or sailor in one: that they're in, or not going, and why. The seed and the import empty it.
 
 ### Scoring rules implemented (ICSA Procedural Rules, 8/7/26)
 - **PR 22(a)–(b):** low point, so points equal place. A division score is the sum of its race scores. There are no throwouts.
@@ -605,6 +610,20 @@ Everything user-written is escaped in one place, `server/email/letter.ts`. Nothi
 
 Merge duplicate sailors first (below): two profiles for one person split their results.
 
+## National championships
+
+`/championships` puts together three things, each in its own file in `shared/championships/`:
+
+- **`rules.ts`: how many places each year had and who they went to**, with a link to where each rule was read. Through fall 2019 every place belonged to a conference and went down the order of finish at its championship. Since fall 2021 each conference's champion has a place (the first two, in fleet racing) and a selection committee gives out the rest, the at-large ones.
+- **`part.ts`: which regatta is which**, from its type, scoring and season, who's entered and its name. Techscore's types are often wrong: conference championships are down as national ones or as ordinary regattas. The few regattas nothing tells apart are listed in `EXCEPTIONS`. `part.fixture.txt` has every regatta from spring 2010 to fall 2026 that is one, or is named like one, and the part it played, so a change that breaks an old year fails a test.
+- **`build.ts`: what follows from the results.** Once a championship is here, its entries say who was in it, and the conference championships say how. Before that, whoever has earned a place is listed, along with the regattas that decide the others.
+
+It never guesses. A championship without rules here (spring 2010 and 2011, team racing in 2019, fall 2019, spring 2021 apart from singlehanded, and the Kennedy Cup before 2026) shows who was there and where they finished in their conference. Someone the rules and results don't explain is "Not known". When a conference champion isn't in the field, nothing says why.
+
+**Each summer,** add the next school year to `RULES`. If the championship conditions haven't changed it's one line, like 2025's, plus the days the at-large teams come out. Until then the page says that year's rules aren't here yet. New regattas need nothing, unless one has a name `part.ts` can't place.
+
+**Site admins** use the form under the championships to add at-large teams before the championship is on the site, take off a team that turned its place down, or say how someone got in. What they write is public.
+
 ## Merging sailors
 
 Techscore starts a new profile when a sailor transfers, and duplicate accounts make second profiles at the same school. In its database the profiles share a `student_profile`, but its public site doesn't show that: each sailor page has its own `id`, and `external_id` is empty on newer ones. So nothing can link them for certain, and an admin decides at `/admin/sailors`.
@@ -634,7 +653,7 @@ Registering and logging in use Better Auth (email and password) at `/api/auth/**
 
 | Who | Can |
 |---|---|
-| Site admin (`site_admins`) | Everything below, for any team or regatta. Adds seasons, merges sailors, decides any sailor claim or request to manage a team, and reopens final regattas. |
+| Site admin (`site_admins`) | Everything below, for any team or regatta. Adds seasons, merges sailors, puts right who's in the national championships, decides any sailor claim or request to manage a team, and reopens final regattas. |
 | Team manager (`team_managers`: coach, captain or manager) | Edits the team's season rosters and managers, approves claims on the team's sailors, decides requests to manage it, edits RP for the team's entries in any regatta, creates regattas, and scores the ones the team hosts. |
 | Regatta scorer (`regatta_scorers`) | Edits that regatta's details, teams, scorers, races and penalties, and finalizes it. Whoever creates a regatta becomes its scorer. |
 | Any signed-in user | Edits their own name and class year, claims one sailor profile ("Link it to your account"), and asks to manage a team (see Asking to manage a team). A manager of the sailor's current team approves the claim, which sets `sailors.user_id`. The number waiting is beside the manager's name in the header (`Me.claimsWaiting`), and the claims are on their profile and the team's Manage tab. |
