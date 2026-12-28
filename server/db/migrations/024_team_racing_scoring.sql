@@ -18,7 +18,4 @@ ALTER TABLE regattas
   -- How many teams go on to another round or regatta. A tie across that line calls for a sail-off (PR 25(e)).
   ADD COLUMN qualifying_places SMALLINT UNSIGNED NULL,
   -- Orders the scorer set for ties the rules leave: [{"entryIds": [3, 1, 2], "note": "Coin toss"}]
-  ADD COLUMN tie_orders JSON NULL,
-  -- Places the scorer gave teams whatever the rules say, such as the winner of a bracket's final:
-  -- [{"entryId": 3, "place": 1, "note": "Won the final 2-1"}]
-  ADD COLUMN set_places JSON NULL;
+  ADD COLUMN tie_orders JSON NULL;
