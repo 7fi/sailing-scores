@@ -59,8 +59,10 @@ const site = config.public.siteName
         send advertising, and we don't track whether you open an email or what you click in it.
       </p>
       <p class="mt-2">
-        <a href="https://resend.com" rel="noopener">Resend</a> delivers our email, so it receives your address and what the
-        email says. That can include details from your team's private pages, such as when and where a practice is.
+        <a href="https://aws.amazon.com/ses/" rel="noopener">Amazon SES</a>, part of Amazon Web Services, delivers our email,
+        so it receives your address and what the email says. That can include details from your team's private pages, such as
+        when and where a practice is. If your address doesn't take our email, or you mark one as spam, it may remember the
+        address so as not to write to it again.
       </p>
     </section>
 

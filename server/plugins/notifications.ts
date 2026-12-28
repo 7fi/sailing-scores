@@ -5,9 +5,8 @@ const EVERY_MS = 5 * 60_000
 /** Runs the notification job inside the site's server, every 5 minutes, on servers that send notifications. */
 export default defineNitroPlugin((nitro) => {
   const config = useRuntimeConfig()
-  if (config.email.apiKey && !canEmail()) {
-    console.warn('Email is off: NUXT_EMAIL_API_KEY is set, but it also needs NUXT_EMAIL_FROM and BETTER_AUTH_URL.')
-  }
+  const missing = missingEmailSettings()
+  if (missing.length) console.warn(`Email is off. Only some of its settings are there; missing: ${missing.join(', ')}.`)
   if (!notificationsOn()) return
 
   let running = false

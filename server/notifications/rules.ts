@@ -29,10 +29,10 @@ const SETTLE_LIMIT = 4
 export const RETRY_MINUTES = [5, 15, 45, 135]
 export const MAX_ATTEMPTS = RETRY_MINUTES.length + 1
 /**
- * The email service remembers an email it has taken for 24 hours. After that a try that was cut off can't be
- * repeated without the risk of sending it twice, so it isn't.
+ * And no more tries this long after the first, e.g. when the server was off. The first may have arrived, and a
+ * second copy a day later looks like news. It's long enough for every try with a night of quiet hours in between.
  */
-const SAME_EMAIL_HOURS = 20
+const RETRY_HOURS = 20
 
 export interface Clock {
   now: Date
@@ -129,7 +129,7 @@ export interface Waiting {
 
 export type Plan =
   | { do: 'wait' }
-  /** Too late to tell: the server was off, or the last try can't be repeated safely. */
+  /** Too late to tell: the server was off, or an email's tries are used up. */
   | { do: 'drop'; rows: Waiting[]; status: 'skipped' | 'failed'; why: string }
   /** One email with all of these. `batch` is set when it has been tried before. */
   | { do: 'send'; rows: Waiting[]; batch: string | null }
@@ -145,7 +145,7 @@ export function planEmail(rows: Waiting[], clock: Clock): Plan {
     const tried = rows.filter((r) => r.batch === batch)
     const { attempts, firstTryAt, tryAfter } = tried[0]!
     if (attempts >= MAX_ATTEMPTS && (!tryAfter || tryAfter <= now)) return { do: 'drop', rows: tried, status: 'failed', why: 'Gave up after the last try.' }
-    if (firstTryAt && firstTryAt < hoursAgo(now, SAME_EMAIL_HOURS)) return { do: 'drop', rows: tried, status: 'failed', why: 'Too late to try again safely.' }
+    if (firstTryAt && firstTryAt < hoursAgo(now, RETRY_HOURS)) return { do: 'drop', rows: tried, status: 'failed', why: 'Too late to try again.' }
     if (tryAfter && tryAfter > now) return { do: 'wait' }
     if (isQuiet(clock) && !ANY_HOUR.includes(kind)) return { do: 'wait' }
     return { do: 'send', rows: tried, batch }

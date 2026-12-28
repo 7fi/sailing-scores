@@ -132,7 +132,7 @@ describe('planEmail', () => {
       expect(planEmail([{ ...tried, attempts: MAX_ATTEMPTS - 1 }], monday)).toMatchObject({ do: 'send' })
       expect(planEmail([{ ...tried, attempts: MAX_ATTEMPTS }], monday)).toMatchObject({ do: 'drop', status: 'failed' })
     })
-    it("gives up once the email service may have forgotten the first try", () => {
+    it("gives up a day after the first try, which may have arrived", () => {
       expect(planEmail([{ ...tried, firstTryAt: before(monday, 21) }], monday)).toMatchObject({ do: 'drop', status: 'failed' })
     })
   })

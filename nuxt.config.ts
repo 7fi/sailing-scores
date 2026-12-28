@@ -19,12 +19,14 @@ export default defineNuxtConfig({
       ssl: '',
     },
     betterAuthSecret: '',
-    // Sending email, through Resend (server/utils/email.ts). Without a key, development prints emails to the
+    // Sending email, through Amazon SES (server/utils/email.ts). Without a key, development prints emails to the
     // console, and production sends none and hides what needs it. Links in emails start with BETTER_AUTH_URL.
     email: {
-      apiKey: '', // NUXT_EMAIL_API_KEY
+      accessKeyId: '', // NUXT_EMAIL_ACCESS_KEY_ID
+      secretAccessKey: '', // NUXT_EMAIL_SECRET_ACCESS_KEY
+      region: 'us-east-1', // NUXT_EMAIL_REGION, where the domain is verified in SES
       from: '', // NUXT_EMAIL_FROM, e.g. Sailing Scores <notifications@example.com>
-      apiUrl: 'https://api.resend.com', // NUXT_EMAIL_API_URL, to test against a stand-in
+      apiUrl: '', // NUXT_EMAIL_API_URL, only to test against a stand-in; empty means SES in that region
       // NUXT_EMAIL_NOTIFICATIONS: 'true', 'false', or empty for automatic (on in production, off in development,
       // which may be connected to the real database and would answer for the real site).
       notifications: '',
