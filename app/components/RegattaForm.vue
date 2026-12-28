@@ -25,6 +25,18 @@ watch(
   (v) => Object.assign(form, structuredClone(toRaw(v))),
 )
 
+/** Singlehanded is one more choice of divisions: it always has one, scored the standard way. */
+const divisions = computed({
+  get: () => (form.singlehanded ? 'singlehanded' : form.divisionCount),
+  set: (value) => {
+    form.singlehanded = value === 'singlehanded'
+    form.divisionCount = value === 'singlehanded' ? 1 : Number(value)
+    if (form.divisionCount === 1) form.scoring = 'standard'
+    if (!boats.value.some((b) => b.id === form.boatClassId)) form.boatClassId = null
+  },
+})
+const boats = computed(() => props.options.boatClasses.filter((b) => !form.singlehanded || b.crewCount === 0))
+
 const teamById = computed(() => new Map(props.options.teams.map((t) => [t.id, t])))
 const venues = computed(() => venuePickItems(props.options.venues))
 const hostChoices = computed(() =>
@@ -96,23 +108,25 @@ watch(
         <label for="rf-class" class="field-label">Boat</label>
         <select id="rf-class" v-model="form.boatClassId" class="input">
           <option :value="null">None</option>
-          <option v-for="b in options.boatClasses" :key="b.id" :value="b.id">{{ b.name }}</option>
+          <option v-for="b in boats" :key="b.id" :value="b.id">{{ b.name }}</option>
         </select>
       </div>
       <div>
+        <label for="rf-divisions" class="field-label">Divisions</label>
+        <select id="rf-divisions" v-model="divisions" class="input" :disabled="formatLocked">
+          <option value="singlehanded">Singlehanded</option>
+          <option v-for="n in 4" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </div>
+      <div v-if="form.divisionCount > 1">
         <label for="rf-scoring" class="field-label">Scoring</label>
         <select id="rf-scoring" v-model="form.scoring" class="input" :disabled="formatLocked">
           <option value="standard">Standard</option>
           <option value="combined">Combined divisions</option>
         </select>
       </div>
-      <div>
-        <label for="rf-divisions" class="field-label">Divisions</label>
-        <select id="rf-divisions" v-model="form.divisionCount" class="input" :disabled="formatLocked">
-          <option v-for="n in 4" :key="n" :value="n">{{ n }}</option>
-        </select>
-      </div>
     </div>
+    <p v-if="form.singlehanded" class="text-xs text-slate-500">Each boat is one sailor's, and a school can enter several.</p>
     <p v-if="formatLocked" class="text-xs text-slate-500">Scoring and divisions are fixed once races are scored.</p>
     <div>
       <span class="field-label">Hosts</span>

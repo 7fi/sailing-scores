@@ -173,7 +173,7 @@ async function submit() {
             <table class="text-[13px] leading-5">
               <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
-                  <th scope="col" class="px-2 py-1 text-left">Team</th>
+                  <th scope="col" class="px-2 py-1 text-left">{{ data.details.singlehanded ? 'Sailor' : 'Team' }}</th>
                   <th v-for="d in columns" :key="d" scope="col" class="px-1.5 py-1 text-left">
                     {{ columns.length > 1 ? `First sail ${d}` : 'First sail' }}
                   </th>
@@ -181,13 +181,13 @@ async function submit() {
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="e in entries" :key="e.id">
-                  <td class="px-2 py-0.5 whitespace-nowrap"><TeamLink :team="e.team" :suffix="e.name" plain /></td>
+                  <td class="px-2 py-0.5 whitespace-nowrap"><EntryLink :team="e.team" :name="e.name" :sailor="e.sailor" plain /></td>
                   <td v-for="d in columns" :key="d" class="px-1.5 py-0.5">
                     <input
                       v-model="draft.sails[d]![e.id]"
                       maxlength="8"
                       class="input w-16 tabular-nums uppercase"
-                      :aria-label="`First sail for ${e.team.schoolName} ${e.name}${columns.length > 1 ? ` in ${d}` : ''}`"
+                      :aria-label="`First sail for ${entryText(e)}${columns.length > 1 ? ` in ${d}` : ''}`"
                     />
                   </td>
                 </tr>

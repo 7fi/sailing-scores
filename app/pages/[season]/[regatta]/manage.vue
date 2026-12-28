@@ -33,23 +33,29 @@ provideManageRegatta({ data: manage, key, base, refresh, locked, drafts })
 useSeoMeta({ title: () => `Manage: ${manage.value.regatta.name}` })
 
 const access = computed(() => manage.value.access)
+const singlehanded = computed(() => manage.value.details.singlehanded)
+const oneDivision = computed(() => manage.value.details.divisionCount === 1)
 const tabs = computed(() =>
   [
     access.value.score && { to: `${base.value}/manage`, label: 'Details' },
     access.value.score && { to: `${base.value}/manage/races`, label: 'Races' },
     access.value.score && { to: `${base.value}/manage/rotation`, label: 'Rotation' },
     access.value.score && { to: `${base.value}/manage/penalties`, label: 'Penalties' },
-    access.value.rpEntryIds.length && { to: `${base.value}/manage/rp`, label: 'RP' },
+    // At a singlehanded regatta its scorers can name the sailors too.
+    singlehanded.value && { to: `${base.value}/manage/sailors`, label: 'Sailors' },
+    !singlehanded.value && access.value.rpEntryIds.length && { to: `${base.value}/manage/rp`, label: 'RP' },
   ].filter((t): t is { to: string; label: string } => !!t),
 )
 
-const raceList = (labels: string[]) => `${labels.length === 1 ? 'race' : 'races'} ${labels.join(', ')}`
+/** Races by their label ("B3"), which with one division is only the number. */
+const shown = (label: string) => (oneDivision.value ? label.replace(/^\D/, '') : label)
+const raceList = (labels: string[]) => `${labels.length === 1 ? 'race' : 'races'} ${labels.map(shown).join(', ')}`
 
 /** Why the regatta can't be finalized yet. */
 const notReady = computed(() => {
   const unsaved = Object.keys(drafts.drafts.value)
   if (unsaved.length) return `Save or discard what's typed in for ${raceList(unsaved)} first`
-  return manage.value.regatta.racesCounted ? undefined : 'Score a race in every division first'
+  return manage.value.regatta.racesCounted ? undefined : `Score a race${oneDivision.value ? '' : ' in every division'} first`
 })
 
 const status = useAction()
@@ -91,7 +97,7 @@ async function setFinal(value: boolean) {
           <template v-else>An admin can reopen it.</template>
         </template>
         <template v-else-if="access.score">
-          {{ manage.regatta.racesCounted }} {{ manage.regatta.racesCounted === 1 ? 'race' : 'races' }} counted per division.
+          {{ manage.regatta.racesCounted }} {{ manage.regatta.racesCounted === 1 ? 'race' : 'races' }} counted{{ oneDivision ? '' : ' per division' }}.
           <button
             type="button"
             class="btn-link"
@@ -114,7 +120,7 @@ async function setFinal(value: boolean) {
       <p v-if="drafts.refused.value.length">
         <b class="font-semibold">Couldn't be saved:</b>
         <template v-for="(label, i) in drafts.refused.value" :key="label">
-          {{ i ? ', ' : ' ' }}<NuxtLink :to="{ path: `${base}/manage/races`, query: { race: label } }">race {{ label }}</NuxtLink></template
+          {{ i ? ', ' : ' ' }}<NuxtLink :to="{ path: `${base}/manage/races`, query: { race: label } }">race {{ shown(label) }}</NuxtLink></template
         >. Open it to see why.
       </p>
     </div>

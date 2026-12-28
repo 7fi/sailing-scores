@@ -21,12 +21,20 @@ export const regattaInput = z
     boatClassId: id.nullable(),
     scoring: z.enum(['standard', 'combined']),
     divisionCount: z.number().int().min(1).max(4),
+    singlehanded: z.boolean().default(false),
     participant: z.enum(['coed', 'women']),
     type: z.enum(REGATTA_TYPES),
     hostTeamIds: z.array(id).min(1, 'Choose at least one host').max(8),
   })
   .refine((r) => r.endDate >= r.startDate, { message: 'The end date is before the start date', path: ['endDate'] })
+  .refine((r) => !r.singlehanded || (r.divisionCount === 1 && r.scoring === 'standard'), {
+    message: 'A singlehanded regatta has one division',
+    path: ['divisionCount'],
+  })
 export type RegattaInput = z.infer<typeof regattaInput>
+
+/** Who a boat at a singlehanded regatta is entered for. */
+export const entrySailorInput = z.object({ sailorId: id.nullable() })
 
 export const finishInput = z.object({
   entryId: id,
