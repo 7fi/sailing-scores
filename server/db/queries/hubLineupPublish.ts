@@ -1,0 +1,66 @@
+/**
+ * Publishing a lineup: the draft becomes what the whole team sees, its people go on the event's roster, and those it's news
+ * for are put in line for an email. The notification job (server/notifications/) sends them with everything else about rosters.
+ */
+import type { HubPerson } from '../../../shared/types/hub'
+import { lineupChanges } from '../../../shared/utils/lineup'
+import { things, type Clock } from '../../notifications/rules'
+import { connExec, connQuery, type Conn } from '../../utils/db'
+import { fail } from '../../utils/http'
+import { list } from '../statements'
+import { listedPeople, setPeople } from './hub'
+import { checkVersion, saveSeats, withDraft } from './hubLineups'
+import { recipients, wants, type Recipient } from './notifications'
+
+export async function publishLineup(teamId: number, eventId: number, version: number, userId: string, people: HubPerson[], clock: Clock) {
+  const known = await recipients(people.flatMap((p) => p.userId ?? []))
+  await withDraft(teamId, eventId, people, clock, async (conn, { row, draft, published }) => {
+    checkVersion(row, version)
+    const { added, moved, removed } = lineupChanges(published, draft)
+    if (!added.length && !moved.length && !removed.length) fail(409, published.length ? 'The team already sees this lineup.' : 'Choose someone first.')
+    await saveSeats(conn, eventId, true, draft)
+    // An empty lineup takes the old one down.
+    await connExec(conn, 'UPDATE hub_lineups SET published_at = IF(?, UTC_TIMESTAMP(), NULL), published_by = ? WHERE event_id = ?', [draft.length > 0, userId, eventId])
+    if (!row.everyone) {
+      const out = new Set(removed.map((p) => p.key))
+      const roster = await listedPeople('hub_event_roster', eventId, people, conn)
+      await setPeople(conn, 'hub_event_roster', [eventId], [...new Map([...roster.filter((p) => !out.has(p.key)), ...draft.map((p) => p.person)].map((p) => [p.key, p])).values()])
+    }
+    // So that calendars take it up (./calendar.ts).
+    await connExec(conn, 'UPDATE hub_events SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', [eventId])
+    const others = (list: HubPerson[]) => list.flatMap((p) => (p.userId && p.userId !== userId ? [p.userId] : []))
+    await tellPlaced(conn, eventId, version, [...others(added), ...others(moved)], known, clock)
+    await tellRemoved(conn, eventId, version, others(removed), known, clock)
+    // Whoever publishes it knows where they are, though the job will find them on the roster too.
+    await markKnown(conn, eventId, [userId], clock)
+  })
+}
+
+const now = ({ now }: Clock) => new Date(Math.floor(now.getTime() / 1000) * 1000)
+
+/** So that the job doesn't tell these people about their place on the roster as well. */
+async function markKnown(conn: Conn, eventId: number, userIds: string[], clock: Clock) {
+  if (!userIds.length) return
+  await connExec(conn, 'INSERT IGNORE INTO notifications (user_id, kind, thing, status, found_at) VALUES ?', [
+    userIds.map((id) => [id, 'rosters', things.event(eventId), 'skipped', now(clock)]),
+  ])
+}
+
+async function tell(conn: Conn, eventId: number, version: number, userIds: string[], known: Map<string, Recipient>, clock: Clock) {
+  const rows = userIds.filter((id) => wants(known.get(id), 'rosters')).map((id) => [id, 'rosters', things.lineup(eventId, version), 'waiting', now(clock)])
+  if (rows.length) await connExec(conn, 'INSERT IGNORE INTO notifications (user_id, kind, thing, status, found_at) VALUES ?', [rows])
+}
+
+async function tellPlaced(conn: Conn, eventId: number, version: number, userIds: string[], known: Map<string, Recipient>, clock: Clock) {
+  await markKnown(conn, eventId, userIds, clock)
+  await tell(conn, eventId, version, userIds, known, clock)
+}
+
+/** Someone taken out before their email went doesn't get it. Someone who has had one is told that it no longer holds. */
+async function tellRemoved(conn: Conn, eventId: number, version: number, userIds: string[], known: Map<string, Recipient>, clock: Clock) {
+  const about = "user_id IN (?) AND kind = 'rosters' AND (thing = ? OR thing LIKE ?)"
+  const params = [list(userIds), things.event(eventId), `${things.event(eventId)}:%`]
+  await connExec(conn, `DELETE FROM notifications WHERE ${about} AND status IN ('waiting', 'skipped') AND attempts = 0`, params)
+  const told = await connQuery<{ user_id: string }>(conn, `SELECT DISTINCT user_id FROM notifications WHERE ${about}`, params)
+  await tell(conn, eventId, version, told.map((r) => r.user_id), known, clock)
+}

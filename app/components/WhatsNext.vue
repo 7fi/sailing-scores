@@ -34,6 +34,7 @@ function regattaText(r: NextRegatta) {
 }
 const PARTS = { lineup: "You're in the lineup", roster: "You're on the roster", open: 'Roster not picked yet' }
 function partText({ part, event, regatta }: NextRegatta) {
+  if (event?.place) return `${PARTS.lineup}: ${event.place}`
   if (part === 'lineup' || part === 'roster') return PARTS[part]
   // Once they're racing it's too late to matter.
   if (!event || regatta.status !== 'scheduled') return null
@@ -62,6 +63,11 @@ const waiting = computed(() => {
       link: `Answer ${count} more ${count === 1 ? 'practice' : 'practices'} this week${manyTeams.value ? ` for ${team.schoolName}` : ''}`,
       to: `/hub/${team.slug}`,
     })),
+    ...props.next.toDo.map(({ team, count, onlyWeekends }) =>
+      onlyWeekends
+        ? { text: '', link: `Say which weekends you can't make${manyTeams.value ? ` for ${team.schoolName}` : ''}`, to: `/hub/${team.slug}/weekends` }
+        : { text: '', link: `${count} ${count === 1 ? 'thing' : 'things'} to do for ${team.schoolName}`, to: `/hub/${team.slug}` },
+    ),
     ...(claims ? [{ text: `${claims === 1 ? 'A sailor is' : `${claims} sailors are`} waiting for you to confirm who they are.`, link: 'Review', to: '/profile#claims' }] : []),
     ...(requests ? [{ text: `${requests === 1 ? 'Someone is' : `${requests} people are`} asking to manage a team.`, link: 'Review', to: '/profile#requests' }] : []),
   ]
@@ -138,7 +144,7 @@ const body = 'flex min-w-0 flex-1 items-center justify-between gap-x-3'
           <Placement :position="next.latest.overallPosition" :of="next.latest.regatta.entryCount" />
         </div>
       </li>
-      <li v-for="w in waiting" :key="w.to" class="bg-amber-50 px-2 py-1.5">
+      <li v-for="w in waiting" :key="w.to + w.link" class="bg-amber-50 px-2 py-1.5">
         {{ w.text }} <NuxtLink :to="w.to" class="font-medium">{{ w.link }}</NuxtLink>
       </li>
       <li v-if="hint" class="px-2 py-1.5">

@@ -14,6 +14,7 @@ import { followedBy, MAY_BE_ABOARD } from './following'
 import { hubPeople, teamsOf } from './hub'
 import { addTeamRegattas, hubEvent, hubEvents } from './hubEvents'
 import { practicesToAnswer, REMIND_DAYS } from './hubPractices'
+import { hubTodo } from './hubTodo'
 import { summariesByIds } from './regattas'
 import { MAY_SAIL_FOR } from './sailorRacing'
 import { sailorResults } from './sailors'
@@ -114,11 +115,11 @@ async function ownRegattas(team: Team, events: HubEvent[] | null, { sailorId }: 
   const named = (id: number) => mine.get(id)?.named
   if (events) {
     return events.flatMap((event) => {
-      const { regatta, standing, onRoster, everyone, rosterCount } = event
+      const { regatta, standing, onRoster, place, everyone, rosterCount } = event
       if (!regatta || regatta.status === 'final' || regatta.hidden || (standing && isOff(standing))) return []
       const picked = everyone || rosterCount > 0
-      if (!team.manager && !onRoster && !named(regatta.id) && (picked || !mine.has(regatta.id))) return []
-      return { ...found, regatta, event, standing, part: named(regatta.id) ? 'lineup' : onRoster ? 'roster' : picked ? null : 'open' }
+      if (!team.manager && !onRoster && !place && !named(regatta.id) && (picked || !mine.has(regatta.id))) return []
+      return { ...found, regatta, event, standing, part: place || named(regatta.id) ? 'lineup' : onRoster ? 'roster' : picked ? null : 'open' }
     })
   }
   const coming = await comingForTeam(team.id, today)
@@ -130,10 +131,11 @@ async function ownRegattas(team: Team, events: HubEvent[] | null, { sailorId }: 
 async function forTeam(team: Team, viewer: Viewer, today: string) {
   if (team.hub) await addTeamRegattas(team.id)
   const events = team.hub ? await hubEvents(team.id, { ...viewer, manager: team.manager }, today, null) : null
-  const [practice, regattas, unanswered] = await Promise.all([
+  const [practice, regattas, unanswered, todo] = await Promise.all([
     events && nextPractice(team, events, viewer),
     ownRegattas(team, events, viewer, today),
     events ? practicesToAnswer(team.id, viewer.userId, today) : 0,
+    team.hub ? hubPeople(team.id).then((people) => hubTodo(team.id, viewer.userId, team.manager, people, viewer.clock)) : [],
   ])
   const next = pickNext(regattas, team.manager)
   const place =
@@ -149,6 +151,7 @@ async function forTeam(team: Team, viewer: Viewer, today: string) {
     practice,
     regatta: next && { ...next, position: place?.position ?? null },
     toAnswer: unanswered > shown ? { team: ref(team), count: unanswered - shown } : null,
+    toDo: todo.length ? { team: ref(team), count: todo.length, onlyWeekends: todo.every((t) => t.kind === 'weekends') } : null,
   }
 }
 
@@ -166,7 +169,7 @@ export async function whatsNext(userId: string, clock: Clock): Promise<HomeNext>
       teams.map((team) =>
         forTeam(team, viewer, today).catch((err) => {
           console.error("Could not read what's next for a team:", err)
-          return { practice: null, regatta: null, toAnswer: null }
+          return { practice: null, regatta: null, toAnswer: null, toDo: null }
         }),
       ),
     ),
@@ -181,6 +184,7 @@ export async function whatsNext(userId: string, clock: Clock): Promise<HomeNext>
       .sort((a, b) => a.event.startDate.localeCompare(b.event.startDate) || (a.event.startTime ?? '').localeCompare(b.event.startTime ?? ''))
       .slice(0, FEW),
     toAnswer: own.flatMap((t) => t.toAnswer ?? []),
+    toDo: own.flatMap((t) => t.toDo ?? []),
     regattas,
     following,
     latest: results.find((r) => !shown(r.regatta)) ?? null,

@@ -60,13 +60,13 @@ export function hubEntry(e: HubEvent, { notes, changed }: { notes: string | null
   const same = { uid: uid('hub-event', e.id), changed, url }
   if (e.regatta) {
     const { off, ...regatta } = regattaEntry(e.regatta, e.standing ?? null, { time: e.startTime, place: e.location })
-    const undecided = !e.everyone && !e.rosterCount && e.regatta.status === 'scheduled'
+    const undecided = !e.everyone && !e.rosterCount && !e.place && e.regatta.status === 'scheduled'
     return {
       ...same,
       ...regatta,
       title: title(team, regatta.title),
-      about: lines(regatta.about, !off && undecided && "Who's going hasn't been picked yet", notes, url),
-      status: off ? 'off' : e.onRoster ? 'on' : 'maybe',
+      about: lines(regatta.about, !off && e.place && `You're in the lineup: ${e.place}`, !off && undecided && "Who's going hasn't been picked yet", notes, url),
+      status: off ? 'off' : e.onRoster || e.place ? 'on' : 'maybe',
     }
   }
   const { when, from } = eventTimes(e, zone)

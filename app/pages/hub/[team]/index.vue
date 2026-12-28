@@ -5,13 +5,18 @@ import { dateRange } from '~~/shared/utils/format'
 import { addDays } from '~~/shared/utils/weekend'
 import { addHubRegatta, fetchRegattaOptions, useHubEvents } from '~/services/hub'
 
-/** The team's events and regattas, as a list (`?show=past` for earlier ones) or a month (`?view=calendar&month=2027-01`). */
+/**
+ * The team's events and regattas, as a list (`?show=past` for earlier ones) or a month (`?view=calendar&month=2027-01`), and for
+ * its managers the season's regattas to plan (`?view=season`).
+ */
 const { data: hub, team, base, onUpdate } = useHub()
 useSeoMeta({ title: () => `Events · ${hub.value.team.schoolName}` })
 
 const route = useRoute()
+const me = useMe()
 const calendar = computed(() => route.query.view === 'calendar')
 const past = computed(() => route.query.show === 'past')
+const planning = computed(() => hub.value.manager && route.query.view === 'season')
 const thisMonth = computed(() => hub.value.today.slice(0, 7))
 const month = computed(() => (isMonth(route.query.month) ? route.query.month : thisMonth.value))
 const range = computed(() => {
@@ -32,10 +37,13 @@ const events = computed(() => {
 const inMonth = computed(() => events.value.filter((e) => e.startDate.slice(0, 7) <= month.value && e.endDate.slice(0, 7) >= month.value))
 
 const views = computed(() => [
-  { label: 'Upcoming', to: base.value, on: !calendar.value && !past.value },
+  { label: 'Upcoming', to: base.value, on: !calendar.value && !past.value && !planning.value },
   { label: 'Past', to: `${base.value}?show=past`, on: !calendar.value && past.value },
   { label: 'Calendar', to: `${base.value}?view=calendar`, on: calendar.value },
+  ...(hub.value.manager ? [{ label: 'Plan', to: `${base.value}?view=season`, on: planning.value }] : []),
 ])
+/** Whether this user sails for the team, and so can say which weekends they can't. */
+const sails = computed(() => hub.value.people.some((p) => p.sailorId && p.userId === me.value.user?.id))
 const monthLink = (m: string) => `${base.value}?view=calendar&month=${m}`
 
 // ---------------------------------------------------------------- adding a regatta (managers)
@@ -75,8 +83,9 @@ const arrow = 'inline-flex size-6 items-center justify-center rounded border bor
         <NuxtLink :to="monthLink(addMonths(month, 1))" :class="arrow" aria-label="Next month">›</NuxtLink>
         <NuxtLink v-if="month !== thisMonth" :to="monthLink(thisMonth)" class="ml-1">This month</NuxtLink>
       </div>
-      <AddToCalendar />
-      <div v-if="hub.manager" class="flex flex-wrap items-center gap-1.5 md:ml-auto">
+      <AddToCalendar v-if="!planning" />
+      <NuxtLink v-if="sails && !calendar && !planning" :to="`${base}/weekends`" class="text-[13px]">Weekends you can't make</NuxtLink>
+      <div v-if="hub.manager && !planning" class="flex flex-wrap items-center gap-1.5 md:ml-auto">
         <SearchSelect v-if="adding" class="w-64" :items="choices" reset-on-pick label="Regatta to add" placeholder="Find an upcoming regatta…" @pick="(r) => add(r.value)" />
         <button v-else type="button" class="btn" :disabled="action.pending.value" @click="startAdding">Add regatta</button>
         <NuxtLink :to="`${base}/events/new`" class="btn btn-primary">New event</NuxtLink>
@@ -84,13 +93,15 @@ const arrow = 'inline-flex size-6 items-center justify-center rounded border bor
     </div>
     <FormErrors :errors="action.errors.value" class="mb-2" />
 
-    <p v-if="error" class="text-[13px] text-red-700">Could not load the events. Reload the page to try again.</p>
+    <HubTodo v-if="!calendar && !past && !planning" class="mb-3" />
+    <HubSeason v-if="planning" />
+    <p v-else-if="error" class="text-[13px] text-red-700">Could not load the events. Reload the page to try again.</p>
     <template v-else-if="calendar">
       <HubCalendar class="hidden md:block" :month="month" :events="events" :today="hub.today" />
       <HubEventTable class="md:hidden" :events="inMonth" :empty="`Nothing in ${monthName(month)}.`" />
     </template>
     <HubEventTable v-else :events="events" :empty="past ? 'No past events.' : 'Nothing coming up.'" />
-    <p v-if="hub.manager && !calendar && !past" class="mt-1.5 text-xs text-slate-500">
+    <p v-if="hub.manager && !calendar && !past && !planning" class="mt-1.5 text-xs text-slate-500">
       Regattas you host, have a berth in on the season's schedule, or are entered in show up here by themselves. Add others,
       like ones you're an alternate for, with Add regatta.
     </p>

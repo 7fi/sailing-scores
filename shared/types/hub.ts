@@ -3,6 +3,7 @@ import type { CarPeople, Rides } from '../utils/cars'
 import type { Pair } from '../utils/pairs'
 import type { ATTENDANCE_MARKS, HUB_CAR_MODES, HUB_EVENT_KINDS, RSVP_ANSWERS } from '../validation/constants'
 import type { ManagerRole, RegattaSummary, TeamRef } from './api'
+import type { HubLineup, HubRp } from './lineup'
 import type { TeamStanding } from './schedule'
 
 /** Someone on the team: a sailor, with or without an account, or a manager who isn't one of its sailors. */
@@ -104,6 +105,8 @@ export interface HubEvent {
   rosterCount: number
   /** The viewer is on the roster. */
   onRoster: boolean
+  /** "A skipper": the viewer's place in the regatta's lineup, once it's published. */
+  place: string | null
   /** Practices only: everyone on the roster has to say if they're going. */
   asksRsvp: boolean
   /** The viewer's answer, which for a coach is going until they say otherwise. Null: none yet. */
@@ -134,6 +137,10 @@ export interface HubEventDetails extends HubEvent {
   pairs: Pair<HubPerson>[]
   /** Without people who have left the roster or said they're not going, whose seats are free. */
   rides: HubRides
+  /** Who sails, for a regatta whose lineup has been published. */
+  lineup: HubLineup | null
+  /** Only for managers, once races are scored at a regatta: who's missing from the team's RP. */
+  rp: HubRp | null
   /** Only for managers, once a practice has started. */
   marking: HubMarking | null
   /** Only for managers, while a practice that asks who's coming is still ahead. */
@@ -236,3 +243,7 @@ export type HubStreamEvent =
   | { type: 'practice'; eventId: number }
   /** An event's cars or who is in them changed. */
   | { type: 'cars'; eventId: number }
+  /** The draft of a regatta's lineup changed. Only sent to managers: nobody else may know there is one. */
+  | { type: 'lineup'; eventId: number }
+  /** Someone said which weekends they can't make. Only sent to managers and to that person. */
+  | { type: 'weekends' }

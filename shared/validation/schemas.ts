@@ -7,7 +7,8 @@ import { CHAMPIONSHIP_KEYS } from '../championships/names'
 import { ROTATION_STYLES } from '../scoring/rotation'
 import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
-import { isIsoDate } from '../utils/calendar'
+import { isIsoDate, weekday } from '../utils/calendar'
+import { MAX_CREWS, MAX_TEAMS, PLACE_PATTERN } from '../utils/lineup'
 import { DIVISION_GROUPS, FLEET_GROUPS, RACING_KINDS, WIND_GROUPS } from '../utils/sailorStats'
 import {
   ATTENDANCE_MARKS, COACH_NOTE_MAX, HUB_CAR_MODES, HUB_EVENT_KINDS, KEPT_FOLLOWS_MAX, MANAGER_ROLES, MAX_CAR_SEATS, MAX_DAYS_EARLY, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES,
@@ -380,6 +381,48 @@ export const hubPairMoveInput = z.object({
   to: z.object({ pair: id.nullable(), seat: z.enum(PAIR_SEATS) }).nullable(),
 })
 export type HubPairMoveInput = z.infer<typeof hubPairMoveInput>
+
+const lineupPlace = z.string().regex(PLACE_PATTERN, 'Choose a seat')
+/** The draft as the manager saw it. */
+const version = z.number().int().min(0)
+/**
+ * Put someone in a seat of a regatta's lineup or among its reserves, or take them out. `from` is where they were and `instead`
+ * who was in the seat, as far as this manager knew: if another has changed that meanwhile, nothing happens.
+ */
+export const hubLineupMoveInput = z.object({
+  person: personKey,
+  to: lineupPlace.nullable(),
+  from: lineupPlace.nullable(),
+  instead: personKey.nullable(),
+})
+export type HubLineupMoveInput = z.infer<typeof hubLineupMoveInput>
+export const hubLineupShapeInput = z.object({
+  version,
+  teams: z.number().int().min(1).max(MAX_TEAMS).optional(),
+  divisions: z.number().int().min(1).max(DIVISIONS.length).optional(),
+  crews: z.number().int().min(0).max(MAX_CREWS).optional(),
+})
+export type HubLineupShapeInput = z.infer<typeof hubLineupShapeInput>
+/** Use the people of an earlier regatta. */
+export const hubLineupCopyInput = z.object({ version, regattaId: id })
+export type HubLineupCopyInput = z.infer<typeof hubLineupCopyInput>
+export const hubLineupPublishInput = z.object({ version })
+
+/** The weekends a sailor can and can't make, by their Saturdays. `was` is the answer it replaces, null for none. */
+export const hubWeekendsInput = z.object({
+  weekends: z
+    .array(
+      z.object({
+        saturday: realDate.refine((d) => weekday(d) === 6, 'Choose a weekend'),
+        free: z.boolean(),
+        reason: optionalText(200),
+        was: z.boolean().nullable(),
+      }),
+    )
+    .min(1, 'Nothing has changed')
+    .max(60),
+})
+export type HubWeekendsInput = z.infer<typeof hubWeekendsInput>
 
 /** A place at a national championship: a team's, or a sailor's where they sail alone. */
 export const championshipCorrectionInput = z

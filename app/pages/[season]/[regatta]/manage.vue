@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { ManageRegatta } from '~~/shared/types/api'
 import { dateRange } from '~~/shared/utils/format'
-import { setRegattaFinal, useManagedRegatta } from '~/services/scoring'
+import { missingText } from '~~/shared/utils/rpGaps'
+import { fetchRpMissing, setRegattaFinal, useManagedRegatta } from '~/services/scoring'
 import { isSeasonSlug } from '~/utils/routes'
 
 definePageMeta({ middleware: 'auth', validate: (route) => isSeasonSlug(route.params.season) })
@@ -87,10 +88,18 @@ const undone = computed(() => {
   ]
 })
 
+/** Teams that couldn't name their sailors any more. Nothing when that can't be found out: it's no reason not to finalize. */
+async function rpUndone() {
+  const missing = (await fetchRpMissing(key.value).catch(() => null))?.missing ?? []
+  const some = missing.slice(0, 8).map((m) => `${m.schoolName} ${m.name}: ${missingText(m, { divisions: manage.value.details.divisionCount, teamRacing: !!teamRacing.value })}`)
+  if (!some.length) return []
+  return [[`RP isn't complete for ${missing.length === 1 ? '1 team' : `${missing.length} teams`}. Who's missing:`, ...some, ...(missing.length > some.length ? [`and ${missing.length - some.length} more`] : [])].join('\n')]
+}
+
 const status = useAction()
 async function setFinal(value: boolean) {
   const question = value
-    ? ['Finalize this regatta? Scores, teams, penalties and RP are locked until an admin reopens it.', ...undone.value].join('\n\n')
+    ? ['Finalize this regatta? Scores, teams, penalties and RP are locked until an admin reopens it.', ...undone.value, ...(await rpUndone())].join('\n\n')
     : 'Reopen this regatta for changes?'
   if (!confirm(question)) return
   if (await status.run(() => setRegattaFinal(key.value, value))) await refresh()

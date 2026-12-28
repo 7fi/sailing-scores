@@ -53,8 +53,8 @@ type Context = Parameters<typeof hubEntry>[4]
 async function hubEntries(team: Team, userId: string, context: Context, clock: Clock, from: string): Promise<CalendarEntry[]> {
   await addTeamRegattas(team.id)
   const all = await hubEvents(team.id, { userId, manager: team.manager, clock }, from, null)
-  // A sailor's calendar has what they're on the roster for. Until a regatta's roster is picked, it may be them.
-  const events = team.manager ? all : all.filter((e) => e.onRoster || (e.regatta && !e.rosterCount))
+  // A sailor's calendar has what they're on the roster or in the lineup for. Until a regatta's roster is picked, it may be them.
+  const events = team.manager ? all : all.filter((e) => e.onRoster || e.place || (e.regatta && !e.rosterCount))
   if (!events.length) return []
   const more = await query<{ id: number; notes: string | null; changed: Date }>(
     `SELECT e.id, e.notes, ${CHANGED('e.updated_at')} AS changed

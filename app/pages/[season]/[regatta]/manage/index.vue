@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { missingText } from '~~/shared/utils/rpGaps'
 import type { RegattaInput } from '~~/shared/validation/schemas'
 import {
   addEntry as addRegattaEntry,
@@ -8,6 +9,7 @@ import {
   removeScorer as removeRegattaScorer,
   updateRegatta,
   useManageOptions,
+  useRpMissing,
 } from '~/services/scoring'
 
 const { data, key, base, refresh, locked } = useManageRegatta()
@@ -16,6 +18,9 @@ if (!data.value.access.score) await navigateTo(`${base.value}/manage/rp`, { repl
 
 const { data: options } = await useManageOptions()
 const me = useMe()
+/** Teams whose RP misses someone, while they can still fill it in. */
+const { data: rp } = useRpMissing(key)
+const rpMissing = computed(() => (locked.value ? [] : (rp.value?.missing ?? [])))
 
 // ---------------------------------------------------------------- details
 const details = useAction()
@@ -127,6 +132,21 @@ async function deleteRegatta() {
         </p>
         <p v-else-if="!locked" class="mt-1 text-xs text-slate-500">Adding a team twice enters a second boat set (Huskies 2).</p>
         <FormErrors :errors="entries.errors.value" class="mt-1" />
+      </section>
+
+      <section v-if="rpMissing.length">
+        <SectionHeading>RP not complete <span class="font-normal normal-case">{{ rpMissing.length }} of {{ data.entries.length }}</span></SectionHeading>
+        <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
+          <li v-if="rpMissing.some((m) => m.nobody)" class="px-2 py-0.5">
+            <span class="font-medium">Nobody yet:</span> {{ rpMissing.filter((m) => m.nobody).map((m) => `${m.schoolName} ${m.name}`).join(', ') }}
+          </li>
+          <li v-for="m in rpMissing.filter((m) => !m.nobody)" :key="m.entryId" class="px-2 py-0.5">
+            <span class="font-medium">{{ m.schoolName }} {{ m.name }}</span> <span class="text-slate-600">{{ missingText(m, { divisions: data.details.divisionCount, teamRacing: !!data.teamRacing }) }}</span>
+          </li>
+        </ul>
+        <p class="mt-1 text-xs text-slate-500">
+          Who's missing. Each team's managers fill in their own, and it's due before protest time ends on the last day. Finalizing locks it.
+        </p>
       </section>
 
       <section v-if="!data.techscoreUrl">

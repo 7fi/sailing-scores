@@ -27,8 +27,15 @@ const regatta = computed(() => event.value.regatta)
 /** What the season's schedule says of the team's place there, and when it has to report. */
 const standing = computed(() => event.value.standing)
 const report = computed(() => standing.value && regatta.value && !isOff(standing.value) && reportLabel(standing.value, regatta.value))
-const isLineup = computed(() => event.value.asksRsvp || event.value.hasPairs)
+const isPairs = computed(() => event.value.asksRsvp || event.value.hasPairs)
 const over = computed(() => event.value.endDate < hub.value.today)
+/** A regatta's lineup is the managers' to make until it's over. */
+const choosing = computed(() => hub.value.manager && !!regatta.value && !over.value)
+/** The roster besides those in the lineup shown above it. */
+const alsoGoing = computed(() => {
+  const sailing = new Set((event.value.lineup?.placed ?? []).map((p) => p.person.key))
+  return event.value.roster.filter((p) => !sailing.has(p.key))
+})
 const editing = ref(false)
 async function saved() {
   editing.value = false
@@ -92,34 +99,39 @@ async function remove() {
     </div>
 
     <HubEventForm v-if="editing" :event="event" @saved="saved" @cancel="editing = false" />
-    <div v-else class="grid items-start gap-x-6 gap-y-4" :class="event.hasPairs || event.cars !== 'off' || event.marking ? 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]'">
+    <div v-else class="grid items-start gap-x-6 gap-y-4" :class="choosing || event.hasPairs || event.cars !== 'off' || event.marking ? 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]'">
       <div class="min-w-0 space-y-3">
         <section v-if="event.notes">
           <SectionHeading>Notes</SectionHeading>
           <p class="text-[13px] leading-5 break-words whitespace-pre-wrap"><template v-for="(part, i) in linkParts(event.notes)" :key="i"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
         </section>
+        <HubRpStatus v-if="event.rp && regatta" :event="event" :rp="event.rp" />
+        <RegattaLineupEditor v-if="choosing" :event-id="id" :year="event.startDate.slice(0, 4)" :off="!!standing && isOff(standing)" @published="refresh" />
+        <RegattaLineup v-else-if="event.lineup" :lineup="event.lineup" />
         <HubWhoCame v-if="event.marking" :event="event" :marking="event.marking" :open="route.query.mark === '1'" @refresh="refresh" />
-        <HubLineup v-if="isLineup" :event="event" @pairs="(pairs) => (event = { ...event, pairs })" @refresh="refresh">
+        <HubLineup v-if="isPairs" :event="event" @pairs="(pairs) => (event = { ...event, pairs })" @refresh="refresh">
           <template #nobody>
             Nobody yet.<template v-if="hub.manager">{{ ' ' }}<button type="button" class="btn-link" @click="editing = true">Choose the roster</button></template>
           </template>
         </HubLineup>
-        <section v-else>
+        <section v-else-if="!event.lineup || event.everyone || alsoGoing.length">
           <SectionHeading>
-            Roster <span v-if="!event.everyone && event.roster.length" class="font-normal normal-case">{{ event.roster.length }}</span>
+            {{ event.lineup && !event.everyone ? 'Also on the roster' : 'Roster' }} <span v-if="!event.everyone && alsoGoing.length" class="font-normal normal-case">{{ alsoGoing.length }}</span>
           </SectionHeading>
           <p v-if="event.everyone" class="text-[13px]">
             Everyone on the team ({{ hub.people.length }} people).
           </p>
-          <ul v-else-if="event.roster.length" class="columns-2 gap-x-4 rounded border border-slate-200 bg-surface px-2 py-1 text-[13px] leading-5">
-            <li v-for="p in event.roster" :key="p.key" class="truncate">
+          <ul v-else-if="alsoGoing.length" class="columns-2 gap-x-4 rounded border border-slate-200 bg-surface px-2 py-1 text-[13px] leading-5">
+            <li v-for="p in alsoGoing" :key="p.key" class="truncate">
               <NuxtLink v-if="p.slug" :to="`/profile/${p.slug}`">{{ p.name }}</NuxtLink>
               <template v-else>{{ p.name }}</template>
               <span class="ml-1 text-xs text-slate-500">{{ p.role ?? p.gradYear }}</span>
             </li>
           </ul>
           <p v-else class="text-[13px] text-slate-500">
-            Nobody yet.<template v-if="hub.manager">{{ ' ' }}<button type="button" class="btn-link" @click="editing = true">Choose the roster</button></template>
+            Nobody yet.
+            <template v-if="choosing">Publishing the lineup puts its people here. <button type="button" class="btn-link" @click="editing = true">Add others</button></template>
+            <button v-else-if="hub.manager" type="button" class="btn-link" @click="editing = true">Choose the roster</button>
           </p>
         </section>
         <HubCars v-if="event.cars !== 'off'" :event="event" @rides="(rides) => (event = { ...event, rides })" @refresh="refresh" />

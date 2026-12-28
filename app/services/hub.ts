@@ -2,9 +2,11 @@
 import type {
   Hub, HubAttendance, HubEarlierCars, HubEvent, HubEventDetails, HubMessage, HubMessagePage, HubPerson, HubRegattaOption, HubRides, HubStreamEvent, RsvpAnswer,
 } from '~~/shared/types/hub'
+import type { HubLineupDraft, HubSeason, HubTodo, HubWeekends } from '~~/shared/types/lineup'
 import type { Pair } from '~~/shared/utils/pairs'
 import type {
-  HubAttendanceInput, HubCarChangeInput, HubCarInput, HubChannelInput, HubEventInput, HubNewEventInput, HubPairMoveInput, HubRegattaEventInput, HubRideInput,
+  HubAttendanceInput, HubCarChangeInput, HubCarInput, HubChannelInput, HubEventInput, HubLineupCopyInput, HubLineupMoveInput, HubLineupShapeInput, HubNewEventInput,
+  HubPairMoveInput, HubRegattaEventInput, HubRideInput, HubWeekendsInput,
 } from '~~/shared/validation/schemas'
 
 const hubPath = (team: string) => `/api/hub/${team}`
@@ -52,10 +54,21 @@ export function listenToHub(team: string, onEvent: (event: HubStreamEvent) => vo
       wait = Math.min(wait * 2, 60_000)
     }
   }
-  connect()
-  return () => {
+  function disconnect() {
     clearTimeout(retry)
     source?.close()
+  }
+  // A page someone has left can be kept for the back button, with its connection. A browser opens only a few to one site.
+  const back = (e: PageTransitionEvent) => {
+    if (e.persisted) connect()
+  }
+  connect()
+  window.addEventListener('pagehide', disconnect)
+  window.addEventListener('pageshow', back)
+  return () => {
+    window.removeEventListener('pagehide', disconnect)
+    window.removeEventListener('pageshow', back)
+    disconnect()
   }
 }
 
@@ -119,6 +132,39 @@ export const fetchRegattaOptions = (team: string) => $fetch<{ regattas: HubRegat
 
 export const addHubRegatta = (team: string, regattaId: number) =>
   $fetch<{ id: number }>(`${hubPath(team)}/events/regattas`, { method: 'POST', body: { regattaId } })
+
+// ---------------------------------------------------------------- planning: lineups, weekends and what's left to do
+
+const lineupPath = (team: string, id: number) => `${eventPath(team, id)}/lineup`
+
+/** A regatta's lineup as the managers are making it. */
+export const useLineupDraft = (team: MaybeRefOrGetter<string>, id: number) => useFetch<HubLineupDraft>(() => lineupPath(toValue(team), id))
+
+/** Put someone in a seat or among the reserves, or take them out. Answers with the lineup as it is now. */
+export const moveInLineup = (team: string, id: number, body: HubLineupMoveInput) =>
+  $fetch<Pick<HubLineupDraft, 'version' | 'placed'>>(`${lineupPath(team, id)}/place`, { method: 'PUT', body })
+
+/** Say how many teams, divisions or crews there are. */
+export const setLineupShape = (team: string, id: number, body: HubLineupShapeInput) => $fetch(`${lineupPath(team, id)}/shape`, { method: 'PUT', body })
+
+/** Replace the lineup with an earlier regatta's people. `leftOut`: those who aren't on the team any more. */
+export const copyLineup = (team: string, id: number, body: HubLineupCopyInput) =>
+  $fetch<{ leftOut: string[] }>(`${lineupPath(team, id)}/copy`, { method: 'POST', body })
+
+export const publishLineup = (team: string, id: number, version: number) => $fetch(`${lineupPath(team, id)}/publish`, { method: 'POST', body: { version } })
+
+/** A season's regattas by weekend, for managers. */
+export const useHubSeason = (team: MaybeRefOrGetter<string>, season: MaybeRefOrGetter<string | undefined>) =>
+  useFetch<HubSeason>(() => `${hubPath(toValue(team))}/season`, { query: { season } })
+
+export const useHubTodo = (team: MaybeRefOrGetter<string>) => useFetch<{ todo: HubTodo[] }>(() => `${hubPath(toValue(team))}/todo`)
+
+/** The coming weekends with a regatta and what someone said about them: the user, or for a manager a sailor by their key. */
+export const useWeekends = (team: MaybeRefOrGetter<string>, person: MaybeRefOrGetter<string | undefined>) =>
+  useFetch<HubWeekends>(() => `${hubPath(toValue(team))}/weekends`, { query: { person } })
+
+export const saveWeekends = (team: string, person: string | undefined, body: HubWeekendsInput) =>
+  $fetch(`${hubPath(team)}/weekends`, { method: 'PUT', query: { person }, body })
 
 // ---------------------------------------------------------------- who came
 

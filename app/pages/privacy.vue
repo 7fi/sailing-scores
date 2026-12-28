@@ -95,6 +95,11 @@ const site = config.public.siteName
         can include the name of a driver who isn't on the team, such as a parent, if someone types it in.
       </p>
       <p class="mt-2">
+        For regattas we store who is in the team's lineup, and which weekends you said you can't make with the reason, if you
+        gave one. The team's managers can answer that for you too. Only you and the managers see your weekends and reasons.
+        The whole team sees a lineup once the managers publish it. Until then only they do.
+      </p>
+      <p class="mt-2">
         If you choose Add to calendar, we make a private address for your calendar program to read your team's events from,
         with their notes, places and links. It needs no password, so anyone you give the address to can read them, and so can
         the company behind your calendar, such as Google, Apple or Microsoft. It only ever has what you may see at that moment. You can

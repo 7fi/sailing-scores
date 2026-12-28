@@ -3,6 +3,7 @@ import type { HubPerson, RsvpAnswer } from '../../../shared/types/hub'
 import { movePerson, type Pair, type PairSeat } from '../../../shared/utils/pairs'
 import { addDays } from '../../../shared/utils/weekend'
 import type { HubPairMoveInput } from '../../../shared/validation/schemas'
+import { NUDGES } from '../../notifications/rules'
 import { connQuery, exec, query, queryOne, withTransaction, type Conn } from '../../utils/db'
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
@@ -49,6 +50,26 @@ export async function practicesToAnswer(teamId: number, userId: string, today: s
     [userId, teamId, today, addDays(today, REMIND_DAYS)],
   )
   return row!.n
+}
+
+/**
+ * Practices from one day to another that people with an account haven't answered, and how many. Not ones they've been
+ * reminded about since `since`, or as often as they may be: there's nothing more to do about those.
+ */
+export function practicesUnanswered(teamId: number, from: string, to: string, since: Date) {
+  return query<{ eventId: number; title: string; date: string; startTime: string | null; waiting: number }>(
+    `SELECT e.id AS eventId, e.title, e.start_date AS date, e.start_time AS startTime, COUNT(*) AS waiting
+       FROM hub_events e
+       JOIN (SELECT user_id FROM team_managers WHERE team_id = ?
+             UNION SELECT user_id FROM sailors WHERE team_id = ? AND user_id IS NOT NULL) p
+      WHERE e.team_id = ? AND e.asks_rsvp AND e.removed_at IS NULL AND e.start_date BETWEEN ? AND ?
+        AND ${isMember('e.team_id', 'p.user_id')} AND ${isOnRoster('e', 'p.user_id')} AND NOT ${isCoach('e.team_id', 'p.user_id')}
+        AND NOT EXISTS(SELECT 1 FROM hub_rsvps a WHERE a.event_id = e.id AND a.user_id = p.user_id)
+        AND NOT EXISTS(SELECT 1 FROM hub_reminders n WHERE n.event_id = e.id AND n.sent_at > ?)
+        AND (SELECT COUNT(*) FROM hub_reminders n WHERE n.event_id = e.id) < ?
+      GROUP BY e.id ORDER BY e.start_date, e.start_time`,
+    [teamId, teamId, teamId, from, to, since, NUDGES.most],
+  )
 }
 
 /** Save whether a member of the team is going. They can change it until the practice is over. */

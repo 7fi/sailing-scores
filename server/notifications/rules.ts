@@ -114,6 +114,8 @@ export const things = {
   reminder: (eventId: number) => `event:${eventId}:reminder`,
   /** A manager's reminder. Each is a thing of its own. */
   nudge: (eventId: number, reminderId: number) => `event:${eventId}:nudge:${reminderId}`,
+  /** A place in a regatta's lineup, given, changed or taken away when that version was published. */
+  lineup: (eventId: number, version: number) => `event:${eventId}:lineup:${version}`,
   decided: (claimId: number) => `claim:${claimId}`,
   toReview: (claimId: number) => `claim:${claimId}:review`,
   requestDecided: (requestId: number) => `request:${requestId}`,
@@ -124,6 +126,7 @@ export const things = {
 export const thingId = (thing: string) => Number(thing.split(':')[1])
 export const isAboutRequest = (thing: string) => thing.startsWith('request:')
 export const isNudge = (thing: string) => thing.startsWith('event:') && thing.includes(':nudge:')
+export const isLineup = (thing: string) => thing.startsWith('event:') && thing.includes(':lineup:')
 
 // ---------------------------------------------------------------- when it goes out
 

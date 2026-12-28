@@ -57,6 +57,13 @@ describe('hubEntry', () => {
     expect(hub(practice({ asksRsvp: true, answer: 'not_going' })).status).toBe('maybe')
   })
 
+  it('counts someone in the lineup as going, and says where they are', () => {
+    const entry = hub(practice({ kind: 'regatta', title: 'SNETR', regatta: regatta(), standing: standing(), startTime: null, endTime: null, location: null, everyone: false, onRoster: false, place: 'A skipper' }))
+    expect(entry.status).toBe('on')
+    expect(entry.about).toContain("You're in the lineup: A skipper")
+    expect(entry.about).not.toContain("hasn't been picked")
+  })
+
   it('says when to be at a regatta: where the team meets, else when to report', () => {
     const event = practice({ kind: 'regatta', regatta: regatta(), standing: standing(), startTime: null, endTime: null, location: null })
     expect(hub(event)).toMatchObject({ title: 'SNETR (report 10:30 am)', when: { start: '2027-03-20', end: '2027-03-21' }, location: 'Mystic Lake', status: 'on' })

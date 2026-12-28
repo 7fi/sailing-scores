@@ -13,6 +13,7 @@ import { notFound } from '../../utils/params'
 import { recomputeRegatta } from '../recompute'
 import { list } from '../statements'
 import type { RegattaRow, SeasonRow } from '../types'
+import { lineupForRp } from './hubLineups'
 import { isFleetRacing, lockFleetRegatta, lockOpenRegatta } from './manageRegattas'
 import { notOnRoster } from './rosters'
 
@@ -205,12 +206,13 @@ async function crewCountOf(row: RegattaRow) {
   return cls?.crew_count ?? null
 }
 
-export async function manageRp(row: RegattaRow, entryId: number): Promise<ManageRp> {
+export async function manageRp(row: RegattaRow, entryId: number, userId: string): Promise<ManageRp> {
   const entry = await entryWithTeam(row.id, entryId)
-  const [roster, teammates, last, races, rp, crewCount] = await Promise.all([
+  const [roster, teammates, last, lineup, races, rp, crewCount] = await Promise.all([
     seasonRoster(entry.team_id, row.season_id),
     seasonOf(row).then((season) => notOnRoster(entry.team_id, season)),
     lastLineup(row, entry),
+    lineupForRp(userId, row.id, entryId),
     racesSailed(row, entryId),
     query<{ division: Division; sailor_id: number; role: 'skipper' | 'crew'; races: string }>(
       `SELECT ra.division, rp.sailor_id, rp.role, GROUP_CONCAT(ra.number ORDER BY ra.number) AS races
@@ -236,6 +238,7 @@ export async function manageRp(row: RegattaRow, entryId: number): Promise<Manage
     roster: roster.map((s) => ({ id: s.id, name: `${s.first_name} ${s.last_name}`, gradYear: s.grad_year })),
     others: others.map(({ id, name, gradYear }) => ({ id, name, gradYear })),
     last,
+    lineup,
     lines,
     elsewhere: await alsoSailing(row, entryId, [...roster, ...others].map((s) => s.id)),
   }

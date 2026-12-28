@@ -567,6 +567,8 @@ export interface ManageRp {
   /** The team's other sailors who haven't graduated. One of them in the RP goes on the season's roster too. */
   others: { id: number; name: string; gradYear: number | null }[]
   last: LastLineup | null
+  /** Who the team's managers put in the lineup for this regatta (its hub), published or not. Only for them. */
+  lineup: { published: boolean; lines: { division: Division; role: 'skipper' | 'crew'; sailorId: number; name: string }[] } | null
   lines: Partial<Record<Division, { sailorId: number; role: 'skipper' | 'crew'; races: number[] }[]>>
   /** Sailors on the roster who are down for another boat here, or for another regatta on the same days. */
   elsewhere: AlsoSailing[]
@@ -1048,7 +1050,7 @@ export interface NextRegatta {
   /** When to report, for the team's own people, where the schedule says. */
   standing: TeamStanding | null
   /**
-   * How they're in it: named by the team on techscore, or on the hub's roster. 'open' when the hub's roster hasn't been
+   * How they're in it: named by the team on techscore or in the hub's published lineup, or on the hub's roster. 'open' when the hub's roster hasn't been
    * picked, null when nothing says. For sailors someone follows, 'lineup' or null.
    */
   part: 'lineup' | 'roster' | 'open' | null
@@ -1065,6 +1067,8 @@ export interface HomeNext {
   practices: NextPractice[]
   /** Practices in the coming week they still have to answer, besides the ones above. */
   toAnswer: { team: TeamRef; count: number }[]
+  /** Other things left to do for a team (server/db/queries/hubTodo.ts), and whether it's only to say which weekends they can't make. */
+  toDo: { team: TeamRef; count: number; onlyWeekends: boolean }[]
   regattas: NextRegatta[]
   following: NextRegatta[]
   /** Their own last regatta, unless it's among `regattas`. */
