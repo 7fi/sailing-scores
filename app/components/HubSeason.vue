@@ -38,7 +38,7 @@ const report = (r: PlannedRegatta) => (r.standing && !r.off ? reportLabel(r.stan
 const deadline = (r: PlannedRegatta) => (r.standing?.dropDeadline && !r.off && r.standing.dropDeadline >= hub.value.today ? r.standing.dropDeadline : null)
 const short = (date: string) => dateRange(date, date)
 const note = (r: PlannedRegatta) => (r.off ? ((r.standing && standingLabel(r.standing)) ?? 'Called off') : r.going ? null : r.standing?.standing === 'alternate' ? 'Alternate' : 'Hosting')
-const lineup = (r: PlannedRegatta) => (r.changed ? 'Changes not published' : r.published ? 'Published' : r.filled ? 'Not published' : 'Nobody yet')
+const lineup = (r: PlannedRegatta) => (r.changed ? 'Changes not published' : r.published ? 'Published' : r.filled ? 'Not published' : null)
 
 const problemText = (p: LineupProblem) =>
   p.what === 'twice' ? `${p.name} is also in the lineup for ${p.title}` : p.what === 'cant' ? `${p.name} can't come${p.reason ? ` (${p.reason})` : ''}` : `${p.name} isn't on the team any more`
@@ -90,7 +90,7 @@ onMounted(() => watch(plan, async (p) => {
                 {{ w.needed.seats }} {{ w.needed.seats === 1 ? 'seat' : 'seats' }}{{ w.needed.day ? ` on ${DAY[weekday(w.needed.day)]}` : '' }}{{ tooFew(w) ? `, but only ${people(most(w))} who might come` : '' }}
               </span>
               <button type="button" class="btn-link" :aria-expanded="opened === w.saturday" @click="opened = opened === w.saturday ? null : w.saturday">
-                {{ w.free.length }} free, {{ w.cant.length }} can't{{ w.unknown.length ? `, ${w.unknown.length} no answer` : '' }}
+                {{ [w.free.length && `${w.free.length} free`, w.cant.length && `${w.cant.length} can't`, w.unknown.length && `${w.unknown.length} no answer`].filter(Boolean).join(', ') }}
               </button>
             </div>
             <div v-if="opened === w.saturday" class="mt-0.5 space-y-0.5">
@@ -121,8 +121,8 @@ onMounted(() => watch(plan, async (p) => {
           <td class="hidden px-2 py-1 whitespace-nowrap text-slate-600 tabular-nums sm:table-cell">{{ deadline(r) ? short(deadline(r)!) : '' }}</td>
           <td class="px-2 py-1 whitespace-nowrap">
             <template v-if="r.going">
-              <span class="tabular-nums" :class="{ 'font-medium': r.filled === r.seats }">{{ r.filled }} of {{ r.seats }}</span>
-              <span class="block text-xs text-slate-500">{{ lineup(r) }}</span>
+              <span class="tabular-nums" :class="r.filled === r.seats ? 'font-medium' : r.filled ? '' : 'text-slate-500'">{{ r.filled }} of {{ r.seats }}</span>
+              <span v-if="lineup(r)" class="block text-xs text-slate-500">{{ lineup(r) }}</span>
             </template>
           </td>
         </tr>

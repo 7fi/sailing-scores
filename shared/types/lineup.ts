@@ -127,6 +127,7 @@ export type HubTodo =
   | { kind: 'weekends'; count: number }
   // The rest is only for managers.
   | { kind: 'rp'; eventId: number; title: string; rp: HubRp; lastDay: 'today' | 'over' }
-  | { kind: 'lineup'; eventId: number; title: string; startDate: string; endDate: string; filled: number; seats: number }
+  /** Regattas in the coming week without a published lineup. */
+  | { kind: 'lineup'; regattas: { eventId: number; title: string; startDate: string; endDate: string; filled: number; seats: number }[]; season: string; saturday: string }
   | { kind: 'practice'; eventId: number; title: string; date: string; waiting: number }
   | { kind: 'drop'; date: string; regattas: { eventId: number; title: string }[]; season: string; saturday: string }

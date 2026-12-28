@@ -15,10 +15,11 @@ const { data: hub, team, onUpdate } = useHub()
 
 const { data, error, refresh } = useLineupDraft(team, props.eventId)
 // A failed refresh empties `data`; keep what's on screen. An answer that was overtaken by a later change is dropped.
-const draft = shallowRef<HubLineupDraft | null>(data.value ?? null)
+const latest = shallowRef<HubLineupDraft | null>(null)
+const draft = computed(() => latest.value ?? data.value ?? null)
 watch(data, (d) => {
-  if (d && (!draft.value || d.version >= draft.value.version)) draft.value = d
-})
+  if (d && (!latest.value || d.version >= latest.value.version)) latest.value = d
+}, { immediate: true })
 onUpdate((e) => {
   if (e.type === 'ready' || e.type === 'weekends' || (e.type === 'lineup' && e.eventId === props.eventId)) refresh()
 })
@@ -46,7 +47,7 @@ async function move(person: HubPerson, to: Place | null) {
     while (moves.value.length) {
       const { person: { key }, ...rest } = moves.value[0]!
       const now = await moveInLineup(team.value, props.eventId, { person: key, ...rest })
-      draft.value = { ...draft.value!, ...now }
+      latest.value = { ...draft.value!, ...now }
       moves.value = moves.value.slice(1)
     }
   })
@@ -173,7 +174,7 @@ const busy = computed(() => action.pending.value || saving.pending.value)
       <template v-for="t in teams" :key="t.n">
         <h3 v-if="shape.teams > 1 && t.n" class="bg-slate-50 px-2 text-xs font-semibold text-slate-600">Team {{ t.n }}</h3>
         <div v-for="b in t.boats" :key="`${b.team}${b.division}`" class="flex gap-2 px-2 py-1.5">
-          <span v-if="shape.racing === 'team'" class="w-10 shrink-0 pt-0.5 text-slate-600 max-sm:pt-2">Boat {{ b.division }}</span>
+          <span v-if="shape.racing === 'team'" class="shrink-0 pt-0.5 whitespace-nowrap text-slate-600 max-sm:pt-2">Boat {{ b.division }}</span>
           <DivisionTag v-else-if="shape.divisions > 1" :division="b.division" class="mt-1 max-sm:mt-2.5" />
           <span v-else-if="shape.teams > 1" class="w-3 shrink-0 pt-0.5 text-slate-600 tabular-nums max-sm:pt-2">{{ b.team }}</span>
           <div class="grid min-w-0 flex-1 gap-x-2 gap-y-1.5" :class="shape.crews === 0 ? 'max-w-64' : 'grid-cols-2'">

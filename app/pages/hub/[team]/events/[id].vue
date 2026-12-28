@@ -129,7 +129,9 @@ async function remove() {
             </li>
           </ul>
           <p v-else class="text-[13px] text-slate-500">
-            Nobody yet.<template v-if="hub.manager">{{ ' ' }}<button type="button" class="btn-link" @click="editing = true">Choose the roster</button></template>
+            Nobody yet.
+            <template v-if="choosing">Publishing the lineup puts its people here. <button type="button" class="btn-link" @click="editing = true">Add others</button></template>
+            <button v-else-if="hub.manager" type="button" class="btn-link" @click="editing = true">Choose the roster</button>
           </p>
         </section>
         <HubCars v-if="event.cars !== 'off'" :event="event" @rides="(rides) => (event = { ...event, rides })" @refresh="refresh" />

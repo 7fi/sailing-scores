@@ -12,7 +12,7 @@ import { hasStarted, NUDGES, today, type Clock } from '../../notifications/rules
 import { query } from '../../utils/db'
 import { list } from '../statements'
 import { weekendsToAnswer } from './hubAvailability'
-import { teamLineups } from './hubLineups'
+import { teamLineups, type EventLineup } from './hubLineups'
 import { practicesUnanswered } from './hubPractices'
 import { isGoing } from './hubSeason'
 import { teamRp } from './rpGaps'
@@ -46,6 +46,8 @@ async function managersTodo(teamId: number, people: HubPerson[], clock: Clock): 
     ),
   ])
   const about = new Map(regattas.map((r) => [r.id, r]))
+  /** Where it is on the season planner. */
+  const whereOf = (l: EventLineup) => ({ season: about.get(l.regattaId)!.season, saturday: weekendsOf(l)[0]! })
 
   const rp = lineups.flatMap((l): HubTodo[] => {
     const found = rps.get(l.regattaId)
@@ -61,7 +63,12 @@ async function managersTodo(teamId: number, people: HubPerson[], clock: Clock): 
   const toPublish = ahead
     // Once races are scored it's the RP that counts.
     .filter((l) => !l.isPublished && l.startDate >= day && l.startDate <= addDays(day, AHEAD.lineup) && !rps.has(l.regattaId))
-    .map((l): HubTodo => ({ kind: 'lineup', eventId: l.eventId, title: l.title, startDate: l.startDate, endDate: l.endDate, ...filledSeats(l.shape, l.draft) }))
+  const lineup = toPublish.length
+    ? [{
+        kind: 'lineup' as const, ...whereOf(toPublish[0]!),
+        regattas: toPublish.map((l) => ({ eventId: l.eventId, title: l.title, startDate: l.startDate, endDate: l.endDate, ...filledSeats(l.shape, l.draft) })),
+      }]
+    : []
   const toDrop = ahead.flatMap((l) => {
     const deadline = standings.get(l.regattaId)?.dropDeadline
     const { filled, seats } = filledSeats(l.shape, l.draft)
@@ -69,11 +76,11 @@ async function managersTodo(teamId: number, people: HubPerson[], clock: Clock): 
   })
   const drops = [...Map.groupBy(toDrop, (l) => l.deadline)]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, of]): HubTodo => ({ kind: 'drop', date, regattas: of.map(({ eventId, title }) => ({ eventId, title })), season: about.get(of[0]!.regattaId)!.season, saturday: weekendsOf(of[0]!)[0]! }))
+    .map(([date, of]): HubTodo => ({ kind: 'drop', date, regattas: of.map(({ eventId, title }) => ({ eventId, title })), ...whereOf(of[0]!) }))
   const toRemind = practices
     .filter((p) => !hasStarted({ startDate: p.date, startTime: p.startTime }, clock))
     .map((p): HubTodo => ({ kind: 'practice', eventId: p.eventId, title: p.title, date: p.date, waiting: p.waiting }))
-  return [...rp, ...toRemind, ...toPublish, ...drops]
+  return [...rp, ...toRemind, ...lineup, ...drops]
 }
 
 /** How many of those there are. */
