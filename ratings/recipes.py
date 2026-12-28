@@ -97,13 +97,7 @@ def average(recipe: sparse.csr_matrix, official: np.ndarray) -> np.ndarray:
     the average of everyone, or zero if there's no one at all.
     """
     rows = recipe[official] if official.any() else recipe
-    return np.asarray(rows.sum(axis=0)) / max(rows.shape[0], 1)
-
-
-def compared_with(average: np.ndarray, recipe: sparse.csr_matrix) -> sparse.csr_matrix:
-    """The recipe for how far each is above or below this average."""
-    every_row = sparse.csr_matrix(np.ones((recipe.shape[0], 1)))
-    return recipe - every_row @ sparse.csr_matrix(average)
+    return np.asarray(rows.sum(axis=0)).ravel() / max(rows.shape[0], 1)
 
 
 def rate(

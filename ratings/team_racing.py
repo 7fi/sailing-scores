@@ -12,44 +12,57 @@ on its own than past team races did, since most teams only team race in the spri
 change every year. Both together did best. Nothing here changes the fleet racing rankings.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cached_property
 from datetime import date
 
 import numpy as np
 import pandas as pd
-import pymysql
 
+from .database import Database
 from .model import Model
 from .races import Races
 from .recipes import RecipeBook, lineup_strength, rate
-from .results import Results, half_year, read_table
+from .results import ENTRIES_SQL, PACKED, Results, half_year, table, unpack, with_regatta
 from .rosters import months_before, regulars, school_year_start, squad, women
 from .settings import AVERAGE_SKIPPER, Settings
 from .solve import Solution, solve
 
-# One row per team per race. Ties and races not sailed yet are left out. So are match racing championships,
-# which techscore stores as team racing with made-up finishes.
-TEAM_RACES_SQL = """
-SELECT g.id AS regatta, g.name AS regatta_name, g.type AS regatta_type, g.participant = 'women' AS women,
-       g.start_date, g.end_date, s.slug AS season,
-       x.id AS race, x.result = IF(e.id = x.entry1_id, 'team1', 'team2') AS won,
-       e.id AS entry, e.team_id AS team, t.conference_id AS conference,
-       EXISTS (SELECT 1 FROM regatta_hosts h WHERE h.regatta_id = g.id AND h.team_id = e.team_id) AS home
+# Ties and races not sailed yet are left out. So are match racing championships, which techscore stores as team
+# racing with made-up finishes.
+TEAM_RACES_SQL = f"""
+SELECT /*+ {PACKED} */
+       g.id AS regatta, g.name AS regatta_name, g.type AS regatta_type, g.participant = 'women' AS women,
+       g.start_date, g.end_date, s.slug AS season, {ENTRIES_SQL} AS entries,
+       COMPRESS((SELECT GROUP_CONCAT(x.id, ' ', x.entry1_id, ' ', x.entry2_id, ' ', x.result = 'team1' SEPARATOR '\n')
+                   FROM team_races x WHERE x.regatta_id = g.id AND x.result IN ('team1', 'team2'))) AS races
   FROM regattas g
   JOIN seasons s ON s.id = g.season_id
-  JOIN team_races x ON x.regatta_id = g.id
-  JOIN entries e ON e.regatta_id = g.id AND e.id IN (x.entry1_id, x.entry2_id)
-  JOIN teams t ON t.id = e.team_id
- WHERE g.status = 'final' AND x.result IN ('team1', 'team2') AND g.name NOT LIKE '%%match race%%'
-   AND g.start_date >= %s AND g.end_date < %s
- ORDER BY g.start_date, g.id, x.id, e.id
+ WHERE g.status = 'final' AND g.name NOT LIKE '%%match race%%' AND g.start_date >= %s AND g.end_date < %s
+   AND EXISTS (SELECT 1 FROM team_races x WHERE x.regatta_id = g.id)
 """
 
 
-def load_team_races(db: pymysql.Connection, first_day: date, before: date) -> pd.DataFrame:
-    races = read_table(db, TEAM_RACES_SQL, (first_day, before))
+def load_team_races(db: Database, first_day: date, before: date) -> Callable[[], pd.DataFrame]:
+    """Asks for the team races. Call what this returns to wait for them: one row per team per race."""
+    answer = db.ask(TEAM_RACES_SQL, (first_day, before))
+    return lambda: tidy_team_races(table(answer))
+
+
+def tidy_team_races(regattas: pd.DataFrame) -> pd.DataFrame:
+    races = unpack(regattas.races, ["race", "entry1", "entry2", "won"])
+    teams = [
+        pd.DataFrame({"race": races.race, "won": races.won == won, "entry": races[entry]})
+        for entry, won in (("entry1", 1), ("entry2", 0))
+    ]
+    races = with_regatta(pd.concat(teams), regattas.drop(columns="races"))
+    races = races.sort_values(["start_date", "regatta", "race", "entry"], ignore_index=True)
     races["conference"] = races.conference.fillna(-races.team).astype(np.int64)
-    races["half_year"] = [half_year(season) for season in races.season]
+    half_years = {season: half_year(season) for season in races.season.unique()}
+    races["half_year"] = races.season.map(half_years).astype(np.int64)
+    for column in races.columns[races.dtypes == "category"]:
+        races[column] = races[column].astype(object)
     for column in ("women", "won", "home"):
         races[column] = races[column].astype(bool)
     return races
@@ -85,6 +98,7 @@ class TeamRacing:
         self._book, self._alternatives = RecipeBook(results, fleet), fleet_alternatives
         self._women = women(results.boats, sailors)
         self._fleet: dict[tuple[int, bool], FleetStrength] = {}
+        self._squads: dict[int, list[pd.DataFrame]] = {}
 
         entries = races.drop_duplicates("entry").reset_index(drop=True)
         s = settings
@@ -123,9 +137,7 @@ class TeamRacing:
         stands in for a team without any fleet racing.
         """
         if (school_year, women_only) not in self._fleet:
-            day = min(self.day, date(school_year + 1, 7, 31))
-            boats = self._results.boats[self._results.boats.end_date < day]
-            squads = [squad(boats, self._sailors, role, day) for role in ("skipper", "crew")]
+            squads = self._squads_in(school_year)
             if women_only:
                 squads = [everyone[everyone.sailor.isin(self._women)] for everyone in squads]
             skippers = regulars(squads[0], self.settings.team_minimum_races)
@@ -135,6 +147,14 @@ class TeamRacing:
             possible = pd.DataFrame(recipe @ self._alternatives.T + plus[:, None], index=teams)
             self._fleet[school_year, women_only] = FleetStrength(best - best.mean(), possible - possible.mean())
         return self._fleet[school_year, women_only]
+
+    def _squads_in(self, school_year: int) -> list[pd.DataFrame]:
+        """The skippers and crews each team had in this school year, so far."""
+        if school_year not in self._squads:
+            day = min(self.day, date(school_year + 1, 7, 31))
+            boats = self._results.boats[self._results.boats.end_date < day]
+            self._squads[school_year] = [squad(boats, self._sailors, role, day) for role in ("skipper", "crew")]
+        return self._squads[school_year]
 
     def predict(self, entries: pd.DataFrame) -> np.ndarray:
         """How strong these entries should be."""
@@ -148,6 +168,10 @@ class TeamRacing:
             + self.solution.latest("conference", entries.conference)
             + value("home") * entries.home.to_numpy(float)
         )
+
+    @cached_property
+    def _possible_solutions(self) -> np.ndarray:
+        return self.solution.alternatives(self._alternatives.shape[0], seed=2)
 
     def rankings(self, women_only: bool) -> pd.DataFrame | None:
         """
@@ -163,7 +187,7 @@ class TeamRacing:
         conference = teams.team.map(recent.drop_duplicates("team", keep="last").set_index("team").conference)
         fleet = self._fleet_in(school_year_start(self.day).year, women_only)
 
-        alternatives = self.solution.alternatives(self._alternatives.shape[0], seed=2)
+        alternatives = self._possible_solutions
         team = self.solution.parts["team"].latest_unknown(_open_or_women(teams.assign(women=women_only)))
         region = self.solution.parts["conference"].latest_unknown(conference)
         share = self.solution.parts["fleet_share"].first

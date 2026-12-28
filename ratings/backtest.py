@@ -19,14 +19,11 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import date, timedelta
 
-# Each process works on one weekend, so keep each to one processor.
-for library in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
-    os.environ.setdefault(library, "1")
-
 import numpy as np
 import pandas as pd
 
-from .database import connect, database_settings, describe
+from .database import Database, database_settings, describe
+from .processors import processors
 from .rankings import make_rankings
 from .results import Results, load_results, load_sailors, read_table
 from .settings import POINTS, Settings
@@ -158,7 +155,7 @@ def main() -> None:
     options.add_argument("--from", dest="first", type=date.fromisoformat)
     options.add_argument("--to", dest="last", type=date.fromisoformat, default=date.today())
     options.add_argument("--set", nargs="*", default=[], metavar="NAME=VALUE")
-    options.add_argument("--processes", type=int, default=max(1, (os.cpu_count() or 2) - 2))
+    options.add_argument("--processes", type=int, default=max(1, processors() - 2))
     args = options.parse_args()
     first = args.first or (date(2022, 8, 1) if args.team_racing else date(2022, 1, 1))
     changes = dict(change.split("=") for change in args.set)
@@ -168,12 +165,13 @@ def main() -> None:
 
     source = database_settings()
     print(f"Database: {describe(source)}")
-    db = connect(source)
-    results = load_results(db, first - timedelta(days=365.25 * settings.years_of_results), args.last)
-    team_races = load_team_races(db, first - timedelta(days=365.25 * settings.team_racing_years), args.last)
-    places = read_table(db, "SELECT entry_id, position FROM entry_results").set_index("entry_id").position
-    tester = Tester(results, load_sailors(db), places, team_races, settings)
-    db.close()
+    with Database(source) as db:
+        results = load_results(db, first - timedelta(days=365.25 * settings.years_of_results), args.last)
+        team_races = load_team_races(db, first - timedelta(days=365.25 * settings.team_racing_years), args.last)
+        sailors = load_sailors(db)
+        places = read_table(db, "SELECT entry_id, position FROM entry_results").set_index("entry_id").position
+        results, team_races, sailors = results(), team_races(), sailors()
+    tester = Tester(results, sailors, places, team_races, settings)
 
     regattas = (team_races if args.team_racing else results.boats).drop_duplicates("regatta")
     regattas = regattas[regattas.start_date >= first]
@@ -182,6 +180,7 @@ def main() -> None:
     weekends = regattas.groupby(regattas.apply(frozen_on, axis=1)).regatta.apply(list)
     print(f"Predicting {len(regattas)} regattas, with ratings from {len(weekends)} different days")
     test = "team_racing" if args.team_racing else "fleet_racing"
+    os.environ["RATINGS_PROCESSORS"] = "1"  # Each process predicts a weekend of its own.
     with ProcessPoolExecutor(args.processes, initializer=start_process, initargs=(tester,)) as pool:
         outcomes = list(pool.map(run_test, [test] * len(weekends), weekends.index, weekends))
     report([row for races, _ in outcomes for row in races], [row for _, finals in outcomes for row in finals])

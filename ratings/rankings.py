@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sparse
 
-from .recipes import RecipeBook, average, compared_with, lineup_strength, rate
+from .recipes import RecipeBook, average, lineup_strength, rate
 from .results import Results
 from .rosters import listed, months_before, regulars, squad, women
 from .settings import AVERAGE_SKIPPER, Settings
@@ -53,10 +53,14 @@ def make_rankings(
     alone = squad(results.boats, sailors, "singlehanded", day)
 
     def rated(
-        recipe: sparse.csr_matrix, plus: np.ndarray | float = 0, official: np.ndarray | None = None
+        recipe: sparse.csr_matrix,
+        average: np.ndarray,
+        plus: np.ndarray | float = 0,
+        official: np.ndarray | None = None,
     ) -> pd.DataFrame:
-        possible = recipe @ alternatives.T + np.reshape(plus, (-1, 1))
-        return rate(recipe @ values + plus, possible, settings.range_covers, official)
+        """How far each is above or below this average (a recipe for one thing), plus `plus`."""
+        possible = recipe @ alternatives.T - average @ alternatives.T + np.reshape(plus, (-1, 1))
+        return rate(recipe @ values - average @ values + plus, possible, settings.range_covers, official)
 
     # ---------------------------------------------------------------- skippers: themselves + their team
     skippers = listed(squads["skipper"], last_12_months, "skipper")
@@ -64,7 +68,7 @@ def make_rankings(
     official = (skippers.races >= settings.minimum_races).to_numpy()
     # Only gaps between ratings mean anything, so everything is measured from the average ranked skipper.
     average_skipper = average(recipe, official)
-    skippers = skippers.join(rated(compared_with(average_skipper, recipe), AVERAGE_SKIPPER, official))
+    skippers = skippers.join(rated(recipe, average_skipper, AVERAGE_SKIPPER, official))
     skippers["own_part"] = book.just("skipper", skippers.sailor) @ values
     skippers["team_part"] = skippers.rating - AVERAGE_SKIPPER - skippers.own_part
 
@@ -73,7 +77,7 @@ def make_rankings(
     recipe = book.crew_rating(crews.sailor, crews.team, last_12_months, settings)
     official = (crews.races >= settings.minimum_races).to_numpy()
     # A crew's rating is points above or below the average ranked crew.
-    crews = crews.join(rated(compared_with(average(recipe, official), recipe), official=official))
+    crews = crews.join(rated(recipe, average(recipe, official), official=official))
     crews["own_part"] = book.just("crew", crews.sailor) @ values
     crews["skippers_part"] = settings.crew_skipper_share * book.usual_skippers(crews.sailor, last_12_months) @ values
     crews["team_part"] = crews.rating - crews.own_part - crews.skippers_part
@@ -83,15 +87,14 @@ def make_rankings(
     pairs = known.groupby(["skipper", "crew"]).agg(team=("team", "last"), races=("races", "sum")).reset_index()
     pairs = pairs[pairs.races >= settings.minimum_races].reset_index(drop=True)
     recipe = book.just("skipper", pairs.skipper) + book.just("crew", pairs.crew) + book.team_strength(pairs.team)
-    pairs = pairs.join(rated(compared_with(average_skipper, recipe), AVERAGE_SKIPPER))
+    pairs = pairs.join(rated(recipe, average_skipper, AVERAGE_SKIPPER))
 
     # ---------------------------------------------------------------- singlehanded: 1500 is the average of this list
     singlehanded = listed(alone, last_12_months, "singlehanded") if len(alone) else None
     if singlehanded is not None:
         recipe = book.singlehanded_rating(singlehanded.sailor, singlehanded.team)
         official = (singlehanded.races >= settings.singlehanded_minimum_races).to_numpy()
-        recipe = compared_with(average(recipe, official), recipe)
-        singlehanded = singlehanded.join(rated(recipe, AVERAGE_SKIPPER, official))
+        singlehanded = singlehanded.join(rated(recipe, average(recipe, official), AVERAGE_SKIPPER, official))
         own = book.just("skipper", singlehanded.sailor) + book.just("singlehanded", singlehanded.sailor)
         singlehanded["own_part"] = own @ values
         singlehanded["team_part"] = singlehanded.rating - AVERAGE_SKIPPER - singlehanded.own_part
@@ -103,7 +106,7 @@ def make_rankings(
         # Without a skipper there's too little to go on.
         crews = crews[crews.team.isin(skippers.team)]
         teams, recipe, plus = lineup_strength(book, skippers, crews, settings)
-        return pd.DataFrame({"team": teams}).join(rated(compared_with(average_skipper, recipe), plus + AVERAGE_SKIPPER))
+        return pd.DataFrame({"team": teams}).join(rated(recipe, average_skipper, plus + AVERAGE_SKIPPER))
 
     # The women's list is for teams that have sailed a women's regatta in the last 12 months.
     are_women = women(results.boats, sailors)

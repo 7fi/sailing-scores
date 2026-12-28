@@ -1,6 +1,9 @@
+import zlib
+from datetime import date
+
 import pandas as pd
 
-from ..results import half_year, tidy
+from ..results import half_year, join, tidy, unpack
 from .league import finish_rows
 
 THREE = [(1, 101, 151), (2, 201, 251), (3, 301, 351)]
@@ -50,3 +53,52 @@ def test_before_leaves_out_regattas_still_going():
     results = tidy(pd.DataFrame(finish_rows(1, 1, THREE)))  # September 6 and 7
     assert len(results.before(pd.Timestamp("2025-09-07").date(), 4.5).boats) == 0
     assert len(results.before(pd.Timestamp("2025-09-08").date(), 4.5).boats) == 3
+
+
+def packed(*lines: str) -> bytes | None:
+    """As MySQL's COMPRESS gives it: the length first, and never a space at the end."""
+    text = "\n".join(lines).encode()
+    compressed = len(text).to_bytes(4, "little") + zlib.compress(text)
+    return (compressed + b"." if compressed.endswith(b" ") else compressed) if lines else None
+
+
+def test_unpacks_what_the_database_packed():
+    texts = pd.Series([packed("1 2 A 5 1 ", "1 2 A 6  DNF"), None, packed("2 1 B 7 3 ")])
+    rows = unpack(texts, ["race", "race_number", "division", "entry", "place", "code"])
+    assert rows.entry.tolist() == [5, 6, 7]
+    assert rows.place.fillna(0).tolist() == [1, 0, 3]
+    assert rows.code.fillna("").tolist() == ["", "DNF", ""]
+    assert unpack(pd.Series([None]), ["race"]).empty
+    # MySQL adds a byte to one that ends in a space.
+    assert packed("12 345").endswith(b" .")
+    assert unpack(pd.Series([packed("12 345")]), ["race", "entry"]).values.tolist() == [[12, 345]]
+
+
+def test_joins_each_boat_to_its_regatta_and_sailors():
+    about = {"women": 0, "combined": 0, "singlehanded": 0, "regatta_type": "conference", "season": "f25"}
+    regattas = pd.DataFrame(
+        [
+            {
+                "regatta": regatta,
+                "regatta_name": f"Regatta {regatta}",
+                **about,
+                "start_date": date(2025, 9, 20 - regatta),
+                "end_date": date(2025, 9, 21 - regatta),
+                "entries": packed(f"{regatta}1 {regatta} 1 4 1", f"{regatta}2 {regatta} 2  0"),
+                "finishes": packed(f"{regatta}00 1 A {regatta}2 1 ", f"{regatta}00 1 A {regatta}1 2 "),
+                # Two crews are on record for the first boat, and nobody for the second.
+                "sailors": packed(*(f"{regatta}00 {regatta}1 {sailor}" for sailor in ("1 9", "0 7", "1 8"))),
+            }
+            for regatta in (1, 2)
+        ]
+    )
+    boats = tidy(join(regattas)).boats
+    assert boats.regatta.tolist() == [2, 2, 1, 1]  # By date.
+    assert boats.regatta_name.tolist() == ["Regatta 2", "Regatta 2", "Regatta 1", "Regatta 1"]
+    assert boats.team.tolist() == [2, 1, 2, 1]
+    assert boats.home.tolist() == [False, True, False, True]
+    assert boats.conference.tolist() == [-2, 4, -2, 4]
+    assert boats.skipper[boats.team == 1].tolist() == [7, 7]
+    assert boats.crew[boats.team == 1].tolist() == [8, 8]
+    assert (boats.skipper[boats.team == 2] < 0).all()
+    assert boats.start_date.tolist()[0] == date(2025, 9, 18)
