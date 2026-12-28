@@ -19,8 +19,9 @@ export function unshout(name: string): string {
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g
 /** Also with an extension, and without separators when it's ten digits in a row. */
 const PHONE = /(?:\+?1[-. ]?)?(?:\(\d{3}\)\s?|\d{3}[-. ])\d{3}[-. ]?\d{4}(?:\s?(?:x|ext\.?)\s?\d+)?|\b\d{10}\b/g
-/** "Contact Jane Doe" and "Email Jane Doe:" name someone, with or without the address. Ends where the name does. */
-const PERSON = /\b(?:please\s+)?(?:contact|e-?mail|call|text|notify)\s*:?\s+(?:[A-Z][\w'’-]+[ ,]*){1,3}(?:\s*(?:at|:))?/g
+/** "Contact Jane Doe", "Email Jane Doe or John Roe:" name someone, with or without the address. Ends where the names do. */
+const PERSON =
+  /\b(?:[Pp]lease\s+)?(?:[Cc]ontact|CONTACT|[Ee]-?[Mm]ail|EMAIL|[Cc]all|CALL|[Tt]ext|[Nn]otify)\s*:?\s+[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,2}(?:\s*(?:,|&|\band\b|\bor\b)\s*[A-Z][\w'’-]+\s+[A-Z][\w'’-]+(?=\s*(?:[,;.:(&]|$|at\b|and\b|or\b)))*(?:\s*(?:\bat\b|\bor\b|:))*/g
 const HOST_WORDS = /\b(?:host|the|your|icsa|maisa|neisa|saisa|seisa|mcsa|pccsc)\b/i
 
 /** Notes as they can be shown: one line per point, and nobody's name, email address or phone number. Null if nothing's left. */
@@ -36,6 +37,7 @@ export function cleanNotes(...parts: (string | null | undefined)[]): string | nu
       )
         .replace(/\(\s*\)/g, '')
         .replace(/\s+([,;.])/g, '$1')
+        .replace(/[,;.:]*\.[,;.:]*(?=\s|$)/g, '.')
         .replace(/^[\s,;:.\-–]+|[\s,;:\-–]+$/g, ''),
     )
     .filter((line) => /[a-z0-9]/i.test(line))

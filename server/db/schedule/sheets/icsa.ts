@@ -24,7 +24,8 @@ export function readIcsa(rows: string[][], tab: string, year: TabYear): ListedEv
     const first = rows[i]!
     if (!squash(cell(first, 'EVENT')) || !parseDates(cell(first, 'DATE'), year)) continue
     let end = i + 1
-    while (end < rows.length && rows[end]!.some((c) => c.trim()) && !parseDates(cell(rows[end]!, 'DATE'), year)) end++
+    // Only an event's first row has a date. One without a real date yet ("TBD") isn't more of the one above.
+    while (end < rows.length && rows[end]!.some((c) => c.trim()) && !squash(cell(rows[end]!, 'DATE'))) end++
     const block = rows.slice(i, end)
     const under = block.slice(1).map((r) => squash(cell(r, 'EVENT'))).filter(Boolean)
     const grade = under.find((t, n) => /^(?:w?[a-d]|\d|\?)\W?$/i.test(t) && /^ranking$/i.test(under[n - 1] ?? 'ranking'))
