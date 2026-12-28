@@ -372,26 +372,36 @@ Not built yet: notifications about chat, or by web push, and file attachments (n
 
 ## Email
 
-The site sends email through [Resend](https://resend.com)'s HTTPS API, because many hosts block SMTP. `sendEmail` in `server/utils/email.ts` is the only code that knows that, so changing provider means changing one function.
+The site sends email through [Amazon SES](https://aws.amazon.com/ses/), over its HTTPS API because many hosts block SMTP. Everything calls `sendEmail` in `server/utils/email.ts`; `server/email/ses.ts` has what's particular to SES: the request, its signature (with `aws4fetch`) and what the errors mean.
 
 | Variable | |
 |---|---|
-| `NUXT_EMAIL_API_KEY` | A Resend API key. "Sending access" is enough. |
-| `NUXT_EMAIL_FROM` | Who emails are from, e.g. `Sailing Scores <notifications@mail.example.com>`. The domain must be verified in Resend. |
+| `NUXT_EMAIL_ACCESS_KEY_ID`, `NUXT_EMAIL_SECRET_ACCESS_KEY` | An access key of an AWS user that may only send email (below). |
+| `NUXT_EMAIL_REGION` | The AWS region where the domain is verified. `us-east-1` if it isn't set. |
+| `NUXT_EMAIL_FROM` | Who emails are from, e.g. `Sailing Scores <notifications@mail.example.com>`. The domain must be verified in SES. |
 | `BETTER_AUTH_URL` | The site's own address. Every link in an email starts with it, never with the request's `Host`, which anyone can make up. |
 | `NUXT_BETTER_AUTH_SECRET` | Also signs unsubscribe links, so changing it breaks the ones already sent. |
 | `NUXT_EMAIL_NOTIFICATIONS` | `true` or `false`: whether this server sends notifications. Empty means yes in production and no in development, since a development server may be connected to the real database. |
-| `NUXT_EMAIL_API_URL` | Only for testing against a stand-in for Resend. |
+| `NUXT_EMAIL_API_URL` | Only for testing against a stand-in for SES. |
 
 **Without a key** the site works as it did before there was email. Production has no "Forgot your password?" link and no notification settings, and `/forgot-password` says that the site can't send email yet. Development prints each email to the console, links included.
 
 **Setting it up:**
-1. Make a Resend account and add a domain, preferably a subdomain such as `mail.example.com`. Add the DNS records Resend shows for it and wait until it says Verified. Leave open and click tracking off: click tracking sends every link through another address, password links too, and the privacy page says there's none.
-2. Run `npm run db:migrate` against the site's database (`023_notifications.sql`). The version of the site from before works with it.
-3. Deploy, with `BETTER_AUTH_URL` set to the site's address.
-4. Set `NUXT_EMAIL_API_KEY` and `NUXT_EMAIL_FROM` and restart. The first run of the job records everything there is as already known and sends nothing.
+1. In the [SES console](https://console.aws.amazon.com/ses/), pick the region at the top, then make an identity for a domain, preferably a subdomain such as `mail.example.com`. Add the 3 CNAME records it shows (DKIM) to the domain's DNS and wait until it says Verified. A DMARC record is worth adding too: `_dmarc.mail.example.com`, TXT, `v=DMARC1; p=none`.
+2. Leave open and click tracking off: it sends every link through another address, password links too, and the privacy page says there's none. SES does none by itself, but setting up its Virtual Deliverability Manager turns on "engagement tracking" unless you say no there, and a configuration set can do it too.
+3. Ask for production access (Account dashboard), as transactional email. AWS answers within a few days. Until then the account is in the "sandbox": 200 emails a day, one a second, and only to addresses you've verified in SES. Password resets to those work, but don't expect notifications to: the first one to anyone else is refused and holds up the rest.
+4. In IAM, make a user without console access and give it this policy and nothing else. Then make an access key for it.
+   ```json
+   { "Version": "2012-10-17", "Statement": [{ "Effect": "Allow", "Action": "ses:SendEmail", "Resource": "*" }] }
+   ```
+   To narrow `Resource` down to the domain's identity, wait for production access: in the sandbox SES also checks it against the recipient.
+5. Run `npm run db:migrate` against the site's database (`023_notifications.sql`). The version of the site from before works with it.
+6. Deploy, with `BETTER_AUTH_URL` set to the site's address.
+7. Set the two halves of the key, `NUXT_EMAIL_FROM` and, if it isn't `us-east-1`, `NUXT_EMAIL_REGION`, and restart. If one is missing, the server says which when it starts. The first run of the job records everything there is as already known and sends nothing.
 
-Resend's free plan allows 100 emails a day and 3,000 a month, and password resets count too. When the quota is used up, notifications wait for up to two days; a password reset is not tried again.
+SES costs $0.16 per 1,000 emails on the Essentials plan, which new accounts start on, with nothing to pay when none are sent. The daily quota and the emails a second an account may send are on the Account dashboard, and grow with use. When the quota is used up, or AWS pauses the account, notifications wait for up to two days; a password reset is not tried again. If it only goes too fast, it waits a few seconds and tries again.
+
+An address that doesn't exist, or whose owner marks an email as spam, goes on the account's suppression list, which is on by default. SES then takes emails to it and doesn't send them, so here they look sent. If someone says nothing arrives, look for their address under Suppression list in the console, where it can be removed.
 
 **Accounts.** "Forgot your password?" sends a link that works once, for an hour. The answer is the same whether or not the address has an account. A new password logs out every device, and proves the address. Registering sends a link to confirm the address, which works for a day; nobody has to use it to log in, and it can be sent again from `/profile`. Limits: 3 reset requests a minute from one visitor and 5 emails an hour to one account, and 3 confirmation links an hour.
 
@@ -413,7 +423,8 @@ A job inside the site's server works them out every 5 minutes from what the data
 - **Old news is never sent.** Results count for 7 days after a regatta's last day, and anything else for 2 days. `notification_news` remembers when the job first saw a regatta final, so following someone or linking a sailor doesn't bring results from before, and neither does importing old regattas.
 - **Bundling.** News waits until no more has come for a while (an hour for followed sailors, 10 minutes for practices and rosters), so a weekend of finals or 20 repeated practices is one email.
 - **Quiet hours.** Nothing goes out between 22:00 and 8:00 in `NUXT_TIMEZONE`, except claims.
-- **Failures** are tried 5 times over about 3 hours. Every try has the same `Idempotency-Key`, so an email that was cut off after reaching Resend isn't sent twice.
+- **Failures** are tried 5 times over about 3 hours.
+- **Second copies** are rare but possible. SES can't tell that it's been given the same email before. So when its answer never comes, it has an error of its own, or this server stops before noting that an email went out, that email is tried again and may arrive twice.
 
 A MySQL lock keeps two servers from running the job at once. Every notification ends with a link that stops that kind, and has the headers for a mail program's own Unsubscribe button. The link holds a signed token, works for a year and needs no login. Opening it only shows a page, because mail scanners open links; the button on the page does the rest.
 
