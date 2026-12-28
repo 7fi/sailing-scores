@@ -904,6 +904,13 @@ export interface ProfileRef {
   team: TeamRef | null
 }
 
+/** A sailor's record that nobody's account is linked to, with what helps someone tell whether it's theirs. */
+export interface UnlinkedRecord extends ProfileRef {
+  gradYear: number | null
+  /** The slug of the last season they were on a roster. */
+  lastSeason: string | null
+}
+
 /** Somewhere a sailor has raced. Fleet and team races both count, here and below. */
 export interface SailorVenue {
   slug: string

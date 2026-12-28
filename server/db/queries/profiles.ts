@@ -10,6 +10,7 @@ import type {
   PublicProfile,
   TeamRef,
 } from '../../../shared/types/api'
+import type { StartInput } from '../../../shared/validation/schemas'
 import { SCORES, isSiteAdmin, managedTeams } from './access'
 import { followedBy, followedHighlights, sailorsAt } from './following'
 import { sailorRanks } from './rankings'
@@ -254,6 +255,12 @@ export function updateMyProfile(userId: string, input: { firstName: string; last
     ])
     await connExec(conn, 'UPDATE profiles SET grad_year = ? WHERE user_id = ?', [sailor.affectedRows ? null : input.gradYear, userId])
   })
+}
+
+/** Remember what someone said they're here for, which decides what the home page suggests. */
+export async function setStartedAs(userId: string, name: string, as: StartInput['as']) {
+  await ensureProfile(userId, name)
+  await exec('UPDATE profiles SET started_as = ? WHERE user_id = ?', [as, userId])
 }
 
 // ---------------------------------------------------------------- home page

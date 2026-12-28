@@ -2,8 +2,8 @@
  * Profiles: a sailor's public profile, their stats, two sailors compared, the logged-in user's own details and home page feed, following,
  * and linking a sailing record to an account.
  */
-import type { AccountOverview, ClaimToReview, Comparison, FollowedEntry, FollowedRecent, FollowingFeed, ForKept, HomeFeed, MyProfile, PublicProfile, SailorRacing, SailorStats } from '~~/shared/types/api'
-import type { MyProfileInput } from '~~/shared/validation/schemas'
+import type { AccountOverview, ClaimToReview, Comparison, FollowedEntry, FollowedRecent, FollowingFeed, ForKept, HomeFeed, MyProfile, PublicProfile, SailorRacing, SailorStats, UnlinkedRecord } from '~~/shared/types/api'
+import type { MyProfileInput, StartInput } from '~~/shared/validation/schemas'
 
 /** An account that has claimed a sailor, or a sailor merged into another, answers with `redirect`: that sailor's slug. */
 export const useProfile = (slug: MaybeRefOrGetter<string>) =>
@@ -12,6 +12,13 @@ export const useProfile = (slug: MaybeRefOrGetter<string>) =>
 export const useMyProfile = () => useFetch<MyProfile>('/api/me/profile')
 
 export const updateMyProfile = (body: MyProfileInput) => $fetch<MyProfile>('/api/me/profile', { method: 'PUT', body })
+
+/** Say what you're here for, or that you skipped the question. */
+export const startAs = (as: StartInput['as']) => $fetch('/api/me/start', { method: 'PUT', body: { as } })
+
+/** Records that could be yours by the name on your account, or those `q` finds. None that are linked to an account. */
+export const findOwnRecords = (q?: string) => $fetch<UnlinkedRecord[]>('/api/me/records', { query: { q } })
+export const useOwnRecords = (enabled: boolean) => useFetch<UnlinkedRecord[]>('/api/me/records', { immediate: enabled })
 
 /** Regattas you score in one season (undefined: the latest you score in). */
 export const useAccountOverview = (season: MaybeRefOrGetter<string | undefined>) =>

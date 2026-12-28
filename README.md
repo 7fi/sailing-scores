@@ -222,6 +222,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas |
 | `/search?criteria=` | This site's regattas, teams, sailors and venues: the first 10 of each with how many there are, and `?all=sailors` (or another kind) for the rest. Regattas and venues use MySQL FULLTEXT. Teams are also found by abbreviation or full name (`shared/utils/teamNames.ts`: URI, UConn, University of Vermont), here and in every team picker. Sailors are found by the start of any part of their name, with their team if you like ("anderson tufts"), most recent first. |
 | `/login`, `/register` | Accounts. The old `/sign-in`, `/sign-up` and `/account` links redirect. |
+| `/welcome` | Where registering leads (see After registering). `?as=sailor`, `coach` or `spectator` opens one answer, and `?next=` is where it goes afterwards. |
 | `/forgot-password`, `/reset-password` | Ask for a link to set a new password, and the page that link opens (see Email). |
 | `/email-confirmed`, `/unsubscribe` | Where the links in emails lead: your address is confirmed (or the link was too old), and stopping one kind of notification or all of them, without logging in. |
 | `/admin/users`, `/admin/requests`, `/admin/sailors`, `/admin/seasons` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; requests to manage a team; sailors with more than one record, to merge (`?keep=slug&merge=slug` compares two); and the seasons. |
@@ -323,7 +324,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `weather.ts` | Open-Meteo: forecasts, past wind, water |
 | `search.ts` | The search page's results, and finding a sailor to compare with |
 | `auth.ts` | Register, log in, log out, change or reset a password, who is logged in |
-| `profiles.ts` | Sailors' public profiles, stats and comparisons, your own profile and home feed, following (with and without an account) and its page, sailor claims |
+| `profiles.ts` | Sailors' public profiles, stats and comparisons, your own profile and home feed, what registering asks, following (with and without an account) and its page, sailor claims |
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
 | `rankings.ts` | The rankings, and one sailor's (a team's come with its roster, in `teams.ts`) |
 | `scoring.ts` | Running a regatta: details, teams, scorers, races, rotation, penalties, RP |
@@ -608,6 +609,13 @@ Registering and logging in use Better Auth (email and password) at `/api/auth/**
 | Regatta scorer (`regatta_scorers`) | Edits that regatta's details, teams, scorers, races and penalties, and finalizes it. Whoever creates a regatta becomes its scorer. |
 | Any signed-in user | Edits their own name and class year, claims one sailor profile ("Link it to your account"), and asks to manage a team (see Asking to manage a team). A manager of the sailor's current team approves the claim, which sets `sailors.user_id`. The number waiting is beside the manager's name in the header (`Me.claimsWaiting`), and the claims are on their profile and the team's Manage tab. |
 | Anyone | Follows sailors. Without an account they're kept in the browser. |
+
+**After registering** comes one question, `/welcome`: do you sail, coach or run a team, or follow sailors? Each answer is one more screen, every screen can be skipped, and then it's on to wherever they were going (`?next=`), or the home page. It isn't asked again; the profile links to it.
+- *Sailors* see the records that could be theirs, by the name on their account (`shared/utils/ownRecord.ts`: middle names, accents, short forms like Matt and Matthew, half of a double last name), and can search for others. Never one that's linked to an account. Picking one makes the claim described above. Of the sailors in college in fall 2026, by their own names, 94% get one suggestion, and for 98% the first is right.
+- *Coaches*, captains and team managers pick their team and ask to manage it (see below).
+- *Everyone else* follows a few sailors, by name or from a team's roster. Those followed in the browser before are already there.
+
+Sailors and followers are offered the emails about results, which are off until then. The answer is kept in `profiles.started_as`, only for the home page to know what to suggest.
 
 **Asking to manage a team.** At the bottom of every team's page is “I coach this team” (`AskToManage.vue`, which can go on any page), for coaches, captains and team managers: a role and a note about how to tell. Requests are in `team_requests` (`server/db/queries/teamRequests.ts`), one open per person and team. Site admins decide them at `/admin/requests`, and so can the team's managers on its Manage tab; both have them on their profile and in the count in the header, with what helps to tell whether they're real: the address and whether it's confirmed, how many others on the team have one at the same school, the sailor and teams the account has, how old it is, who manages the team now, and earlier refusals. After a no, someone waits 30 days before asking about that team again. Nobody can have more than 3 open, or ask more than 5 times in 30 days (`REQUEST_LIMITS`). Adding someone by email answers their request too.
 

@@ -28,7 +28,7 @@ export function booleanQuery(q: string): string {
 }
 
 /** SQL for a name as words to match: no apostrophes, and hyphens as spaces, so "obrien" finds O'Brien and "smith" finds Lee-Smith. */
-const asWords = (name: string) =>
+export const asWords = (name: string) =>
   `CONCAT(' ', REPLACE(REPLACE(REPLACE(REPLACE(${name}, '''', ''), '\u2019', ''), '-', ' '), '.', ' '), ' ')`
 
 interface RegattaHit {
@@ -43,6 +43,7 @@ interface RegattaHit {
 }
 
 interface SailorHit {
+  id: number
   first_name: string
   last_name: string
   slug: string
@@ -55,8 +56,9 @@ interface SailorHit {
 /**
  * Sailors whose name has every word typed, each at the start of a word. Of two words or more, some can be
  * from the team's name instead: "anderson tufts". Whole words come first, then whoever sailed most recently.
+ * `unlinked` leaves out those whose record is linked to an account.
  */
-async function searchSailors(q: string, limit: number): Promise<{ rows: SailorHit[]; total: number }> {
+export async function searchSailors(q: string, limit: number, unlinked = false): Promise<{ rows: SailorHit[]; total: number }> {
   const typed = normalizeForMatch(q).split(' ').filter(Boolean)
   const words = typed.length > 1 ? typed.filter((w) => !['and', 'of', 'the', 'at'].includes(w)) : typed
   if (!words.some((w) => w.length > 1)) return { rows: [], total: 0 }
@@ -68,7 +70,7 @@ async function searchSailors(q: string, limit: number): Promise<{ rows: SailorHi
     `SELECT s.*, COUNT(*) OVER () AS total
        FROM (SELECT sa.id, sa.first_name, sa.last_name, sa.slug, t.slug AS team_slug, t.school_name, sa.grad_year,
                     ${asWords("CONCAT(sa.first_name, ' ', sa.last_name)")} AS name, ${asWords("COALESCE(t.school_name, '')")} AS school
-               FROM sailors sa LEFT JOIN teams t ON t.id = sa.team_id) s
+               FROM sailors sa LEFT JOIN teams t ON t.id = sa.team_id ${unlinked ? 'WHERE sa.user_id IS NULL' : ''}) s
       WHERE ${each('name', 'AND')} ${several ? `OR (${each('name', 'OR')} AND ${each('CONCAT(name, school)', 'AND')})` : ''}
       ORDER BY ${each('name', 'AND')} DESC, ${each('name', 'AND')} DESC,
                (SELECT MAX(se.start_date) FROM roster_entries ro JOIN seasons se ON se.id = ro.season_id WHERE ro.sailor_id = s.id) DESC,
