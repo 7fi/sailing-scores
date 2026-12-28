@@ -2,8 +2,10 @@
  * The job that sends notifications. It works from what the database says rather than from requests, because the
  * sync writes techscore's results from another machine. Each run notes what's new, then sends what's due.
  *
- * Nothing is sent twice: each thing is recorded once per person (the key of `notifications`), and every try of
- * an email has the same id, so one that was cut off after reaching the email service isn't sent again.
+ * Nobody is told a thing twice: it's recorded once per person (the key of `notifications`), and closed once the
+ * email service has taken its email. The one exception is a try whose outcome we never learned, because the
+ * connection or this server went down in the middle. It's made again, since a second copy of an email now and
+ * then is better than none, and SES can't tell that it's the same one.
  */
 import { randomUUID } from 'node:crypto'
 import type { NotificationKind } from '../../shared/types/api'
@@ -126,11 +128,10 @@ async function sendOne(rows: Waiting[], batch: string | null, options: JobOption
 
   const email = addressed(letter, person, who.kind, options)
   const attempts = who.attempts + 1
-  const key = batch ?? randomUUID()
   const tryAfter = new Date(clock.now.getTime() + (RETRY_MINUTES[attempts - 1] ?? RETRY_MINUTES.at(-1)!) * 60_000)
-  if (!(await startTry(who, told, { batch: key, attempts, now: clock.now, tryAfter }))) return 'done'
+  if (!(await startTry(who, told, { batch: batch ?? randomUUID(), attempts, now: clock.now, tryAfter }))) return 'done'
   try {
-    await options.send({ ...email, key })
+    await options.send(email)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     const problem = err instanceof EmailError ? err.problem : 'service'
@@ -138,6 +139,7 @@ async function sendOne(rows: Waiting[], batch: string | null, options: JobOption
     console.error(`Could not send a notification (${who.kind}, try ${attempts} of ${MAX_ATTEMPTS}): ${message}`)
     if (problem === 'email' || attempts >= MAX_ATTEMPTS) await finish(who, told, 'failed', message)
     // A full quota or a wrong key isn't this email's fault: it waits for that to be fixed, for as long as it's news.
+    // Not if an earlier try may have gone out: then its tries go on being counted.
     else if (problem === 'account' && attempts === 1) await untry(who, told, message)
     else await noteError(who, told, message)
     return problem === 'email' ? 'done' : 'outage'

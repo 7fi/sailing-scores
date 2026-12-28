@@ -31,8 +31,8 @@ CREATE TABLE notifications (
   -- skipped: they had it turned off, hadn't confirmed their address, or it was old news when it could go out.
   status ENUM('waiting', 'sent', 'skipped', 'failed') NOT NULL,
   found_at DATETIME NOT NULL,
-  -- The email it goes out in, with whatever else of its kind there is to say. Every try of an email has the
-  -- same id, which the email service uses to send it only once.
+  -- The email it goes out in, with whatever else of its kind there is to say. Set from its first try, so that
+  -- every other try is the same email, and anything newer goes in the next.
   batch CHAR(36) NULL,
   attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
   first_try_at DATETIME NULL,
