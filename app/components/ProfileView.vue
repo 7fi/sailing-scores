@@ -9,6 +9,7 @@ import { addRecords, recordText } from '~~/shared/utils/teamRacing'
  * after. /profile adds the owner's private sections through slots (and is all that people who don't sail have).
  */
 const props = withDefaults(defineProps<{ profile: PublicProfile; hideScoring?: boolean }>(), { hideScoring: false })
+const slots = useSlots()
 const emit = defineEmits<{ changed: [] }>()
 
 const route = useRoute()
@@ -29,6 +30,9 @@ const stats = computed(() => {
     ...(team.length ? [`${recordText(addRecords(team))} in team races`] : []),
   ].join(' · ')
 })
+
+/** Most profiles have nothing beside the regattas, and give them the whole width. */
+const hasAside = computed(() => props.profile.manages.length > 0 || !!slots.aside)
 
 // ---------------------------------------------------------------- linking a sailor record to your account
 const claim = computed(() => {
@@ -79,7 +83,7 @@ async function claimProfile() {
 
     <slot name="top" />
 
-    <div class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div class="grid items-start gap-x-6 gap-y-4" :class="{ 'lg:grid-cols-[minmax(0,1fr)_20rem]': hasAside }">
       <div class="min-w-0 space-y-4">
         <SailorRacing v-if="profile.kind === 'sailor'" :slug="profile.slug" :name="profile.name" />
         <SailorRegattas v-if="profile.kind === 'sailor'" :slug="profile.slug" :results="profile.results" />
@@ -89,8 +93,7 @@ async function claimProfile() {
           <RegattaTable :regattas="profile.scoring" show-year show-status />
         </section>
       </div>
-      <aside class="min-w-0 space-y-4">
-        <SailorCounts v-if="profile.kind === 'sailor'" :slug="profile.slug" :partners="profile.partners" :venues="profile.venues" />
+      <aside v-if="hasAside" class="min-w-0 space-y-4">
         <section v-if="profile.manages.length">
           <SectionHeading>Teams</SectionHeading>
           <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">

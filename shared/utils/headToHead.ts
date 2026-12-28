@@ -28,9 +28,9 @@ type Ahead = 'a' | 'b' | 'even'
  * Who was ahead, or null where it says nothing: one of them didn't start or was given redress. A boat that finished
  * beats one that was disqualified or didn't finish.
  */
-export function whoWasAhead(r: Pick<HeadRace, 'kind' | 'a' | 'b' | 'outcome'>): Ahead | null {
+export function whoWasAhead(r: Pick<HeadRace, 'kind' | 'outcome'> & Record<'a' | 'b', Pick<HeadSide, 'place' | 'code'>>): Ahead | null {
   if (r.kind === 'team') return r.outcome === 'win' ? 'a' : r.outcome === 'loss' ? 'b' : 'even'
-  if (leftOut({ kind: r.kind, ...r.a }) || leftOut({ kind: r.kind, ...r.b })) return null
+  if (leftOut({ ...r.a, kind: r.kind }) || leftOut({ ...r.b, kind: r.kind })) return null
   const [a, b] = [r.a.place ?? Infinity, r.b.place ?? Infinity]
   return a < b ? 'a' : b < a ? 'b' : 'even'
 }

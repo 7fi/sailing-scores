@@ -1,6 +1,6 @@
 import type { Division, FinishCode } from '../../../shared/scoring'
 import { query } from '../../utils/db'
-import type { RegattaStatus, SailorPartner, SailorResult, SailorVenue, TeamRef } from '../../../shared/types/api'
+import type { RegattaStatus, SailorResult, TeamRef } from '../../../shared/types/api'
 import { outcomeFor } from '../../../shared/utils/teamRacing'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
@@ -155,34 +155,4 @@ function racesAndLineups(rows: SailedRace[]): Pick<SailorResult, 'races' | 'line
     lineups: [...together.values()].map((same) => ({ sailors: same[0]!.partners, races: same.map((r) => r.number) })),
     ...(teamRaces.length ? { teamRaces } : {}),
   }
-}
-
-/** Everywhere a sailor has raced, most races first. Regattas without a venue are left out. */
-export const sailorVenues = (sailorId: number) =>
-  query<SailorVenue>(
-    `SELECT v.slug, v.name, COUNT(DISTINCT r.id) AS regattas, COUNT(DISTINCT rp.race_id) AS races
-       FROM rp_entries rp
-       JOIN entries e ON e.id = rp.entry_id
-       JOIN regattas r ON r.id = e.regatta_id
-       JOIN venues v ON v.id = r.venue_id
-      WHERE rp.sailor_id = ?
-      GROUP BY v.id
-      ORDER BY races DESC, regattas DESC, v.name`,
-    [sailorId],
-  )
-
-/** Everyone a sailor has shared a boat with, most races first. */
-export async function sailorPartners(sailorId: number): Promise<SailorPartner[]> {
-  const rows = await query<{ slug: string; name: string; roles: string; races: number }>(
-    `SELECT s.slug, CONCAT(s.first_name, ' ', s.last_name) AS name, GROUP_CONCAT(DISTINCT other.role ORDER BY other.role) AS roles,
-            COUNT(DISTINCT rp.race_id) AS races
-       FROM rp_entries rp
-       JOIN rp_entries other ON other.race_id = rp.race_id AND other.entry_id = rp.entry_id AND other.sailor_id <> rp.sailor_id
-       JOIN sailors s ON s.id = other.sailor_id
-      WHERE rp.sailor_id = ?
-      GROUP BY s.id
-      ORDER BY races DESC, name`,
-    [sailorId],
-  )
-  return rows.map((r) => ({ ...r, roles: r.roles.split(',') as SailorPartner['roles'] }))
 }

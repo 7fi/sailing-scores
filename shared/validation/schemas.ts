@@ -490,6 +490,8 @@ export const sailorStatsQuery = z.object({
   division: z.enum(DIVISION_GROUPS).optional().catch(undefined),
   wind: z.enum(WIND_GROUPS).optional().catch(undefined),
   fleet: z.enum(FLEET_GROUPS).optional().catch(undefined),
+  boat: slug,
   venue: slug,
   partner: slug,
+  opponent: slug,
 })

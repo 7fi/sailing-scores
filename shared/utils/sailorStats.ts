@@ -1,5 +1,5 @@
 import { DIVISIONS, REDRESS_CODES, type Division, type FinishCode } from '../scoring/types'
-import type { SailorStats, SailorStatsGroup, SailorStatsTally, SailorRef } from '../types/api'
+import type { RegattaMention, SailorStats, SailorStatsGroup, SailorStatsTally, SailorRef } from '../types/api'
 import { seasonOrder } from './format'
 import type { Outcome } from './teamRacing'
 
@@ -22,28 +22,34 @@ export type FleetGroup = (typeof FLEET_GROUPS)[number]
 export const DIVISION_GROUPS = [...DIVISIONS, 'one'] as const
 
 /** Everything races can be grouped by, and filtered by at the same time. */
-export const STAT_DIMENSIONS = ['season', 'role', 'division', 'wind', 'fleet', 'venue', 'partner'] as const
+export const STAT_DIMENSIONS = ['season', 'role', 'division', 'wind', 'fleet', 'boat', 'venue', 'partner', 'opponent'] as const
 export type StatDimension = (typeof STAT_DIMENSIONS)[number]
 export type StatFilters = Partial<Record<StatDimension, string>>
 
 const APPLIES: Record<RacingKind, readonly StatDimension[]> = {
-  fleet: STAT_DIMENSIONS,
-  singlehanded: ['season', 'wind', 'fleet', 'venue'],
-  // A team's three boats aren't divisions, and there are always six boats.
-  team: ['season', 'role', 'wind', 'venue', 'partner'],
+  fleet: ['season', 'role', 'division', 'wind', 'fleet', 'boat', 'venue', 'partner'],
+  singlehanded: ['season', 'wind', 'fleet', 'boat', 'venue'],
+  // A team's three boats aren't divisions, there are always six boats, and most regattas use two classes.
+  team: ['season', 'role', 'wind', 'venue', 'partner', 'opponent'],
 }
 
 /** One race a sailor was in the boat for. */
 export interface StatRace {
+  raceId: number
   regattaId: number
+  regatta: RegattaMention
   kind: RacingKind
   season: string
   role: 'skipper' | 'crew'
   /** Null where there's one division, and in team racing. */
   division: Division | null
+  /** The class of boat, or classes at a regatta with several. */
+  boat: SailorRef | null
   venue: SailorRef | null
   wind: WindGroup | null
   partners: SailorRef[]
+  /** The other college, in team racing. */
+  opponent: SailorRef | null
   /** Boats in the race: in combined scoring, every division's. */
   fleet: number
   place: number | null
@@ -70,16 +76,26 @@ export function regattaWind(days: { lightest: number; heaviest: number; average:
 export const FLEET_LIMITS = { small: 10, medium: 17 } as const
 const fleetOf = (boats: number): FleetGroup => (boats <= FLEET_LIMITS.small ? 'small' : boats <= FLEET_LIMITS.medium ? 'medium' : 'large')
 
+type Named = 'boat' | 'venue' | 'partner' | 'opponent'
+/** Groups that have a name and a page or record of their own, where the others are only a kind of race. */
+const NAMED: Record<Named, (r: StatRace) => SailorRef[]> = {
+  boat: (r) => (r.boat ? [r.boat] : []),
+  venue: (r) => (r.venue ? [r.venue] : []),
+  partner: (r) => r.partners,
+  opponent: (r) => (r.opponent ? [r.opponent] : []),
+}
+const isNamed = (d: StatDimension): d is Named => d in NAMED
+
 /** The groups a race is in: none if it isn't known, several for a boat with several crews. */
-const GROUPS: Record<StatDimension, (r: StatRace) => string[]> = {
+const GROUPS: Record<Exclude<StatDimension, Named>, (r: StatRace) => string[]> = {
   season: (r) => [r.season],
   role: (r) => [r.role],
   division: (r) => [r.division ?? 'one'],
   wind: (r) => (r.wind ? [r.wind] : []),
   fleet: (r) => [fleetOf(r.fleet)],
-  venue: (r) => (r.venue ? [r.venue.slug] : []),
-  partner: (r) => r.partners.map((p) => p.slug),
 }
+const groupKeys = (d: StatDimension, r: StatRace): string[] => (isNamed(d) ? NAMED[d](r).map((x) => x.slug) : GROUPS[d](r))
+
 const ORDERS: Partial<Record<StatDimension, readonly string[]>> = {
   role: ['skipper', 'crew'],
   division: DIVISION_GROUPS,
@@ -161,18 +177,19 @@ const codes = (races: StatRace[]) =>
     .sort((a, b) => b.races - a.races || a.code.localeCompare(b.code))
 
 const passes = (r: StatRace, filters: StatFilters, except?: StatDimension) =>
-  STAT_DIMENSIONS.every((d) => d === except || filters[d] == null || GROUPS[d](r).includes(filters[d]!))
+  STAT_DIMENSIONS.every((d) => d === except || filters[d] == null || groupKeys(d, r).includes(filters[d]!))
 
 /** The races in each group, in the order they're read. */
-function groupsOf(dimension: StatDimension, races: StatRace[], names: Map<string, string>): SailorStatsGroup[] {
+function groupsOf(dimension: StatDimension, races: StatRace[]): SailorStatsGroup[] {
   const groups = new Map<string, StatRace[]>()
   for (const r of races) {
-    for (const key of GROUPS[dimension](r)) {
+    for (const key of groupKeys(dimension, r)) {
       const same = groups.get(key)
       if (same) same.push(r)
       else groups.set(key, [r])
     }
   }
+  const names = new Map(isNamed(dimension) ? races.flatMap((r) => NAMED[dimension](r).map((x) => [x.slug, x.name])) : [])
   const order = ORDERS[dimension]
   return [...groups]
     .flatMap(([key, same]) => {
@@ -192,19 +209,25 @@ function groupsOf(dimension: StatDimension, races: StatRace[], names: Map<string
 export const filtersFor = (kind: RacingKind, filters: StatFilters): StatFilters =>
   Object.fromEntries(APPLIES[kind].flatMap((d) => (filters[d] == null ? [] : [[d, filters[d]]])))
 
-/**
- * A sailor's stats in one kind of racing: the one asked for, or the one they've raced most. Each breakdown keeps
- * to every filter but its own, so that with A division picked it still shows what B division would.
- */
-export function sailorStats(all: StatRace[], asked: { racing?: RacingKind } & StatFilters = {}): Omit<SailorStats, 'sailor'> {
+export type StatChoices = { racing?: RacingKind } & StatFilters
+
+/** The races of one kind, the one asked for or else the one they've raced most, and those of them that pass the filters. */
+export function pickRaces(all: StatRace[], asked: StatChoices = {}) {
   const kinds = RACING_KINDS.map((kind) => ({ kind, races: all.filter((r) => r.kind === kind && !leftOut(r)).length }))
     .filter((k) => k.races)
     .sort((a, b) => b.races - a.races)
   const kind = kinds.find((k) => k.kind === asked.racing)?.kind ?? kinds[0]?.kind ?? 'fleet'
   const mine = all.filter((r) => r.kind === kind)
   const filters = filtersFor(kind, asked)
-  const names = new Map(mine.flatMap((r) => [...(r.venue ? [r.venue] : []), ...r.partners].map((x) => [x.slug, x.name])))
-  const picked = mine.filter((r) => passes(r, filters))
+  return { kinds, kind, filters, mine, picked: mine.filter((r) => passes(r, filters)) }
+}
+
+/**
+ * A sailor's races in one kind of racing, as numbers. Each breakdown keeps to every filter but its own, so that with
+ * A division picked it still shows what B division would.
+ */
+export function sailorStats(all: StatRace[], asked: StatChoices = {}): Omit<SailorStats, 'sailor' | 'highlights' | 'finishes' | 'rivals'> {
+  const { kinds, kind, filters, mine, picked } = pickRaces(all, asked)
   return {
     kinds,
     kind,
@@ -216,7 +239,6 @@ export function sailorStats(all: StatRace[], asked: { racing?: RacingKind } & St
         groupsOf(
           d,
           mine.filter((r) => passes(r, filters, d)),
-          names,
         ),
       ]),
     ),

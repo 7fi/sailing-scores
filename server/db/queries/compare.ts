@@ -67,11 +67,11 @@ async function racesOfBoth(a: number, b: number): Promise<(HeadRace & { sameSide
   }))
 }
 
-/** Their stats in each kind of racing. Venues and partners would be long and rarely the same. */
+/** Their stats in each kind of racing, without the breakdowns that would be long and rarely the same. */
 const statsOf = (races: StatRace[]) =>
   sailorStats(races).kinds.map(({ kind }) => {
     const { total, by } = sailorStats(races, { racing: kind })
-    const { venue: _venue, partner: _partner, ...rest } = by
+    const { boat: _boat, venue: _venue, partner: _partner, opponent: _opponent, ...rest } = by
     return { kind, total, by: rest }
   })
 
