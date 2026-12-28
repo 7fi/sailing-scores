@@ -3,13 +3,15 @@
  * can type their props without importing server code.
  */
 import type { ChampionshipKey } from '../championships/names'
+import type { HubEvent } from './hub'
+import type { TeamStanding } from './schedule'
 import type { Division, FinishCode } from '../scoring'
 import type { Rotation } from '../scoring/rotation'
 import type { TeamRaceInput } from '../scoring/teamRace'
 import type { RegattaMinimum, SetPlace, TeamTie } from '../scoring/teamRanking'
 import type { RankingList, SailorList } from '../utils/rankings'
 import type { RacingKind, StatDimension, StatFilters } from '../utils/sailorStats'
-import type { NOTIFICATION_KINDS } from '../validation/constants'
+import type { NOTIFICATION_KINDS, STARTED_AS } from '../validation/constants'
 import type { AlsoSailing } from '../validation/rp'
 
 export type RegattaStatus = 'scheduled' | 'in_progress' | 'final'
@@ -1026,10 +1028,53 @@ export interface FollowingFeed {
   recent: FollowedRecent
 }
 
+/** What someone said they're here for when they registered, or that they skipped the question. */
+export type StartedAs = (typeof STARTED_AS)[number]
+
+/** The next practice of a team someone is on. */
+export interface NextPractice {
+  team: TeamRef
+  event: HubEvent
+  /** Only for managers, of a practice that asks who's coming: how many haven't said. */
+  noAnswer: number | null
+}
+
+/** The next regatta of someone's team, or of a team with sailors they follow. */
+export interface NextRegatta {
+  team: TeamRef
+  regatta: RegattaSummary
+  /** Its page in the team's hub, for people who can open that. */
+  event: HubEvent | null
+  /** When to report, for the team's own people, where the schedule says. */
+  standing: TeamStanding | null
+  /**
+   * How they're in it: named by the team on techscore, or on the hub's roster. 'open' when the hub's roster hasn't been
+   * picked, null when nothing says. For sailors someone follows, 'lineup' or null.
+   */
+  part: 'lineup' | 'roster' | 'open' | null
+  /** Others that weekend that they may be in as well. */
+  more: number
+  /** The team's place so far, once racing has begun. */
+  position: number | null
+  /** Sailors they follow who are in it, or without a 'lineup' may be. Empty for their own team. */
+  sailors: SailorRef[]
+}
+
+/** The lines at the top of the home page: what's next for someone. */
+export interface HomeNext {
+  practices: NextPractice[]
+  /** Practices in the coming week they still have to answer, besides the ones above. */
+  toAnswer: { team: TeamRef; count: number }[]
+  regattas: NextRegatta[]
+  following: NextRegatta[]
+  /** Their own last regatta, unless it's among `regattas`. */
+  latest: SailorResult | null
+  startedAs: StartedAs | null
+}
+
 /** The signed-in part of the home page. */
 export interface HomeFeed {
-  /** The user's own sailing, if they have claimed a sailor. */
-  results: SailorResult[]
+  next: HomeNext
   /** The latest regattas of the sailors they follow, this week's first. */
   following: FollowedEntry[]
   /** Regattas they score or their team hosts: upcoming first, then the latest. */

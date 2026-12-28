@@ -10,7 +10,7 @@ import { hubEntry, publicEntry } from '../../calendar/entries'
 import type { Calendar, CalendarEntry } from '../../calendar/ics'
 import type { Clock } from '../../notifications/rules'
 import { exec, query, queryOne } from '../../utils/db'
-import { isManager, isMember } from './hub'
+import { teamsOf } from './hub'
 import { addTeamRegattas, hubEvents, TEAM_REGATTAS } from './hubEvents'
 import { summariesByIds } from './regattas'
 import { teamStandings } from './schedule'
@@ -36,20 +36,6 @@ export const calendarOwner = async (key: string) =>
 
 // ---------------------------------------------------------------- what's in it
 
-/** The teams whose events or regattas are in someone's calendar: those they manage or sail for now, with the hub or without. */
-async function teamsOf(userId: string) {
-  const rows = await query<{ id: number; slug: string; school_name: string; conference: string | null; hub: 0 | 1; manager: 0 | 1 }>(
-    `SELECT t.id, t.slug, t.school_name, c.abbreviation AS conference, COALESCE(h.enabled, 0) AS hub, ${isManager('t.id', 'u.id')} AS manager
-       FROM \`user\` u
-       JOIN teams t ON t.id IN (SELECT m.team_id FROM team_managers m WHERE m.user_id = u.id UNION SELECT s.team_id FROM sailors s WHERE s.user_id = u.id)
-       LEFT JOIN conferences c ON c.id = t.conference_id
-       LEFT JOIN team_hubs h ON h.team_id = t.id
-      WHERE u.id = ? AND ${isMember('t.id', 'u.id')}
-      ORDER BY t.school_name`,
-    [userId],
-  )
-  return rows.map((r) => ({ id: r.id, slug: r.slug, schoolName: r.school_name, conference: r.conference, hub: !!r.hub, manager: !!r.manager }))
-}
 type Team = Awaited<ReturnType<typeof teamsOf>>[number]
 
 export const calendarTeams = async (userId: string): Promise<CalendarTeam[]> =>

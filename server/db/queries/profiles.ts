@@ -11,8 +11,10 @@ import type {
   TeamRef,
 } from '../../../shared/types/api'
 import type { StartInput } from '../../../shared/validation/schemas'
+import type { Clock } from '../../notifications/rules'
 import { SCORES, isSiteAdmin, managedTeams } from './access'
 import { followedBy, followedHighlights, sailorsAt } from './following'
+import { whatsNext } from './next'
 import { sailorRanks } from './rankings'
 import { summariesByIds } from './regattas'
 import { sailorPartners, sailorResults, sailorVenues } from './sailors'
@@ -265,10 +267,9 @@ export async function setStartedAs(userId: string, name: string, as: StartInput[
 
 // ---------------------------------------------------------------- home page
 
-export async function homeFeed(userId: string, today: string): Promise<HomeFeed> {
-  const sailor = await queryOne<{ id: number }>('SELECT id FROM sailors WHERE user_id = ?', [userId])
-  const [results, following, scoredIds] = await Promise.all([
-    sailor ? sailorResults(sailor.id, 6) : Promise.resolve([]),
+export async function homeFeed(userId: string, today: string, clock: Clock): Promise<HomeFeed> {
+  const [next, following, scoredIds] = await Promise.all([
+    whatsNext(userId, clock),
     followedBy(userId).then((ids) => followedHighlights(ids, today)),
     // Upcoming and in-progress regattas first (soonest first), then the latest finished ones.
     query<{ id: number }>(
@@ -281,7 +282,7 @@ export async function homeFeed(userId: string, today: string): Promise<HomeFeed>
   ])
   const summaries = await summariesByIds(scoredIds.map((r) => r.id))
   return {
-    results,
+    next,
     following,
     scoring: scoredIds.map((r) => summaries.get(r.id)!),
   }
