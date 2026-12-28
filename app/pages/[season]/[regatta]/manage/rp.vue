@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DIVISIONS, type Division } from '~~/shared/scoring/types'
 import { raceRanges } from '~~/shared/utils/format'
-import { lineupWarnings, parseRaceList, validateRp, type RpLineInput } from '~~/shared/validation/rp'
+import { inTwoBoats, lineupWarnings, parseRaceList, validateRp, type RpLineInput } from '~~/shared/validation/rp'
 import { saveEntryRp, useEntryRp } from '~/services/scoring'
 
 const { data, key, base, locked } = useManageRegatta()
@@ -15,6 +15,9 @@ const entryId = computed(() => {
   return mine.value.some((e) => e.id === q) ? q : mine.value[0]?.id
 })
 const divisions = computed(() => DIVISIONS.slice(0, data.value.details.divisionCount) as Division[])
+
+/** In team racing the "divisions" are the team's three boats, all in the same race. */
+const teamRacing = computed(() => data.value.details.scoring === 'team')
 
 const { data: rp, error, refresh } = await useEntryRp(key, entryId)
 
@@ -87,16 +90,18 @@ const parsed = computed(() => {
       raceNumbers: allRaces(d),
       crewCount: rp.value?.crewCount ?? Number.POSITIVE_INFINITY,
       roster,
+      teamRacing: teamRacing.value,
     })
     errors.push(...problems.map((p) => (divisions.value.length > 1 ? `${d}: ${p}` : p)))
   }
+  if (teamRacing.value) errors.push(...inTwoBoats(body, roster))
   return { body, errors }
 })
 
 /** What the lineup breaks in PR 14(b). It can still be saved, since the RP has to say who really sailed. */
 const warnings = computed(() =>
   rp.value && !locked.value
-    ? lineupWarnings(parsed.value.body, {
+    ? lineupWarnings(teamRacing.value ? { A: Object.values(parsed.value.body).flat() } : parsed.value.body, {
         roster: new Map(rp.value.roster.map((s) => [s.id, s.name])),
         combined: data.value.details.scoring === 'combined',
         elsewhere: rp.value.elsewhere,
@@ -146,7 +151,8 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
         <fieldset :disabled="locked" class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
           <section v-for="d in divisions" :key="d" class="rounded border border-slate-200 bg-surface">
             <h3 class="flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-2 py-1 text-[13px] font-semibold">
-              <template v-if="divisions.length > 1"><DivisionTag :division="d" /> Division</template>
+              <template v-if="teamRacing">Boat {{ d }}</template>
+              <template v-else-if="divisions.length > 1"><DivisionTag :division="d" /> Division</template>
               <template v-else>Who sailed</template>
               <span class="ml-auto text-xs font-normal text-slate-500">
                 {{ allRaces(d).length ? `Races ${raceRanges(allRaces(d))}` : 'No races sailed yet' }}
@@ -171,7 +177,7 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
                     {{ s.name }}{{ s.gradYear ? ` '${String(s.gradYear).slice(2)}` : '' }}
                   </option>
                 </select>
-                <input v-model="l.races" class="input w-20 tabular-nums" placeholder="1-4" :aria-label="`${d} ${role} races`" />
+                <input v-model="l.races" class="input tabular-nums" :class="teamRacing ? 'w-32' : 'w-20'" placeholder="1-4" :aria-label="`${d} ${role} races`" />
                 <button
                   type="button"
                   class="px-1 text-slate-400 hover:text-red-700"
@@ -187,6 +193,7 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
         </fieldset>
         <p class="mt-1 text-xs text-slate-500">
           Races are numbers and ranges (1-4, 7). Change sailors partway through with a second line for the other races.
+          <template v-if="teamRacing"> Boats A, B and C are the team's three, in any order: a pair that sails together stays in one.</template>
           <template v-if="rp.crewCount != null"> The boat takes {{ rp.crewCount === 0 ? 'no crew' : `${rp.crewCount} crew` }}.</template>
         </p>
         <FormErrors :errors="[...parsed.errors, ...action.errors.value]" class="mt-1" />
