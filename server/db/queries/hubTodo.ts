@@ -1,5 +1,5 @@
 /**
- * What's left to do for a team, for the top of its Events page and for counting elsewhere. Nothing is stored: it's all worked
+ * What's left to do for a team, for the top of its Events page and a line on the home page. Nothing is stored: it's all worked
  * out from what isn't done yet, and goes away by doing it.
  */
 import type { HubPerson } from '../../../shared/types/hub'
@@ -82,6 +82,3 @@ async function managersTodo(teamId: number, people: HubPerson[], clock: Clock): 
     .map((p): HubTodo => ({ kind: 'practice', eventId: p.eventId, title: p.title, date: p.date, waiting: p.waiting }))
   return [...rp, ...toRemind, ...lineup, ...drops]
 }
-
-/** How many of those there are. */
-export const todoCount = async (...of: Parameters<typeof hubTodo>) => (await hubTodo(...of)).length

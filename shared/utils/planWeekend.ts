@@ -20,23 +20,19 @@ export function seatsNeeded(regattas: { startDate: string; endDate: string; seat
   return { seats, day: busiest.length && busiest.length < byDay.size ? busiest.sort()[0]! : null }
 }
 
-/** Something wrong with someone's place in a lineup. */
-export type LineupProblem = { name: string } & (
-  | { what: 'twice'; title: string }
-  | { what: 'cant'; reason: string | null }
-  /** Not one of the team's sailors any more. */
-  | { what: 'left' }
-)
+/** What stands in the way of someone sailing, in a few words: "can't come (exam), also at Harvard Open". Null when nothing does. */
+export function troubleText({ onTeam, answer, elsewhere }: { onTeam: boolean; answer: LineupAnswer | null; elsewhere: string[] }): string | null {
+  if (!onTeam) return 'not on the team any more'
+  const cant = answer && !answer.free ? `can't come${answer.reason ? ` (${answer.reason})` : ''}` : null
+  return [cant, elsewhere.length ? `also at ${elsewhere.join(', ')}` : null].filter(Boolean).join(', ') || null
+}
 
-/** What's wrong with a regatta's lineup, given the team's others and what people have said. */
-export function lineupProblems(regatta: Sailing, others: Sailing[], { answers, onTeam }: { answers: Map<string, LineupAnswer>; onTeam: Set<string> }): LineupProblem[] {
+/** Who can't be where a regatta's lineup has them, given the team's others and what people have said. */
+export function lineupProblems(regatta: Sailing, others: Sailing[], { answers, onTeam }: { answers: Map<string, LineupAnswer>; onTeam: Set<string> }): { name: string; trouble: string }[] {
   const sameDays = others.filter((o) => o.eventId !== regatta.eventId && datesOverlap(o, regatta))
-  return regatta.placed.flatMap(({ person: { key, name } }): LineupProblem[] => {
-    if (!onTeam.has(key)) return [{ name, what: 'left' }]
-    const answer = answers.get(key)
-    return [
-      ...sameDays.filter((o) => o.placed.some((p) => p.person.key === key)).map((o) => ({ name, what: 'twice' as const, title: o.title })),
-      ...(answer && !answer.free ? [{ name, what: 'cant' as const, reason: answer.reason }] : []),
-    ]
+  return regatta.placed.flatMap(({ person: { key, name } }) => {
+    const elsewhere = sameDays.filter((o) => o.placed.some((p) => p.person.key === key)).map((o) => o.title)
+    const trouble = troubleText({ onTeam: onTeam.has(key), answer: answers.get(key) ?? null, elsewhere })
+    return trouble ? [{ name, trouble }] : []
   })
 }

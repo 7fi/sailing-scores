@@ -103,16 +103,6 @@ export function lineupChanges<P extends Keyed>(before: Placed<P>[], after: Place
   }
 }
 
-/** Who else is in someone's boat, the skipper first. */
-export function sailsWith<P extends Keyed>(placed: Placed<P>[], place: Place): P[] {
-  const boat = parsePlace(place)
-  if (!boat) return []
-  return placed
-    .filter((p) => p.place !== place && p.place.startsWith(`${boat.team}-${boat.division}-`))
-    .sort((a, b) => b.place.localeCompare(a.place))
-    .map((p) => p.person)
-}
-
 /** "A skipper", "Boat B crew", "Team 2, A crew", "Skipper", "Reserve". At a singlehanded regatta every seat is a boat of its own. */
 export function placeLabel(place: Place, shape: LineupShape): string {
   const seat = parsePlace(place)

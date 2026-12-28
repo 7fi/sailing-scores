@@ -1,6 +1,5 @@
 /** Shapes for planning a team's season (/api/hub): lineups, who can come when, and what's left to do. */
 import type { LineupShape, Placed } from '../utils/lineup'
-import type { LineupProblem } from '../utils/planWeekend'
 import type { RpMissing } from '../utils/rpGaps'
 import type { RegattaSummary } from './api'
 import type { HubPerson, LocalTime } from './hub'
@@ -95,7 +94,7 @@ export interface PlannedRegatta {
   published: boolean
   /** The draft isn't what was published. */
   changed: boolean
-  problems: LineupProblem[]
+  problems: { name: string; trouble: string }[]
 }
 
 export interface PlannedWeekend {

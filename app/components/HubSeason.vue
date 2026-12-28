@@ -2,7 +2,6 @@
 import type { PlannedRegatta, PlannedWeekend } from '~~/shared/types/lineup'
 import { eventDates, weekday } from '~~/shared/utils/calendar'
 import { dateRange } from '~~/shared/utils/format'
-import type { LineupProblem } from '~~/shared/utils/planWeekend'
 import { reportLabel, standingLabel } from '~~/shared/utils/schedule'
 import { addDays } from '~~/shared/utils/weekend'
 import { useHubSeason } from '~/services/hub'
@@ -40,8 +39,6 @@ const short = (date: string) => dateRange(date, date)
 const note = (r: PlannedRegatta) => (r.off ? ((r.standing && standingLabel(r.standing)) ?? 'Called off') : r.going ? null : r.standing?.standing === 'alternate' ? 'Alternate' : 'Hosting')
 const lineup = (r: PlannedRegatta) => (r.changed ? 'Changes not published' : r.published ? 'Published' : r.filled ? 'Not published' : null)
 
-const problemText = (p: LineupProblem) =>
-  p.what === 'twice' ? `${p.name} is also in the lineup for ${p.title}` : p.what === 'cant' ? `${p.name} can't come${p.reason ? ` (${p.reason})` : ''}` : `${p.name} isn't on the team any more`
 const dropSoon = (r: PlannedRegatta) => {
   const d = deadline(r)
   return r.going && r.filled < r.seats && d && d <= addDays(hub.value.today, SOON) ? d : null
@@ -60,11 +57,13 @@ const groups = (w: PlannedWeekend) =>
 const opened = ref<string | null>(null)
 
 // The page may get here before the plan does, and then has nothing to scroll to.
-onMounted(() => watch(plan, async (p) => {
-  if (!p || !route.hash) return
+const shown = ref(false)
+onMounted(() => watch([plan, () => route.hash], async () => {
+  if (shown.value || !plan.value || !route.hash) return
+  shown.value = true
   await nextTick()
   document.getElementById(route.hash.slice(1))?.scrollIntoView()
-}, { immediate: true, once: true }))
+}, { immediate: true }))
 </script>
 
 <template>
@@ -81,7 +80,7 @@ onMounted(() => watch(plan, async (p) => {
           <th scope="col" class="w-px px-2 py-1 whitespace-nowrap">Lineup</th>
         </tr>
       </thead>
-      <tbody v-for="w in plan.weekends" :id="w.saturday" :key="w.saturday" class="scroll-mt-2 border-t border-slate-300">
+      <tbody v-for="w in plan.weekends" :id="w.saturday" :key="w.saturday" class="scroll-mt-14 border-t border-slate-300">
         <tr class="bg-slate-50">
           <th scope="rowgroup" colspan="4" class="px-2 py-1 text-left font-normal">
             <div class="flex flex-wrap items-baseline gap-x-3">
@@ -110,7 +109,7 @@ onMounted(() => watch(plan, async (p) => {
             <span v-if="report(r)" class="block text-xs text-slate-500 md:hidden">Report {{ report(r) }}</span>
             <span v-if="deadline(r)" class="block text-xs text-slate-500 sm:hidden">Drop by {{ short(deadline(r)!) }}</span>
             <ul v-if="r.problems.length || dropSoon(r)" class="text-xs font-medium text-amber-800">
-              <li v-for="p in r.problems" :key="problemText(p)">{{ problemText(p) }}.</li>
+              <li v-for="(p, i) in r.problems" :key="i">{{ p.name }}: {{ p.trouble }}</li>
               <li v-if="dropSoon(r)">
                 Not a full lineup, and {{ dropSoon(r) === hub.today ? 'today is' : `${short(dropSoon(r)!)} is` }} the last day to drop out.
                 <a v-if="r.scheduleUrl" :href="r.scheduleUrl" target="_blank" rel="noopener">See the schedule</a>

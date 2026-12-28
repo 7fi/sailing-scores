@@ -3,6 +3,7 @@ import type { HubPerson } from '~~/shared/types/hub'
 import type { HubLineupDraft, LineupNote, LineupSize } from '~~/shared/types/lineup'
 import { eventDates, timeLabel } from '~~/shared/utils/calendar'
 import { boatsOf, filledSeats, lineupChanges, lineupText, movePlaced, placeLabel, RESERVE, seatPlace, type Place } from '~~/shared/utils/lineup'
+import { troubleText } from '~~/shared/utils/planWeekend'
 import { copyLineup, moveInLineup, publishLineup, setLineupShape, useLineupDraft } from '~/services/hub'
 
 /**
@@ -66,17 +67,12 @@ const teams = computed(() => [...Map.groupBy(boatsOf(shape.value), (b) => (shape
 const reserves = computed(() => placed.value.filter((p) => p.place === RESERVE).map((p) => p.person))
 const count = computed(() => filledSeats(shape.value, placed.value))
 
-/** What stands in the way of someone sailing here, shortest first. */
-function trouble(p: HubPerson): string | null {
-  const note = noteOf(p)
-  if (!sailors.value.some((s) => s.key === p.key)) return 'not on the team any more'
-  if (note?.elsewhere.length) return `also at ${note.elsewhere.map((e) => e.title).join(', ')}`
-  if (note?.answer && !note.answer.free) return "can't come"
-  return null
-}
+const trouble = (p: HubPerson) =>
+  troubleText({ onTeam: sailors.value.some((s) => s.key === p.key), answer: noteOf(p)?.answer ?? null, elsewhere: noteOf(p)?.elsewhere.map((e) => e.title) ?? [] })
 const noteOf = (p: HubPerson): LineupNote | undefined => draft.value?.notes[p.key]
 const reason = (p: HubPerson) => (noteOf(p)?.answer?.free === false && noteOf(p)!.answer!.reason) || null
-const unanswered = (p: HubPerson) => !noteOf(p)?.answer
+/** Only worth a mention beside someone's name once others have answered. */
+const unanswered = (p: HubPerson) => !noteOf(p)?.answer && known.value.unknown < sailors.value.length
 /** Those with nothing in the way first, then whoever is in this lineup already, then the rest. */
 const choices = computed(() => {
   const rank = (p: HubPerson) => (trouble(p) ? 2 : placeOf.value.has(p.key) ? 1 : 0)
@@ -92,8 +88,7 @@ const known = computed(() => {
   const some = (test: (p: HubPerson) => boolean) => sailors.value.filter(test)
   return {
     cant: some((p) => noteOf(p)?.answer?.free === false),
-    elsewhere: some((p) => !!noteOf(p)?.elsewhere.length),
-    unknown: some(unanswered).length,
+    unknown: some((p) => !noteOf(p)?.answer).length,
   }
 })
 
@@ -177,7 +172,7 @@ const busy = computed(() => action.pending.value || saving.pending.value)
           <span v-if="shape.racing === 'team'" class="shrink-0 pt-0.5 whitespace-nowrap text-slate-600 max-sm:pt-2">Boat {{ b.division }}</span>
           <DivisionTag v-else-if="shape.divisions > 1" :division="b.division" class="mt-1 max-sm:mt-2.5" />
           <span v-else-if="shape.teams > 1" class="w-3 shrink-0 pt-0.5 text-slate-600 tabular-nums max-sm:pt-2">{{ b.team }}</span>
-          <div class="grid min-w-0 flex-1 gap-x-2 gap-y-1.5" :class="shape.crews === 0 ? 'max-w-64' : 'grid-cols-2'">
+          <div class="grid min-w-0 flex-1 gap-x-2 gap-y-1.5" :class="shape.crews === 0 ? 'max-w-64' : 'sm:grid-cols-2'">
             <div v-for="s in b.seats" :key="s.role + s.number" class="min-w-0">
               <SearchSelect
                 :model-value="at.get(seatPlace(s))?.key ?? null"
@@ -187,9 +182,9 @@ const busy = computed(() => action.pending.value || saving.pending.value)
                 clearable
                 @update:model-value="(key) => choose(seatPlace(s), key ?? null)"
               />
-              <p v-for="p in at.has(seatPlace(s)) ? [at.get(seatPlace(s))!] : []" :key="p.key" class="truncate text-xs text-slate-500">
-                {{ p.gradYear }}
-                <span v-if="trouble(p)" class="font-medium text-amber-800">{{ trouble(p) }}{{ reason(p) ? `: ${reason(p)}` : '' }}</span>
+              <p v-for="p in at.has(seatPlace(s)) ? [at.get(seatPlace(s))!] : []" :key="p.key" class="text-xs text-slate-500">
+                {{ p.gradYear }}<template v-if="p.gradYear && (trouble(p) || unanswered(p))">{{ ' · ' }}</template>
+                <span v-if="trouble(p)" class="font-medium text-amber-800">{{ trouble(p) }}</span>
                 <template v-else-if="unanswered(p)">no answer yet</template>
               </p>
             </div>
@@ -206,17 +201,14 @@ const busy = computed(() => action.pending.value || saving.pending.value)
       </div>
     </div>
 
-    <p v-if="known.cant.length || known.elsewhere.length || known.unknown" class="mt-1 text-xs text-slate-600">
+    <p v-if="known.cant.length || known.unknown" class="mt-1 text-xs text-slate-600">
       <template v-if="known.cant.length">
         <span class="font-medium">Can't come:</span> {{ known.cant.map((p) => (reason(p) ? `${p.name} (${reason(p)})` : p.name)).join(', ') }}.{{ ' ' }}
-      </template>
-      <template v-if="known.elsewhere.length">
-        <span class="font-medium">In another lineup:</span> {{ known.elsewhere.map((p) => `${p.name} (${noteOf(p)!.elsewhere.map((e) => e.title).join(', ')})`).join(', ') }}.{{ ' ' }}
       </template>
       <template v-if="known.unknown">{{ known.unknown }} of {{ sailors.length }} {{ known.unknown === 1 ? "hasn't" : "haven't" }} said if they can come.</template>
     </p>
     <p v-if="copied" class="mt-1 text-[13px] text-slate-600" role="status">
-      Copied.<template v-if="copied.leftOut.length"> Left out, because they aren't on the team any more: {{ copied.leftOut.join(', ') }}.</template>
+      Copied.<template v-if="copied.leftOut.length">{{ ' ' }}Left out, because they aren't on the team any more: {{ copied.leftOut.join(', ') }}.</template>
     </p>
     <FormErrors :errors="[...saving.errors.value, ...action.errors.value]" class="mt-1" />
 
@@ -230,8 +222,8 @@ const busy = computed(() => action.pending.value || saving.pending.value)
     <p v-if="changed" class="mt-1 text-xs text-slate-600">
       <template v-if="!published">Only the team's managers see this for now. Publishing shows it to the team and puts these people on the roster.</template>
       <template v-else>The team still sees the lineup from {{ when }}.</template>
-      <template v-if="draft.emails && news.emailed.length"> Publishing emails {{ listed(news.emailed) }}, unless they've turned that off.</template>
-      <template v-if="news.others.length"> {{ listed(news.others) }} {{ news.others.length === 1 ? 'has' : 'have' }} no account here, so tell them yourself.</template>
+      <template v-if="draft.emails && news.emailed.length">{{ ' ' }}Publishing emails {{ listed(news.emailed) }}, unless they've turned that off.</template>
+      <template v-if="news.others.length">{{ ' ' }}{{ listed(news.others) }} {{ news.others.length === 1 ? 'has' : 'have' }} no account here, so tell them yourself.</template>
     </p>
   </section>
 </template>

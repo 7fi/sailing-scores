@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  answerFor, crewsOnBoats, filledSeats, lineupChanges, lineupText, movePlaced, parsePlace, PLACE_PATTERN, placeLabel, RESERVE, sailsWith, seatPlace, seatsOf, weekendsOf, withEveryone,
+  answerFor, crewsOnBoats, filledSeats, lineupChanges, lineupText, movePlaced, parsePlace, PLACE_PATTERN, placeLabel, RESERVE, seatPlace, seatsOf, weekendsOf, withEveryone,
   type LineupShape, type Placed,
 } from './lineup'
 
@@ -67,11 +67,6 @@ describe('what a place is called', () => {
     expect(placeLabel('1-A-skipper-1', { ...fleet, divisions: 1 })).toBe('Skipper')
     expect(placeLabel('2-A-skipper-1', { racing: 'singlehanded', teams: 3, divisions: 1, crews: 0 })).toBe('Boat 2')
     expect(placeLabel(RESERVE, fleet)).toBe('Reserve')
-  })
-  it('finds the rest of the boat', () => {
-    const boat = at([bo, '1-A-crew-1'], [ann, '1-A-skipper-1'], [cy, '2-A-skipper-1'], [di, RESERVE])
-    expect(sailsWith(boat, '1-A-crew-1')).toEqual([ann])
-    expect(sailsWith(boat, RESERVE)).toEqual([])
   })
 })
 

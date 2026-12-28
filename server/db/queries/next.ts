@@ -14,7 +14,7 @@ import { followedBy, MAY_BE_ABOARD } from './following'
 import { hubPeople, teamsOf } from './hub'
 import { addTeamRegattas, hubEvent, hubEvents } from './hubEvents'
 import { practicesToAnswer, REMIND_DAYS } from './hubPractices'
-import { todoCount } from './hubTodo'
+import { hubTodo } from './hubTodo'
 import { summariesByIds } from './regattas'
 import { MAY_SAIL_FOR } from './sailorRacing'
 import { sailorResults } from './sailors'
@@ -135,7 +135,7 @@ async function forTeam(team: Team, viewer: Viewer, today: string) {
     events && nextPractice(team, events, viewer),
     ownRegattas(team, events, viewer, today),
     events ? practicesToAnswer(team.id, viewer.userId, today) : 0,
-    team.hub ? hubPeople(team.id).then((people) => todoCount(team.id, viewer.userId, team.manager, people, viewer.clock)) : 0,
+    team.hub ? hubPeople(team.id).then((people) => hubTodo(team.id, viewer.userId, team.manager, people, viewer.clock)) : [],
   ])
   const next = pickNext(regattas, team.manager)
   const place =
@@ -151,7 +151,7 @@ async function forTeam(team: Team, viewer: Viewer, today: string) {
     practice,
     regatta: next && { ...next, position: place?.position ?? null },
     toAnswer: unanswered > shown ? { team: ref(team), count: unanswered - shown } : null,
-    toDo: todo ? { team: ref(team), count: todo } : null,
+    toDo: todo.length ? { team: ref(team), count: todo.length, onlyWeekends: todo.every((t) => t.kind === 'weekends') } : null,
   }
 }
 

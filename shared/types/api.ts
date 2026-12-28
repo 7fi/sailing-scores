@@ -1067,8 +1067,8 @@ export interface HomeNext {
   practices: NextPractice[]
   /** Practices in the coming week they still have to answer, besides the ones above. */
   toAnswer: { team: TeamRef; count: number }[]
-  /** Other things left to do for a team (server/db/queries/hubTodo.ts). */
-  toDo: { team: TeamRef; count: number }[]
+  /** Other things left to do for a team (server/db/queries/hubTodo.ts), and whether it's only to say which weekends they can't make. */
+  toDo: { team: TeamRef; count: number; onlyWeekends: boolean }[]
   regattas: NextRegatta[]
   following: NextRegatta[]
   /** Their own last regatta, unless it's among `regattas`. */

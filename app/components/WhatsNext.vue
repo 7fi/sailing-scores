@@ -63,7 +63,11 @@ const waiting = computed(() => {
       link: `Answer ${count} more ${count === 1 ? 'practice' : 'practices'} this week${manyTeams.value ? ` for ${team.schoolName}` : ''}`,
       to: `/hub/${team.slug}`,
     })),
-    ...props.next.toDo.map(({ team, count }) => ({ text: '', link: `${count} ${count === 1 ? 'thing' : 'things'} to do for ${team.schoolName}`, to: `/hub/${team.slug}` })),
+    ...props.next.toDo.map(({ team, count, onlyWeekends }) =>
+      onlyWeekends
+        ? { text: '', link: `Say which weekends you can't make${manyTeams.value ? ` for ${team.schoolName}` : ''}`, to: `/hub/${team.slug}/weekends` }
+        : { text: '', link: `${count} ${count === 1 ? 'thing' : 'things'} to do for ${team.schoolName}`, to: `/hub/${team.slug}` },
+    ),
     ...(claims ? [{ text: `${claims === 1 ? 'A sailor is' : `${claims} sailors are`} waiting for you to confirm who they are.`, link: 'Review', to: '/profile#claims' }] : []),
     ...(requests ? [{ text: `${requests === 1 ? 'Someone is' : `${requests} people are`} asking to manage a team.`, link: 'Review', to: '/profile#requests' }] : []),
   ]

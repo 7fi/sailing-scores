@@ -137,7 +137,10 @@ async function deleteRegatta() {
       <section v-if="rpMissing.length">
         <SectionHeading>RP not complete <span class="font-normal normal-case">{{ rpMissing.length }} of {{ data.entries.length }}</span></SectionHeading>
         <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
-          <li v-for="m in rpMissing" :key="m.entryId" class="px-2 py-0.5">
+          <li v-if="rpMissing.some((m) => m.nobody)" class="px-2 py-0.5">
+            <span class="font-medium">Nobody yet:</span> {{ rpMissing.filter((m) => m.nobody).map((m) => `${m.schoolName} ${m.name}`).join(', ') }}
+          </li>
+          <li v-for="m in rpMissing.filter((m) => !m.nobody)" :key="m.entryId" class="px-2 py-0.5">
             <span class="font-medium">{{ m.schoolName }} {{ m.name }}</span> <span class="text-slate-600">{{ missingText(m, { divisions: data.details.divisionCount, teamRacing: !!data.teamRacing }) }}</span>
           </li>
         </ul>
