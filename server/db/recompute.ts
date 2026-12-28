@@ -2,6 +2,7 @@ import type mysql from 'mysql2/promise'
 import type { Scoring } from '../../shared/types/api'
 import { DIVISIONS, scoreRegatta, type Division, type FinishCode, type ScoringInput } from '../../shared/scoring'
 import { recomputeTeamRegatta } from './recomputeTeam'
+import { divisionResultStatements, entryResultStatements } from './results'
 import { oneByOne, type Runner, type Statement } from './statements'
 
 type Queryable = Pick<mysql.Connection, 'query'>
@@ -97,33 +98,10 @@ export function resultStatements(regattaId: number, input: ScoringInput): Statem
     statements.push(['UPDATE races SET counted = TRUE WHERE regatta_id = ? AND id IN (?)', [regattaId, out.countedRaceIds]])
   }
 
-  statements.push(['DELETE FROM entry_division_results WHERE regatta_id = ?', [regattaId]])
-  statements.push(['DELETE FROM entry_results WHERE regatta_id = ?', [regattaId]])
-  if (out.divisionResults.length) {
-    statements.push([
-      `INSERT INTO entry_division_results
-         (entry_id, division, regatta_id, race_points, penalty_points, points, position, tiebreak_note)
-       VALUES ?`,
-      [
-        out.divisionResults.map((r) => [
-          r.entryId,
-          r.division,
-          regattaId,
-          r.racePoints,
-          r.penaltyPoints,
-          r.points,
-          r.rank,
-          r.tiebreakNote,
-        ]),
-      ],
-    ])
-  }
-  if (out.entryResults.length) {
-    statements.push([
-      'INSERT INTO entry_results (entry_id, regatta_id, points, position, tiebreak_note) VALUES ?',
-      [out.entryResults.map((r) => [r.entryId, regattaId, r.points, r.rank, r.tiebreakNote])],
-    ])
-  }
+  statements.push(
+    ...divisionResultStatements(regattaId, out.divisionResults.map(({ rank, ...r }) => ({ ...r, position: rank }))),
+    ...entryResultStatements(regattaId, out.entryResults.map(({ rank, ...r }) => ({ ...r, position: rank }))),
+  )
 
   statements.push(['UPDATE regattas SET entry_count = ?, races_counted = ? WHERE id = ?', [
     input.entryIds.length,

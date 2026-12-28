@@ -24,7 +24,7 @@ const links = computed(() => [
   { to: '/rankings', label: 'Rankings', active: route.path.startsWith('/rankings') },
   { to: '/teams', label: 'Teams', active: false },
   { to: '/venues', label: 'Venues', active: false },
-  ...(me.value.user ? [{ to: '/following', label: 'Following', active: false }] : []),
+  { to: '/following', label: 'Following', active: false },
   // Site admins only.
   ...(me.value.isAdmin ? [{ to: '/admin/users', label: 'Admin', active: route.path.startsWith('/admin') }] : []),
 ])

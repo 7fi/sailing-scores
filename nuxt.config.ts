@@ -44,6 +44,10 @@ export default defineNuxtConfig({
     '/account': { redirect: '/profile' },
     // Public read APIs are cached briefly (stale-while-revalidate) so live regattas stay fresh.
     '/api/**': { cache: { maxAge: 30, swr: true } },
+    // With swr, whoever comes first after a quiet spell gets the last answer however old it is, and scores from
+    // hours ago would look live. These are worked out again once they're 30 seconds old.
+    '/api/regattas/**': { cache: { maxAge: 30, swr: false } },
+    '/api/seasons/**': { cache: { maxAge: 30, swr: false } },
     // Never cache auth or anything that depends on who is signed in: the route cache keys on the URL only.
     '/api/auth/**': { cache: false },
     '/api/me': { cache: false },
@@ -53,6 +57,8 @@ export default defineNuxtConfig({
     '/api/hub/**': { cache: false },
     // What an unsubscribe link is for and whether it has been used.
     '/api/unsubscribe': { cache: false },
+    // The answer depends on the list in the request's body, which the cache doesn't look at.
+    '/api/following/**': { cache: false },
     // A profile says whether it's yours; profiles are cheap to read.
     '/api/profiles/**': { cache: false },
   },

@@ -132,11 +132,11 @@ async function setFinal(value: boolean) {
             type="button"
             class="btn-link"
             :disabled="status.pending.value || !!notReady"
-            :title="notReady"
             @click="setFinal(true)"
           >
             Finalize
           </button>
+          <span v-if="notReady" class="text-slate-500">{{ ' ' }}{{ notReady }}</span>
         </template>
       </p>
       <FormErrors :errors="status.errors.value" />

@@ -1,5 +1,5 @@
 /**
- * Request bodies for /api/me and /api/manage. The server validates with these;
+ * Request bodies for /api/me, /api/manage and /api/following. The server validates with these;
  * pages import only the inferred types.
  */
 import { z } from 'zod'
@@ -9,7 +9,7 @@ import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate } from '../utils/calendar'
 import { DIVISION_GROUPS, FLEET_GROUPS, RACING_KINDS, WIND_GROUPS } from '../utils/sailorStats'
 import {
-  ATTENDANCE_MARKS, COACH_NOTE_MAX, HUB_CAR_MODES, HUB_EVENT_KINDS, MANAGER_ROLES, MAX_CAR_SEATS, MAX_DAYS_EARLY, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES,
+  ATTENDANCE_MARKS, COACH_NOTE_MAX, HUB_CAR_MODES, HUB_EVENT_KINDS, KEPT_FOLLOWS_MAX, MANAGER_ROLES, MAX_CAR_SEATS, MAX_DAYS_EARLY, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES,
   REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS,
 } from './constants'
 
@@ -89,6 +89,11 @@ export const penaltyInput = z.object({
   comment: z.string().trim().max(255).nullable(),
 })
 export type PenaltyInput = z.infer<typeof penaltyInput>
+
+// ---------------------------------------------------------------- following
+
+/** Slugs of the sailors someone follows without an account: to say what they're doing, or to add to the account they log in to. */
+export const keptFollowsInput = z.object({ sailors: z.array(z.string().min(1).max(96)).max(KEPT_FOLLOWS_MAX) })
 
 // ---------------------------------------------------------------- team racing
 

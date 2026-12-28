@@ -9,7 +9,10 @@ const route = useRoute()
 const regatta = computed(() => ({ season: String(route.params.season), slug: String(route.params.regatta) }))
 const { data, error, refresh } = await useRegatta(regatta)
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Regatta not found', fatal: true })
-useLiveRefresh(refresh, () => data.value?.regatta.status === 'in_progress')
+const live = computed(() => data.value?.regatta.status === 'in_progress')
+const { boats, refresh: refreshBoats } = useFollowedBoats(regatta, live)
+useLiveRefresh(() => Promise.all([refresh(), refreshBoats()]), live)
+const changes = useLiveChanges(() => data.value)
 useSeoMeta({ title: () => data.value?.regatta.name ?? 'Regatta' })
 useLinkPreview(() => data.value && regattaPreview(data.value.regatta, undefined, data.value.standings))
 /** The charts need a couple of races before there's a story to tell. */
@@ -18,10 +21,11 @@ const charts = computed(() => (data.value && !data.value.teamRacing ? data.value
 
 <template>
   <div v-if="data">
-    <RegattaHeader :regatta="data.regatta" />
-    <TeamRaceStandings v-if="data.teamRacing" :standings="data.standings" :racing="data.teamRacing" />
+    <RegattaHeader :regatta="data.regatta" :updated="data.scored.changedAt" />
+    <LiveNote :live="live" :changes="changes" />
+    <TeamRaceStandings v-if="data.teamRacing" :standings="data.standings" :racing="data.teamRacing" :live="live" :changes="changes" :followed="boats" />
     <div v-else class="grid items-start gap-x-6 gap-y-4 xl:grid-cols-[auto_minmax(0,1fr)]">
-      <StandingsTable :regatta="data.regatta" :standings="data.standings" />
+      <StandingsTable :regatta="data.regatta" :standings="data.standings" :live="live" :changes="changes" :followed="boats" />
       <RaceProgressChart
         v-if="charts"
         :regatta="data.regatta"

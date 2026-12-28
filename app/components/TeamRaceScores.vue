@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import type { RpRow, StandingRow, TeamRace, TeamRacing } from '~~/shared/types/api'
+import type { FollowedBoat, RpRow, StandingRow, TeamRace, TeamRacing } from '~~/shared/types/api'
+import type { LiveChanges } from '~/composables/useLiveChanges'
 import { raceRanges } from '~~/shared/utils/format'
 import { notCountedBecause } from '~~/shared/utils/teamRacing'
 
 /**
  * Every race of a team racing regatta: by default a grid of team against team for each round, or
- * with `?view=races` a list in sailing order, which `?team=<entry id>` narrows to one team's.
+ * with `?view=races` a list in sailing order, which `?team=<entry id>` narrows to one team's. While it's being
+ * sailed (`live`), races new to the reader are marked, and teams the visitor follows someone on are highlighted.
  */
-const props = defineProps<{ standings: StandingRow[]; racing: TeamRacing; rp: RpRow[] }>()
+const props = withDefaults(
+  defineProps<{ standings: StandingRow[]; racing: TeamRacing; rp: RpRow[]; live?: boolean; changes?: LiveChanges | null; followed?: FollowedBoat[] }>(),
+  { changes: null, followed: () => [] },
+)
+const marked = computed(() => new Set(props.live ? props.followed.map((b) => b.entryId) : []))
+const fresh = computed(() => (props.live && props.changes?.races['']) || [])
 
 const route = useRoute()
 const view = computed(() => (route.query.view === 'races' ? 'races' : 'rounds'))
@@ -57,7 +64,7 @@ const listed = computed(() => (focus.value ? props.racing.races.filter((r) => r.
         <TeamFocus v-if="view === 'races'" v-model="focused" :standings="standings" />
       </div>
 
-      <TeamRaceList v-if="view === 'races'" :races="listed" :standings="standings" :rounds="racing.rounds" :rp="rp" :focus="focus" />
+      <TeamRaceList v-if="view === 'races'" :races="listed" :standings="standings" :rounds="racing.rounds" :rp="rp" :focus="focus" :marked="marked" :fresh="fresh" />
       <div v-else class="space-y-4">
         <section v-for="s in sections" :key="s.key">
           <template v-if="s.teams">
@@ -67,14 +74,16 @@ const listed = computed(() => (focus.value ? props.racing.races.filter((r) => r.
                 {{ s.races.length === 1 ? 'Race' : 'Races' }} {{ raceRanges(s.races.map((r) => r.number)) }}<template v-if="s.aside"> · {{ s.aside }}</template>
               </span>
             </SectionHeading>
-            <TeamRaceGrid :teams="s.teams" :standings="standings" :rounds="racing.rounds" :races="s.races" :rp="rp" />
+            <TeamRaceGrid :teams="s.teams" :standings="standings" :rounds="racing.rounds" :races="s.races" :rp="rp" :marked="marked" :fresh="fresh" />
           </template>
-          <TeamRaceList v-else :races="s.races" :standings="standings" :rounds="racing.rounds" :rp="rp" />
+          <TeamRaceList v-else :races="s.races" :standings="standings" :rounds="racing.rounds" :rp="rp" :marked="marked" :fresh="fresh" />
         </section>
       </div>
       <p class="mt-1.5 text-xs text-slate-500">
-        W 1-2-5 means the team's three boats finished 1st, 2nd and 5th, and it won. Hover a race to see who sailed it.
+        W 1-2-5 means the team's three boats finished 1st, 2nd and 5th, and it won. Hover or tap a race to see who sailed it.
+        <NuxtLink to="/scoring#team-racing">How team racing works</NuxtLink>
       </p>
+      <FollowedNote v-if="live" :boats="followed" />
 
       <section v-if="racing.penalties.length" class="mt-4 max-w-2xl">
         <SectionHeading>Penalties</SectionHeading>

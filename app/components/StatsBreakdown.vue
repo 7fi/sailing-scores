@@ -37,9 +37,9 @@ const shown = computed(() => (all.value || ordered.value.length <= SHORT + 2 ? o
           <tr>
             <th scope="col" class="px-2 py-1 text-left"><span class="sr-only">{{ statHeadings[dimension] }}</span></th>
             <th scope="col" class="w-13 px-2 py-1 text-right">Races</th>
-            <th scope="col" class="w-[24%] py-1 pl-2 text-left" :title="team ? 'The share of races won' : 'The share of the other boats they beat'">{{ team ? 'Won' : 'Beat' }}</th>
+            <th scope="col" class="w-[24%] py-1 pl-2 text-left" ><Hint :text="team ? 'The share of races won' : 'The share of the other boats they beat'">{{ team ? 'Won' : 'Beat' }}</Hint></th>
             <th scope="col" class="w-11 py-1 pr-2 text-right"><span class="sr-only">Percent</span></th>
-            <th scope="col" class="w-20 px-2 py-1 text-right" :title="team ? undefined : 'Average place, and boats in the race'">{{ team ? 'Record' : 'Place' }}</th>
+            <th scope="col" class="w-20 px-2 py-1 text-right" ><template v-if="team">Record</template><Hint v-else text="Average place, and boats in the race">Place</Hint></th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">

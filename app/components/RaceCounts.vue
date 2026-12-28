@@ -26,7 +26,7 @@ const has = (key: 'rank' | 'regattas') => props.rows.some((r) => r[key] != null)
         <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
           <tr>
             <th scope="col" class="px-2 py-1 text-left">{{ what }}</th>
-            <th v-if="has('rank')" scope="col" class="px-2 py-1 text-right" title="Where the two of them rank as a pair">Rank</th>
+            <th v-if="has('rank')" scope="col" class="px-2 py-1 text-right"><Hint text="Where the two of them rank as a pair">Rank</Hint></th>
             <th v-if="has('regattas')" scope="col" class="px-2 py-1 text-right">Regattas</th>
             <th scope="col" class="px-2 py-1 text-right">Races</th>
           </tr>

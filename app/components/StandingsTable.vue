@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import type { RegattaSummary, StandingRow } from '~~/shared/types/api'
+import type { FollowedBoat, RegattaSummary, StandingRow } from '~~/shared/types/api'
+import type { LiveChanges } from '~/composables/useLiveChanges'
 import type { Column } from '~/types/table'
 import { DIVISIONS } from '~~/shared/scoring/types'
 import { pts } from '~~/shared/utils/format'
 
-/** `plain` has no links, for a look at the standings that shouldn't lead anywhere else. */
-const props = defineProps<{ regatta: RegattaSummary; standings: StandingRow[]; plain?: boolean }>()
+/** `plain` has no links, for a look at the standings that shouldn't lead anywhere else. `live` while it's being sailed: `changes` marks who has moved, `followed` highlights the boats of sailors the visitor follows. */
+const props = withDefaults(
+  defineProps<{ regatta: RegattaSummary; standings: StandingRow[]; plain?: boolean; live?: boolean; changes?: LiveChanges | null; followed?: FollowedBoat[] }>(),
+  { changes: null, followed: () => [] },
+)
+const followedIds = computed(() => new Set(props.live ? props.followed.map((b) => b.entryId) : []))
+const rowClass = (r: StandingRow) =>
+  [followedIds.value.has(r.entryId) && 'bg-navy-50 font-semibold', props.live && props.changes?.moved[r.entryId] && 'fade-new'].filter(Boolean).join(' ')
 
 const divisions = computed(() => DIVISIONS.slice(0, props.regatta.divisionCount))
 const single = computed(() => props.regatta.singlehanded)
@@ -32,25 +39,22 @@ const columns = computed<Column<StandingRow>[]>(() => [
     <p v-if="!scored && standings.length" class="mb-1 text-[13px] text-slate-500">
       No races scored yet.<template v-if="divisions.length > 1"> Standings appear once every division has finished a race.</template>
     </p>
-    <DataTable :columns="columns" :rows="standings" :row-key="(r) => r.entryId" :row-link="plain ? undefined : (r) => (r.sailor ? `/profile/${r.sailor.slug}` : `/teams/${r.team.slug}`)" fit>
+    <DataTable :columns="columns" :rows="standings" :row-key="(r) => r.entryId" :row-link="plain ? undefined : (r) => (r.sailor ? `/profile/${r.sailor.slug}` : `/teams/${r.team.slug}`)" :row-class="rowClass" fit>
       <template #cell-position="{ row }">
-        <span class="font-semibold tabular-nums">{{ row.position ?? '–' }}</span>
+        <span class="font-semibold whitespace-nowrap tabular-nums">
+          <PlacesMoved v-if="live" :position="row.position" :moved="changes?.moved[row.entryId]" />{{ row.position ?? '–' }}
+        </span>
       </template>
       <template #cell-team="{ row }">
         <span class="flex items-center sm:pr-4 sm:whitespace-nowrap">
           <EntryLink :team="row.team" :name="row.entryName" :sailor="row.sailor" :plain="plain" stack />
-          <sup v-if="row.tiebreakNote" class="ml-0.5 text-navy-500" :title="row.tiebreakNote">*</sup>
+          <Hint v-if="row.tiebreakNote" :text="row.tiebreakNote" mark class="ml-0.5 text-navy-500">*</Hint>
         </span>
       </template>
       <template v-for="d in divisions" :key="d" #[`cell-div-${d}`]="{ row }">
         <span v-if="row.divisions[d]" class="whitespace-nowrap tabular-nums">
           {{ pts(row.divisions[d]!.points)
-          }}<span
-            v-if="row.divisions[d]!.penaltyPoints"
-            class="text-red-700"
-            :title="`Includes ${pts(row.divisions[d]!.penaltyPoints)} penalty points`"
-            >*</span
-          >
+          }}<Hint v-if="row.divisions[d]!.penaltyPoints" :text="`Includes ${pts(row.divisions[d]!.penaltyPoints)} penalty points`" mark class="text-red-700">*</Hint>
         </span>
         <span v-else class="text-slate-400">–</span>
       </template>
@@ -63,6 +67,8 @@ const columns = computed<Column<StandingRow>[]>(() => [
       <li v-for="n in notes" :key="n.entryId">
         <span class="text-slate-700">* {{ entryText({ ...n, name: n.entryName }) }}:</span> {{ n.tiebreakNote }}
       </li>
+      <li><NuxtLink to="/scoring#ties">How ties are broken</NuxtLink></li>
     </ul>
+    <FollowedNote v-if="live" :boats="followed" :singlehanded="single" />
   </div>
 </template>

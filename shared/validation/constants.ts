@@ -44,3 +44,5 @@ export const MESSAGE_MAX = 4000
 export const NOTIFICATION_KINDS = ['my_results', 'followed_results', 'practices', 'rosters', 'claims'] as const
 /** The ones people get unless they turn them off: those that ask something of them. The others wait until they're turned on. */
 export const NOTIFICATIONS_ON_AT_FIRST: readonly (typeof NOTIFICATION_KINDS)[number][] = ['practices', 'rosters', 'claims']
+/** Sailors someone can follow without an account, in their browser. Each request about them sends the whole list. */
+export const KEPT_FOLLOWS_MAX = 100

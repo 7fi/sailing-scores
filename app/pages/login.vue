@@ -23,6 +23,7 @@ async function submit() {
     return
   }
   await refreshMe()
+  await moveFollowsToAccount()
   await navigateTo(next.value)
 }
 </script>
@@ -54,5 +55,6 @@ async function submit() {
     <p class="text-[13px] text-slate-600" :class="me.canEmail ? 'mt-1' : 'mt-3'">
       No account? <NuxtLink :to="{ path: '/register', query: route.query }">Register</NuxtLink>
     </p>
+    <KeptFollowsNote />
   </div>
 </template>

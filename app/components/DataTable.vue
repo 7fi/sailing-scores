@@ -131,7 +131,7 @@ const alignClass = (col: Column<T>) =>
             <td
               v-for="(col, i) in columns"
               :key="col.key"
-              :class="[comfortable ? 'px-2 py-2 sm:px-2.5' : 'px-1.5 py-1 sm:px-2', alignClass(col), col.class]"
+              :class="[comfortable ? 'px-2 py-1.5 sm:px-2.5 sm:py-2' : 'px-1.5 py-1 sm:px-2', alignClass(col), col.class]"
             >
               <RowLink v-if="rowLink && i === 0" :to="rowLink(row)" />
               <slot :name="`cell-${col.key}`" :row="row">{{ (row as Record<string, unknown>)[col.key] }}</slot>

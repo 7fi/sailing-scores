@@ -22,15 +22,6 @@ export const SINGLEHANDED_SCORING = 'Singlehanded'
 /** Techscore scorings that are fleet racing. */
 export const FLEET_SCORINGS = new Set(['1 Division', '2 Divisions', '3 Divisions', '4 Divisions', 'Combined', SINGLEHANDED_SCORING])
 
-export const CONFERENCES = [
-  ['NEISA', 'New England Intercollegiate Sailing Association'],
-  ['MAISA', 'Middle Atlantic Intercollegiate Sailing Association'],
-  ['SAISA', 'South Atlantic Intercollegiate Sailing Association'],
-  ['SEISA', 'Southeastern Intercollegiate Sailing Association'],
-  ['MCSA', 'Midwest Collegiate Sailing Association'],
-  ['PCCSC', 'Pacific Coast Collegiate Sailing Conference'],
-  ['NWICSA', 'Northwest Intercollegiate Sailing Association'],
-] as const
 /** The rating data folds the Northwest into PCCSC; these teams sail in NWICSA. */
 export const NWICSA = new Set([
   'washington-nwicsa', 'western-washington', 'puget-sound', 'gonzaga', 'oregon', 'oregon-state', 'portland-state', 'lewis-clark',

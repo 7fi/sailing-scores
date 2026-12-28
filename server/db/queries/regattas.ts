@@ -1,8 +1,9 @@
 import type { Division, FinishCode } from '../../../shared/scoring'
 import { query, queryOne } from '../../utils/db'
-import type { EntrySailor, FullScores, RegattaStatus, RegattaSummary, RegattaType, RpRow, Scoring, StandingRow, TeamRef } from '../../../shared/types/api'
+import type { EntrySailor, FullScores, RegattaLeader, RegattaStatus, RegattaSummary, RegattaType, RpRow, ScoredSoFar, Scoring, StandingRow, TeamRacing, TeamRef } from '../../../shared/types/api'
+import { racesSailed } from '../../../shared/utils/liveChanges'
 import { teamRacing } from './teamRacing'
-import { entrySailorJson, parseEntrySailor, parseTeamRef, parseTeamRefs, teamRefJson } from './teamRef'
+import { entrySailorJson, hostsJson, leaderJson, parseEntrySailor, parseLeader, parseTeamRefs } from './teamRef'
 
 interface SummaryRow {
   id: number
@@ -25,7 +26,7 @@ interface SummaryRow {
   venue_name: string | null
   boat_class: string | null
   hosts: TeamRef[] | string | null
-  leader: TeamRef | string | null
+  leader: RegattaLeader | string | null
 }
 
 /** Shared SELECT for regatta lists. Callers append a fixed WHERE/ORDER clause; values go in params. */
@@ -33,13 +34,7 @@ const SUMMARY_SELECT = `
   SELECT r.id, r.slug, s.slug AS season_slug, r.name, r.start_date, r.end_date, r.status, r.type,
          r.scoring, r.participant, r.division_count, r.singlehanded, r.entry_count, r.races_counted,
          v.slug AS venue_slug, v.name AS venue_name, v.latitude AS venue_latitude, v.longitude AS venue_longitude, b.name AS boat_class,
-         (SELECT JSON_ARRAYAGG(${teamRefJson('t')})
-            FROM regatta_hosts h JOIN teams t ON t.id = h.team_id
-           WHERE h.regatta_id = r.id) AS hosts,
-         (SELECT ${teamRefJson('t')}
-            FROM entry_results er JOIN entries e ON e.id = er.entry_id JOIN teams t ON t.id = e.team_id
-           WHERE er.regatta_id = r.id AND er.position = 1
-           ORDER BY t.school_name LIMIT 1) AS leader
+         ${hostsJson('r')} AS hosts, ${leaderJson('r')} AS leader
     FROM regattas r
     JOIN seasons s ON s.id = r.season_id
     LEFT JOIN venues v ON v.id = r.venue_id
@@ -66,7 +61,7 @@ export function toSummary(row: SummaryRow): RegattaSummary {
       : null,
     boatClass: row.boat_class,
     hosts: parseTeamRefs(row.hosts),
-    leader: parseTeamRef(row.leader),
+    leader: parseLeader(row.leader),
   }
 }
 
@@ -187,6 +182,28 @@ export async function standings(regattaId: number): Promise<StandingRow[]> {
 }
 
 // ---------------------------------------------------------------- full scores
+
+/**
+ * When a regatta's scores last changed (ISO): a result came out different (db/results.ts), or a race was added
+ * that doesn't count yet.
+ */
+export async function scoresChangedAt(regattaId: number): Promise<string | null> {
+  const [row] = await query<{ at: number | null }>(
+    `SELECT UNIX_TIMESTAMP(MAX(at)) AS at FROM (
+       SELECT MAX(computed_at) AS at FROM entry_results WHERE regatta_id = ?
+       UNION ALL SELECT MAX(computed_at) FROM entry_division_results WHERE regatta_id = ?
+       UNION ALL SELECT MAX(created_at) FROM races WHERE regatta_id = ?
+     ) x`,
+    [regattaId, regattaId, regattaId],
+  )
+  return row?.at ? new Date(Number(row.at) * 1000).toISOString() : null
+}
+
+/** For the live view, from scores already read. */
+export async function scoredSoFar(regatta: RegattaSummary, scored: Pick<FullScores, 'races'> | TeamRacing): Promise<ScoredSoFar> {
+  const races = racesSailed(regatta, scored)
+  return { races, changedAt: Object.values(races).some((r) => r.length) ? await scoresChangedAt(regatta.id) : null }
+}
 
 export async function fullScores(regattaId: number): Promise<FullScores> {
   const [races, finishes, penalties] = await Promise.all([
