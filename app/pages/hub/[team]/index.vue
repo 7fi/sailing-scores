@@ -90,8 +90,8 @@ const arrow = 'inline-flex size-6 items-center justify-center rounded border bor
     </template>
     <HubEventTable v-else :events="events" :empty="past ? 'No past events.' : 'Nothing coming up.'" />
     <p v-if="hub.manager && !calendar && !past" class="mt-1.5 text-xs text-slate-500">
-      Regattas you host or are entered in show up here by themselves. Techscore doesn't list the teams going until racing
-      starts, so add the others with Add regatta.
+      Regattas you host, have a berth in on the season's schedule, or are entered in show up here by themselves. Add others,
+      like ones you're an alternate for, with Add regatta.
     </p>
   </div>
 </template>

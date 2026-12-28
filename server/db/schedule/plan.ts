@@ -4,6 +4,7 @@
  */
 import type { ReportEvent, ScheduleReport, ScheduleSource } from '../../../shared/types/schedule'
 import { dateRange } from '../../../shared/utils/format'
+import { SCHEDULE_SHEETS } from '../../../shared/utils/schedule'
 import { addDays } from '../../../shared/utils/weekend'
 import { teamOf } from './codes'
 import type { ListedEvent, ListedTeam } from './event'
@@ -113,7 +114,7 @@ export function makePlan(state: State, readings: Reading[], today: string, { for
       findRenamed(now, coming, state.teams)
       const why = force ? null : looksBroken(coming, now)
       if (why) {
-        report.warnings.push(`${tab.name} (${source}): ${why} Nothing from it was changed.`)
+        report.warnings.push(`${tab.name} (${SCHEDULE_SHEETS[source].name}): ${why} Nothing from it was changed.`)
         continue
       }
       listed.push(...now)
@@ -239,7 +240,9 @@ export function whyNotAdded(event: ListedEvent, hosts: Team[], today: string): s
   if (event.cancelled) return 'It was called off.'
   const conference = conferenceOf(event.source)
   if (!conference) return null
-  if (event.type === 'championship' || /\bicsa\b|\bnationals?\b|\bsemi-?\s?finals?\b/i.test(event.name)) return "A national championship, which is ICSA's sheet's to add."
+  const national = event.type === 'championship' || /\bicsa\b|\bnationals?\b|\bsemi-?\s?finals?\b/i.test(event.name)
+  // A qualifier for one is the conference's own.
+  if (national && !/qualif/i.test(event.name)) return "A national championship, which is ICSA's sheet's to add."
   // The same regatta under a name too different to recognise would be added twice.
   if (hosts.length && !hosts.some((t) => t.conference === conference || (conference === 'PCCSC' && t.conference === 'NWICSA'))) {
     return `Hosted outside ${conference}, so it's another sheet's to add.`
@@ -276,7 +279,9 @@ export function describeChange(before: ListedEvent, after: ListedEvent): string 
     const added = now!.filter((t) => !old!.includes(t))
     if (added.length) parts.push(`${label}: ${added.join(', ')}`)
     if (status !== 'scheduled') continue
-    const left = old!.filter((t) => !now!.includes(t))
+    // Those that dropped out are said as that.
+    const drops = after.teams.filter((t) => t.status === 'dropped').map(boat)
+    const left = old!.filter((t) => !now!.includes(t) && !drops.includes(t))
     if (left.length) parts.push(`out: ${left.join(', ')}`)
   }
   return parts.join('; ') || null

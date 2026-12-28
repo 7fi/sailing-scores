@@ -48,6 +48,11 @@ async function joinChosen() {
 // ---------------------------------------------------------------- the last reading
 const sheet = (e: Pick<ReportEvent, 'source'>) => SCHEDULE_SHEETS[e.source].name
 const report = computed(() => data.value?.report)
+const readTabs = computed(() => report.value?.tabs.filter((t) => !t.error).length ?? 0)
+/** The tabs that couldn't be read, by what went wrong, which is usually the same for all. */
+const unread = computed(() =>
+  [...Map.groupBy(report.value?.tabs.filter((t) => t.error) ?? [], (t) => t.error!)].map(([error, tabs]) => ({ error, tabs: tabs.map((t) => `${t.name} (${sheet(t)})`) })),
+)
 const lists = computed(() => {
   const r = report.value
   if (!r) return []
@@ -64,6 +69,8 @@ const joins = computed(() => {
   return (data.value?.joins ?? []).filter((j) => !q || [j.regatta.name, ...j.events.map((e) => e.name)].some((n) => n.toLowerCase().includes(q)))
 })
 const days = (r: { startDate: string; endDate: string }) => dateRange(r.startDate, r.endDate, true)
+// The tables only have what's ahead, so the year goes without saying.
+const coming = (r: { startDate: string; endDate: string }) => dateRange(r.startDate, r.endDate)
 const to = (r: { season: string; slug: string }) => `/${r.season}/${r.slug}`
 </script>
 
@@ -81,11 +88,11 @@ const to = (r: { season: string; slug: string }) => `/${r.season}/${r.slug}`
           <p class="text-[13px]">
             {{ data.readAt }}.
             <template v-if="!data.finished">It didn't finish, so nothing was changed. </template>
-            <template v-else-if="report && !lists.length">Nothing had changed. </template>
-            <template v-if="report">Read {{ report.tabs.filter((t) => !t.error).length }} of {{ report.tabs.length }} sheets, with {{ report.requests }} requests.</template>
+            <template v-else-if="readTabs && !lists.length">Nothing had changed. </template>
+            <template v-if="report">Read {{ readTabs }} of {{ report.tabs.length }} sheets, with {{ report.requests }} requests.</template>
           </p>
-          <ul v-if="report && (report.warnings.length || report.tabs.some((t) => t.error))" class="mt-1 list-disc pl-5 text-[13px]">
-            <li v-for="t in report.tabs.filter((x) => x.error)" :key="`${t.source}${t.gid}`" class="font-medium">Couldn't read {{ t.name }} ({{ sheet(t) }}): {{ t.error }}</li>
+          <ul v-if="report && (report.warnings.length || unread.length)" class="mt-1 list-disc pl-5 text-[13px]">
+            <li v-for="u in unread" :key="u.error" class="font-medium">Couldn't read {{ u.tabs.join(', ') }}: {{ u.error }}</li>
             <li v-for="w in report.warnings" :key="w">{{ w }}</li>
           </ul>
           <p v-if="report?.unknownCodes.length" class="mt-1 text-[13px]">
@@ -113,12 +120,15 @@ const to = (r: { season: string; slug: string }) => `/${r.season}/${r.slug}`
           <table class="text-[13px] leading-5">
             <tbody v-for="d in data.duplicates" :key="`${d.keep.regatta.id}-${d.gone.regatta.id}`" class="border-b border-slate-200 last:border-0">
               <tr v-for="(r, i) in [d.keep, d.gone]" :key="r.regatta.id">
-                <td class="px-2 py-0.5 whitespace-nowrap text-slate-600 tabular-nums">{{ days(r.regatta) }}</td>
-                <td class="px-2 py-0.5"><NuxtLink :to="to(r.regatta)" target="_blank" class="font-medium">{{ r.regatta.name }}</NuxtLink></td>
+                <td class="px-2 py-0.5 align-top whitespace-nowrap text-slate-600 tabular-nums">{{ coming(r.regatta) }}</td>
+                <td class="px-2 py-0.5 align-top">
+                  <NuxtLink :to="to(r.regatta)" target="_blank" class="font-medium">{{ r.regatta.name }}</NuxtLink>
+                  <span class="ml-1 text-slate-500 sm:hidden">{{ r.from }}</span>
+                </td>
                 <td class="hidden px-2 py-0.5 text-slate-600 sm:table-cell">{{ r.regatta.hosts.map((h) => h.schoolName).join(', ') }}</td>
-                <td class="px-2 py-0.5 whitespace-nowrap text-slate-500">{{ r.from }}</td>
+                <td class="hidden px-2 py-0.5 whitespace-nowrap text-slate-500 sm:table-cell">{{ r.from }}</td>
                 <td v-if="!i" rowspan="2" class="px-2 py-1 align-top">
-                  <span class="flex gap-1">
+                  <span class="flex flex-col gap-1 sm:flex-row">
                     <button type="button" class="btn" :disabled="action.pending.value" @click="joinPair(d)">Join</button>
                     <button type="button" class="btn" :disabled="action.pending.value" @click="different(d)">Different</button>
                   </span>
@@ -136,7 +146,7 @@ const to = (r: { season: string; slug: string }) => `/${r.season}/${r.slug}`
           <table class="text-[13px] leading-5">
             <tbody class="divide-y divide-slate-100">
               <tr v-for="u in data.unmatched" :key="u.event.id">
-                <td class="px-2 py-1 align-top whitespace-nowrap text-slate-600 tabular-nums">{{ days(u.event) }}</td>
+                <td class="px-2 py-1 align-top whitespace-nowrap text-slate-600 tabular-nums">{{ coming(u.event) }}</td>
                 <td class="px-2 py-1 align-top">
                   <span class="font-medium">{{ u.event.name }}</span> <span class="text-slate-500">{{ sheet(u.event) }}</span>
                   <span class="block text-slate-600">{{ u.event.note }}</span>
@@ -177,7 +187,7 @@ const to = (r: { season: string; slug: string }) => `/${r.season}/${r.slug}`
             <table class="leading-5">
               <tbody class="divide-y divide-slate-100">
                 <tr v-for="j in joins" :key="j.regatta.id">
-                  <td class="px-2 py-1 align-top whitespace-nowrap text-slate-600 tabular-nums">{{ days(j.regatta) }}</td>
+                  <td class="px-2 py-1 align-top whitespace-nowrap text-slate-600 tabular-nums">{{ coming(j.regatta) }}</td>
                   <td class="px-2 py-1 align-top">
                     <NuxtLink :to="to(j.regatta)" target="_blank" class="font-medium">{{ j.regatta.name }}</NuxtLink>
                     <span class="block text-slate-500">{{ j.from }}</span>

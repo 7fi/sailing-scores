@@ -186,7 +186,8 @@ export function compare(a: Subject, b: Subject): Match | null {
   const name = nameScore(a.name, b.name, [...a.hosts, ...b.hosts])
   const hosted = sharedHost(a, b)
   const near = gap <= (unsure ? 3 : 1) || (unsure && !!hosted && name >= SAME_NAME)
-  if (!near && gap > NEAR) return null
+  // A week apart and somewhere else, a name that's a bit alike means nothing.
+  if (!near && (gap > NEAR || hosted === false)) return null
   const days = !near ? 0 : a.start === b.start ? 1 : gap === 0 ? 0.8 : 0.5
   // An unknown host says nothing, so the name has to carry it.
   const score = (hosted == null ? 0.88 * name + 0.12 * days : 0.68 * name + 0.22 * Number(hosted) + 0.1 * days) - (a.women === b.women ? 0 : 0.05)

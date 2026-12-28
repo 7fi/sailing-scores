@@ -27,7 +27,7 @@ const facts = computed(() => {
     { label: 'Format', value: s.format },
     { label: 'Boats', value: s.boats },
     { label: 'Where', value: s.place },
-    { label: 'Drop out by', value: deadline ? `${deadline}${rule}` : s.dropDeadlineText },
+    { label: 'Drop out by', value: off.value ? null : deadline ? `${deadline}${rule}` : s.dropDeadlineText },
     { label: 'Notes', value: s.notes },
   ].filter((f): f is { label: string; value: string } => !!f.value)
 })
