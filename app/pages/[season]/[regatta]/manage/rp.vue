@@ -177,7 +177,7 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
                     {{ s.name }}{{ s.gradYear ? ` '${String(s.gradYear).slice(2)}` : '' }}
                   </option>
                 </select>
-                <input v-model="l.races" class="input tabular-nums" :class="teamRacing ? 'w-32' : 'w-20'" placeholder="1-4" :aria-label="`${d} ${role} races`" />
+                <input v-model="l.races" class="input tabular-nums" :class="teamRacing ? 'w-28 sm:w-32' : 'w-20'" placeholder="1-4" :aria-label="`${d} ${role} races`" />
                 <button
                   type="button"
                   class="px-1 text-slate-400 hover:text-red-700"

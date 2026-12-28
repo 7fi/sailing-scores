@@ -49,7 +49,7 @@ async function savePlaces() {
 </script>
 
 <template>
-  <section>
+  <section v-if="!locked || ties.length || (sailed && !racing.minimum.met)">
     <SectionHeading>Ties and qualifying</SectionHeading>
     <ul v-if="ties.length" class="mb-2 divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px]">
       <li v-for="tie in ties" :key="tie.entryIds.join()" class="px-2 py-1">

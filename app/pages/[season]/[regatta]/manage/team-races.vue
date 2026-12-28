@@ -111,7 +111,7 @@ const showSailOff = () => select(races.value.find((r) => racing.value.rounds[r.r
             </div>
           </div>
         </div>
-        <p class="mt-1 text-xs text-slate-500">Grey races haven't been sailed. A dot marks results that aren't saved yet.</p>
+        <p v-if="!locked" class="mt-1 text-xs text-slate-500">Grey races haven't been sailed. A dot marks results that aren't saved yet.</p>
 
         <form v-if="selected" class="mt-3" @submit.prevent="save">
           <SectionHeading>
@@ -148,7 +148,7 @@ const showSailOff = () => select(races.value.find((r) => racing.value.rounds[r.r
           </ul>
         </section>
 
-        <TeamRaceTies v-if="sailed.length || !locked" class="mt-4" @added="showSailOff" />
+        <TeamRaceTies class="mt-4" @added="showSailOff" />
       </div>
 
       <section v-if="sailed.length" class="min-w-0">

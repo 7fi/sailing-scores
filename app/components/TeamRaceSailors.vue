@@ -43,7 +43,7 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
           <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-2 py-1">
             <span class="w-5 text-right font-semibold tabular-nums">{{ t.standing.position ?? '–' }}</span>
             <TeamLink :team="t.standing.team" :suffix="t.standing.entryName" />
-            <span v-if="t.standing.record" class="ml-auto font-semibold tabular-nums">{{ recordText(t.standing.record) }}</span>
+            <span v-if="t.standing.record" class="ml-auto font-semibold whitespace-nowrap tabular-nums">{{ recordText(t.standing.record) }}</span>
           </div>
           <p v-if="!t.skippers.length" class="px-2 py-1 text-slate-500">No sailors entered.</p>
           <table v-else class="w-full">
