@@ -43,6 +43,20 @@ const toCandidate = (s: CandidateRow, season: SeasonRow) => ({
   left: hasLeft({ gradYear: s.grad_year, lastSeason: s.last_season }, season.slug),
 })
 
+/** The team's sailors who aren't on a season's roster, those who sailed most recently first. */
+export async function notOnRoster(teamId: number, season: SeasonRow) {
+  const rows = await query<CandidateRow>(
+    `SELECT * FROM (
+       SELECT s.id, s.slug, s.first_name, s.last_name, s.grad_year, ${LAST_SEASON} AS last_season
+         FROM sailors s
+        WHERE s.team_id = ?
+          AND NOT EXISTS(SELECT 1 FROM roster_entries re WHERE re.sailor_id = s.id AND re.team_id = ? AND re.season_id = ?)) x
+      ORDER BY (SELECT start_date FROM seasons se WHERE se.slug = x.last_season) DESC, last_name, first_name`,
+    [teamId, teamId, season.id],
+  )
+  return rows.map((s) => toCandidate(s, season))
+}
+
 export async function manageRoster(teamId: number, season: SeasonRow, seasons: ManageRoster['seasons']): Promise<ManageRoster> {
   const [roster, others] = await Promise.all([
     query<{ id: number; slug: string; first_name: string; last_name: string; grad_year: number | null; claimed: 0 | 1; races: number }>(
@@ -54,21 +68,13 @@ export async function manageRoster(teamId: number, season: SeasonRow, seasons: M
         ORDER BY s.grad_year, s.last_name, s.first_name`,
       [teamId, season.id],
     ),
-    query<CandidateRow>(
-      `SELECT * FROM (
-         SELECT s.id, s.slug, s.first_name, s.last_name, s.grad_year, ${LAST_SEASON} AS last_season
-           FROM sailors s
-          WHERE s.team_id = ?
-            AND NOT EXISTS(SELECT 1 FROM roster_entries re WHERE re.sailor_id = s.id AND re.team_id = ? AND re.season_id = ?)) x
-        ORDER BY (SELECT start_date FROM seasons se WHERE se.slug = x.last_season) DESC, last_name, first_name`,
-      [teamId, teamId, season.id],
-    ),
+    notOnRoster(teamId, season),
   ])
   return {
     season: { slug: season.slug, name: season.name },
     seasons,
     roster: roster.map((s) => ({ id: s.id, slug: s.slug, name: fullName(s), gradYear: s.grad_year, claimed: !!s.claimed, races: s.races })),
-    others: others.map((s) => toCandidate(s, season)),
+    others,
     previous: roster.length ? null : await previousRoster(teamId, season),
   }
 }

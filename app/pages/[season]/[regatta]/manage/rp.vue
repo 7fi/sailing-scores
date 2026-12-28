@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DIVISIONS, type Division } from '~~/shared/scoring/types'
-import { raceRanges } from '~~/shared/utils/format'
+import { dateRange, raceRanges, seasonName } from '~~/shared/utils/format'
+import { sameLineup } from '~~/shared/utils/lastLineup'
 import { inTwoBoats, lineupWarnings, parseRaceList, validateRp, type RpLineInput } from '~~/shared/validation/rp'
 import { saveEntryRp, useEntryRp } from '~/services/scoring'
 
@@ -72,11 +73,47 @@ function removeLine(d: Division, key: number) {
   lines.value[d] = (lines.value[d] ?? []).filter((l) => l.key !== key)
 }
 
+// ---------------------------------------------------------------- who to choose from
+const choices = computed(() => [
+  ...(rp.value?.roster ?? []).map((s) => ({ value: s.id, label: s.name, detail: s.gradYear ? String(s.gradYear) : undefined })),
+  ...(rp.value?.others ?? []).map((s) => ({ value: s.id, label: s.name, detail: [s.gradYear, 'not on the roster'].filter(Boolean).join(' · ') })),
+])
+const names = computed(() => new Map(choices.value.map((s) => [s.value, s.label])))
+/** Chosen, and going on the season's roster with it. */
+const joining = computed(() => {
+  const chosen = new Set(Object.values(lines.value).flatMap((d) => d.map((l) => l.sailorId)))
+  return (rp.value?.others ?? []).filter((s) => chosen.has(s.id)).map((s) => s.name)
+})
+
+// ---------------------------------------------------------------- same as last regatta
+const lastDates = computed(() => {
+  const last = rp.value?.last?.regatta
+  return last && dateRange(last.startDate, last.endDate, last.endDate.slice(0, 4) !== data.value.regatta.startDate.slice(0, 4))
+})
+const filled = ref<{ leftOut: string[]; seats: number } | null>(null)
+watch([entryId, rp], () => (filled.value = null))
+function fillFromLast() {
+  const last = rp.value!.last!
+  const typed = Object.values(lines.value).some((d) => d.some((l) => l.sailorId != null))
+  if (typed && !confirm(`Replace the lineup here with the one from ${last.regatta.name}?`)) return
+  const { seats, leftOut } = sameLineup(last.lines, {
+    divisions: divisions.value.filter((d) => allRaces(d).length),
+    crewCount: rp.value!.crewCount,
+    roster: new Set(rp.value!.roster.map((s) => s.id)),
+  })
+  lines.value = mapLines({}, (l: Line) => l)
+  for (const { division, role, sailorId } of seats) {
+    addLine(division, role)
+    lines.value[division]!.at(-1)!.sailorId = sailorId
+  }
+  filled.value = { leftOut, seats: seats.length }
+}
+
 /** Lines with a sailor chosen, as the API takes them, plus problems found on the way. */
 const parsed = computed(() => {
   const errors: string[] = []
   const body: Partial<Record<Division, RpLineInput[]>> = {}
-  const roster = new Map((rp.value?.roster ?? []).map((s) => [s.id, s.name]))
+  const roster = names.value
   for (const d of divisions.value) {
     const out: RpLineInput[] = []
     for (const l of lines.value[d] ?? []) {
@@ -102,7 +139,7 @@ const parsed = computed(() => {
 const warnings = computed(() =>
   rp.value && !locked.value
     ? lineupWarnings(teamRacing.value ? { A: Object.values(parsed.value.body).flat() } : parsed.value.body, {
-        roster: new Map(rp.value.roster.map((s) => [s.id, s.name])),
+        roster: names.value,
         combined: data.value.details.scoring === 'combined',
         elsewhere: rp.value.elsewhere,
       })
@@ -148,6 +185,15 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
             <NuxtLink :to="`/hub/${rp.entry.team.slug}/manage?season=${data.regatta.season}`">edit roster</NuxtLink>
           </span>
         </SectionHeading>
+        <div v-if="rp.last && !locked" class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+          <button type="button" class="btn max-sm:h-9" :disabled="!Object.keys(rp.races).length" @click="fillFromLast">Same as last regatta</button>
+          <span class="text-slate-600">{{ rp.last.regatta.name }}, {{ lastDates }}</span>
+        </div>
+        <p v-if="filled" class="mb-2 text-[13px] text-slate-600" role="status">
+          <template v-if="filled.seats">Filled in for every race so far, and not saved yet. Check it first.</template>
+          <template v-else>Nobody from that lineup is on this season's roster.</template>
+          <template v-if="filled.seats && filled.leftOut.length"> Left out, because they aren't on this season's roster: {{ filled.leftOut.join(', ') }}.</template>
+        </p>
         <fieldset :disabled="locked" class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
           <section v-for="d in divisions" :key="d" class="rounded border border-slate-200 bg-surface">
             <h3 class="flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-2 py-1 text-[13px] font-semibold">
@@ -171,13 +217,8 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
                 </button>
               </div>
               <div v-for="l in roleLines(d, role)" :key="l.key" class="mb-1 flex items-center gap-1">
-                <select v-model="l.sailorId" class="input min-w-0 flex-1" :aria-label="`${d} ${role}`">
-                  <option :value="null">Choose sailor…</option>
-                  <option v-for="s in rp.roster" :key="s.id" :value="s.id">
-                    {{ s.name }}{{ s.gradYear ? ` '${String(s.gradYear).slice(2)}` : '' }}
-                  </option>
-                </select>
-                <input v-model="l.races" class="input tabular-nums" :class="teamRacing ? 'w-28 sm:w-32' : 'w-20'" placeholder="1-4" :aria-label="`${d} ${role} races`" />
+                <SearchSelect v-model="l.sailorId" :items="choices" :label="divisions.length > 1 ? `${d} ${role}` : role" placeholder="Type a name…" class="min-w-0 flex-1" />
+                <input v-model="l.races" class="input tabular-nums max-sm:h-9 max-sm:text-base" :class="teamRacing ? 'w-28 sm:w-32' : 'w-20'" placeholder="1-4" :aria-label="`${d} ${role} races`" />
                 <button
                   type="button"
                   class="px-1 text-slate-400 hover:text-red-700"
@@ -195,6 +236,9 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
           Races are numbers and ranges (1-4, 7). Change sailors partway through with a second line for the other races.
           <template v-if="teamRacing"> Boats A, B and C are the team's three, in any order: a pair that sails together stays in one.</template>
           <template v-if="rp.crewCount != null"> The boat takes {{ rp.crewCount === 0 ? 'no crew' : `${rp.crewCount} crew` }}.</template>
+        </p>
+        <p v-if="joining.length" class="mt-1 text-[13px] text-slate-600">
+          {{ joining.join(', ') }} {{ joining.length === 1 ? "isn't" : "aren't" }} on the {{ seasonName(data.regatta.season) }} roster. Saving adds {{ joining.length === 1 ? 'them' : 'them all' }}.
         </p>
         <FormErrors :errors="[...parsed.errors, ...action.errors.value]" class="mt-1" />
         <div v-if="warnings.length" class="mt-1.5 rounded border border-amber-500 bg-amber-50 px-2 py-1 text-[13px]">

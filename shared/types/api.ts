@@ -506,9 +506,19 @@ export interface ManageRp {
   /** Race numbers sailed in each division. */
   races: Partial<Record<Division, number[]>>
   roster: { id: number; name: string; gradYear: number | null }[]
+  /** The team's other sailors who haven't graduated. One of them in the RP goes on the season's roster too. */
+  others: { id: number; name: string; gradYear: number | null }[]
+  last: LastLineup | null
   lines: Partial<Record<Division, { sailorId: number; role: 'skipper' | 'crew'; races: number[] }[]>>
   /** Sailors on the roster who are down for another boat here, or for another regatta on the same days. */
   elsewhere: AlsoSailing[]
+}
+
+/** Who sailed at a team's last regatta before this one of the same kind. */
+export interface LastLineup {
+  regatta: { name: string; startDate: string; endDate: string }
+  /** `races` is how many. */
+  lines: { division: Division; role: 'skipper' | 'crew'; sailorId: number; name: string; races: number }[]
 }
 
 /** For naming the sailors at a singlehanded regatta. */
