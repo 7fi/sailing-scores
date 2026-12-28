@@ -110,6 +110,10 @@ describe('lineups', () => {
     expect(letter.intro).toEqual(['Northeastern put you in the lineup of:'])
     expect(letter.sections![0]!.items[0]!.lines!.at(-1)).toBe('A skipper')
   })
+  it('count when there are several', () => {
+    const letter = rostersLetter([rostered(3, '2026-12-12', { place: 'A crew' }), rostered(4, '2026-12-19', { place: 'Reserve' })], site, clock)
+    expect(letter.subject).toBe("You're in 2 lineups, Dec 12–19")
+  })
   it('say when someone was taken out', () => {
     const letter = rostersLetter([rostered(3, '2026-12-12', { ...open, listed: false })], site, clock)
     expect(letter.subject).toBe("You're not in the lineup any more: Harvard Open, Dec 12–13")

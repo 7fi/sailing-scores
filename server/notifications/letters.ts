@@ -124,7 +124,11 @@ export function rostersLetter(events: PlaceFact[], site: string, clock: Clock): 
   return {
     subject: some(
       first.place ? `You're in the lineup: ${first.place}, ${at}` : first.listed ? `You're on the roster: ${at}` : `${NOT_IN_LINEUP}: ${at}`,
-      out ? `Your place has changed at ${count(events.length, 'team event')}, ${span(events)}` : `You're on the roster for ${count(events.length, 'team event')}, ${span(events)}`,
+      out
+        ? `Your place has changed at ${count(events.length, 'team event')}, ${span(events)}`
+        : events.every((e) => e.place)
+          ? `You're in ${count(events.length, 'lineup')}, ${span(events)}`
+          : `You're on the roster for ${count(events.length, 'team event')}, ${span(events)}`,
     ),
     intro: [
       out

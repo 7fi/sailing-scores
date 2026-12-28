@@ -51,6 +51,9 @@ export async function joinRegattas(db: Batch, keep: number, gone: number) {
           WHERE a.id = ?`,
         [goes, stays],
       ],
+      // Two lineups can't be made one: the staying event's is kept, unless nobody is in it.
+      [`DELETE a FROM hub_lineups a JOIN hub_lineups b ON b.event_id = ? LEFT JOIN hub_lineup_seats s ON s.event_id = a.event_id WHERE a.event_id = ? AND s.event_id IS NULL`, [goes, stays]],
+      ['DELETE b FROM hub_lineups b JOIN hub_lineups a ON a.event_id = ? WHERE b.event_id = ?', [stays, goes]],
       ...toEvents.filter((x) => x.t !== 'hub_channels').map((x) => move(x, goes, stays)),
     )
     if (other && channel) db.later(['UPDATE hub_messages SET channel_id = ? WHERE channel_id = ?', [channel, other]])

@@ -14,8 +14,8 @@ CREATE TABLE hub_lineups (
   -- UTC. NULL until it's published, and again once an empty lineup is.
   published_at DATETIME NULL,
   published_by VARCHAR(36) NULL,
-  -- hub_events(id) is the only thing here that points outside, so that joining two rows of one regatta moves the whole
-  -- lineup or none of it (server/db/schedule/join.ts).
+  -- Joining two rows of one regatta moves this row, and its seats follow it, so a lineup moves whole. Where both have one,
+  -- server/db/schedule/join.ts has to drop one first.
   CONSTRAINT hub_lineups_event_fk FOREIGN KEY (event_id) REFERENCES hub_events (id) ON DELETE CASCADE,
   CONSTRAINT hub_lineups_user_fk FOREIGN KEY (published_by) REFERENCES `user` (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
