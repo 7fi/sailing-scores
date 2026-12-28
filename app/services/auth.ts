@@ -1,5 +1,5 @@
 /**
- * Accounts: Better Auth's endpoints under /api/auth (register, log in, log out, password), and
+ * Accounts: Better Auth's endpoints under /api/auth (register, log in, log out, passwords), and
  * /api/me for who is logged in. Each action resolves to an error message, or null when it worked.
  */
 import { createAuthClient } from 'better-auth/client'
@@ -25,6 +25,18 @@ export async function logOut(): Promise<void> {
 export async function changePassword(currentPassword: string, newPassword: string): Promise<string | null> {
   const { error } = await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true })
   return error ? error.message || 'Could not change the password.' : null
+}
+
+/** Ask for a link to set a new password. It doesn't say whether the address has an account. */
+export async function requestPasswordReset(email: string): Promise<string | null> {
+  const { error } = await authClient.requestPasswordReset({ email })
+  return error ? error.message || 'Could not send the email.' : null
+}
+
+/** Set a new password with the token from the link, which logs the account out everywhere. */
+export async function resetPassword(token: string, newPassword: string): Promise<{ error: string; oldLink: boolean } | null> {
+  const { error } = await authClient.resetPassword({ token, newPassword })
+  return error ? { error: error.message || 'Could not set the password.', oldLink: error.code === 'INVALID_TOKEN' } : null
 }
 
 /**

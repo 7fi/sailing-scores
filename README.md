@@ -23,7 +23,7 @@ npm run dev               # http://localhost:3000
 
 | Script | What it does |
 |---|---|
-| `npm test` | Unit tests: scoring engine, finish and RP validation, search query builder, sync page parsers, format and wind helpers |
+| `npm test` | Unit tests: scoring engine, finish and RP validation, search query builder, sync page parsers, format and wind helpers, what notifications are due and what emails say |
 | `npm run typecheck` | `nuxt typecheck` |
 | `npm run db:import` | Replaces all regatta data with real techscore results (see Importing real results) |
 | `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore) |
@@ -213,11 +213,13 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/teams`, `/teams/[team]` | Teams grouped by conference (by default only teams that sailed in either of the two latest seasons with regattas; `?all=1` shows every team), and one team's regattas, grouped by week, for a season (`?season=`, default current) |
 | `/teams/[team]/roster` | Roster and rankings: the team's skippers, crews and pairs, with class year, what they sailed that season and where they rank in the country, and the team's own place on each ranking over time. For a season (`?season=`, default current) with its last rankings, or as of the day of a past ranking (`?day=`), picked on the timeline or on a chart. |
 | `/profile/[slug]` | A sailor's public profile: name, team, class year, their latest regattas race by race, and their ranking and regattas together. A chart has their rank (or rating, `?chart=rating`) over time, with a bar under it for what each regatta did to the rating, as a skipper, as a crew or singlehanded (`?role=`). Under it is every regatta, with places and rating change; a click opens one to show who they sailed with and every race. Also everyone they've sailed with and everywhere they've sailed, with race counts, the regattas scored and teams managed. Signed-in users can follow them, here or from search results and team rosters. The slug of an account that has claimed a sailor redirects to the sailor. People who aren't sailors have no public profile (404). |
-| `/profile` | Your own profile: edit your name and class year, see the regattas you score (one season at a time, `?season=`, starting with the latest you score in) and the sailor claims you can review, and change your password. Your email and the sailors you follow are only shown here. |
+| `/profile` | Your own profile: edit your name and class year, see the regattas you score (one season at a time, `?season=`, starting with the latest you score in) and the sailor claims you can review, choose which emails you get, and change your password. Your email and the sailors you follow are only shown here. |
 | `/venues` | Every venue on a map (opening on the mainland; Hawaii is a pan away), then a table: location, regatta count, the team that has hosted there most, and the last and next regattas |
 | `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas |
 | `/search?criteria=` | This site's regattas, teams, sailors and venues: the first 10 of each with how many there are, and `?all=sailors` (or another kind) for the rest. Regattas and venues use MySQL FULLTEXT. Teams are also found by abbreviation or full name (`shared/utils/teamNames.ts`: URI, UConn, University of Vermont), here and in every team picker. Sailors are found by the start of any part of their name, with their team if you like ("anderson tufts"), most recent first. |
 | `/login`, `/register` | Accounts. The old `/sign-in`, `/sign-up` and `/account` links redirect. |
+| `/forgot-password`, `/reset-password` | Ask for a link to set a new password, and the page that link opens (see Email). |
+| `/email-confirmed`, `/unsubscribe` | Where the links in emails lead: your address is confirmed (or the link was too old), and stopping one kind of notification or all of them, without logging in. |
 | `/admin/users`, `/admin/sailors`, `/admin/seasons` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; sailors with more than one record, to merge (`?keep=slug&merge=slug` compares two); and the seasons. |
 | `/privacy` | The privacy policy. A notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
 | `/regattas/new` | Create a regatta (team managers and admins) |
@@ -266,7 +268,11 @@ server/db/
   mergeSailors.ts    Merges two sailors and undoes it; merge.ts is npm run db:merge
   user.ts            Grants admin and team manager roles (npm run db:user)
 server/api/          Thin Nitro handlers
-server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers
+server/routes/       Handlers outside /api: burgees, and unsubscribing
+server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers, sending email
+server/email/        How an email is laid out, and the ones about accounts
+server/notifications/  The job that sends notifications: its rules, its wording and unsubscribe links (see Email)
+server/plugins/      Starts that job with the server
 ratings/             Works out the rankings, in Python (npm run rankings); has its own README
 deploy/systemd/      Timers for the sync and the rankings
 app/                 Pages, components and composables
@@ -280,7 +286,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 |---|---|
 | `weather.ts` | Open-Meteo: forecasts, past wind, water |
 | `search.ts` | The search page's results |
-| `auth.ts` | Register, log in, log out, change password, who is logged in |
+| `auth.ts` | Register, log in, log out, change or reset a password, who is logged in |
 | `profiles.ts` | Sailors' public profiles, your own profile and home feed, following and its page, sailor claims |
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
 | `rankings.ts` | The rankings, and one sailor's (a team's come with its roster, in `teams.ts`) |
@@ -288,6 +294,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `admin.ts` | Accounts and site admins |
 | `sailorMerges.ts` | Possible duplicate sailors, merging them and undoing it |
 | `hub.ts` | The team hub: channels, messages, events, and the live updates |
+| `notifications.ts` | Which emails you get, confirming your address, unsubscribe links |
 
 Reads are `useX()` functions that wrap `useFetch`, so pages still render on the server with the visitor's cookies. Writes are plain functions that return the `$fetch` promise.
 
@@ -359,7 +366,71 @@ A team's private side: chat, events and a calendar. A team manager (or a site ad
 
 The list of open connections is in the server's memory, so **run one instance of the site**. With more, messages would only arrive live for people on the instance that took them (others would see them on their next reconnect). To scale out, pass the events between instances in `sendToHub`, e.g. with Redis.
 
-Not built yet: notifications when the site isn't open (needs an email or web push provider), including reminders to RSVP, and file attachments (need object storage).
+Members get emails about practices to answer and events they're put on the roster of (see Email).
+
+Not built yet: notifications about chat, or by web push, and file attachments (need object storage).
+
+## Email
+
+The site sends email through [Amazon SES](https://aws.amazon.com/ses/), over its HTTPS API because many hosts block SMTP. Everything calls `sendEmail` in `server/utils/email.ts`; `server/email/ses.ts` has what's particular to SES: the request, its signature (with `aws4fetch`) and what the errors mean.
+
+| Variable | |
+|---|---|
+| `NUXT_EMAIL_ACCESS_KEY_ID`, `NUXT_EMAIL_SECRET_ACCESS_KEY` | An access key of an AWS user that may only send email (below). |
+| `NUXT_EMAIL_REGION` | The AWS region where the domain is verified. `us-east-1` if it isn't set. |
+| `NUXT_EMAIL_FROM` | Who emails are from, e.g. `Sailing Scores <notifications@mail.example.com>`. The domain must be verified in SES. |
+| `BETTER_AUTH_URL` | The site's own address. Every link in an email starts with it, never with the request's `Host`, which anyone can make up. |
+| `NUXT_BETTER_AUTH_SECRET` | Also signs unsubscribe links, so changing it breaks the ones already sent. |
+| `NUXT_EMAIL_NOTIFICATIONS` | `true` or `false`: whether this server sends notifications. Empty means yes in production and no in development, since a development server may be connected to the real database. |
+| `NUXT_EMAIL_API_URL` | Only for testing against a stand-in for SES. |
+
+**Without a key** the site works as it did before there was email. Production has no "Forgot your password?" link and no notification settings, and `/forgot-password` says that the site can't send email yet. Development prints each email to the console, links included.
+
+**Setting it up:**
+1. In the [SES console](https://console.aws.amazon.com/ses/), pick the region at the top, then make an identity for a domain, preferably a subdomain such as `mail.example.com`. Add the 3 CNAME records it shows (DKIM) to the domain's DNS and wait until it says Verified. A DMARC record is worth adding too: `_dmarc.mail.example.com`, TXT, `v=DMARC1; p=none`.
+2. Leave open and click tracking off: it sends every link through another address, password links too, and the privacy page says there's none. SES does none by itself, but setting up its Virtual Deliverability Manager turns on "engagement tracking" unless you say no there, and a configuration set can do it too.
+3. Ask for production access (Account dashboard), as transactional email. AWS answers within a few days. Until then the account is in the "sandbox": 200 emails a day, one a second, and only to addresses you've verified in SES. Password resets to those work, but don't expect notifications to: the first one to anyone else is refused and holds up the rest.
+4. In IAM, make a user without console access and give it this policy and nothing else. Then make an access key for it.
+   ```json
+   { "Version": "2012-10-17", "Statement": [{ "Effect": "Allow", "Action": "ses:SendEmail", "Resource": "*" }] }
+   ```
+   To narrow `Resource` down to the domain's identity, wait for production access: in the sandbox SES also checks it against the recipient.
+5. Run `npm run db:migrate` against the site's database (`023_notifications.sql`). The version of the site from before works with it.
+6. Deploy, with `BETTER_AUTH_URL` set to the site's address.
+7. Set the two halves of the key, `NUXT_EMAIL_FROM` and, if it isn't `us-east-1`, `NUXT_EMAIL_REGION`, and restart. If one is missing, the server says which when it starts. The first run of the job records everything there is as already known and sends nothing.
+
+SES costs $0.16 per 1,000 emails on the Essentials plan, which new accounts start on, with nothing to pay when none are sent. The daily quota and the emails a second an account may send are on the Account dashboard, and grow with use. When the quota is used up, or AWS pauses the account, notifications wait for up to two days; a password reset is not tried again. If it only goes too fast, it waits a few seconds and tries again.
+
+An address that doesn't exist, or whose owner marks an email as spam, goes on the account's suppression list, which is on by default. SES then takes emails to it and doesn't send them, so here they look sent. If someone says nothing arrives, look for their address under Suppression list in the console, where it can be removed.
+
+**Accounts.** "Forgot your password?" sends a link that works once, for an hour. The answer is the same whether or not the address has an account. A new password logs out every device, and proves the address. Registering sends a link to confirm the address, which works for a day; nobody has to use it to log in, and it can be sent again from `/profile`. Limits: 3 reset requests a minute from one visitor and 5 emails an hour to one account, and 3 confirmation links an hour.
+
+**Notifications** go only to confirmed addresses, so accounts from before there was email get none until they confirm on `/profile`. Each kind has its own switch there, all on to begin with:
+
+| Kind | Says |
+|---|---|
+| `my_results` | A regatta you sailed is final |
+| `followed_results` | A regatta that sailors you follow sailed is final |
+| `practices` | A practice asks whether you're going, and once more the day before if you haven't answered |
+| `rosters` | You were put on the roster of an event or regatta for chosen people |
+| `claims` | Your sailor claim was decided or, for managers, one is waiting |
+
+A job inside the site's server works them out every 5 minutes from what the database says (`server/notifications/job.ts`), because the sync writes results from another machine. Each run:
+1. **Finds what's new** and writes a row in `notifications` for each person, kind and thing, which is the table's key. A thing is therefore told once, even if a regatta is reopened and finalized again. If the kind is switched off the row is `skipped`, so turning it back on doesn't bring a backlog.
+2. **Sends what's due**, one email per person and kind with everything that's waiting. It checks again that it's still true and that they may still see it: a hub's details go only to people who can open that hub at that moment.
+
+`server/notifications/rules.ts` has the rules:
+- **Old news is never sent.** Results count for 7 days after a regatta's last day, and anything else for 2 days. `notification_news` remembers when the job first saw a regatta final, so following someone or linking a sailor doesn't bring results from before, and neither does importing old regattas.
+- **Bundling.** News waits until no more has come for a while (an hour for followed sailors, 10 minutes for practices and rosters), so a weekend of finals or 20 repeated practices is one email.
+- **Quiet hours.** Nothing goes out between 22:00 and 8:00 in `NUXT_TIMEZONE`, except claims.
+- **Failures** are tried 5 times over about 3 hours.
+- **Second copies** are rare but possible. SES can't tell that it's been given the same email before. So when its answer never comes, it has an error of its own, or this server stops before noting that an email went out, that email is tried again and may arrive twice.
+
+A MySQL lock keeps two servers from running the job at once. Every notification ends with a link that stops that kind, and has the headers for a mail program's own Unsubscribe button. The link holds a signed token, works for a year and needs no login. Opening it only shows a page, because mail scanners open links; the button on the page does the rest.
+
+To see what was sent, and why something wasn't: `SELECT * FROM notifications ORDER BY found_at DESC` (`status` and `error`).
+
+Everything user-written is escaped in one place, `server/email/letter.ts`. Nothing else makes HTML.
 
 ## Rankings
 
@@ -421,6 +492,5 @@ The seed and the import empty `team_managers`, `regatta_scorers` and `sailor_cla
 **API.** Everything that depends on who is signed in lives under `/api/me/**`, `/api/manage/**`, `/api/hub/**` and `/api/profiles/**` (a profile shows whether it's yours). Those routes are never cached, because the route cache keys on the URL only. Writes there reject requests whose `Origin` is another site. Handlers check permissions in `server/utils/manage.ts` and `server/db/queries/access.ts`. Every write that changes results locks the regatta row (`SELECT … FOR UPDATE`) and refuses once the regatta is final, or if it's copied from techscore. Request bodies are validated with zod (`shared/validation/schemas.ts`). The finish and RP rules live in `shared/validation/` so the editors can show the same messages before saving. Public pages are still cached for 30 seconds in production, so a saved score can take that long to show on the public Standings tab. The manage pages always read fresh data.
 
 Not built yet:
-- Email verification and password reset (these need an email provider).
 - Creating venues, boat classes and teams from the UI. Site admins can already set a venue's location on its page.
 - The PR 22(c)(i) multi-day exception (see above).

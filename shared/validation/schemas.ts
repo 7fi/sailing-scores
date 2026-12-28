@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { ROTATION_STYLES } from '../scoring/rotation'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate } from '../utils/calendar'
-import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, PAIR_SEATS, REGATTA_TYPES, RSVP_ANSWERS, TEAM_PENALTY_TYPES } from './constants'
+import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, RSVP_ANSWERS, TEAM_PENALTY_TYPES } from './constants'
 
 const id = z.number().int().positive()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
@@ -142,6 +142,10 @@ export const myProfileInput = z.object({
   gradYear: z.number().int().min(1950, 'Class year is 1950–2100').max(2100, 'Class year is 1950–2100').nullable(),
 })
 export type MyProfileInput = z.infer<typeof myProfileInput>
+
+/** Turn one kind of notification on or off, or all of them. */
+export const notificationInput = z.object({ kind: z.enum([...NOTIFICATION_KINDS, 'all']), on: z.boolean() })
+export type NotificationInput = z.infer<typeof notificationInput>
 
 // ---------------------------------------------------------------- team hub (/api/hub)
 

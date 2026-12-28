@@ -43,6 +43,7 @@ async function submit() {
       <div>
         <label for="email" class="field-label">Email</label>
         <input id="email" v-model="email" type="email" autocomplete="email" required placeholder="you@school.edu" class="input w-full" />
+        <p v-if="me.canEmail" class="mt-0.5 text-xs text-slate-500">We'll send a link to confirm it's yours. You can log in without it.</p>
       </div>
       <div>
         <label for="password" class="field-label">Password</label>

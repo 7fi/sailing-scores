@@ -5,6 +5,7 @@
 import type { Division, FinishCode } from '../scoring'
 import type { Rotation } from '../scoring/rotation'
 import type { RankingList, SailorList } from '../utils/rankings'
+import type { NOTIFICATION_KINDS } from '../validation/constants'
 import type { AlsoSailing } from '../validation/rp'
 
 export type RegattaStatus = 'scheduled' | 'in_progress' | 'final'
@@ -376,6 +377,28 @@ export interface Me {
   following: string[]
   /** Sailor claims waiting for this user to decide, by the sailor's team (null: none). */
   claimsWaiting: { team: string | null; count: number }[]
+  /** This site can send email: without it there are no password resets or notifications to offer. */
+  canEmail: boolean
+}
+
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+
+/** The signed-in user's choices about notifications. */
+export interface NotificationSettings {
+  email: string
+  /** They've followed a link we sent to `email`. Until then nothing but account emails goes there. */
+  confirmed: boolean
+  /** False once they've turned everything off, which leaves `kinds` as they were. */
+  on: boolean
+  kinds: Record<NotificationKind, boolean>
+}
+
+/** What an unsubscribe link is for. */
+export interface UnsubscribeLink {
+  kind: NotificationKind
+  /** It's off already, by itself or with everything else. */
+  off: boolean
+  allOff: boolean
 }
 
 export interface ClaimToReview {

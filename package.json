@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.29",
     "leaflet": "^1.9.4",
     "mysql2": "^3.26.0",

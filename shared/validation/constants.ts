@@ -21,3 +21,5 @@ export const HUB_EVENT_KINDS = ['practice', 'workout', 'meeting', 'travel', 'soc
 export const RSVP_ANSWERS = ['going', 'maybe', 'not_going'] as const
 export const PAIR_SEATS = ['skipper', 'crew'] as const
 export const MESSAGE_MAX = 4000
+/** What the site can email someone about, each with its own switch. What they're called is in shared/utils/notifications.ts. */
+export const NOTIFICATION_KINDS = ['my_results', 'followed_results', 'practices', 'rosters', 'claims'] as const
