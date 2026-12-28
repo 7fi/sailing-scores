@@ -291,10 +291,15 @@ export function rankParts(partList: number[][], input: TeamRankingInput, counted
 
     // Level to the end. After a sail-off, a qualifying place gets another one later; so does a trophy between teams that never met.
     if (byHand()) return
-    if (!called) ties.push({ entryIds: ids, place, need: qualifying || (trophy && !met) ? 'future_sail_off' : 'stands', racing: stillRacing(ids) })
+    const later = qualifying || (trophy && !met)
+    const racing = stillRacing(ids)
+    if (!called) ties.push({ entryIds: ids, place, need: later ? 'future_sail_off' : 'stands', racing })
+    // Teams with races to come aren't tied for good, so there's nothing to say yet.
+    const left = racing ? null : called ? 'the rules call for a sail-off' : later ? 'only a later sail-off can break it' : 'the tie stands'
     for (const id of ids) {
       const steps = why.get(id) ?? []
-      out.push({ entryId: id, rank: place, group, record: records.get(id)!, tiebreakNote: `Tied at ${tied}: ${steps.length ? `partly broken by ${steps.join(', then ')}, then the` : 'the'} tie stands` })
+      const note = [steps.length ? `partly broken by ${steps.join(', then ')}` : null, left].filter(Boolean).join(', then ')
+      out.push({ entryId: id, rank: place, group, record: records.get(id)!, tiebreakNote: note ? `Tied at ${tied}: ${note}` : null })
     }
   }
 

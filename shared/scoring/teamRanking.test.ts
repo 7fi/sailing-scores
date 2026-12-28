@@ -194,7 +194,7 @@ describe('ties for a trophy, between teams that all met', () => {
   it('lets the tie stand when points are level too', () => {
     const r = rank('ABCD', ['B>A, C>B, A>C, A>D, B>D, C>D', { sailOff: true, races: 'A>B, B>C, C>A' }])
     expect(r.places).toBe('1A 1B 1C 4D')
-    expect(r.note('A')).toBe('Tied at 2–1: the tie stands')
+    expect(r.note('A')).toBe('Tied at 2–1: only a later sail-off can break it')
     // The sail-off was made for the place, so it matters to someone: the chair schedules another.
     expect(r.calls).toEqual(['future_sail_off ABC for 1'])
   })
@@ -367,5 +367,6 @@ describe('gold and silver', () => {
 })
 
 it('says when tied teams still have races to sail', () => {
+  expect(rank('ABC', ['A>C, B>C, A-B']).note('A')).toBeNull()
   expect(rank('ABC', ['A>C, B>C, A-B']).ties).toEqual([expect.objectContaining({ entryIds: [1, 2], racing: true })])
 })
