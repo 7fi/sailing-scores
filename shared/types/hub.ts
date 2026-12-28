@@ -1,6 +1,7 @@
 /** Shapes for the team hub (/api/hub): a team's private chat and events. */
+import type { CarPeople, Rides } from '../utils/cars'
 import type { Pair } from '../utils/pairs'
-import type { HUB_EVENT_KINDS, RSVP_ANSWERS } from '../validation/constants'
+import type { ATTENDANCE_MARKS, HUB_CAR_MODES, HUB_EVENT_KINDS, RSVP_ANSWERS } from '../validation/constants'
 import type { ManagerRole, RegattaSummary, TeamRef } from './api'
 
 /** Someone on the team: a sailor, with or without an account, or a manager who isn't one of its sailors. */
@@ -71,6 +72,16 @@ export interface HubMessagePage {
 
 export type HubEventKind = 'regatta' | (typeof HUB_EVENT_KINDS)[number]
 export type RsvpAnswer = (typeof RSVP_ANSWERS)[number]
+export type AttendanceMark = (typeof ATTENDANCE_MARKS)[number]
+export type HubCarMode = (typeof HUB_CAR_MODES)[number]
+
+/** A moment on the team's clock. */
+export interface LocalTime {
+  /** yyyy-mm-dd */
+  date: string
+  /** hh:mm */
+  time: string
+}
 
 export interface HubEvent {
   id: number
@@ -99,6 +110,16 @@ export interface HubEvent {
   maybeCount: number
   /** Practices only: managers put people in skipper/crew pairs. */
   hasPairs: boolean
+  /** Whether people sort out cars here, and who fills the seats. */
+  cars: HubCarMode
+  /** How the viewer gets there: `none` if they still need a seat, null if they don't go or there are no cars to sort out. */
+  ride: 'driver' | 'rider' | 'own' | 'none' | null
+  /** Practices only: what a manager put down for the viewer, once they have. */
+  myMark: AttendanceMark | null
+  /** Only for managers: how many came to a practice they've marked, of the people on that list. */
+  attendance: { came: number; people: number } | null
+  /** Only for managers: a practice that has started and that nobody has marked. */
+  toMark: boolean
 }
 
 export interface HubEventDetails extends HubEvent {
@@ -108,9 +129,82 @@ export interface HubEventDetails extends HubEvent {
   /** What people on the roster answered (or going, for a coach who hasn't), by HubPerson key. */
   answers: Record<string, RsvpAnswer>
   pairs: Pair<HubPerson>[]
+  /** Without people who have left the roster or said they're not going, whose seats are free. */
+  rides: HubRides
+  /** Only for managers, once a practice has started. */
+  marking: HubMarking | null
+  /** Only for managers, while a practice that asks who's coming is still ahead. */
+  reminder: HubReminder | null
   channelId: number
   /** On the roster, or a manager. */
   canChat: boolean
+}
+
+export interface HubCar extends CarPeople<HubPerson> {
+  /** Null for one that's nobody's, such as a rental. */
+  owner: HubPerson | null
+  /** What that one is called. */
+  name: string | null
+  /** A driver who isn't on the roster, such as a parent. */
+  driverName: string | null
+  /** Counted from the event's first day: -1 is the day before. */
+  leavesDay: number
+  leavesAt: string | null
+  leavesFrom: string | null
+  note: string | null
+}
+export type HubRides = Rides<HubPerson, HubCar>
+
+/** An earlier event whose cars can be copied. */
+export interface HubEarlierCars {
+  id: number
+  title: string
+  startDate: string
+  endDate: string
+  cars: number
+}
+
+/** Who came to a practice, for the managers. */
+export interface HubMarking {
+  /** 0 until it's first saved, and again higher with every save. */
+  version: number
+  saved: (LocalTime & { by: string | null }) | null
+  /** Everyone who has been marked, including people who have left the roster since. */
+  marks: { person: HubPerson; mark: AttendanceMark }[]
+}
+
+/** Emailing the people who haven't answered a practice. */
+export interface HubReminder {
+  /** How many haven't answered. */
+  waiting: number
+  /** How many of them would get an email now. */
+  reachable: number
+  /** The others, by name: no account, no emails from the site (turned off, or an address that isn't confirmed), emailed about it a moment ago. */
+  noAccount: string[]
+  noEmail: string[]
+  justEmailed: string[]
+  last: (LocalTime & { by: string | null; people: number }) | null
+  /** When an email asked for now would go out, and whether that's held up by the night. */
+  goesOut: LocalTime & { morning: boolean }
+  /** Why it can't be done now, if so: the site sends no email, it starts before one would arrive, it has been done as often as it may, or too recently. */
+  blocked: 'off' | 'late' | 'often' | 'recent' | null
+  /** With `recent`: when it can be done again. */
+  again: LocalTime | null
+}
+
+/** Who came to a team's practices over a period. A sailor gets only their own. */
+export interface HubAttendance {
+  from: string
+  to: string
+  /** The season asked for, unless it's a period of someone's own. */
+  season: string | null
+  /** Seasons with practices, and the one in progress. */
+  seasons: { slug: string; name: string }[]
+  /** The practices that have been marked, oldest first. */
+  practices: { id: number; title: string; date: string; startTime: string | null }[]
+  /** Only for managers: those that started and haven't been, latest first. */
+  unmarked: { id: number; title: string; date: string }[]
+  people: { person: HubPerson; onTeam: boolean; marks: { event: number; mark: AttendanceMark }[] }[]
 }
 
 /** A regatta a manager can put on the team's calendar. */
@@ -135,5 +229,7 @@ export type HubStreamEvent =
   | { type: 'channels' }
   /** Events or their rosters changed, and with them who can read an event's chat. */
   | { type: 'events' }
-  /** Answers or pairs changed for one practice. */
+  /** Answers, pairs or who came changed for one practice. */
   | { type: 'practice'; eventId: number }
+  /** An event's cars or who is in them changed. */
+  | { type: 'cars'; eventId: number }

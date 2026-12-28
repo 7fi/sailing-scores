@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasStarted, isQuiet, isResultNews, MAX_ATTEMPTS, planEmail, practiceNews, resultsSince, thingId, things, today, type Clock, type Waiting } from './rules'
+import { goesOut, hasStarted, isNudge, isQuiet, isResultNews, localTime, MAX_ATTEMPTS, planEmail, practiceNews, resultsSince, thingId, things, today, type Clock, type Waiting } from './rules'
 
 const HOUR = 60 * 60_000
 /** A moment in New York, which is on standard time (UTC-5) in December. */
@@ -48,7 +48,7 @@ describe('results', () => {
 })
 
 describe('practices', () => {
-  const thursday = { startDate: '2026-12-10', startTime: '15:30:00', seenAt: before(monday, 1), silent: false, addedAt: null }
+  const thursday = { startDate: '2026-12-10', startTime: '15:30:00', seenAt: before(monday, 1), silent: false, addedAt: null, nudgedAt: null }
   const nothing = { ask: false, remind: false }
 
   it('are asked about when they are added, and not days later', () => {
@@ -69,6 +69,15 @@ describe('practices', () => {
     expect(practiceNews({ ...thursday, seenAt: before(wednesday, 1) }, wednesday)).toEqual({ ask: true, remind: false })
     expect(practiceNews({ ...thursday, seenAt: before(wednesday, 13) }, wednesday)).toEqual({ ask: true, remind: true })
   })
+  it('get no reminder the day before to someone a manager has only just reminded', () => {
+    const wednesday = at('2026-12-09T14:00')
+    const old = { ...thursday, seenAt: before(wednesday, 100) }
+    expect(practiceNews({ ...old, nudgedAt: before(wednesday, 11) }, wednesday)).toEqual(nothing)
+    expect(practiceNews({ ...old, nudgedAt: before(wednesday, 13) }, wednesday)).toEqual({ ask: false, remind: true })
+  })
+  it('are not asked about again because a manager reminded someone', () => {
+    expect(practiceNews({ ...thursday, seenAt: before(monday, 100), nudgedAt: before(monday, 1) }, monday)).toEqual(nothing)
+  })
   it('get no reminder on the day, and nothing once they have started', () => {
     const seenAt = new Date('2026-12-01T12:00:00Z')
     expect(practiceNews({ ...thursday, seenAt }, at('2026-12-10T09:00'))).toEqual(nothing)
@@ -80,10 +89,30 @@ describe('practices', () => {
 })
 
 it('names what a notification is about', () => {
-  for (const thing of [things.result(12), things.teamResult(12, 3), things.event(12), things.reminder(12), things.decided(12), things.toReview(12)]) {
+  for (const thing of [things.result(12), things.teamResult(12, 3), things.event(12), things.reminder(12), things.nudge(12, 3), things.decided(12), things.toReview(12)]) {
     expect(thingId(thing)).toBe(12)
   }
   expect(things.event(12)).not.toBe(things.reminder(12))
+  expect([things.nudge(12, 3), things.reminder(12), things.event(12)].map(isNudge)).toEqual([true, false, false])
+})
+
+describe('goesOut', () => {
+  const local = (clock: Clock) => {
+    const { now, timeZone, morning } = goesOut('practices', clock)
+    return { ...localTime(now, timeZone), morning }
+  }
+  it('is a quarter of an hour from now by day', () => {
+    expect(local(at('2026-12-07T10:00'))).toEqual({ date: '2026-12-07', time: '10:15', morning: false })
+  })
+  it('is when the night is over otherwise', () => {
+    const morning = { date: '2026-12-08', time: '08:00', morning: true }
+    expect(local(at('2026-12-07T21:50'))).toEqual(morning)
+    expect(local(at('2026-12-08T02:07'))).toEqual(morning)
+    expect(local(at('2026-12-08T07:50'))).toEqual({ date: '2026-12-08', time: '08:05', morning: false })
+  })
+  it('does not wait for the morning with claims', () => {
+    expect(goesOut('claims', at('2026-12-07T23:00')).morning).toBe(false)
+  })
 })
 
 describe('planEmail', () => {

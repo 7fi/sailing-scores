@@ -14,8 +14,10 @@ const REMIND_DAYS = 7
 // ---------------------------------------------------------------- who's going
 
 /** What people answered, by user id. Includes anyone who has since come off the roster, but not coaches who count as going without a word. */
-export async function eventAnswers(eventId: number): Promise<Map<string, RsvpAnswer>> {
-  const rows = await query<{ user_id: string; answer: RsvpAnswer }>('SELECT user_id, answer FROM hub_rsvps WHERE event_id = ?', [eventId])
+export async function eventAnswers(eventId: number, conn?: Conn): Promise<Map<string, RsvpAnswer>> {
+  const sql = 'SELECT user_id, answer FROM hub_rsvps WHERE event_id = ?'
+  type Row = { user_id: string; answer: RsvpAnswer }
+  const rows = await (conn ? connQuery<Row>(conn, sql, [eventId]) : query<Row>(sql, [eventId]))
   return new Map(rows.map((r) => [r.user_id, r.answer]))
 }
 

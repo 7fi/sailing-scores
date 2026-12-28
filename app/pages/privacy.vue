@@ -75,6 +75,12 @@ const site = config.public.siteName
         only the people in it; none of it appears on the public site. The site's admins have no page for reading it, but
         it is not encrypted from the people who run the database. When you delete a message its text is erased.
       </p>
+      <p class="mt-2">
+        The team's managers can note who came to each practice, was late, missed it or was excused, including sailors who
+        don't have an account. You can see your own; only the managers see everyone's. For the cars to an event we store
+        whose they are, who drives and rides in them, and when and where they leave, which the whole team can see. That
+        can include the name of a driver who isn't on the team, such as a parent, if someone types it in.
+      </p>
     </section>
 
     <section>

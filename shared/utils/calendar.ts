@@ -49,6 +49,9 @@ export function timeLabel(time: string): string {
   return `${h! % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h! < 12 ? 'am' : 'pm'}`
 }
 
+/** "Mon Dec 28, 3:10 pm" */
+export const momentLabel = (at: { date: string; time: string }) => `${dayLabel(at.date)}, ${timeLabel(at.time)}`
+
 /** "3:30–6 pm", "11 am–1 pm", "3:30 pm", or null for all day. */
 export function timeRange(start: string | null, end: string | null): string | null {
   if (!start) return null

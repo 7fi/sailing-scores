@@ -12,6 +12,7 @@ const weeks = computed(() =>
     week.map((day) => ({ day, events: props.events.filter((e) => e.startDate <= day && e.endDate >= day) })),
   ),
 )
+const hasRides = computed(() => props.events.some((e) => e.endDate >= props.today && e.ride && e.ride !== 'own'))
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 /** The start time, on the first day of the team's own events. */
 const time = (e: HubEvent, day: string) => (!e.regatta && e.startTime && e.startDate === day ? timeLabel(e.startTime) : null)
@@ -51,7 +52,7 @@ const time = (e: HubEvent, day: string) => (!e.regatta && e.startTime && e.start
                 >
                   <TeamBurgee v-if="e.regatta?.hosts[0]" :slug="e.regatta.hosts[0].slug" size="xs" class="mr-0.5" />
                   <span v-if="time(e, day)" class="mr-1 text-xs opacity-80">{{ time(e, day) }}</span
-                  >{{ e.title }}
+                  ><RideSign v-if="e.endDate >= today" :ride="e.ride" compact class="mr-1" />{{ e.title }}
                 </NuxtLink>
               </li>
             </ul>
@@ -59,6 +60,9 @@ const time = (e: HubEvent, day: string) => (!e.regatta && e.startTime && e.start
         </tr>
       </tbody>
     </table>
-    <p class="mt-1 text-xs text-slate-500">Solid blue: you're on the roster, unless you said you're not going.</p>
+    <p class="mt-1 text-xs text-slate-500">
+      Solid blue: you're on the roster, unless you said you're not going.
+      <template v-if="hasRides">A car with ✓: you have a seat. With ?: you still need one.</template>
+    </p>
   </div>
 </template>

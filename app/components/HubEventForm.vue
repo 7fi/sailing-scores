@@ -25,6 +25,7 @@ const form = reactive({
   asksRsvp: e?.asksRsvp ?? true,
   hasPairs: e?.hasPairs ?? true,
 })
+const cars = reactive({ on: !!e && e.cars !== 'off', by: (e?.cars === 'assigned' ? 'assigned' : 'pick') as 'pick' | 'assigned' })
 const audience = ref({ everyone: e?.everyone ?? true, people: e?.roster.map((p) => p.key) ?? [] })
 
 // A new event is named after its kind until someone types a name.
@@ -62,6 +63,7 @@ async function save() {
     endTime: form.endTime || null,
     location: form.location || null,
     notes: form.notes || null,
+    cars: cars.on ? cars.by : ('off' as const),
     ...audience.value,
   }
   const own = { kind: form.kind, title: form.title, startDate: form.startDate, endDate: form.endDate || form.startDate, asksRsvp: form.asksRsvp, hasPairs: form.hasPairs, ...details }
@@ -136,6 +138,17 @@ async function save() {
       <label class="flex flex-wrap items-center gap-x-1.5"
         ><input v-model="form.hasPairs" type="checkbox" /> Skipper/crew pairs <span class="text-slate-500">Turn off for singlehanded or keelboat practices.</span></label
       >
+    </div>
+
+    <div class="text-[13px]">
+      <label class="flex flex-wrap items-center gap-x-1.5"
+        ><input v-model="cars.on" type="checkbox" /> Cars <span class="text-slate-500">Who drives, and who rides with whom.</span></label
+      >
+      <div v-if="cars.on" class="mt-0.5 ml-5 flex flex-wrap gap-x-4" role="radiogroup" aria-label="Who fills the seats">
+        <label class="flex items-center gap-1.5"><input v-model="cars.by" type="radio" name="cars-by" value="pick" /> Everyone picks their own seat</label>
+        <label class="flex items-center gap-1.5"><input v-model="cars.by" type="radio" name="cars-by" value="assigned" /> Managers fill the seats</label>
+      </div>
+      <p v-else-if="event?.rides.cars.length || (event && event.cars !== 'off')" class="ml-5 text-slate-500">The cars are hidden until you turn this on again.</p>
     </div>
 
     <label class="block">

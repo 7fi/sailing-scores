@@ -1,6 +1,7 @@
 import { runNotifications } from '../notifications/job'
+import { EVERY_MINUTES } from '../notifications/rules'
 
-const EVERY_MS = 5 * 60_000
+const EVERY_MS = EVERY_MINUTES * 60_000
 
 /** Runs the notification job inside the site's server, every 5 minutes, on servers that send notifications. */
 export default defineNitroPlugin((nitro) => {
