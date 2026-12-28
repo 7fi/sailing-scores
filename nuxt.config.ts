@@ -19,6 +19,16 @@ export default defineNuxtConfig({
       ssl: '',
     },
     betterAuthSecret: '',
+    // Sending email, through Resend (server/utils/email.ts). Without a key, development prints emails to the
+    // console, and production sends none and hides what needs it. Links in emails start with BETTER_AUTH_URL.
+    email: {
+      apiKey: '', // NUXT_EMAIL_API_KEY
+      from: '', // NUXT_EMAIL_FROM, e.g. Sailing Scores <notifications@example.com>
+      apiUrl: 'https://api.resend.com', // NUXT_EMAIL_API_URL, to test against a stand-in
+      // NUXT_EMAIL_NOTIFICATIONS: 'true', 'false', or empty for automatic (on in production, off in development,
+      // which may be connected to the real database and would answer for the real site).
+      notifications: '',
+    },
     // Decides what "today" and "this weekend" mean on the home page (NUXT_TIMEZONE).
     timezone: 'America/New_York',
     public: {
@@ -39,6 +49,8 @@ export default defineNuxtConfig({
     '/api/manage/**': { cache: false },
     // A team's private chat and events.
     '/api/hub/**': { cache: false },
+    // What an unsubscribe link is for and whether it has been used.
+    '/api/unsubscribe': { cache: false },
     // A profile says whether it's yours; profiles are cheap to read.
     '/api/profiles/**': { cache: false },
   },
