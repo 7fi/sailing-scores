@@ -16,6 +16,13 @@ const asked = computed(() => me.value.asked.find((t) => t.slug === props.team.sl
 const manages = computed(() => canManageTeam(me.value, props.team.slug))
 const opened = ref(props.open || (!!me.value.user && route.query.ask === '1'))
 watch(() => props.team.slug, () => (opened.value = props.open))
+// It's under everything else on a team's page, so the form would open out of sight there.
+const root = useTemplateRef<HTMLElement>('root')
+async function openForm() {
+  opened.value = true
+  await nextTick()
+  root.value?.scrollIntoView({ block: 'nearest' })
+}
 
 const labels: Record<ManagerRole, string> = { coach: 'Coach', captain: 'Captain', manager: 'Team manager' }
 const roles = Object.entries(labels) as [ManagerRole, string][]
@@ -34,13 +41,13 @@ async function withdraw() {
 </script>
 
 <template>
-  <div v-if="!manages" class="text-[13px]">
+  <div v-if="!manages" id="ask" ref="root" class="text-[13px]">
     <p v-if="asked" class="text-slate-600">
       You asked to manage this team as {{ labels[asked.role].toLowerCase() }}. {{ me.canEmail ? "We'll email you once it's answered." : "" }}
       <button type="button" class="btn-link" :disabled="action.pending.value" @click="withdraw">Withdraw</button>
     </p>
-    <NuxtLink v-else-if="!me.user" :to="{ path: '/login', query: { next: `/teams/${team.slug}?ask=1` } }">I coach this team</NuxtLink>
-    <button v-else-if="!opened" type="button" class="btn-link" @click="opened = true">I coach this team</button>
+    <NuxtLink v-else-if="!me.user" :to="{ path: '/login', query: { next: `/teams/${team.slug}?ask=1#ask` } }">I coach this team</NuxtLink>
+    <button v-else-if="!opened" type="button" class="btn-link" @click="openForm">I coach this team</button>
     <form v-else class="max-w-md space-y-1.5 rounded border border-slate-200 bg-surface p-2" @submit.prevent="ask">
       <p class="font-semibold">Ask to manage {{ team.schoolName }}</p>
       <p class="text-xs text-slate-600">

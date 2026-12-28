@@ -97,5 +97,6 @@ const dash = (n: number) => (n ? String(n) : '–')
         </section>
       </div>
     </div>
+    <AskToManage :team="data.team" class="mt-4" />
   </div>
 </template>

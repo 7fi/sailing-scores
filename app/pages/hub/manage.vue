@@ -123,7 +123,7 @@ async function removeManager(m: { userId: string; name: string }) {
                 <td class="px-2 py-0.5 text-right tabular-nums">{{ s.races || '–' }}</td>
                 <td class="hidden px-2 py-0.5 text-slate-600 sm:table-cell">{{ s.claimed ? 'Linked' : '' }}</td>
                 <td v-if="takesNotes" class="px-2 py-0.5 text-right tabular-nums">
-                  <NuxtLink :to="notesPage(s.slug)" :aria-label="notesOn.has(s.id) ? `Notes on ${s.name}: ${notesOn.get(s.id)}` : `Add a note on ${s.name}`">{{ notesOn.get(s.id) ?? 'Add' }}</NuxtLink>
+                  <NuxtLink :to="notesPage(s.slug)" class="-mr-2 px-2" :class="{ 'text-slate-400': !notesOn.has(s.id) }" :aria-label="notesOn.has(s.id) ? `Notes on ${s.name}: ${notesOn.get(s.id)}` : `Add a note on ${s.name}`">{{ notesOn.get(s.id) ?? '+' }}</NuxtLink>
                 </td>
                 <td class="px-2 py-0.5">
                   <button

@@ -50,7 +50,6 @@ const tabs = computed(() => [
         <NuxtLink v-if="canManageTeam(me, team.slug)" :to="{ path: `/hub/${team.slug}/manage`, query }" class="btn">Manage</NuxtLink>
       </div>
     </header>
-    <AskToManage :team="team" class="mt-1" />
     <div class="mt-2 flex flex-wrap items-end justify-between gap-2 border-b border-slate-200">
       <nav class="-mb-px flex max-w-full gap-0.5 overflow-x-auto whitespace-nowrap" aria-label="Team pages">
         <NuxtLink

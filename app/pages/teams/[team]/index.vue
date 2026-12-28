@@ -118,5 +118,6 @@ const scoreLabel = computed(() => (data.value?.regattas.some(isTeamRacing) ? 'Sc
         </table>
       </div>
     </section>
+    <AskToManage :team="data.team" class="mt-4" />
   </div>
 </template>
