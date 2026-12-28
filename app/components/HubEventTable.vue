@@ -42,6 +42,7 @@ const kind = (e: HubEvent) => {
 function roster(e: HubEvent) {
   if (e.attendance) return `${e.attendance.came} of ${e.attendance.people} came`
   if (e.asksRsvp) return `${e.goingCount} going${e.maybeCount ? `, ${e.maybeCount} maybe` : ''}`
+  if (e.planning) return e.everyone || e.rosterCount ? `${e.everyone ? 'Everyone' : e.rosterCount}, not published` : '–'
   if (e.everyone) return 'Everyone'
   const others = e.rosterCount - (e.onRoster ? 1 : 0)
   if (e.onRoster) return others ? `You + ${others}` : 'You'

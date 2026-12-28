@@ -197,7 +197,7 @@ export async function rosterPlaces(from: string, newsSince: Date): Promise<{ use
        JOIN team_hubs h ON h.team_id = e.team_id AND h.enabled
        ${WHERE_TEAM}
        LEFT JOIN regattas r ON r.id = e.regatta_id
-      WHERE l.added_at >= ? AND NOT e.everyone AND e.removed_at IS NULL AND COALESCE(e.end_date, r.end_date) >= ?
+      WHERE l.added_at >= ? AND NOT e.everyone AND NOT e.planning AND e.removed_at IS NULL AND COALESCE(e.end_date, r.end_date) >= ?
         -- Whoever made the event knows who they put on it.
         AND NOT (e.created_by <=> u.id) AND ${isMember('e.team_id', 'u.id')}`,
     [newsSince, from],

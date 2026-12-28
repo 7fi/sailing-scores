@@ -406,7 +406,11 @@ export type HubLineupShapeInput = z.infer<typeof hubLineupShapeInput>
 /** Use the people of an earlier regatta. */
 export const hubLineupCopyInput = z.object({ version, regattaId: id })
 export type HubLineupCopyInput = z.infer<typeof hubLineupCopyInput>
-export const hubLineupPublishInput = z.object({ version })
+/** Show the team what's planned for a regatta. */
+export const hubPublishInput = z.object({ version })
+/** Put one person on a regatta's roster, or take them off. */
+export const hubRosterInput = z.object({ person: personKey, on: z.boolean() })
+export type HubRosterInput = z.infer<typeof hubRosterInput>
 
 /** The weekends a sailor can and can't make, by their Saturdays. `was` is the answer it replaces, null for none. */
 export const hubWeekendsInput = z.object({

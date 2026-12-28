@@ -6,15 +6,11 @@ import type { HubPerson } from '../../../shared/types/hub'
 import type { HubTodo } from '../../../shared/types/lineup'
 import { filledSeats, weekendsOf } from '../../../shared/utils/lineup'
 import { asksForRp, RP_DAYS } from '../../../shared/utils/rpGaps'
-import { isOff } from '../../../shared/utils/schedule'
 import { addDays } from '../../../shared/utils/weekend'
 import { hasStarted, NUDGES, today, type Clock } from '../../notifications/rules'
-import { query } from '../../utils/db'
-import { list } from '../statements'
 import { weekendsToAnswer } from './hubAvailability'
-import { teamLineups, type EventLineup } from './hubLineups'
+import { isGoing, isOn, teamLineups, type EventLineup } from './hubLineups'
 import { practicesUnanswered } from './hubPractices'
-import { isGoing } from './hubSeason'
 import { teamRp } from './rpGaps'
 import { teamStandings } from './schedule'
 
@@ -36,18 +32,12 @@ async function managersTodo(teamId: number, people: HubPerson[], clock: Clock): 
     practicesUnanswered(teamId, day, addDays(day, AHEAD.practice), new Date(clock.now.getTime() - NUDGES.gapHours * 3_600_000)),
   ])
   const ids = lineups.map((l) => l.regattaId)
-  const [standings, rps, regattas] = await Promise.all([
+  const [standings, rps] = await Promise.all([
     teamStandings(teamId, ids),
     teamRp(teamId, lineups.filter((l) => l.startDate <= day).map((l) => l.regattaId), clock),
-    query<{ id: number; season: string; hidden: 0 | 1; hosts: 0 | 1 }>(
-      `SELECT r.id, s.slug AS season, r.hidden_at IS NOT NULL AS hidden, EXISTS(SELECT 1 FROM regatta_hosts h WHERE h.regatta_id = r.id AND h.team_id = ?) AS hosts
-         FROM regattas r JOIN seasons s ON s.id = r.season_id WHERE r.id IN (?)`,
-      [teamId, list(ids)],
-    ),
   ])
-  const about = new Map(regattas.map((r) => [r.id, r]))
   /** Where it is on the season planner. */
-  const whereOf = (l: EventLineup) => ({ season: about.get(l.regattaId)!.season, saturday: weekendsOf(l)[0]! })
+  const whereOf = (l: EventLineup) => ({ season: l.season, saturday: weekendsOf(l)[0]! })
 
   const rp = lineups.flatMap((l): HubTodo[] => {
     const found = rps.get(l.regattaId)
@@ -57,12 +47,11 @@ async function managersTodo(teamId: number, people: HubPerson[], clock: Clock): 
 
   const ahead = lineups.filter((l) => {
     const standing = standings.get(l.regattaId)
-    const { hidden, hosts } = about.get(l.regattaId) ?? {}
-    return l.endDate >= day && !hidden && !(standing && isOff(standing)) && isGoing(l, standing, !!hosts)
+    return l.endDate >= day && isOn(l, standing) && isGoing(l, standing)
   })
   const toPublish = ahead
-    // Once races are scored it's the RP that counts.
-    .filter((l) => !l.isPublished && l.startDate >= day && l.startDate <= addDays(day, AHEAD.lineup) && !rps.has(l.regattaId))
+    // Once races are scored it's the RP that counts. A regatta can be published without a lineup, with just a roster.
+    .filter((l) => !l.isPublished && (l.planning || l.draft.length) && l.startDate >= day && l.startDate <= addDays(day, AHEAD.lineup) && !rps.has(l.regattaId))
   const lineup = toPublish.length
     ? [{
         kind: 'lineup' as const, ...whereOf(toPublish[0]!),

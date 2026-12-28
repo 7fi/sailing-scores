@@ -38,7 +38,8 @@ function partText({ part, event, regatta }: NextRegatta) {
   if (part === 'lineup' || part === 'roster') return PARTS[part]
   // Once they're racing it's too late to matter.
   if (!event || regatta.status !== 'scheduled') return null
-  return part ? PARTS[part] : event.everyone ? 'Everyone' : `${event.rosterCount} on the roster`
+  if (part) return PARTS[part]
+  return `${event.everyone ? 'Everyone' : `${event.rosterCount} on the roster`}${event.planning ? ', not published' : ''}`
 }
 const moreText = (n: number) => `${n} more that weekend`
 

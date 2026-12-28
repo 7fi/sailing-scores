@@ -7,7 +7,8 @@ import { copyCars, fetchEarlierCars, moveInCars, removeCar } from '~/services/hu
 
 /**
  * An event's cars and who rides in them. Where everyone picks their own seat, a button on each car takes one or
- * leaves it. Managers drag people between the cars and the lists beside them, or click a name and then a place.
+ * leaves it. Managers drag people between the cars and the lists beside them, or click a name and then a place. For a
+ * regatta they can start before anyone has turned cars on.
  */
 const props = defineProps<{ event: HubEventDetails }>()
 const emit = defineEmits<{ rides: [rides: HubRides]; refresh: [] }>()
@@ -17,7 +18,9 @@ const me = useMe()
 const over = computed(() => props.event.endDate < hub.value.today)
 const picks = computed(() => props.event.cars === 'pick')
 const canMove = computed(() => hub.value.manager && !over.value)
-const roster = computed(() => (props.event.everyone ? hub.value.people : props.event.roster))
+const roster = computed(() => (props.event.everyone ? hub.value.people : [...props.event.roster, ...props.event.drafted]))
+/** Nobody has started with cars. */
+const off = computed(() => props.event.cars === 'off')
 const isGoing = (p: HubPerson) => props.event.answers[p.key] !== 'not_going'
 const coming = computed(() => roster.value.filter(isGoing))
 /** The viewer, if they're on the roster and haven't said they're not going. */
@@ -135,7 +138,7 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
       <span v-if="rides.cars.length" class="font-normal normal-case">{{ free }} {{ free === 1 ? 'seat' : 'seats' }} left<template v-if="waiting.length">, {{ waiting.length }} still {{ waiting.length === 1 ? 'needs' : 'need' }} one</template></span>
     </SectionHeading>
 
-    <div v-if="myself && !over" class="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-[13px]">
+    <div v-if="myself && !over && !off" class="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-[13px]">
       <template v-if="myCar">
         <p>
           You {{ drivesMine ? 'drive' : 'ride in' }} <span class="font-semibold">{{ drivesMine && myCar.owner?.key === myself.key ? 'your car' : carTitle(myCar) }}</span
@@ -152,7 +155,7 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
       </template>
     </div>
 
-    <div class="grid items-start gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+    <div class="grid items-start gap-x-6 gap-y-3" :class="{ 'sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]': !off }">
       <div class="min-w-0">
         <ul v-if="rides.cars.length || editing === 'new'" class="divide-y divide-slate-200 rounded border border-slate-200 bg-surface text-[13px] leading-5">
           <li
@@ -254,13 +257,13 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
         </form>
         <p v-if="copied" role="status" class="mt-1 text-[13px]">{{ copied }}</p>
         <FormErrors :errors="action.errors.value" class="mt-1" />
-        <p class="mt-1 text-xs text-slate-500">
+        <p v-if="!off" class="mt-1 text-xs text-slate-500">
           {{ picks ? 'Everyone picks their own seat.' : "The team's managers decide who rides where." }}
           <template v-if="canMove">Drag people between the cars and the lists, or click a name and then a place.</template>
         </p>
       </div>
 
-      <div class="min-w-0 space-y-1.5 text-[13px] leading-5">
+      <div v-if="!off" class="min-w-0 space-y-1.5 text-[13px] leading-5">
         <div
           v-for="g in [
             { key: 'none', label: 'No seat yet', people: waiting },

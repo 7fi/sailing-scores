@@ -47,6 +47,7 @@ export async function joinRegattas(db: Batch, keep: number, gone: number) {
         `UPDATE hub_events a JOIN hub_events b ON b.id = ?
             SET a.start_time = COALESCE(a.start_time, b.start_time), a.end_time = COALESCE(a.end_time, b.end_time),
                 a.location = COALESCE(a.location, b.location), a.notes = COALESCE(a.notes, b.notes), a.everyone = a.everyone OR b.everyone,
+                a.planning = a.planning AND b.planning,
                 a.removed_at = IF(b.removed_at IS NULL, NULL, a.removed_at)
           WHERE a.id = ?`,
         [goes, stays],

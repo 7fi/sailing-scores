@@ -19,7 +19,9 @@ const gone = ref(false)
 watch(data, (d) => d && (event.value = d))
 watch(error, (e) => (gone.value = e?.statusCode === 404))
 onUpdate((e) => {
-  if (e.type === 'events' || e.type === 'ready' || ((e.type === 'practice' || e.type === 'cars') && e.eventId === id)) refresh()
+  // While a regatta is being planned, whoever is in its lineup can have a seat in a car.
+  const its = e.type === 'practice' || e.type === 'cars' || (e.type === 'lineup' && event.value.planning)
+  if (e.type === 'events' || e.type === 'ready' || (its && e.eventId === id)) refresh()
 })
 useSeoMeta({ title: () => `${event.value.title} · ${hub.value.team.schoolName}` })
 
@@ -31,11 +33,16 @@ const isPairs = computed(() => event.value.asksRsvp || event.value.hasPairs)
 const over = computed(() => event.value.endDate < hub.value.today)
 /** A regatta's lineup is the managers' to make until it's over. */
 const choosing = computed(() => hub.value.manager && !!regatta.value && !over.value)
+const plan = choosing.value ? useLineupPlan(id) : null
 /** The roster besides those in the lineup shown above it. */
 const alsoGoing = computed(() => {
   const sailing = new Set((event.value.lineup?.placed ?? []).map((p) => p.person.key))
   return event.value.roster.filter((p) => !sailing.has(p.key))
 })
+/** A coming regatta the managers haven't published anyone for. */
+const unpicked = computed(() => !!regatta.value && !over.value && !event.value.everyone && !event.value.rosterCount)
+/** Managers can start with the cars of a coming regatta right away. */
+const hasCars = computed(() => event.value.cars !== 'off' || choosing.value)
 const editing = ref(false)
 async function saved() {
   editing.value = false
@@ -54,6 +61,7 @@ async function remove() {
 <template>
   <p v-if="gone" class="text-[13px] text-slate-600">This event was removed. <NuxtLink :to="base">All events</NuxtLink></p>
   <div v-else>
+    <RegattaWeekend v-if="choosing && plan?.draft" :season="regatta!.season" :weekend="plan.draft.weekend" />
     <div class="mb-2">
       <div class="flex flex-wrap items-baseline gap-x-3">
         <h2 class="text-lg font-bold tracking-tight">{{ event.title }}</h2>
@@ -99,14 +107,16 @@ async function remove() {
     </div>
 
     <HubEventForm v-if="editing" :event="event" @saved="saved" @cancel="editing = false" />
-    <div v-else class="grid items-start gap-x-6 gap-y-4" :class="choosing || event.hasPairs || event.cars !== 'off' || event.marking ? 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]'">
+    <RegattaPublish v-if="choosing && plan && !editing" :event="event" :plan="plan" class="mb-3" @published="refresh" />
+    <p v-else-if="event.planning && !editing && (event.rosterCount || event.cars !== 'off' || event.notes)" class="mb-3 text-[13px] text-slate-600">This was never published, so only the team's managers see the roster, cars, notes and chat.</p>
+    <div v-if="!editing" class="grid items-start gap-x-6 gap-y-4" :class="hasCars || event.hasPairs || event.marking ? 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]'">
       <div class="min-w-0 space-y-3">
         <section v-if="event.notes">
           <SectionHeading>Notes</SectionHeading>
           <p class="text-[13px] leading-5 break-words whitespace-pre-wrap"><template v-for="(part, i) in linkParts(event.notes)" :key="i"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
         </section>
         <HubRpStatus v-if="event.rp && regatta" :event="event" :rp="event.rp" />
-        <RegattaLineupEditor v-if="choosing" :event-id="id" :year="event.startDate.slice(0, 4)" :off="!!standing && isOff(standing)" @published="refresh" />
+        <RegattaLineupEditor v-if="choosing && plan" :event-id="id" :year="event.startDate.slice(0, 4)" :off="!!standing && isOff(standing)" :plan="plan" />
         <RegattaLineup v-else-if="event.lineup" :lineup="event.lineup" />
         <HubWhoCame v-if="event.marking" :event="event" :marking="event.marking" :open="route.query.mark === '1'" @refresh="refresh" />
         <HubLineup v-if="isPairs" :event="event" @pairs="(pairs) => (event = { ...event, pairs })" @refresh="refresh">
@@ -114,6 +124,7 @@ async function remove() {
             Nobody yet.<template v-if="hub.manager">{{ ' ' }}<button type="button" class="btn-link" @click="editing = true">Choose the roster</button></template>
           </template>
         </HubLineup>
+        <RegattaAlsoGoing v-else-if="choosing && plan && !event.everyone" :event="event" :plan="plan" @refresh="refresh" />
         <section v-else-if="!event.lineup || event.everyone || alsoGoing.length">
           <SectionHeading>
             {{ event.lineup && !event.everyone ? 'Also on the roster' : 'Roster' }} <span v-if="!event.everyone && alsoGoing.length" class="font-normal normal-case">{{ alsoGoing.length }}</span>
@@ -129,17 +140,15 @@ async function remove() {
             </li>
           </ul>
           <p v-else class="text-[13px] text-slate-500">
-            Nobody yet.
-            <template v-if="choosing">Publishing the lineup puts its people here. <button type="button" class="btn-link" @click="editing = true">Add others</button></template>
-            <button v-else-if="hub.manager" type="button" class="btn-link" @click="editing = true">Choose the roster</button>
+            {{ unpicked ? 'Not picked yet.' : 'Nobody yet.' }} <button v-if="hub.manager" type="button" class="btn-link" @click="editing = true">Choose the roster</button>
           </p>
         </section>
-        <HubCars v-if="event.cars !== 'off'" :event="event" @rides="(rides) => (event = { ...event, rides })" @refresh="refresh" />
+        <HubCars v-if="hasCars" :event="event" @rides="(rides) => (event = { ...event, rides, cars: event.cars === 'off' ? 'assigned' : event.cars })" @refresh="refresh" />
       </div>
       <section class="min-w-0">
-        <SectionHeading>Chat <span class="font-normal normal-case">for the roster and managers</span></SectionHeading>
+        <SectionHeading>Chat <span class="font-normal normal-case">{{ event.planning ? 'only for managers until this is published' : 'for the roster and managers' }}</span></SectionHeading>
         <HubChat v-if="event.canChat" :key="event.channelId" :channel-id="event.channelId" class="h-[min(32rem,70dvh)]" />
-        <p v-else class="text-[13px] text-slate-500">You're not on the roster, so you can't see this chat.</p>
+        <p v-else class="text-[13px] text-slate-500">{{ unpicked ? 'It opens to the roster once that has been picked.' : "You're not on the roster, so you can't see this chat." }}</p>
       </section>
     </div>
   </div>

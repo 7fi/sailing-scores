@@ -175,7 +175,7 @@ export const isListed = (table: ListTable, owner: string, user: string) =>
            WHERE l.${LISTS[table]} = ${owner} AND (l.user_id = ${user} OR ls.user_id = ${user}))`
 
 /** The user is on the event's roster. For an event for everyone, check isMember too unless it's known. */
-export const isOnRoster = (event: string, user: string) => `(${event}.everyone OR ${isListed('hub_event_roster', `${event}.id`, user)})`
+export const isOnRoster = (event: string, user: string) => `(NOT ${event}.planning AND (${event}.everyone OR ${isListed('hub_event_roster', `${event}.id`, user)}))`
 
 export interface ListRow {
   sailor_id: number | null

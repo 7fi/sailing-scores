@@ -28,11 +28,11 @@ export function troubleText({ onTeam, answer, elsewhere }: { onTeam: boolean; an
 }
 
 /** Who can't be where a regatta's lineup has them, given the team's others and what people have said. */
-export function lineupProblems(regatta: Sailing, others: Sailing[], { answers, onTeam }: { answers: Map<string, LineupAnswer>; onTeam: Set<string> }): { name: string; trouble: string }[] {
+export function lineupProblems(regatta: Sailing, others: Sailing[], { answers, onTeam }: { answers: Map<string, LineupAnswer>; onTeam: Set<string> }): { key: string; name: string; trouble: string }[] {
   const sameDays = others.filter((o) => o.eventId !== regatta.eventId && datesOverlap(o, regatta))
   return regatta.placed.flatMap(({ person: { key, name } }) => {
     const elsewhere = sameDays.filter((o) => o.placed.some((p) => p.person.key === key)).map((o) => o.title)
     const trouble = troubleText({ onTeam: onTeam.has(key), answer: answers.get(key) ?? null, elsewhere })
-    return trouble ? [{ name, trouble }] : []
+    return trouble ? [{ key, name, trouble }] : []
   })
 }
