@@ -1,6 +1,6 @@
 from datetime import date
 
-from ..__main__ import tuesdays_after
+from ..job import tuesdays_after
 
 
 def test_past_rankings_are_from_the_tuesday_after_each_week_with_racing():

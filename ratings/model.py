@@ -31,6 +31,8 @@ import scipy.sparse as sparse
 
 from .settings import POINTS, Settings
 
+MANY_HALF_YEARS = 1000
+
 
 def fleet_racing_model(boats: pd.DataFrame, settings: Settings) -> "Model":
     s = settings
@@ -59,9 +61,12 @@ class Part:
 
     def latest_unknown(self, who: pd.Series) -> np.ndarray:
         """Where the most recent unknown of each of these is in the list. -1 for anyone not in the model."""
+        return self._latest.reindex(who, fill_value=-1).to_numpy(np.int64)
+
+    @cached_property
+    def _latest(self) -> pd.Series:
         unknown = pd.Series(self.first + np.arange(len(self.who)), index=self.who)
-        latest = unknown[~unknown.index.duplicated(keep="last")]
-        return latest.reindex(who).fillna(-1).to_numpy(np.int64)
+        return unknown[~unknown.index.duplicated(keep="last")]
 
 
 class Model:
@@ -71,14 +76,14 @@ class Model:
     """
 
     def __init__(self, boats: pd.DataFrame):
-        self.half_year = boats.half_year
+        self.half_year, self.team = boats.half_year, boats.team
         self.parts: dict[str, Part] = {}
         self.unknowns = 0
         # For each part, the unknown each boat uses and how much of it.
         self._uses: list[tuple[np.ndarray, np.ndarray]] = []
-        # For each part, the assumptions about its unknowns: which one, the one it should be close to (-1 if
-        # it should be close to zero), and give or take how much.
-        self._assumed: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
+        # For each part, what's assumed about each of its unknowns: the one it should be close to (-1 if it
+        # should be close to zero), and give or take how much.
+        self._assumed: list[tuple[np.ndarray, np.ndarray]] = []
 
     def add_drifting(
         self, name: str, who: pd.Series, spread: float, drift: float, how_much: pd.Series | int = 1
@@ -87,14 +92,16 @@ class Model:
         An unknown for each half-year each of them raced, starting near zero and drifting from there. A boat
         that this part isn't about has a `how_much` of 0, and then it doesn't matter who is there.
         """
-        steps, unknown = np.unique(np.column_stack([who, self.half_year]), axis=0, return_inverse=True)
-        who, half_year = steps[:, 0], steps[:, 1]
+        # As one number, which sorts by who and then by half-year.
+        both = who.to_numpy(np.int64) * MANY_HALF_YEARS + self.half_year.to_numpy()
+        steps, unknown = np.unique(both, return_inverse=True)
+        who, half_year = np.divmod(steps, MANY_HALF_YEARS)
         position = self.unknowns + np.arange(len(steps))
         raced_before = np.append(False, who[1:] == who[:-1])
         half_years_since = np.append(1, np.diff(half_year)).clip(1)
         close_to = np.where(raced_before, position - 1, -1)
         give_or_take = np.where(raced_before, drift * np.sqrt(half_years_since), spread)
-        self._add(name, who, unknown.ravel(), how_much, close_to, give_or_take)
+        self._add(name, who, unknown, how_much, close_to, give_or_take)
 
     def add_one_off(self, name: str, group: pd.Series, spread: float, how_much: pd.Series | int = 1) -> None:
         """One unknown for each group of boats, near zero and with nothing to do with the others."""
@@ -104,7 +111,7 @@ class Model:
     def _add(self, name: str, who, unknown, how_much, close_to, give_or_take) -> None:
         self.parts[name] = Part(self.unknowns, who)
         self._uses.append((self.unknowns + unknown, np.broadcast_to(how_much, len(unknown)).astype(float)))
-        self._assumed.append((self.unknowns + np.arange(len(who)), close_to, give_or_take / POINTS))
+        self._assumed.append((close_to, give_or_take / POINTS))
         self.unknowns += len(who)
 
     @cached_property
@@ -119,9 +126,55 @@ class Model:
     @cached_property
     def assumptions(self) -> sparse.csr_matrix:
         """`assumptions @ unknowns` is how far off each assumption is, in units of its give or take."""
-        unknown, close_to, give_or_take = (np.concatenate(columns) for columns in zip(*self._assumed))
-        each, shape = np.arange(len(unknown)), (len(unknown), self.unknowns)
+        close_to, give_or_take = (np.concatenate(columns) for columns in zip(*self._assumed))
+        each, shape = np.arange(self.unknowns), (self.unknowns, self.unknowns)
         linked = close_to >= 0
-        itself = sparse.csr_matrix((1 / give_or_take, (each, unknown)), shape=shape)
+        itself = sparse.csr_matrix((1 / give_or_take, (each, each)), shape=shape)
         other = sparse.csr_matrix((1 / give_or_take[linked], (each[linked], close_to[linked])), shape=shape)
         return itself - other
+
+    @cached_property
+    def arranged(self) -> "Arranged":
+        """
+        The same model with its unknowns in an order that's quick to solve: team by team, since most sailors
+        stay on one, and through the years, since each half-year is only linked to the ones beside it. The
+        unknowns that several teams' boats have in common, such as their conference, come last. In any other
+        order the solver would find the same values, but slower.
+        """
+        design = self.design.copy()
+        design.eliminate_zeros()  # Parts that a boat has none of.
+        boat = np.repeat(np.arange(design.shape[0]), np.diff(design.indptr))
+        team, half_year = np.zeros(self.unknowns, np.int64), np.zeros(self.unknowns, np.int64)
+        team[design.indices] = self.team.to_numpy()[boat]
+        half_year[design.indices] = self.half_year.to_numpy()[boat]
+        other_teams = design.indices[team[design.indices] != self.team.to_numpy()[boat]]
+        shared = np.zeros(self.unknowns, bool)
+        shared[other_teams] = True
+        links = np.diff((design.T @ design).tocsr().indptr)
+        order = np.lexsort([links, half_year, team, shared])
+
+        position = np.empty(self.unknowns, np.int64)
+        position[order] = np.arange(self.unknowns)
+        close_to, give_or_take = (np.concatenate(columns)[order] for columns in zip(*self._assumed))
+        return Arranged(
+            order,
+            int(shared.sum()),
+            design[:, order].tocsr(),
+            self.assumptions[:, order].tocsr(),
+            np.where(close_to >= 0, position[close_to], -1),
+            1 / give_or_take**2,
+        )
+
+
+@dataclass
+class Arranged:
+    """A model's tables with its unknowns in another order (see Model.arranged)."""
+
+    order: np.ndarray
+    # How many unknowns, at the end, more than one team has in common.
+    shared: int
+    design: sparse.csr_matrix
+    assumptions: sparse.csr_matrix
+    # For each unknown, the one it should be close to (or -1, for zero), and how strongly.
+    close_to: np.ndarray
+    certainty: np.ndarray

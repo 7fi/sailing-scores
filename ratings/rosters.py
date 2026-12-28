@@ -10,6 +10,8 @@ SCHOOL_YEAR_STARTS = 8  # August
 # haven't raced yet in September, and without them a team would look as good as whoever went first.
 RETURNING_UNTIL = 11  # November
 
+ABOUT = ["team", "races", "start_date", "end_date"]
+
 
 def school_year_start(day: date) -> date:
     return date(day.year if day.month >= SCHOOL_YEAR_STARTS else day.year - 1, SCHOOL_YEAR_STARTS, 1)
@@ -21,12 +23,13 @@ def months_before(day: date, months: int) -> date:
 
 def sailed(boats: pd.DataFrame, role: str) -> pd.DataFrame:
     """
-    The boats that had someone we know in this role, with who it was as `sailor`. The roles are "skipper",
-    "crew" and "singlehanded": someone alone in the boat doesn't count as a skipper here.
+    The boats that had someone we know in this role: who it was as `sailor`, and ABOUT the boat. The roles are
+    "skipper", "crew" and "singlehanded": someone alone in the boat doesn't count as a skipper here.
     """
     alone = role == "singlehanded"
-    boats = boats[boats.singlehanded == alone].rename(columns={"skipper" if alone else role: "sailor"})
-    return boats[boats.sailor > 0]
+    sailor = "skipper" if alone else role
+    boats = boats.loc[(boats.singlehanded == alone) & (boats[sailor] > 0), [sailor, *ABOUT]]
+    return boats.rename(columns={sailor: "sailor"})
 
 
 def squad(boats: pd.DataFrame, sailors: pd.DataFrame, role: str, day: date) -> pd.DataFrame:
@@ -47,6 +50,7 @@ def squad(boats: pd.DataFrame, sailors: pd.DataFrame, role: str, day: date) -> p
         teams_now = counted.groupby("sailor").team.agg(set)
         moved = [team not in teams_now.get(sailor, {team}) for sailor, team in zip(spring.sailor, spring.team)]
         counted = pd.concat([spring[~graduated & ~np.array(moved, dtype=bool)], counted])
+    counted = counted.assign(end_date=pd.to_datetime(counted.end_date))  # Much quicker to compare.
     return counted.groupby(["sailor", "team"], as_index=False).agg(
         races=("races", "sum"), last_raced=("end_date", "max")
     )

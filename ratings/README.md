@@ -10,10 +10,10 @@ npm run db:migrate                     # adds the ranking tables (020_rankings.s
 npm run rankings                       # rankings as of today
 npm run rankings -- --day 2026-06-01   # as of another day, from only what had happened by then
 npm run rankings -- --dry-run          # print the top of each list, save nothing
-npm run rankings -- --since 2022-08-01 # every past week since then, for the history charts: about an hour
+npm run rankings -- --since 2022-08-01 # every past week since then, for the history charts: about 3 minutes
 ```
 
-It connects like the `db:*` scripts do, and prints which database that is first. A run takes about half a minute and 1 GB of memory.
+It connects like the `db:*` scripts do, and prints which database that is first. A run takes about 6 seconds and 1 GB of memory. The first one after installing, or after a change to `loops.py`, takes about 10 seconds more, to turn that file into machine code. After pulling a change to `requirements.txt`, run the `pip install` line again.
 
 ## How it works
 
@@ -78,6 +78,18 @@ Its own list, which changes nothing in the fleet racing ones. A team starts from
 
 Only teams have a team racing rating. The database does have who sailed each team race, but three boats win or lose together, and the same three skippers sail 88% of a team's races at a regatta (fall 2024 to 2026), so results would say little about who made the difference. Ratings for them haven't been tried.
 
+## What makes it quick
+
+About 4 of the 6 seconds are spent waiting for the database, which is far away: a question takes a quarter of a second however small it is. So everything is asked for at once, over eight connections, each regatta arrives as one compressed text, and the rankings are saved in one go. If the database were on the same computer, a run would take about 3 seconds.
+
+The rest is the solving, in `solve.py` and `loops.py`:
+
+- **A good rough answer.** The solver improves on a rough answer in rounds, and the better that is, the fewer it needs. What took it longest was how the conferences compare, because so few results connect them. Working those out directly each round cut 24 rounds to 10 for the best numbers, and 58 to 11 for the 200 others.
+- **Compiled loops.** The loops that go over every pair of boats are compiled by Numba, and work on eight sets of numbers at a time.
+- **Every processor.** The 200 other sets of numbers (see 6) are worked out on all of them at once, as is what each regatta did. They come out the same however many there are. The best numbers have to be found one step after another, so that part runs on one. To use fewer, set `RATINGS_PROCESSORS`.
+
+Past weeks (`--since`) are worked out several at a time, with two processors for each. All of them since 2022 take about 3 minutes and 4 GB of memory on 16 processors.
+
 ## Is it right?
 
 Both tests predict regattas from only what had happened before them. The settings were chosen on earlier years, so these results had no part in making the ratings.
@@ -106,8 +118,8 @@ How often the one rated higher won, for every two that met in a race:
 The team ranking before each fleet racing nationals, which doesn't know who will sail, had the winner first in 6 of 10 and in the top three in 9. (The miss: the 2022 open champion was ranked 7th of the 18 there.)
 
 ```sh
-ratings/.venv/bin/python -m ratings.backtest                 # fleet racing, about 2 minutes
-ratings/.venv/bin/python -m ratings.backtest --team-racing   # team racing, about 2 minutes
+ratings/.venv/bin/python -m ratings.backtest                 # fleet racing, about 15 seconds
+ratings/.venv/bin/python -m ratings.backtest --team-racing   # team racing, about 15 seconds
 ratings/.venv/bin/python -m pytest ratings                   # the tests, a few seconds
 ```
 
@@ -124,7 +136,7 @@ How all this was arrived at, and what else was tried (Elo, TrueSkill, wind, and 
 
 ## Reading the code
 
-About 1,700 lines, counting the explanations, meant to be read in this order:
+About 2,500 lines, counting the explanations, meant to be read in this order:
 
 | File | |
 |---|---|
@@ -133,12 +145,14 @@ About 1,700 lines, counting the explanations, meant to be read in this order:
 | `model.py` | What strength is made of, and what's assumed before seeing results |
 | `races.py` | What a finishing order says about strength |
 | `solve.py` | Finds the numbers that fit best, and how sure we are of them |
+| `loops.py` | The loops that nearly all of the work is in, compiled. Everything else can be followed without it. |
 | `rosters.py` | Who is on which list |
 | `recipes.py` | How a rating is put together from the numbers |
 | `rankings.py` | Makes the fleet racing lists |
 | `team_racing.py` | Makes the team racing lists |
 | `changes.py` | Works out what each new regatta did to the ratings of those who sailed it |
-| `save.py`, `database.py`, `__main__.py` | Saving, connecting, and the job itself |
+| `job.py` | The job itself, for one day or for many past weeks |
+| `save.py`, `database.py`, `processors.py`, `__main__.py` | Saving, connecting, how many processors to use, and the command |
 | `backtest.py` | The accuracy tests above |
 | `tests/` | `league.py` makes up a league whose true strengths are known, to check that they're found |
 

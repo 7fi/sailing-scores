@@ -57,5 +57,5 @@ def test_a_regatta_is_counted_once(season):
     results, _, _ = season
     ended = FIRST_WEEKEND + timedelta(days=7 * (LAST_WEEKEND - 1) + 1)
     counted = set(range(1, LAST_WEEKEND)) - {LAST_WEEKEND - 2}  # One came in late.
-    assert new_regattas(results, counted, ended + timedelta(days=1)) == [LAST_WEEKEND - 2, LAST_WEEKEND]
-    assert new_regattas(results, set(), ended + NEW_FOR + timedelta(days=1)) == []
+    assert new_regattas(results.boats, counted, ended + timedelta(days=1)) == [LAST_WEEKEND - 2, LAST_WEEKEND]
+    assert new_regattas(results.boats, set(), ended + NEW_FOR + timedelta(days=1)) == []
