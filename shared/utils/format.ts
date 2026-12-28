@@ -66,3 +66,6 @@ export function shortEntryName(e: Pick<StandingRow, 'team' | 'entryName' | 'sail
   if (all.filter((s) => s.team.slug === e.team.slug).length < 2) return e.team.schoolName
   return `${e.team.schoolName} ${e.entryName.match(/\d+$/)?.[0] ?? e.entryName}`
 }
+
+/** "2" from "Bruins 2", for a school with several boats entered. A lone entry is just the school. */
+export const entryNumber = (entryName: string) => entryName.match(/\s(\d+)$/)?.[1]

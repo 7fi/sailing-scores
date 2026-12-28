@@ -59,6 +59,3 @@ export const careerSpan = (s: { firstSeason: string | null; lastSeason: string |
 /** An entry in plain text: "Brown Bears 2", or at a singlehanded regatta "Anna Lee (Brown)". */
 export const entryText = (e: { name: string; team: TeamRef; sailor?: EntrySailor | null }) =>
   e.sailor ? `${e.sailor.name} (${e.team.schoolName})` : `${e.team.schoolName} ${e.name}`
-
-/** "2" from "Bruins 2", for a school with several boats entered. A lone entry is just the school. */
-export const entryNumber = (entryName: string) => entryName.match(/\s(\d+)$/)?.[1]

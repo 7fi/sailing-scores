@@ -216,9 +216,19 @@ export function peopleByKey(keys: string[], people: HubPerson[], already: HubPer
   return [...new Set(keys)].map((key) => known.get(key) ?? fail(422, "Someone you chose isn't on the team any more. Reload the page."))
 }
 
-/** Replace a list. */
+/** Replace a list. People already on it keep their row, which says when they were added. */
 export async function setPeople(conn: Conn, table: ListTable, ownerIds: number[], people: HubPerson[]) {
-  await connQuery(conn, `DELETE FROM ${table} WHERE ${LISTS[table]} IN (?)`, [ownerIds])
+  const owner = LISTS[table]
+  // IN () can't be empty, and no row has 0 or ''.
+  const sailors = [0, ...people.flatMap((p) => p.sailorId ?? [])]
+  const users = ['', ...people.flatMap((p) => (p.sailorId ? [] : (p.userId ?? [])))]
+  await connQuery(
+    conn,
+    `DELETE FROM ${table} WHERE ${owner} IN (?) AND (sailor_id IS NULL OR sailor_id NOT IN (?)) AND (user_id IS NULL OR user_id NOT IN (?))`,
+    [ownerIds, sailors, users],
+  )
   const rows = ownerIds.flatMap((id) => people.map((p) => [id, p.sailorId, p.sailorId ? null : p.userId]))
-  if (rows.length) await connQuery(conn, `INSERT INTO ${table} (${LISTS[table]}, sailor_id, user_id) VALUES ?`, [rows])
+  if (rows.length) {
+    await connQuery(conn, `INSERT INTO ${table} (${owner}, sailor_id, user_id) VALUES ? AS new ON DUPLICATE KEY UPDATE ${owner} = new.${owner}`, [rows])
+  }
 }

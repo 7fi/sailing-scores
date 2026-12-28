@@ -1,0 +1,408 @@
+/**
+ * Email notifications: what people have turned off, what has happened that they might want to know, and what
+ * they've been told. When something counts as news is in server/notifications/rules.ts.
+ *
+ * Everything is looked up twice: once to find it, and again when its email is about to go out, which can be
+ * the next morning. Only what still holds, for someone who may still see it, is in the email.
+ */
+import type { NotificationKind, NotificationSettings, TeamRecord } from '../../../shared/types/api'
+import { NOTIFICATION_KINDS } from '../../../shared/validation/constants'
+import type { PracticeNews, ResultNews, Waiting } from '../../notifications/rules'
+import { connQuery, exec, getPool, query, queryOne, withTransaction } from '../../utils/db'
+import { list } from '../statements'
+import { isCoach, isMember, isOnRoster } from './hub'
+
+// ---------------------------------------------------------------- choices
+
+export interface Recipient {
+  id: string
+  email: string
+  confirmed: boolean
+  /** Kinds turned off, or 'all'. */
+  off: Set<string>
+}
+
+export async function recipients(userIds: string[]): Promise<Map<string, Recipient>> {
+  const ids = [list(userIds)]
+  const [users, offs] = await Promise.all([
+    query<{ id: string; email: string; emailVerified: 0 | 1 }>('SELECT id, email, emailVerified FROM `user` WHERE id IN (?)', ids),
+    query<{ user_id: string; kind: string }>('SELECT user_id, kind FROM notification_opt_outs WHERE user_id IN (?)', ids),
+  ])
+  const off = Map.groupBy(offs, (o) => o.user_id)
+  return new Map(
+    users.map((u) => [u.id, { id: u.id, email: u.email, confirmed: !!u.emailVerified, off: new Set(off.get(u.id)?.map((o) => o.kind)) }]),
+  )
+}
+
+export const wants = (person: Recipient | undefined, kind: NotificationKind) =>
+  !!person?.confirmed && !person.off.has('all') && !person.off.has(kind)
+
+/** Undefined if there's no such account. */
+export async function notificationSettings(userId: string): Promise<NotificationSettings | undefined> {
+  const person = (await recipients([userId])).get(userId)
+  return person && {
+    email: person.email,
+    confirmed: person.confirmed,
+    on: !person.off.has('all'),
+    kinds: Object.fromEntries(NOTIFICATION_KINDS.map((k) => [k, !person.off.has(k)])) as Record<NotificationKind, boolean>,
+  }
+}
+
+export async function setNotification(userId: string, kind: NotificationKind | 'all', on: boolean) {
+  await (on
+    ? exec('DELETE FROM notification_opt_outs WHERE user_id = ? AND kind = ?', [userId, kind])
+    : // From `user`, so that a link in an old email does nothing once the account is gone.
+      exec('INSERT IGNORE INTO notification_opt_outs (user_id, kind) SELECT id, ? FROM `user` WHERE id = ?', [kind, userId]))
+}
+
+// ---------------------------------------------------------------- the first run
+
+const LOCK = "LEFT(CONCAT('notifications:', DATABASE()), 64)"
+
+/** Run `fn` unless another server is already sending from this database, in which case do nothing. */
+export async function withNotificationLock(fn: () => Promise<void>) {
+  const conn = await getPool().getConnection()
+  let held = false
+  try {
+    const [row] = await connQuery<{ got: 0 | 1 | null }>(conn, `SELECT GET_LOCK(${LOCK}, 0) AS got`)
+    held = !!row?.got
+    if (held) await fn()
+  } finally {
+    // The lock ends with the connection, so if it can't be let go of, neither goes back to the pool.
+    const free = !held || (await connQuery(conn, `SELECT RELEASE_LOCK(${LOCK})`).then(() => true, () => false))
+    if (free) conn.release()
+    else conn.destroy()
+  }
+}
+
+export const hasStartedBefore = async () => !!(await queryOne("SELECT 1 FROM notification_news WHERE about = 'start'"))
+
+// ---------------------------------------------------------------- finding what's new
+
+/** Note regattas that have become final and practices that have started asking who's coming. */
+export async function noteNews({ endedSince, today, now, silent }: { endedSince: string; today: string; now: Date; silent: boolean }) {
+  const unseen = (about: string, id: string) => `NOT EXISTS(SELECT 1 FROM notification_news n WHERE n.about = '${about}' AND n.ref_id = ${id})`
+  const [regattas, practices] = await Promise.all([
+    query<{ id: number }>(`SELECT r.id FROM regattas r WHERE r.status = 'final' AND r.end_date >= ? AND ${unseen('regatta', 'r.id')}`, [endedSince]),
+    query<{ id: number }>(
+      `SELECT e.id FROM hub_events e WHERE e.asks_rsvp AND e.removed_at IS NULL AND e.start_date >= ? AND ${unseen('practice', 'e.id')}`,
+      [today],
+    ),
+  ])
+  const rows = [...regattas.map((r) => ['regatta', r.id, silent, now]), ...practices.map((p) => ['practice', p.id, silent, now])]
+  if (rows.length) await exec('INSERT IGNORE INTO notification_news (about, ref_id, silent, seen_at) VALUES ?', [rows])
+}
+
+/** Who sailed for which team at the regattas that have become final. Takes [endedSince]. */
+const SAILED = `
+  SELECT DISTINCT r.id AS regatta_id, r.end_date, n.seen_at, n.silent, e.team_id, rp.sailor_id
+    FROM notification_news n
+    JOIN regattas r ON r.id = n.ref_id AND r.status = 'final' AND r.end_date >= ?
+    JOIN entries e ON e.regatta_id = r.id
+    JOIN rp_entries rp ON rp.entry_id = e.id
+   WHERE n.about = 'regatta' AND NOT n.silent`
+
+type ResultRow = { user_id: string; regatta_id: number; team_id: number; end_date: string; seen_at: Date; silent: 0 | 1; since: Date | null }
+export type FoundResult = ResultNews & { userId: string; regattaId: number; teamId: number }
+
+const toFoundResult = (r: ResultRow): FoundResult => ({
+  userId: r.user_id, regattaId: r.regatta_id, teamId: r.team_id, endDate: r.end_date, seenAt: r.seen_at, silent: !!r.silent, since: r.since,
+})
+
+/** Regattas that sailors linked to an account were in. */
+export async function ownResults(endedSince: string): Promise<FoundResult[]> {
+  const rows = await query<ResultRow>(
+    `SELECT s.user_id, x.regatta_id, x.team_id, x.end_date, x.seen_at, x.silent,
+            (SELECT MAX(c.decided_at) FROM sailor_claims c WHERE c.user_id = s.user_id AND c.status = 'approved') AS since
+       FROM (${SAILED}) x JOIN sailors s ON s.id = x.sailor_id
+      WHERE s.user_id IS NOT NULL`,
+    [endedSince],
+  )
+  return rows.map(toFoundResult)
+}
+
+/** The same for sailors someone follows, one for each team. */
+export async function followedResults(endedSince: string): Promise<FoundResult[]> {
+  const rows = await query<ResultRow>(
+    `SELECT f.follower_id AS user_id, x.regatta_id, x.team_id, x.end_date, x.seen_at, x.silent, MIN(f.created_at) AS since
+       FROM (${SAILED}) x JOIN follows f ON f.sailor_id = x.sailor_id
+      GROUP BY f.follower_id, x.regatta_id, x.team_id, x.end_date, x.seen_at, x.silent`,
+    [endedSince],
+  )
+  return rows.map(toFoundResult)
+}
+
+/** Whether practice `e` is waiting for an answer from `user`, who is on its team. Coaches count as going without one. */
+const awaitsAnswer = (user: string) => `(e.asks_rsvp AND ${isOnRoster('e', user)} AND NOT ${isCoach('e.team_id', user)}
+  AND NOT EXISTS(SELECT 1 FROM hub_rsvps a WHERE a.event_id = e.id AND a.user_id = ${user}))`
+
+export type FoundPractice = PracticeNews & { userId: string; eventId: number }
+
+/** Coming practices with people who haven't answered: those tomorrow, and those that may have only just asked them. */
+export async function unansweredPractices(today: string, tomorrow: string, newsSince: Date): Promise<FoundPractice[]> {
+  const rows = await query<{
+    user_id: string; event_id: number; start_date: string; start_time: string | null; seen_at: Date; silent: 0 | 1; added_at: Date | null
+  }>(
+    `SELECT p.user_id, e.id AS event_id, e.start_date, e.start_time, n.seen_at, n.silent,
+            (SELECT MAX(l.added_at) FROM hub_event_roster l LEFT JOIN sailors ls ON ls.id = l.sailor_id
+              WHERE l.event_id = e.id AND (l.user_id = p.user_id OR ls.user_id = p.user_id)) AS added_at
+       FROM hub_events e
+       JOIN team_hubs h ON h.team_id = e.team_id AND h.enabled
+       JOIN notification_news n ON n.about = 'practice' AND n.ref_id = e.id
+       JOIN (SELECT team_id, user_id FROM team_managers
+             UNION SELECT team_id, user_id FROM sailors WHERE user_id IS NOT NULL) p ON p.team_id = e.team_id
+      WHERE e.removed_at IS NULL AND e.start_date >= ?
+        AND (e.start_date = ? OR n.seen_at >= ? OR EXISTS(SELECT 1 FROM hub_event_roster r WHERE r.event_id = e.id AND r.added_at >= ?))
+        AND ${isMember('e.team_id', 'p.user_id')} AND ${awaitsAnswer('p.user_id')}`,
+    [today, tomorrow, newsSince, newsSince],
+  )
+  return rows.map((r) => ({
+    userId: r.user_id, eventId: r.event_id, startDate: r.start_date, startTime: r.start_time, seenAt: r.seen_at, silent: !!r.silent, addedAt: r.added_at,
+  }))
+}
+
+/** `asked`: it's a practice they have to answer, so they'll be told about it that way. */
+export async function rosterPlaces(today: string, newsSince: Date): Promise<{ userId: string; eventId: number; asked: boolean }[]> {
+  const rows = await query<{ user_id: string; event_id: number; asked: 0 | 1 }>(
+    `SELECT DISTINCT u.id AS user_id, e.id AS event_id, e.asks_rsvp AND NOT ${isCoach('e.team_id', 'u.id')} AS asked
+       FROM hub_event_roster l
+       LEFT JOIN sailors s ON s.id = l.sailor_id
+       JOIN \`user\` u ON u.id = COALESCE(l.user_id, s.user_id)
+       JOIN hub_events e ON e.id = l.event_id
+       JOIN team_hubs h ON h.team_id = e.team_id AND h.enabled
+       LEFT JOIN regattas r ON r.id = e.regatta_id
+      WHERE l.added_at >= ? AND NOT e.everyone AND e.removed_at IS NULL AND COALESCE(e.end_date, r.end_date) >= ?
+        -- Whoever made the event knows who they put on it.
+        AND NOT (e.created_by <=> u.id) AND ${isMember('e.team_id', 'u.id')}`,
+    [newsSince, today],
+  )
+  return rows.map((r) => ({ userId: r.user_id, eventId: r.event_id, asked: !!r.asked }))
+}
+
+/** Claims decided, for whoever made them, and claims waiting, for the managers of the sailor's team. */
+export async function claimNews(newsSince: Date): Promise<{ userId: string; claimId: number; toReview: boolean }[]> {
+  const rows = await query<{ user_id: string; claim_id: number; to_review: 0 | 1 }>(
+    `SELECT c.user_id, c.id AS claim_id, 0 AS to_review FROM sailor_claims c
+      WHERE c.status <> 'pending' AND c.decided_at >= ? AND NOT (c.decided_by <=> c.user_id)
+     UNION ALL
+     SELECT m.user_id, c.id, 1 FROM sailor_claims c
+       JOIN sailors s ON s.id = c.sailor_id
+       JOIN team_managers m ON m.team_id = s.team_id
+      WHERE c.status = 'pending' AND c.created_at >= ? AND m.user_id <> c.user_id`,
+    [newsSince, newsSince],
+  )
+  return rows.map((r) => ({ userId: r.user_id, claimId: r.claim_id, toReview: !!r.to_review }))
+}
+
+export interface Finding {
+  userId: string
+  kind: NotificationKind
+  thing: string
+  /** False to only note that it happened, so it isn't found again. */
+  tell: boolean
+}
+
+/**
+ * Save what was found, leaving alone what was found before. `first` also marks notifications as started, in the
+ * same transaction, so that nothing from before can be taken for news if the first run is cut off.
+ */
+export function saveFindings(findings: Finding[], now: Date, first: boolean) {
+  return withTransaction(async (conn) => {
+    for (let i = 0; i < findings.length; i += 1000) {
+      await connQuery(conn, 'INSERT IGNORE INTO notifications (user_id, kind, thing, status, found_at) VALUES ?', [
+        findings.slice(i, i + 1000).map((f) => [f.userId, f.kind, f.thing, f.tell ? 'waiting' : 'skipped', now]),
+      ])
+    }
+    if (first) await connQuery(conn, "INSERT INTO notification_news (about, ref_id, silent, seen_at) VALUES ('start', 0, TRUE, ?)", [now])
+  })
+}
+
+// ---------------------------------------------------------------- sending
+
+/** Everything waiting to go out, by person and kind. */
+export async function waitingNotifications(): Promise<Waiting[][]> {
+  const rows = await query<{
+    user_id: string; kind: NotificationKind; thing: string; found_at: Date
+    batch: string | null; attempts: number; first_try_at: Date | null; try_after: Date | null
+  }>(
+    `SELECT user_id, kind, thing, found_at, batch, attempts, first_try_at, try_after
+       FROM notifications WHERE status = 'waiting' ORDER BY found_at, user_id, kind, thing`,
+  )
+  const waiting = rows.map((r): Waiting => ({
+    userId: r.user_id, kind: r.kind, thing: r.thing, foundAt: r.found_at, batch: r.batch, attempts: r.attempts, firstTryAt: r.first_try_at, tryAfter: r.try_after,
+  }))
+  return [...Map.groupBy(waiting, (w) => `${w.kind}/${w.userId}`).values()]
+}
+
+type Same = Pick<Waiting, 'userId' | 'kind'>
+
+/** Before each try of an email, so that a crash halfway leaves it known. False if its rows aren't as they were read. */
+export async function startTry({ userId, kind }: Same, things: string[], { batch, attempts, now, tryAfter }: { batch: string; attempts: number; now: Date; tryAfter: Date }) {
+  const { affectedRows } = await exec(
+    `UPDATE notifications SET batch = ?, attempts = ?, first_try_at = COALESCE(first_try_at, ?), try_after = ?
+      WHERE user_id = ? AND kind = ? AND thing IN (?) AND status = 'waiting' AND attempts = ?`,
+    [batch, attempts, now, tryAfter, userId, kind, things, attempts - 1],
+  )
+  return affectedRows === things.length
+}
+
+/** Close these for good. */
+export async function finish({ userId, kind }: Same, things: string[], status: 'sent' | 'skipped' | 'failed', error: string | null = null) {
+  if (!things.length) return
+  await exec(
+    `UPDATE notifications SET status = ?, sent_at = IF(status = 'sent', UTC_TIMESTAMP(), NULL), error = ?
+      WHERE user_id = ? AND kind = ? AND thing IN (?) AND status = 'waiting'`,
+    [status, error?.slice(0, 255) ?? null, userId, kind, things],
+  )
+}
+
+/** Take back a first try that certainly didn't go out. */
+export async function untry({ userId, kind }: Same, things: string[], error: string) {
+  await exec(
+    'UPDATE notifications SET batch = NULL, attempts = 0, first_try_at = NULL, try_after = NULL, error = ? WHERE user_id = ? AND kind = ? AND thing IN (?)',
+    [error.slice(0, 255), userId, kind, things],
+  )
+}
+
+export async function noteError({ userId, kind }: Same, things: string[], error: string) {
+  await exec('UPDATE notifications SET error = ? WHERE user_id = ? AND kind = ? AND thing IN (?)', [error.slice(0, 255), userId, kind, things])
+}
+
+/** Forget things that stopped being true before anyone was told, so that they can be news again: a regatta reopened, a place on a roster lost. */
+export async function forget({ userId, kind }: Same, things: string[]) {
+  if (!things.length) return
+  await exec("DELETE FROM notifications WHERE user_id = ? AND kind = ? AND thing IN (?) AND status = 'waiting' AND attempts = 0", [userId, kind, things])
+  // One that has been tried may have arrived, so it stays.
+  await finish({ userId, kind }, things, 'skipped', 'No longer true when it was tried again.')
+}
+
+// ---------------------------------------------------------------- what the emails say
+
+export interface ResultFact {
+  regattaId: number
+  regatta: string
+  season: string
+  slug: string
+  startDate: string
+  endDate: string
+  teamId: number
+  school: string
+  entryName: string
+  /** How many teams were in it. */
+  of: number
+  position: number | null
+  /** Team racing: races won and lost. */
+  record: TeamRecord | null
+  /** The divisions these sailors were in, unless there's only one. */
+  divisions: { division: string; position: number }[]
+  sailors: string[]
+}
+
+/** How the teams of a user's own sailor, or the sailors they follow, did at these regattas, best placed first. */
+export async function resultFacts(whose: 'own' | 'followed', userId: string, regattaIds: number[]): Promise<ResultFact[]> {
+  const mine = whose === 'own' ? 's.user_id = ?' : 's.id IN (SELECT f.sailor_id FROM follows f WHERE f.follower_id = ?)'
+  const rows = await query<{
+    entry_id: number; regatta_id: number; regatta: string; season: string; slug: string; start_date: string; end_date: string; scoring: string
+    division_count: number; entry_count: number; team_id: number; school_name: string; entry_name: string
+    position: number | null; wins: number | null; losses: number | null; ties: number | null; sailor: string; divisions: string
+  }>(
+    `SELECT e.id AS entry_id, r.id AS regatta_id, r.name AS regatta, se.slug AS season, r.slug, r.start_date, r.end_date, r.scoring,
+            r.division_count, r.entry_count, e.team_id, t.school_name, e.name AS entry_name, er.position, er.wins, er.losses, er.ties,
+            CONCAT(s.first_name, ' ', s.last_name) AS sailor,
+            (SELECT GROUP_CONCAT(DISTINCT x.division) FROM rp_entries rp JOIN races x ON x.id = rp.race_id
+              WHERE rp.entry_id = e.id AND rp.sailor_id = s.id) AS divisions
+       FROM regattas r
+       JOIN seasons se ON se.id = r.season_id
+       JOIN entries e ON e.regatta_id = r.id
+       JOIN teams t ON t.id = e.team_id
+       JOIN sailors s ON EXISTS(SELECT 1 FROM rp_entries rp WHERE rp.entry_id = e.id AND rp.sailor_id = s.id)
+       LEFT JOIN entry_results er ON er.entry_id = e.id
+      WHERE r.id IN (?) AND r.status = 'final' AND ${mine}
+      ORDER BY r.end_date, r.name, er.position IS NULL, er.position, sailor`,
+    [list(regattaIds), userId],
+  )
+  const places = await query<{ entry_id: number; division: string; position: number }>(
+    'SELECT entry_id, division, position FROM entry_division_results WHERE entry_id IN (?) ORDER BY division',
+    [list(rows.map((r) => r.entry_id))],
+  )
+  return [...Map.groupBy(rows, (r) => r.entry_id).values()].map((aboard) => {
+    const r = aboard[0]!
+    const sailed = new Set(aboard.flatMap((a) => a.divisions.split(',')))
+    return {
+      regattaId: r.regatta_id, regatta: r.regatta, season: r.season, slug: r.slug, startDate: r.start_date, endDate: r.end_date,
+      teamId: r.team_id, school: r.school_name, entryName: r.entry_name, of: r.entry_count, position: r.position,
+      record: r.wins == null ? null : { wins: r.wins, losses: r.losses!, ties: r.ties! },
+      divisions: r.scoring === 'team' || r.division_count < 2 ? [] : places.filter((p) => p.entry_id === r.entry_id && sailed.has(p.division)),
+      sailors: [...new Set(aboard.map((a) => a.sailor))],
+    }
+  })
+}
+
+export interface EventFact {
+  id: number
+  title: string
+  startDate: string
+  endDate: string
+  startTime: string | null
+  endTime: string | null
+  location: string | null
+  team: { slug: string; schoolName: string }
+}
+
+/**
+ * Of these hub events, the ones to tell this user about, in order: practices still waiting for their answer, or
+ * events with them on a roster of chosen people. Only those of a hub they can open now.
+ */
+export async function eventFacts(kind: 'practices' | 'rosters', userId: string, eventIds: number[]): Promise<EventFact[]> {
+  const rows = await query<{
+    id: number; title: string; start_date: string; end_date: string; start_time: string | null; end_time: string | null
+    location: string | null; team_slug: string; school_name: string
+  }>(
+    `SELECT e.id, COALESCE(e.title, r.name) AS title, COALESCE(e.start_date, r.start_date) AS start_date,
+            COALESCE(e.end_date, r.end_date) AS end_date, e.start_time, e.end_time, e.location, t.slug AS team_slug, t.school_name
+       FROM hub_events e
+       JOIN team_hubs h ON h.team_id = e.team_id AND h.enabled
+       JOIN teams t ON t.id = e.team_id
+       JOIN \`user\` u ON u.id = ?
+       LEFT JOIN regattas r ON r.id = e.regatta_id
+      WHERE e.id IN (?) AND e.removed_at IS NULL AND ${isMember('e.team_id', 'u.id')}
+        AND ${kind === 'practices' ? awaitsAnswer('u.id') : `NOT e.everyone AND ${isOnRoster('e', 'u.id')}`}
+      ORDER BY start_date, e.start_time, title`,
+    [userId, list(eventIds)],
+  )
+  return rows.map((e) => ({
+    id: e.id, title: e.title, startDate: e.start_date, endDate: e.end_date, startTime: e.start_time?.slice(0, 5) ?? null, endTime: e.end_time?.slice(0, 5) ?? null,
+    location: e.location, team: { slug: e.team_slug, schoolName: e.school_name },
+  }))
+}
+
+export interface ClaimFact {
+  id: number
+  /** Their own claim, which has been decided, or null for one waiting for them. */
+  outcome: 'approved' | 'rejected' | null
+  sailor: { slug: string; name: string; gradYear: number | null; school: string | null }
+  by: { name: string; email: string }
+}
+
+/** Of these claims, the user's own that have been decided and the ones they can decide. */
+export async function claimFacts(userId: string, claimIds: number[]): Promise<ClaimFact[]> {
+  const rows = await query<{
+    id: number; status: 'pending' | 'approved' | 'rejected'; slug: string; sailor: string; grad_year: number | null; school_name: string | null; name: string; email: string
+  }>(
+    `SELECT c.id, c.status, s.slug, CONCAT(s.first_name, ' ', s.last_name) AS sailor, s.grad_year, t.school_name, u.name, u.email
+       FROM sailor_claims c
+       JOIN sailors s ON s.id = c.sailor_id
+       JOIN \`user\` u ON u.id = c.user_id
+       LEFT JOIN teams t ON t.id = s.team_id
+      WHERE c.id IN (?)
+        AND IF(c.status = 'pending', EXISTS(SELECT 1 FROM team_managers m WHERE m.team_id = s.team_id AND m.user_id = ?), c.user_id = ?)
+      ORDER BY c.created_at, c.id`,
+    [list(claimIds), userId, userId],
+  )
+  return rows.map((c) => ({
+    id: c.id,
+    outcome: c.status === 'pending' ? null : c.status,
+    sailor: { slug: c.slug, name: c.sailor, gradYear: c.grad_year, school: c.school_name },
+    by: { name: c.name, email: c.email },
+  }))
+}

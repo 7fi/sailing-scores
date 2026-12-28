@@ -11,7 +11,7 @@ import {
 
 /**
  * The signed-in user's profile: their results as on their public profile, plus what only they see:
- * their email, who they follow, their details to edit, regattas to score, sailor claims to review, and their password.
+ * their email, who they follow, their details to edit, regattas to score, sailor claims to review, which emails they get, and their password.
  */
 definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Your profile' })
@@ -181,6 +181,7 @@ async function changePassword() {
         </p>
         <FormErrors :errors="claimAction.errors.value" />
       </section>
+      <NotificationSettings v-if="me.canEmail" />
       <section>
         <SectionHeading>Change password</SectionHeading>
         <form class="space-y-1.5" @submit.prevent="changePassword">
