@@ -25,9 +25,9 @@ const photo = { backgroundImage: 'url(/hero.jpg)' }
       <div class="mt-4 max-w-lg">
         <SearchBox large input-id="hero-search" />
       </div>
-      <p v-if="!signedIn" class="mt-2 text-[13px] text-white/75">
-        <NuxtLink to="/register" class="font-medium text-white underline underline-offset-2">Create an account</NuxtLink>
-        to follow sailors and see their latest results here.
+      <p v-if="!signedIn" class="mt-2 text-[13px] text-white/75 follows:hidden">
+        <NuxtLink to="/following" class="font-medium text-white underline underline-offset-2">Follow sailors</NuxtLink>
+        to see their results here, no account needed.
       </p>
       <dl class="mt-5 flex flex-wrap gap-x-6 gap-y-2 sm:gap-x-8">
         <div class="flex flex-col-reverse">

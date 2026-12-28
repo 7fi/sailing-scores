@@ -27,3 +27,5 @@ export const PAIR_SEATS = ['skipper', 'crew'] as const
 export const MESSAGE_MAX = 4000
 /** What the site can email someone about, each with its own switch. What they're called is in shared/utils/notifications.ts. */
 export const NOTIFICATION_KINDS = ['my_results', 'followed_results', 'practices', 'rosters', 'claims'] as const
+/** Sailors someone can follow without an account, in their browser. Each request about them sends the whole list. */
+export const KEPT_FOLLOWS_MAX = 100

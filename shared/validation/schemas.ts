@@ -1,5 +1,5 @@
 /**
- * Request bodies for /api/me and /api/manage. The server validates with these;
+ * Request bodies for /api/me, /api/manage and /api/following. The server validates with these;
  * pages import only the inferred types.
  */
 import { z } from 'zod'
@@ -7,7 +7,7 @@ import { ROTATION_STYLES } from '../scoring/rotation'
 import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate } from '../utils/calendar'
-import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
+import { HUB_EVENT_KINDS, KEPT_FOLLOWS_MAX, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
 
 const id = z.number().int().positive()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
@@ -85,6 +85,11 @@ export const penaltyInput = z.object({
   comment: z.string().trim().max(255).nullable(),
 })
 export type PenaltyInput = z.infer<typeof penaltyInput>
+
+// ---------------------------------------------------------------- following
+
+/** Slugs of the sailors someone follows without an account: to say what they're doing, or to add to the account they log in to. */
+export const keptFollowsInput = z.object({ sailors: z.array(z.string().min(1).max(96)).max(KEPT_FOLLOWS_MAX) })
 
 // ---------------------------------------------------------------- team racing
 

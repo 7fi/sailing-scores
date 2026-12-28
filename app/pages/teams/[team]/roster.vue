@@ -16,7 +16,6 @@ const { data, error } = await useTeamRoster(() => String(route.params.team), sea
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Team not found', fatal: true })
 useSeoMeta({ title: () => (data.value ? `${data.value.team.schoolName} roster` : 'Roster') })
 
-const me = useMe()
 const rankings = computed(() => data.value?.rankings)
 /** The team's own places, on the day shown. */
 const ranks = computed(() => rankings.value?.records.flatMap((r) => (r.now ? [{ list: r.list, position: r.now.position }] : [])))
@@ -34,7 +33,7 @@ const columns = computed((): Column<TeamSailor>[] => [
   ...(rankings.value ? [{ key: 'rating', label: 'Rating', sort: (s: TeamSailor) => s.rating, firstDir: 'desc' as const, align: 'right' as const }] : []),
   { key: 'regattas', label: 'Regattas', sort: (s) => s.regattas, firstDir: 'desc', align: 'right', class: 'hidden sm:table-cell' },
   { key: 'races', label: 'Races', sort: (s) => s.races, firstDir: 'desc', align: 'right' },
-  ...(me.value.user ? [{ key: 'follow', label: 'Follow', class: 'w-px' }] : []),
+  { key: 'follow', label: 'Follow', class: 'w-px' },
 ])
 type Pair = TeamRankings['pairs'][number]
 const pairColumns: Column<Pair>[] = [

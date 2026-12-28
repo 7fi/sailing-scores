@@ -36,6 +36,10 @@
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Someone without an account follows sailors in this browser (composables/useFollows.ts). Set before the page is
+   drawn, so what's shown for them, or only to others, doesn't move the page when their list has been read. */
+@custom-variant follows (&:where([data-follows] *));
+
 :root.dark {
   color-scheme: dark;
 

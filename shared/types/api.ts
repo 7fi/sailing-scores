@@ -767,6 +767,18 @@ export interface FollowedEntry {
   sailors: { slug: string; name: string }[]
 }
 
+/** A boat at a regatta with sailors someone follows. They may be in it, if its team hasn't said who sails. */
+export interface FollowedBoat {
+  entryId: number
+  sailors: SailorRef[]
+}
+
+/**
+ * What the site answers about sailors followed without an account, from the list a browser sends it. `now` has
+ * the slug each of them has by now, or null if there's nobody by it, so that the browser can correct its list.
+ */
+export type ForKept<T> = T & { now: Record<string, string | null> }
+
 /** A page of regattas already sailed, newest first. */
 export interface FollowedRecent {
   regattas: SailorRegatta[]

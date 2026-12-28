@@ -2,7 +2,7 @@
  * Profiles: a sailor's public profile, the logged-in user's own details and home page feed, following,
  * and linking a sailing record to an account.
  */
-import type { AccountOverview, ClaimToReview, FollowedRecent, FollowingFeed, HomeFeed, MyProfile, PublicProfile, SailorRacing } from '~~/shared/types/api'
+import type { AccountOverview, ClaimToReview, FollowedEntry, FollowedRecent, FollowingFeed, ForKept, HomeFeed, MyProfile, PublicProfile, SailorRacing } from '~~/shared/types/api'
 import type { MyProfileInput } from '~~/shared/validation/schemas'
 
 /** An account that has claimed a sailor, or a sailor merged into another, answers with `redirect`: that sailor's slug. */
@@ -25,13 +25,33 @@ export const useHomeFeed = (userId: MaybeRefOrGetter<string | undefined>) =>
     watch: [() => toValue(userId)],
   })
 
-/** The Following page. */
-export const useFollowing = (today?: MaybeRefOrGetter<string | undefined>) =>
-  useFetch<FollowingFeed>('/api/me/following', { query: computed(() => ({ today: toValue(today) })) })
+/** The Following page of someone with an account. Keyed by user, as the home page's column is. */
+export const useFollowing = (userId: MaybeRefOrGetter<string | undefined>, today?: MaybeRefOrGetter<string | undefined>) =>
+  useFetch<FollowingFeed>('/api/me/following', {
+    key: () => `following-${toValue(userId) ?? 'anon'}`,
+    immediate: !!toValue(userId),
+    query: computed(() => ({ today: toValue(today) })),
+  })
 
 /** Older regattas for the Following page: `skip` is the `next` of the page before. */
 export const moreFollowedRecent = (skip: number, today?: string) =>
   $fetch<FollowedRecent>('/api/me/following/recent', { query: { skip, today } })
+
+/**
+ * The same for the sailors someone without an account follows, whose slugs the browser has (useKeptFollows). The
+ * server answers and forgets them. No cookies go along: it has no need to know who's asking.
+ */
+const forKept = <T>(path: string, sailors: string[], query?: Record<string, unknown>) =>
+  $fetch<T>(`/api/following${path}`, { method: 'POST', body: { sailors }, query, credentials: 'omit' })
+
+export const keptFollowing = (sailors: string[], today?: string) => forKept<ForKept<FollowingFeed>>('', sailors, { today })
+
+export const moreKeptRecent = (sailors: string[], skip: number, today?: string) => forKept<FollowedRecent>('/recent', sailors, { skip, today })
+
+export const keptHighlights = (sailors: string[]) => forKept<ForKept<{ following: FollowedEntry[] }>>('/home', sailors)
+
+/** Follow everyone someone followed before they logged in. */
+export const followAll = (sailors: string[]) => $fetch('/api/me/following', { method: 'POST', body: { sailors } })
 
 export const follow = (slug: string) => $fetch(`/api/me/following/${slug}`, { method: 'PUT' })
 

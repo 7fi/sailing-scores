@@ -11,7 +11,7 @@ import type {
   TeamRef,
 } from '../../../shared/types/api'
 import { SCORES, isSiteAdmin, managedTeams } from './access'
-import { followedHighlights } from './following'
+import { followedBy, followedHighlights, sailorsAt } from './following'
 import { sailorRanks } from './rankings'
 import { summariesByIds } from './regattas'
 import { sailorPartners, sailorResults, sailorVenues } from './sailors'
@@ -175,6 +175,17 @@ export async function follow(followerId: string, slug: string) {
   await query('INSERT IGNORE INTO follows (follower_id, sailor_id) VALUES (?, ?)', [followerId, sailor.id])
 }
 
+/** Follow the sailors someone had followed in their browser before logging in. Leaves out themselves, and slugs nobody has. */
+export async function followAll(followerId: string, slugs: string[]) {
+  const { ids } = await sailorsAt(slugs)
+  if (!ids.length) return
+  await query('INSERT IGNORE INTO follows (follower_id, sailor_id) SELECT ?, id FROM sailors WHERE id IN (?) AND NOT (user_id <=> ?)', [
+    followerId,
+    ids,
+    followerId,
+  ])
+}
+
 export async function unfollow(followerId: string, slug: string) {
   const sailor = await sailorAt(slug)
   await query('DELETE FROM follows WHERE follower_id = ? AND sailor_id = ?', [followerId, sailor.id])
@@ -236,7 +247,7 @@ export async function homeFeed(userId: string, today: string): Promise<HomeFeed>
   const sailor = await queryOne<{ id: number }>('SELECT id FROM sailors WHERE user_id = ?', [userId])
   const [results, following, scoredIds] = await Promise.all([
     sailor ? sailorResults(sailor.id, 6) : Promise.resolve([]),
-    followedHighlights(userId, today),
+    followedBy(userId).then((ids) => followedHighlights(ids, today)),
     // Upcoming and in-progress regattas first (soonest first), then the latest finished ones.
     query<{ id: number }>(
       `SELECT r.id FROM regattas r
