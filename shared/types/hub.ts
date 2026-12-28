@@ -105,6 +105,8 @@ export interface HubEvent {
   rosterCount: number
   /** The viewer is on the roster. */
   onRoster: boolean
+  /** "A skipper": the viewer's place in the regatta's lineup, once it's published. */
+  place: string | null
   /** Practices only: everyone on the roster has to say if they're going. */
   asksRsvp: boolean
   /** The viewer's answer, which for a coach is going until they say otherwise. Null: none yet. */

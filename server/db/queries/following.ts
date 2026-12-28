@@ -1,6 +1,6 @@
 import type { FollowedBoat, FollowedEntry, FollowedRecent, FollowingFeed, RegattaSummary, SailorRegatta, TeamRef } from '../../../shared/types/api'
 import { followedRegattas, regattaWhen } from '../../../shared/utils/sailorRegatta'
-import { homeWeeks, type Week } from '../../../shared/utils/weekend'
+import { addDays, homeWeeks, type Week } from '../../../shared/utils/weekend'
 import { query } from '../../utils/db'
 import { list } from '../statements'
 import { regattaData, summariesByIds } from './regattas'
@@ -153,7 +153,7 @@ async function cards(sailorIds: number[], ids: number[], weeks: Weeks | null): P
  * SQL: whether sailor `s` may be in entry `e` at regatta `r`, whose team hasn't said who sails. Leaves out
  * women's regattas for men, and anyone known to be sailing somewhere else on those days.
  */
-const MAY_BE_ABOARD = `(e.sailor_id IS NULL AND ${MAY_SAIL_FOR}
+export const MAY_BE_ABOARD = `(e.sailor_id IS NULL AND ${MAY_SAIL_FOR}
         AND NOT (r.participant = 'women' AND s.gender <=> 'M')
         AND NOT EXISTS(SELECT 1 FROM entries o WHERE o.regatta_id = r.id AND o.sailor_id = s.id)
         AND NOT EXISTS(SELECT 1 FROM entries o JOIN rp_entries rp ON rp.entry_id = o.id
@@ -185,14 +185,15 @@ async function unpostedEntries(sailorIds: number[], weeks: Weeks): Promise<Follo
     `SELECT r.id AS regatta_id, ANY_VALUE(s.slug) AS slug, ANY_VALUE(CONCAT(s.first_name, ' ', s.last_name)) AS name,
             ANY_VALUE(${teamRefJson('t')}) AS team, MIN(er.position) AS position
        FROM sailors s
-       JOIN regattas r ON r.start_date <= ? AND r.end_date >= ?
+       JOIN regattas r ON r.start_date BETWEEN ? AND ? AND r.end_date >= ?
        JOIN entries e ON e.regatta_id = r.id AND ${MAY_BE_ABOARD}
        JOIN teams t ON t.id = e.team_id
        LEFT JOIN entry_results er ON er.entry_id = e.id
       WHERE s.id IN (?)
       GROUP BY r.id, t.id, s.id
       ORDER BY name`,
-    [weeks[1].end, weeks[0].start, list(sailorIds)],
+    // No regatta takes a month; with a first day to look from, the index on start_date finds them.
+    [addDays(weeks[0].start, -31), weeks[1].end, weeks[0].start, list(sailorIds)],
   )
   const summaries = await summariesByIds([...new Set(rows.map((r) => r.regatta_id))])
   const entries = new Map<string, FollowedEntry>()

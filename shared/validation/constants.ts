@@ -15,6 +15,8 @@ export const REGATTA_TYPES = [
 ] as const
 /** People looked up or made at once for a roster. */
 export const ROSTER_MAX = 150
+/** What someone says they're here for after registering, or that they'd rather not. */
+export const STARTED_AS = ['sailor', 'coach', 'spectator', 'skipped'] as const
 export const MANAGER_ROLES = ['coach', 'captain', 'manager'] as const
 /** Asking to manage a team: how long after a no before asking the same team again, how many can be open, and how many in 30 days. */
 export const REQUEST_LIMITS = { waitDays: 30, open: 3, perMonth: 5 }

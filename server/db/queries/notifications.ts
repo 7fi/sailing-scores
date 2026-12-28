@@ -359,8 +359,8 @@ export interface PlaceFact extends EventFact {
 }
 
 /** What these events' rosters and published lineups say about a user, in order. Only events of a hub they can open now. */
-export async function placeFacts(userId: string, eventIds: number[], today: string): Promise<PlaceFact[]> {
-  const [all, listed, places] = await Promise.all([eventFacts('all', userId, eventIds), eventFacts('rosters', userId, eventIds), publishedPlaces(userId, today)])
+export async function placeFacts(userId: string, eventIds: number[]): Promise<PlaceFact[]> {
+  const [all, listed, places] = await Promise.all([eventFacts('all', userId, eventIds), eventFacts('rosters', userId, eventIds), publishedPlaces(userId, eventIds)])
   return all.map((e) => {
     const place = places.find((p) => p.eventId === e.id)?.place ?? null
     return { ...e, place, listed: !!place || listed.some((l) => l.id === e.id) }

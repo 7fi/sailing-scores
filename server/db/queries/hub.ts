@@ -74,6 +74,21 @@ export function hubsOf(userId: string) {
   )
 }
 
+/** The teams someone manages or sails for now, whether they use the hub or not. */
+export async function teamsOf(userId: string) {
+  const rows = await query<{ id: number; slug: string; school_name: string; conference: string | null; hub: 0 | 1; manager: 0 | 1 }>(
+    `SELECT t.id, t.slug, t.school_name, c.abbreviation AS conference, COALESCE(h.enabled, 0) AS hub, ${isManager('t.id', 'u.id')} AS manager
+       FROM \`user\` u
+       JOIN teams t ON t.id IN (SELECT m.team_id FROM team_managers m WHERE m.user_id = u.id UNION SELECT s.team_id FROM sailors s WHERE s.user_id = u.id)
+       LEFT JOIN conferences c ON c.id = t.conference_id
+       LEFT JOIN team_hubs h ON h.team_id = t.id
+      WHERE u.id = ? AND ${isMember('t.id', 'u.id')}
+      ORDER BY t.school_name`,
+    [userId],
+  )
+  return rows.map((r) => ({ id: r.id, slug: r.slug, schoolName: r.school_name, conference: r.conference, hub: !!r.hub, manager: !!r.manager }))
+}
+
 /** What this user is in a team's hub, or null if it's off or they aren't on the team. */
 export async function hubMembership(teamId: number, userId: string): Promise<{ manager: boolean } | null> {
   const row = await queryOne<{ manager: 0 | 1 }>(

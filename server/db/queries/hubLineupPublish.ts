@@ -26,6 +26,8 @@ export async function publishLineup(teamId: number, eventId: number, version: nu
       const roster = await listedPeople('hub_event_roster', eventId, people, conn)
       await setPeople(conn, 'hub_event_roster', [eventId], [...new Map([...roster.filter((p) => !out.has(p.key)), ...draft.map((p) => p.person)].map((p) => [p.key, p])).values()])
     }
+    // So that calendars take it up (./calendar.ts).
+    await connExec(conn, 'UPDATE hub_events SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', [eventId])
     const others = (list: HubPerson[]) => list.flatMap((p) => (p.userId && p.userId !== userId ? [p.userId] : []))
     await tellPlaced(conn, eventId, version, [...others(added), ...others(moved)], known, clock)
     await tellRemoved(conn, eventId, version, others(removed), known, clock)

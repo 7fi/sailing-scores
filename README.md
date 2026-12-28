@@ -230,7 +230,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 
 | Route | |
 |---|---|
-| `/` | A one-line description of the site with its totals, then this weekend's regattas (plus anything in progress) and next weekend's, one table per weekend. On Monday and Tuesday the first section is the weekend just sailed. If the first week has no regattas (a weekend off, or the off season), the most recent week that had regattas takes its place. The full schedule lives on the season page. Whoever follows sailors, with an account or without, gets a "For you" column with them: whoever is racing now, then the latest results. Signed-in users also see their recent regattas there (once they've linked a sailor record) and the regattas they score. A team manager sees how many sailor claims are waiting. |
+| `/` | A one-line description of the site with its totals, then this weekend's regattas (plus anything in progress) and next weekend's, one table per weekend. On Monday and Tuesday the first section is the weekend just sailed. If the first week has no regattas (a weekend off, or the off season), the most recent week that had regattas takes its place. The full schedule lives on the season page. Signed in, the page starts with what's next for them (see Accounts). Whoever follows sailors, with an account or without, gets a "For you" column with them: whoever is racing now, then the latest results. The regattas someone scores are there too, until two weeks after they're over. |
 | `/following` | What the sailors you follow are doing, with an account or without (see Follows without an account). A card for each regatta they're sailing in this week or next (who's in the boat, the team's place overall and in the division, every race), then regattas their teams are entered in without having posted sailors, then older regattas. Followed sailors on the same entry share a card. In development `?today=yyyy-mm-dd` shows it as of that day. |
 | `/seasons`, `/[season]` | Season list (not in the nav); regattas in one season, under a header row for each Monday–Sunday week (`f25`, `s26`, …; anything else is a 404). In a season with both kinds, `?racing=fleet` or `?racing=team` shows one. While a season is under way, what's sailed and what's coming are apart (`?show=upcoming`). |
 | `/[season]/[regatta]` | Standings, with per-division points. For team racing, each team's record and how it did against every other team. While it's being sailed, also what's new (see Live regattas). Before it's sailed, what the season's schedule says: when to report, the format, the drop deadline while it's ahead, notes, and who has a berth in each conference, with alternates. Once techscore has the teams, theirs are shown instead. |
@@ -251,6 +251,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/venue/[venue]` | The venue on a map, conditions now, a 7-day wind forecast for 10:00–16:00 with its upcoming regattas marked, and its regattas, coming ones first |
 | `/search?criteria=` | This site's regattas, teams, sailors and venues: the first 10 of each with how many there are, and `?all=sailors` (or another kind) for the rest. Regattas and venues use MySQL FULLTEXT. Teams are also found by abbreviation or full name (`shared/utils/teamNames.ts`: URI, UConn, University of Vermont), here and in every team picker. Sailors are found by the start of any part of their name, with their team if you like ("anderson tufts"), most recent first. |
 | `/login`, `/register` | Accounts. The old `/sign-in`, `/sign-up` and `/account` links redirect. |
+| `/welcome` | Where registering leads (see After registering). `?as=sailor`, `coach` or `spectator` opens one answer, and `?next=` is where it goes afterwards. |
 | `/forgot-password`, `/reset-password` | Ask for a link to set a new password, and the page that link opens (see Email). |
 | `/email-confirmed`, `/unsubscribe` | Where the links in emails lead: your address is confirmed (or the link was too old), and stopping one kind of notification or all of them, without logging in. |
 | `/admin/users`, `/admin/requests`, `/admin/sailors`, `/admin/seasons`, `/admin/schedule` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; requests to manage a team; sailors with more than one record, to merge (`?keep=slug&merge=slug` compares two); the seasons; and the last reading of the season's schedule, with what it changed and what it wasn't sure of (see The season's schedule). |
@@ -335,9 +336,10 @@ server/db/
   mergeSailors.ts    Merges two sailors and undoes it; merge.ts is npm run db:merge
   user.ts            Grants admin and team manager roles (npm run db:user)
 server/api/          Thin Nitro handlers
-server/routes/       Handlers outside /api: burgees, and unsubscribing
+server/routes/       Handlers outside /api: burgees, calendars, and unsubscribing
 server/middleware/   Regattas' old addresses, which redirect
 server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers, sending email
+server/calendar/     Writing a calendar others can subscribe to, and its private address (see Team hub)
 server/email/        How an email is laid out, and the ones about accounts
 server/notifications/  The job that sends notifications: its rules, its wording and unsubscribe links (see Email)
 server/plugins/      Starts that job with the server
@@ -355,7 +357,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `weather.ts` | Open-Meteo: forecasts, past wind, water |
 | `search.ts` | The search page's results, and finding a sailor to compare with |
 | `auth.ts` | Register, log in, log out, change or reset a password, who is logged in |
-| `profiles.ts` | Sailors' public profiles, stats and comparisons, your own profile and home feed, following (with and without an account) and its page, sailor claims |
+| `profiles.ts` | Sailors' public profiles, stats and comparisons, your own profile and home feed, what registering asks, the address of your calendar, following (with and without an account) and its page, sailor claims |
 | `seasons.ts`, `regattas.ts`, `teams.ts`, `venues.ts` | Public data, plus the team roster and manager editing |
 | `championships.ts` | The national championships, and what site admins put right there |
 | `rankings.ts` | The rankings, and one sailor's (a team's come with its roster, in `teams.ts`) |
@@ -375,6 +377,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 - **Rosters.** `roster_entries` records which sailors were on which team each season. `sailors.team_id` is only the current team, so past rosters stay correct after transfers and graduation. How managers fill one in is under Rosters.
 - **Sailors and users.** Sailors are separate from login users. `sailors.user_id` is set once a user claims a sailor record, which keeps RP entry possible for sailors who never sign up.
 - **Profiles.** Every account gets a `profiles` row (created on first use) with its own slug and class year. It's private unless the account has claimed a sailor. Sailor slugs and profile slugs share one namespace under `/profile/`. Once an account has claimed a sailor, the sailor's slug, name and class year are the ones shown and edited.
+- **Calendars.** `calendar_feeds` has the key in each person's private calendar address, for those who asked for one (see Team hub).
 - **Follows.** A `follows` row is an account following a sailor (registered or not). Only sailors can be followed, and only the follower sees it. For following without an account, see below. `/api/me` lists the slugs you follow, which every Follow button reads. A sailor may be sailing for the team whose roster they're on that season, or for their current team unless they've graduated (`MAY_SAIL_FOR` in `sailorRacing.ts`). The seed and the import delete all follows (sailors get new ids) and give any profile whose slug now belongs to a sailor a new one.
 - **Follows without an account.** They're a list of sailor slugs in the browser's local storage (`shared/utils/keptFollows.ts`, `useFollows`), up to 100, shared by its tabs. Pages send it to `/api/following/**` in the body of a request without cookies. That returns public data only, stores nothing, and says which slugs now belong to another record (a merge or a rename) or to nobody, and the browser corrects its list. Logging in or registering adds the list to the account's follows and removes it from the browser; logging out leaves nothing behind. The server can't know the list when it renders a page, so a script in the head marks `<html data-follows>` before the page is drawn, and the `follows:` variant in `main.css` keeps room for what's coming.
 - **Dark mode.** The navbar's sun/moon button switches it and `useTheme()` keeps the choice in a `theme` cookie, so the server renders the right theme with no flash. `main.css` turns the slate and navy scales round under `html.dark`, so most components need nothing extra. Use `bg-surface` (not `bg-white`) for tables and cards, and `bg-brand` (not `bg-navy-700`) behind white text.
@@ -532,6 +535,15 @@ The list of open connections is in the server's memory, so **run one instance of
 
 Members get emails about practices to answer and events they're put on the roster of (see Email).
 
+**In people's own calendars.** "Add to calendar", on a hub's Events page and on the profile, gives everyone a private address for Google, Apple, Outlook or any other calendar to subscribe to: `/calendar/{token}.ics` (`server/routes/calendar/`, `server/calendar/`, `server/db/queries/calendar.ts`).
+- *What's in it* is worked out on every request from what its owner may see at that moment, so leaving the team empties it. Managers get everything the team has. Sailors get what they're on the roster for, and regattas nobody has been picked for yet. A team with its hub off, or that never turned it on, has only its regattas, from the public schedule. A calendar with nothing in it says why in its description, and so does the page.
+- *Times.* A practice is a moment, written in UTC. Hub times have no zone, so `shared/utils/teamZone.ts` says which one a team is in, by conference, with the exceptions listed. A new team outside its conference's usual zone has to be added there. A regatta takes whole days, with the time to meet or report in its title, since that's local to the venue.
+- *Changes.* Each event keeps its `UID`, and `LAST-MODIFIED` and `SEQUENCE` go up when the event, its regatta or the schedule does. A regatta that's called off, or that the team has dropped out of, is `CANCELLED`. An event that's deleted is gone from the feed, and programs remove it.
+- *The token* is a random key from `calendar_feeds` and a signature made with `NUXT_BETTER_AUTH_SECRET`, so the table alone gives nobody's calendar away. "Get a new one" replaces the key, which ends the old address. Changing the secret ends all of them. The handler never throws, because an error that's thrown is logged with its address. A host's own access log may still have it.
+- Answers have an `ETag`, and one calendar can be asked for 120 times an hour. Google decides for itself when to look again, usually every several hours, and the page says so.
+
+What sailors someone follows are doing isn't in it: before a regatta only their teams are known, and a team may be at four in one weekend.
+
 Not built yet: notifications about chat or cars, or by web push, and file attachments (need object storage).
 
 ## Email
@@ -544,7 +556,7 @@ The site sends email through [Amazon SES](https://aws.amazon.com/ses/), over its
 | `NUXT_EMAIL_REGION` | The AWS region where the domain is verified. `us-east-1` if it isn't set. |
 | `NUXT_EMAIL_FROM` | Who emails are from, e.g. `Sailing Scores <notifications@mail.example.com>`. The domain must be verified in SES. |
 | `BETTER_AUTH_URL` | The site's own address. Every link in an email starts with it, never with the request's `Host`, which anyone can make up. |
-| `NUXT_BETTER_AUTH_SECRET` | Also signs unsubscribe links, so changing it breaks the ones already sent. |
+| `NUXT_BETTER_AUTH_SECRET` | Also signs unsubscribe links and calendar addresses, so changing it breaks the ones already given out. |
 | `NUXT_EMAIL_NOTIFICATIONS` | `true` or `false`: whether this server sends notifications. Empty means yes in production and no in development, since a development server may be connected to the real database. |
 | `NUXT_EMAIL_API_URL` | Only for testing against a stand-in for SES. |
 
@@ -658,6 +670,22 @@ Registering and logging in use Better Auth (email and password) at `/api/auth/**
 | Regatta scorer (`regatta_scorers`) | Edits that regatta's details, teams, scorers, races and penalties, and finalizes it. Whoever creates a regatta becomes its scorer. |
 | Any signed-in user | Edits their own name and class year, claims one sailor profile ("Link it to your account"), and asks to manage a team (see Asking to manage a team). A manager of the sailor's current team approves the claim, which sets `sailors.user_id`. The number waiting is beside the manager's name in the header (`Me.claimsWaiting`), and the claims are on their profile and the team's Manage tab. |
 | Anyone | Follows sailors. Without an account they're kept in the browser. |
+
+**After registering** comes one question, `/welcome`: do you sail, coach or run a team, or follow sailors? Each answer is one more screen, every screen can be skipped, and then it's on to wherever they were going (`?next=`), or the home page. It isn't asked again; the profile links to it.
+- *Sailors* see the records that could be theirs, by the name on their account (`shared/utils/ownRecord.ts`: middle names, accents, short forms like Matt and Matthew, half of a double last name), and can search for others. Never one that's linked to an account. Picking one makes the claim described above. Of the sailors in college in fall 2026, by their own names, 94% get one suggestion, and for 98% the first is right.
+- *Coaches*, captains and team managers pick their team and ask to manage it (see below).
+- *Everyone else* follows a few sailors, by name or from a team's roster. Those followed in the browser before are already there.
+
+Sailors and followers are offered the emails about results, which are off until then. The answer is kept in `profiles.started_as`, only for the home page to know what to suggest.
+
+**What's next.** The top of the home page has a line for each thing that's next, and only for those there are (`WhatsNext.vue`, `server/db/queries/next.ts`, `shared/utils/nextUp.ts`):
+- *Practice*: the next one they're on the roster for, with the hub's own answer buttons. A manager sees the team's next, with how many are going and how many haven't said.
+- *Regatta*: the team's next one, when to report, and whether they're in the lineup or on the roster. A sailor doesn't see one whose roster or lineup is without them. When there are several that weekend, it's one they're known to be in, or the first with a count of the others. While they race it has the team's place.
+- *Following*: the next regatta of up to three teams with sailors they follow. Until a team says who sails, they "may sail".
+- *Result*: their own last regatta. The rest are on their profile.
+- What waits for them: other practices to answer this week, sailor claims and requests to manage a team. Someone who hasn't finished setting up gets a link to the step that's left.
+
+Practices and rosters are private to the team, so this comes from `/api/me/home`, which is never cached, and not from the lists the page shows everyone.
 
 **Asking to manage a team.** At the bottom of every team's page is “I coach this team” (`AskToManage.vue`, which can go on any page), for coaches, captains and team managers: a role and a note about how to tell. Requests are in `team_requests` (`server/db/queries/teamRequests.ts`), one open per person and team. Site admins decide them at `/admin/requests`, and so can the team's managers on its Manage tab; both have them on their profile and in the count in the header, with what helps to tell whether they're real: the address and whether it's confirmed, how many others on the team have one at the same school, the sailor and teams the account has, how old it is, who manages the team now, and earlier refusals. After a no, someone waits 30 days before asking about that team again. Nobody can have more than 3 open, or ask more than 5 times in 30 days (`REQUEST_LIMITS`). Adding someone by email answers their request too.
 

@@ -83,6 +83,7 @@ const arrow = 'inline-flex size-6 items-center justify-center rounded border bor
         <NuxtLink :to="monthLink(addMonths(month, 1))" :class="arrow" aria-label="Next month">›</NuxtLink>
         <NuxtLink v-if="month !== thisMonth" :to="monthLink(thisMonth)" class="ml-1">This month</NuxtLink>
       </div>
+      <AddToCalendar v-if="!planning" />
       <NuxtLink v-if="sails && !calendar && !planning" :to="`${base}/weekends`" class="text-[13px]">Weekends you can't make</NuxtLink>
       <div v-if="hub.manager && !planning" class="flex flex-wrap items-center gap-1.5 md:ml-auto">
         <SearchSelect v-if="adding" class="w-64" :items="choices" reset-on-pick label="Regatta to add" placeholder="Find an upcoming regatta…" @pick="(r) => add(r.value)" />

@@ -3,9 +3,8 @@ import { register } from '~/services/auth'
 import { safeNext } from '~/utils/routes'
 
 const route = useRoute()
-const next = computed(() => safeNext(route.query.next))
 const me = useMe()
-if (me.value.user) await navigateTo(next.value, { replace: true })
+if (me.value.user) await navigateTo(safeNext(route.query.next), { replace: true })
 useSeoMeta({ title: 'Register' })
 
 const name = ref('')
@@ -25,7 +24,7 @@ async function submit() {
   }
   await refreshMe()
   await moveFollowsToAccount()
-  await navigateTo(next.value)
+  await navigateTo({ path: '/welcome', query: { next: route.query.next } })
 }
 </script>
 
@@ -33,8 +32,8 @@ async function submit() {
   <div class="mx-auto max-w-xs py-6">
     <h1 class="mb-1 text-xl font-bold tracking-tight">Register</h1>
     <p class="mb-3 text-[13px] text-slate-600">
-      Sailors can link their sailing record once logged in. Coaches and captains are made team managers by an admin or
-      another manager of the team.
+      For sailors, coaches, and anyone who follows them. What you see is the same without an account; with one you can link
+      your own results, run a team, or follow sailors on every device.
     </p>
     <form class="space-y-2" @submit.prevent="submit">
       <div>

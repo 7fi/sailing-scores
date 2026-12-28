@@ -372,20 +372,21 @@ export interface PublishedPlace {
   place: string
 }
 
-/** Where an account's sailor is in published lineups of regattas that end on a day or later, soonest first. Only in hubs they can open. */
-export async function publishedPlaces(userId: string, from: string): Promise<PublishedPlace[]> {
+/** Where an account's sailor is in the published lineups of these events, soonest first. Only in hubs they can open. */
+export async function publishedPlaces(userId: string, eventIds: number[]): Promise<PublishedPlace[]> {
+  if (!eventIds.length) return []
   const [rows, classes] = await Promise.all([
     query<EventRow & Pick<SeatRow, 'team' | 'division' | 'role' | 'seat'> & { slug: string; school_name: string }>(
       `SELECT x.*, l.team, l.division, l.role, l.seat, t.slug, t.school_name
          FROM hub_lineup_seats l
          JOIN sailors s ON s.id = l.sailor_id AND s.user_id = ?
-         JOIN (${EVENTS} WHERE e.removed_at IS NULL AND l.published_at IS NOT NULL AND r.end_date >= ?) x ON x.id = l.event_id
+         JOIN (${EVENTS} WHERE e.id IN (?) AND e.removed_at IS NULL AND l.published_at IS NOT NULL) x ON x.id = l.event_id
          JOIN hub_events e ON e.id = l.event_id
          JOIN team_hubs h ON h.team_id = e.team_id AND h.enabled
          JOIN teams t ON t.id = e.team_id
         WHERE l.published AND ${isMember('e.team_id', 's.user_id')}
         ORDER BY x.start_date, x.end_date, x.title`,
-      [userId, from],
+      [userId, eventIds],
     ),
     boatCrews(),
   ])

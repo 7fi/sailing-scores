@@ -10,7 +10,7 @@ import { notFound } from '../../utils/params'
 import { isCoach, isListed, isMember, isOnRoster, LIST_ROW, LIST_ROW_JOINS, listedPeople, personFinder, type ListRow } from './hub'
 
 /** How far ahead an unanswered practice counts towards the number on the Events tab. */
-const REMIND_DAYS = 7
+export const REMIND_DAYS = 7
 
 // ---------------------------------------------------------------- who's going
 

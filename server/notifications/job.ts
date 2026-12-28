@@ -171,7 +171,7 @@ async function write(kind: NotificationKind, person: Recipient, about: string[],
       )
     case 'rosters':
       return letterFor(
-        (await placeFacts(person.id, ids, today(clock))).filter((e) => e.endDate >= today(clock)),
+        (await placeFacts(person.id, ids)).filter((e) => e.endDate >= today(clock)),
         (f) => rostersLetter(f, site, clock),
         (e) => [...(e.listed ? [things.event(e.id)] : []), ...about.filter((t) => isLineup(t) && thingId(t) === e.id)],
       )

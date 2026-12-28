@@ -4,9 +4,13 @@ import { RSVP_ANSWERS } from '~~/shared/validation/constants'
 import { setRsvp } from '~/services/hub'
 import { rsvpAnswers } from '~/utils/labels'
 
-/** Your answer to "are you going?": buttons, or a menu that fits in a table row. */
-const props = defineProps<{ event: HubEvent; menu?: boolean }>()
-const { team } = useHub()
+/**
+ * Your answer to "are you going?": buttons, or a menu that fits in a table row. Outside the hub, `team` says whose event
+ * it is, and the buttons stand alone.
+ */
+const props = defineProps<{ event: HubEvent; menu?: boolean; team?: string }>()
+const emit = defineEmits<{ saved: [] }>()
+const hub = props.team ? null : useHub()
 
 // The choice shows at once. Changing it again while it saves sends the last one.
 const mine = ref(props.event.answer)
@@ -24,11 +28,12 @@ async function choose(answer: RsvpAnswer) {
   saving = true
   const saved = await run(async () => {
     let sent: RsvpAnswer
-    do await setRsvp(team.value, props.event.id, (sent = mine.value!))
+    do await setRsvp(props.team ?? hub!.team.value, props.event.id, (sent = mine.value!))
     while (mine.value !== sent)
   })
   saving = false
-  if (!saved) mine.value = props.event.answer
+  if (saved) emit('saved')
+  else mine.value = props.event.answer
 }
 </script>
 
@@ -46,7 +51,7 @@ async function choose(answer: RsvpAnswer) {
       <option v-for="a in RSVP_ANSWERS" :key="a" :value="a">{{ rsvpAnswers[a] }}</option>
     </select>
     <div v-else class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" role="group" aria-label="Are you going?">
-      <span class="font-medium">Are you going?</span>
+      <span v-if="!team" class="font-medium">Are you going?</span>
       <span class="inline-flex overflow-hidden rounded border" :class="mine ? 'border-slate-300' : 'border-amber-500'">
         <button
           v-for="a in RSVP_ANSWERS"
@@ -60,7 +65,7 @@ async function choose(answer: RsvpAnswer) {
           {{ rsvpAnswers[a] }}
         </button>
       </span>
-      <span v-if="!mine" class="text-amber-700">Your team needs an answer.</span>
+      <span v-if="!mine && !team" class="text-amber-700">Your team needs an answer.</span>
     </div>
     <FormErrors :errors="errors" />
   </div>

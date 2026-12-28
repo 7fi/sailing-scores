@@ -12,7 +12,7 @@ import { MAX_CREWS, MAX_TEAMS, PLACE_PATTERN } from '../utils/lineup'
 import { DIVISION_GROUPS, FLEET_GROUPS, RACING_KINDS, WIND_GROUPS } from '../utils/sailorStats'
 import {
   ATTENDANCE_MARKS, COACH_NOTE_MAX, HUB_CAR_MODES, HUB_EVENT_KINDS, KEPT_FOLLOWS_MAX, MANAGER_ROLES, MAX_CAR_SEATS, MAX_DAYS_EARLY, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES,
-  REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS,
+  REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, STARTED_AS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS,
 } from './constants'
 
 const id = z.number().int().positive()
@@ -282,6 +282,13 @@ export const myProfileInput = z.object({
   gradYear: z.number().int().min(1950, 'Class year is 1950–2100').max(2100, 'Class year is 1950–2100').nullable(),
 })
 export type MyProfileInput = z.infer<typeof myProfileInput>
+
+/** What someone is here for, asked after registering (pages/welcome.vue). */
+export const startInput = z.object({ as: z.enum(STARTED_AS) })
+export type StartInput = z.infer<typeof startInput>
+
+/** Ask for the address of your calendar, or for another one in its place. */
+export const calendarInput = z.object({ replace: z.boolean() })
 
 /** Turn one kind of notification on or off, or all of them. */
 export const notificationInput = z.object({ kind: z.enum([...NOTIFICATION_KINDS, 'all']), on: z.boolean() })
