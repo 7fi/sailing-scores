@@ -3,6 +3,7 @@
  * managers of its teams, and site admins. Every write rescores the regatta on the server.
  */
 import type { ManageEntrySailors, ManageOptions, ManageRegatta, ManageRp } from '~~/shared/types/api'
+import type { EntryRpMissing } from '~~/shared/types/lineup'
 import type { PenaltyInput, RaceInput, RegattaInput, RotationInput, RpInput } from '~~/shared/validation/schemas'
 import type { RegattaKey } from './regattas'
 
@@ -66,6 +67,10 @@ export const removePenalty = (r: RegattaKey, id: number) => $fetch(`${path(r)}/p
 /** One entry's RP. Not requested while `entryId` is undefined. */
 export const useEntryRp = (r: MaybeRefOrGetter<RegattaKey>, entryId: MaybeRefOrGetter<number | undefined>) =>
   useFetch<ManageRp>(() => `${path(toValue(r))}/rp/${toValue(entryId)}`, { immediate: toValue(entryId) != null })
+
+/** The teams whose RP misses someone. For scorers. */
+export const useRpMissing = (r: MaybeRefOrGetter<RegattaKey>) => useFetch<{ missing: EntryRpMissing[] }>(() => `${path(toValue(r))}/rp`)
+export const fetchRpMissing = (r: RegattaKey) => $fetch<{ missing: EntryRpMissing[] }>(`${path(r)}/rp`)
 
 export const saveEntryRp = (r: RegattaKey, entryId: number, body: RpInput) =>
   $fetch(`${path(r)}/rp/${entryId}`, { method: 'PUT', body })

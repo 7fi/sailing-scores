@@ -54,6 +54,10 @@ export function seatsOf({ teams, divisions, crews }: LineupShape): Seat[] {
   )
 }
 
+/** The boats, each with its seats: a skipper and the crews. */
+export const boatsOf = (shape: LineupShape): (Pick<Seat, 'team' | 'division'> & { seats: Seat[] })[] =>
+  [...Map.groupBy(seatsOf(shape), (s) => `${s.team}-${s.division}`).values()].map((seats) => ({ team: seats[0]!.team, division: seats[0]!.division, seats }))
+
 /** The shape with room for everyone who has a seat: a regatta can turn out smaller than its lineup. */
 export function withEveryone(shape: LineupShape, placed: Placed<unknown>[]): LineupShape {
   const seats = placed.flatMap((p) => parsePlace(p.place) ?? [])
@@ -124,9 +128,7 @@ export function placeLabel(place: Place, shape: LineupShape): string {
 export function lineupText(placed: Placed<{ key: string; name: string; gradYear: number | null }>[], shape: LineupShape): string {
   const at = new Map(placed.map((p) => [p.place, p.person]))
   const name = (p: { name: string; gradYear: number | null } | undefined) => (p ? `${p.name}${p.gradYear ? ` '${String(p.gradYear).slice(-2)}` : ''}` : '(nobody yet)')
-  const boats = [...Map.groupBy(seatsOf(withEveryone(shape, placed)), (s) => `${s.team}-${s.division}`).values()]
-  const lines = boats.flatMap((seats) => {
-    const [{ team, division }] = seats as [Seat]
+  const lines = boatsOf(withEveryone(shape, placed)).flatMap(({ team, division, seats }) => {
     const heading = shape.teams > 1 && division === 'A' && shape.racing !== 'singlehanded' ? [`Team ${team}`] : []
     const label = shape.racing === 'singlehanded' ? '' : shape.racing === 'team' ? `Boat ${division}: ` : shape.divisions > 1 ? `${division}: ` : ''
     return [...heading, `${label}${seats.map((s) => name(at.get(seatPlace(s)))).join(', ')}`]
@@ -149,10 +151,14 @@ export function crewsOnBoats(text: string | null, classes: { name: string; crews
   return crews.length ? Math.max(...crews) : null
 }
 
-// ---------------------------------------------------------------- weekends
+// ---------------------------------------------------------------- days and weekends
+
+type Days = { startDate: string; endDate: string }
+
+export const datesOverlap = (a: Days, b: Days) => a.startDate <= b.endDate && b.startDate <= a.endDate
 
 /** A regatta's weekends, by their Saturdays: nearly always one. Whoever can't make a weekend can't sail that week. */
-export function weekendsOf({ startDate, endDate }: { startDate: string; endDate: string }): string[] {
+export function weekendsOf({ startDate, endDate }: Days): string[] {
   const weekends: string[] = []
   for (let saturday = addDays(weekOf(startDate).start, 5); addDays(saturday, -5) <= endDate; saturday = addDays(saturday, 7)) weekends.push(saturday)
   return weekends

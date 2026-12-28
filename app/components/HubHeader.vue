@@ -27,7 +27,7 @@ const tabs = computed(() => [
         {
           path: base.value,
           label: props.toAnswer ? `Events (${props.toAnswer})` : 'Events',
-          active: route.path === base.value || under(`${base.value}/events`),
+          active: route.path === base.value || under(`${base.value}/events`) || under(`${base.value}/weekends`),
         },
         { path: `${base.value}/attendance`, label: 'Attendance', active: under(`${base.value}/attendance`) },
         { path: `${base.value}/chat`, label: props.unread ? `Chat (${props.unread})` : 'Chat', active: under(`${base.value}/chat`) },

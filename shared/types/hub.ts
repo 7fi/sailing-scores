@@ -3,7 +3,7 @@ import type { CarPeople, Rides } from '../utils/cars'
 import type { Pair } from '../utils/pairs'
 import type { ATTENDANCE_MARKS, HUB_CAR_MODES, HUB_EVENT_KINDS, RSVP_ANSWERS } from '../validation/constants'
 import type { ManagerRole, RegattaSummary, TeamRef } from './api'
-import type { HubLineup } from './lineup'
+import type { HubLineup, HubRp } from './lineup'
 import type { TeamStanding } from './schedule'
 
 /** Someone on the team: a sailor, with or without an account, or a manager who isn't one of its sailors. */
@@ -137,6 +137,8 @@ export interface HubEventDetails extends HubEvent {
   rides: HubRides
   /** Who sails, for a regatta whose lineup has been published. */
   lineup: HubLineup | null
+  /** Only for managers, once races are scored at a regatta: who's missing from the team's RP. */
+  rp: HubRp | null
   /** Only for managers, once a practice has started. */
   marking: HubMarking | null
   /** Only for managers, while a practice that asks who's coming is still ahead. */

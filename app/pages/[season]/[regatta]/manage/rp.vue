@@ -85,28 +85,29 @@ const joining = computed(() => {
   return (rp.value?.others ?? []).filter((s) => chosen.has(s.id)).map((s) => s.name)
 })
 
-// ---------------------------------------------------------------- same as last regatta
+// ---------------------------------------------------------------- from the lineup, or the same as last regatta
 const lastDates = computed(() => {
   const last = rp.value?.last?.regatta
   return last && dateRange(last.startDate, last.endDate, last.endDate.slice(0, 4) !== data.value.regatta.startDate.slice(0, 4))
 })
-const filled = ref<{ leftOut: string[]; seats: number } | null>(null)
+const filled = ref<{ leftOut: string[]; seats: number; from: 'last' | 'lineup' } | null>(null)
 watch([entryId, rp], () => (filled.value = null))
-function fillFromLast() {
-  const last = rp.value!.last!
+function fill(from: 'last' | 'lineup') {
+  const { last, lineup, roster, others, crewCount } = rp.value!
   const typed = Object.values(lines.value).some((d) => d.some((l) => l.sailorId != null))
-  if (typed && !confirm(`Replace the lineup here with the one from ${last.regatta.name}?`)) return
-  const { seats, leftOut } = sameLineup(last.lines, {
+  if (typed && !confirm(from === 'last' ? `Replace the lineup here with the one from ${last!.regatta.name}?` : 'Replace who is here with the lineup from the team hub?')) return
+  const { seats, leftOut } = sameLineup(from === 'last' ? last!.lines : lineup!.lines.map((l) => ({ ...l, races: 1 })), {
     divisions: divisions.value.filter((d) => allRaces(d).length),
-    crewCount: rp.value!.crewCount,
-    roster: new Set(rp.value!.roster.map((s) => s.id)),
+    crewCount,
+    // Whoever a manager put in the lineup is meant to sail, on the season's roster yet or not.
+    roster: new Set((from === 'last' ? roster : [...roster, ...others]).map((s) => s.id)),
   })
   lines.value = mapLines({}, (l: Line) => l)
   for (const { division, role, sailorId } of seats) {
     addLine(division, role)
     lines.value[division]!.at(-1)!.sailorId = sailorId
   }
-  filled.value = { leftOut, seats: seats.length }
+  filled.value = { leftOut, seats: seats.length, from }
 }
 
 /** Lines with a sailor chosen, as the API takes them, plus problems found on the way. */
@@ -185,14 +186,18 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
             <NuxtLink :to="`/hub/${rp.entry.team.slug}/manage?season=${data.regatta.season}`">edit roster</NuxtLink>
           </span>
         </SectionHeading>
-        <div v-if="rp.last && !locked" class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-          <button type="button" class="btn max-sm:h-9" :disabled="!Object.keys(rp.races).length" @click="fillFromLast">Same as last regatta</button>
-          <span class="text-slate-600">{{ rp.last.regatta.name }}, {{ lastDates }}</span>
+        <div v-if="(rp.last || rp.lineup) && !locked" class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+          <button v-if="rp.lineup" type="button" class="btn max-sm:h-9" :disabled="!Object.keys(rp.races).length" @click="fill('lineup')">From the lineup</button>
+          <span v-if="rp.lineup && !rp.lineup.published" class="text-slate-600">not published</span>
+          <template v-if="rp.last">
+            <button type="button" class="btn max-sm:h-9" :disabled="!Object.keys(rp.races).length" @click="fill('last')">Same as last regatta</button>
+            <span class="text-slate-600">{{ rp.last.regatta.name }}, {{ lastDates }}</span>
+          </template>
         </div>
         <p v-if="filled" class="mb-2 text-[13px] text-slate-600" role="status">
           <template v-if="filled.seats">Filled in for every race so far, and not saved yet. Check it first.</template>
-          <template v-else>Nobody from that lineup is on this season's roster.</template>
-          <template v-if="filled.seats && filled.leftOut.length"> Left out, because they aren't on this season's roster: {{ filled.leftOut.join(', ') }}.</template>
+          <template v-else>Nobody from that lineup is {{ filled.from === 'last' ? "on this season's roster" : 'in a division with races yet' }}.</template>
+          <template v-if="filled.seats && filled.leftOut.length"> Left out, because they aren't on {{ filled.from === 'last' ? "this season's roster" : 'the team any more' }}: {{ filled.leftOut.join(', ') }}.</template>
         </p>
         <fieldset :disabled="locked" class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
           <section v-for="d in divisions" :key="d" class="rounded border border-slate-200 bg-surface">

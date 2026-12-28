@@ -555,6 +555,8 @@ export interface ManageRp {
   /** The team's other sailors who haven't graduated. One of them in the RP goes on the season's roster too. */
   others: { id: number; name: string; gradYear: number | null }[]
   last: LastLineup | null
+  /** Who the team's managers put in the lineup for this regatta (its hub), published or not. Only for them. */
+  lineup: { published: boolean; lines: { division: Division; role: 'skipper' | 'crew'; sailorId: number; name: string }[] } | null
   lines: Partial<Record<Division, { sailorId: number; role: 'skipper' | 'crew'; races: number[] }[]>>
   /** Sailors on the roster who are down for another boat here, or for another regatta on the same days. */
   elsewhere: AlsoSailing[]
