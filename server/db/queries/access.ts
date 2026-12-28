@@ -50,3 +50,11 @@ export async function regattaAccess(userId: string, regattaId: number): Promise<
   const admin = !!flags?.admin
   return { admin, score: admin || !!flags?.scorer || !!flags?.host, rpEntryIds: rp.map((r) => r.id) }
 }
+
+/**
+ * Regattas a user scores: listed as a scorer, or hosted by a team they manage. Not ones copied from
+ * techscore, or team racing, which aren't scored here. Takes [userId, userId].
+ */
+export const SCORES = `r.source_key IS NULL AND r.scoring <> 'team' AND (EXISTS(SELECT 1 FROM regatta_scorers sc WHERE sc.regatta_id = r.id AND sc.user_id = ?)
+   OR EXISTS(SELECT 1 FROM regatta_hosts h JOIN team_managers m ON m.team_id = h.team_id
+              WHERE h.regatta_id = r.id AND m.user_id = ?))`

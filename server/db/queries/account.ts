@@ -3,7 +3,7 @@ import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
 import { seasonSlugFor } from '../../../shared/utils/format'
 import type { AccountOverview, ClaimToReview, Me, TeamRef } from '../../../shared/types/api'
-import { isSiteAdmin, managedTeams } from './access'
+import { SCORES, isSiteAdmin, managedTeams } from './access'
 import { hubsOf } from './hub'
 import { summariesByIds } from './regattas'
 import { parseTeamRef, teamRefJson } from './teamRef'
@@ -40,11 +40,6 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me>
     following: following.map((f) => f.slug),
   }
 }
-
-/** Regattas a user scores: listed as a scorer, or hosted by a team they manage. Not team racing, which isn't scored here. Takes [userId, userId]. */
-const SCORES = `r.scoring <> 'team' AND (EXISTS(SELECT 1 FROM regatta_scorers sc WHERE sc.regatta_id = r.id AND sc.user_id = ?)
-   OR EXISTS(SELECT 1 FROM regatta_hosts h JOIN team_managers m ON m.team_id = h.team_id
-              WHERE h.regatta_id = r.id AND m.user_id = ?))`
 
 /**
  * The regattas a user scores in one season, and the seasons they score in. `season` defaults to

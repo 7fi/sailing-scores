@@ -41,6 +41,8 @@ export interface RegattaRow {
   id: number
   season_id: number
   slug: string
+  /** Its techscore key ("f26/oberg"); null for one created on this site. */
+  source_key: string | null
   name: string
   start_date: string
   end_date: string

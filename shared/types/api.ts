@@ -401,6 +401,8 @@ export interface ManageFinish {
 export interface ManageRegatta {
   regatta: RegattaSummary
   access: RegattaAccess
+  /** The regatta on techscore, for one copied from there. Only its rotation can be changed here. */
+  techscoreUrl: string | null
   details: {
     name: string
     startDate: string
@@ -431,6 +433,7 @@ export interface ManageRp {
   races: Partial<Record<Division, number[]>>
   roster: { id: number; name: string; gradYear: number | null }[]
   lines: Partial<Record<Division, { sailorId: number; role: 'skipper' | 'crew'; races: number[] }[]>>
+  /** Sailors on the roster who are down for another boat here, or for another regatta on the same days. */
 }
 
 export interface TeamManagers {

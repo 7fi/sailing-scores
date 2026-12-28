@@ -105,7 +105,8 @@ export async function sailorBoats(regattaId: number, startDate: string, userId: 
 /** Replace the regatta's rotation. Scores don't change: finishes are stored by team, not sail. */
 export function saveRotation(regattaId: number, input: RotationInput, userId: string) {
   return withTransaction(async (conn) => {
-    const row = await lockOpenRegatta(conn, regattaId)
+    // The sync leaves a rotation saved here alone, so one can be saved for a techscore regatta too.
+    const row = await lockOpenRegatta(conn, regattaId, { allowTechscore: true })
     const entries = await connQuery<{ id: number }>(conn, 'SELECT id FROM entries WHERE regatta_id = ?', [regattaId])
     rejectIf(
       validateRotation(input, {

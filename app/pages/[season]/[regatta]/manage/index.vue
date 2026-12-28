@@ -10,13 +10,12 @@ import {
   useManageOptions,
 } from '~/services/scoring'
 
-const { data, key, base, refresh } = useManageRegatta()
+const { data, key, base, refresh, locked } = useManageRegatta()
 // People who can only edit RP have nothing on this tab.
 if (!data.value.access.score) await navigateTo(`${base.value}/manage/rp`, { replace: true })
 
 const { data: options } = await useManageOptions()
 const me = useMe()
-const final = computed(() => data.value.regatta.status === 'final')
 
 // ---------------------------------------------------------------- details
 const details = useAction()
@@ -72,7 +71,7 @@ async function deleteRegatta() {
   <div v-if="data.access.score" class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
     <section>
       <SectionHeading>Details</SectionHeading>
-      <fieldset v-if="options" :disabled="final">
+      <fieldset v-if="options" :disabled="locked">
         <RegattaForm
           :initial="data.details"
           :options="options"
@@ -86,7 +85,7 @@ async function deleteRegatta() {
       </fieldset>
       <p v-if="saved && !details.errors.value.length" class="mt-1 text-[13px] text-slate-600">Saved.</p>
 
-      <div v-if="!final" class="mt-6 border-t border-slate-200 pt-2">
+      <div v-if="!locked" class="mt-6 border-t border-slate-200 pt-2">
         <button type="button" class="btn btn-danger" :disabled="removal.pending.value" @click="deleteRegatta">Delete regatta</button>
         <FormErrors :errors="removal.errors.value" class="mt-1" />
       </div>
@@ -101,7 +100,7 @@ async function deleteRegatta() {
           <li v-for="e in data.entries" :key="e.id" class="flex items-center gap-2 px-2 py-0.5">
             <TeamLink :team="e.team" :suffix="e.name" />
             <button
-              v-if="!final"
+              v-if="!locked"
               type="button"
               class="ml-auto px-1 text-slate-400 hover:text-red-700"
               :aria-label="`Remove ${e.team.schoolName} ${e.name}`"
@@ -113,7 +112,7 @@ async function deleteRegatta() {
           </li>
         </ul>
         <p v-else class="text-[13px] text-slate-500">No teams yet.</p>
-        <form v-if="!final && options" class="mt-1.5 flex gap-1.5" @submit.prevent="addEntry">
+        <form v-if="!locked && options" class="mt-1.5 flex gap-1.5" @submit.prevent="addEntry">
           <SearchSelect
             v-model="teamToAdd"
             :items="teamChoices"
@@ -123,11 +122,11 @@ async function deleteRegatta() {
           />
           <button type="submit" class="btn" :disabled="teamToAdd === null || entries.pending.value">Add</button>
         </form>
-        <p class="mt-1 text-xs text-slate-500">Adding a team twice enters a second boat set (Huskies 2).</p>
+        <p v-if="!locked" class="mt-1 text-xs text-slate-500">Adding a team twice enters a second boat set (Huskies 2).</p>
         <FormErrors :errors="entries.errors.value" class="mt-1" />
       </section>
 
-      <section>
+      <section v-if="!data.techscoreUrl">
         <SectionHeading>Scorers</SectionHeading>
         <ul v-if="data.scorers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
           <li v-for="s in data.scorers" :key="s.userId" class="flex items-center gap-2 px-2 py-0.5">

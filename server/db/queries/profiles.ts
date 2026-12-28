@@ -10,7 +10,7 @@ import type {
   PublicProfile,
   TeamRef,
 } from '../../../shared/types/api'
-import { isSiteAdmin, managedTeams } from './access'
+import { SCORES, isSiteAdmin, managedTeams } from './access'
 import { followedHighlights } from './following'
 import { sailorRanks } from './rankings'
 import { summariesByIds } from './regattas'
@@ -240,10 +240,7 @@ export async function homeFeed(userId: string, today: string): Promise<HomeFeed>
     // Upcoming and in-progress regattas first (soonest first), then the latest finished ones.
     query<{ id: number }>(
       `SELECT r.id FROM regattas r
-        WHERE r.scoring <> 'team'
-          AND (EXISTS(SELECT 1 FROM regatta_scorers s WHERE s.regatta_id = r.id AND s.user_id = ?)
-               OR EXISTS(SELECT 1 FROM regatta_hosts h JOIN team_managers m ON m.team_id = h.team_id
-                          WHERE h.regatta_id = r.id AND m.user_id = ?))
+        WHERE ${SCORES}
         ORDER BY r.status = 'final', IF(r.status = 'final', NULL, r.start_date), r.start_date DESC
         LIMIT 5`,
       [userId, userId],
