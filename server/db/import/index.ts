@@ -398,8 +398,10 @@ const PROFILE_CLASH_SQL = `UPDATE profiles p JOIN sailors s ON s.slug = p.slug
   SET p.slug = LEFT(CONCAT(p.slug, '-', LEFT(REPLACE(p.user_id, '-', ''), 6)), 96)`
 
 const CORE_TABLES = [
-  // Team hubs, rankings and notifications point at teams, sailors and regattas by id, and the ids are about to mean someone else.
+  // Team hubs, rankings, notifications and the schedule point at teams, sailors and regattas by id, and the ids are about to mean
+  // someone else.
   'pair_rankings', 'sailor_rankings', 'team_rankings', 'ranking_runs', 'notifications', 'notification_news',
+  'schedule_event_not', 'schedule_events', 'regatta_schedule_teams', 'regatta_schedules', 'schedule_tabs', 'schedule_runs', 'regatta_addresses',
   'hub_reads', 'hub_messages', 'hub_channel_members', 'hub_channels', 'hub_pairs', 'hub_rsvps', 'hub_event_roster', 'hub_events', 'hub_removed_sailors', 'team_hubs',
   'techscore_sync', 'regatta_notices', 'team_race_penalties', 'team_races', 'team_rounds', 'posted_sails', 'posted_rotations', 'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries', 'regatta_scorers',
   'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_managers', 'distinct_sailors', 'sailor_merges', 'sailors', 'burgees', 'teams',
