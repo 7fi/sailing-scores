@@ -60,6 +60,15 @@ const slotTitle = (d: Division | null, n: number) => {
   if (!race) return `Score race ${label}`
   return race.counted ? `Race ${label}` : `Race ${label}: not counted yet`
 }
+/** The same races for the phone's list, in the order they're sailed. */
+const slots = computed(() => numbers.value.flatMap((number) => gridRows.value.map((division): RaceSlot => ({ number, division }))))
+const slotOptions = computed(() => slots.value.map((s) => ({ value: raceLabel(s), label: slotTitle(s.division, s.number) })))
+const selectedLabel = computed({
+  get: () => raceLabel(selected.value),
+  set: (label) => (selected.value = slots.value.find((s) => raceLabel(s) === label)!),
+})
+/** Races left half done, which the grid marks with a dot. Ones waiting for a connection are listed above the tabs. */
+const leftUnsaved = computed(() => slots.value.filter((s) => !isSelected(s.division, s.number) && draftAt(s.division, s.number) && !draftAt(s.division, s.number)!.waiting))
 const isSelected = (d: Division | null, n: number) => selected.value.number === n && selected.value.division === d
 const exists = computed(() => !!raceAt(selected.value.division, selected.value.number))
 const draft = computed(() => draftAt(selected.value.division, selected.value.number))
@@ -67,28 +76,24 @@ const draft = computed(() => draftAt(selected.value.division, selected.value.num
 const changedSince = computed(() => !!draft.value && draft.value.base !== drafts.saved(selected.value))
 
 // ---------------------------------------------------------------- editor rows
-interface Row {
-  key: string
-  entryId: number
-  division: Division
-  entry: (typeof data.value.entries)[number]
-  /** The boat this team sails in this race, from the rotation. */
-  sail: string
-  /** v-model on a number input gives numbers once typed in, strings when empty. */
-  place: string | number
-  code: FinishCode | ''
-  assigned: string | number
-  points: number | null
-}
-const rows = ref<Row[]>([])
+const context = computed(() => ({
+  format: combined.value ? ('combined' as const) : ('standard' as const),
+  entryIds: data.value.entries.map((e) => e.id),
+  divisionCount: divisions.value.length,
+  divisions: selected.value.division ? [selected.value.division] : divisions.value,
+}))
+const fleet = computed(() => raceFleetSize(context.value))
+const rows = ref<RaceRow[]>([])
 /** The "Sail finished" box and its message. */
 const sailBox = ref('')
 const sailError = ref('')
 const submitted = ref(false)
 /** The race in `rows`. */
 let loaded: RaceSlot = selected.value
+const finishing = useFinishing(rows, fleet)
 /** Fill in the race: what's saved, or what was typed in on this device since. */
 function load() {
+  if (raceLabel(loaded) !== raceLabel(selected.value)) finishing.forget()
   const { number, division } = (loaded = selected.value)
   const shown = division ? [division] : divisions.value
   const finishes = new Map(
@@ -120,7 +125,6 @@ function load() {
 }
 watch([selected, data, drafts.ready], load, { immediate: true })
 
-const toNumber = (v: string | number) => (typeof v === 'number' ? v : v.trim() === '' ? null : Number(v))
 const inputs = computed<FinishInput[]>(() =>
   rows.value.map((r) => ({
     entryId: r.entryId,
@@ -137,13 +141,6 @@ function discard() {
   drafts.discard(selected.value)
   load()
 }
-const context = computed(() => ({
-  format: combined.value ? ('combined' as const) : ('standard' as const),
-  entryIds: data.value.entries.map((e) => e.id),
-  divisionCount: divisions.value.length,
-  divisions: selected.value.division ? [selected.value.division] : divisions.value,
-}))
-const fleet = computed(() => raceFleetSize(context.value))
 /** Problems as you type; "enter at least one finish" waits until Save. */
 const liveErrors = computed(() => {
   const errors = validateRaceFinishes(inputs.value, context.value)
@@ -158,28 +155,11 @@ function nextPlace(i: number) {
   placeInputs[i + 1]?.select()
 }
 // ---------------------------------------------------------------- finishing by sail
-const highestPlace = () => Math.max(0, ...inputs.value.map((f) => f.place ?? 0))
-const canFinish = (r: Row) => toNumber(r.place) == null && !r.code && highestPlace() < fleet.value
-/** The boat that just crossed the line: next place. */
-function finish(r: Row) {
-  if (!canFinish(r)) return
-  r.place = highestPlace() + 1
+const { canFinish } = finishing
+function finish(r: RaceRow) {
+  finishing.finish(r)
   sailError.value = ''
 }
-/** Take back the last place given. */
-function undoLast() {
-  const last = highestPlace()
-  const r = rows.value.find((row) => toNumber(row.place) === last)
-  if (r) r.place = ''
-}
-/** Sails in finishing order, to check against the scorer's sheet. */
-const finishOrder = computed(() =>
-  rows.value
-    .map((r) => ({ r, place: toNumber(r.place) }))
-    .filter((x): x is { r: Row; place: number } => x.place != null)
-    .sort((a, b) => a.place - b.place)
-    .map((x) => x.r),
-)
 /** Type a sail and press Enter: that boat finishes next. */
 function finishSail() {
   const sail = sailBox.value.trim().toUpperCase()
@@ -193,12 +173,6 @@ function finishSail() {
     sailError.value = ''
     sailBox.value = ''
   }
-}
-
-/** Fill empty places with the next numbers after the highest one entered, top to bottom. */
-function fillRemaining() {
-  let next = Math.max(0, ...inputs.value.map((f) => f.place ?? 0))
-  for (const r of rows.value) if (toNumber(r.place) == null && !r.code && next < fleet.value) r.place = ++next
 }
 
 const saving = ref(false)
@@ -225,6 +199,10 @@ async function deleteRace() {
   }
 }
 
+/** What a boat is called on its button on a phone: the school, or at a singlehanded regatta the sailor's last name. */
+const boatLabel = (r: RaceRow) => r.entry.sailor?.name.split(' ').slice(1).join(' ') || shortTeamName(data.value.standings, r.entryId) || entryText(r.entry)
+const showStandings = ref(false)
+
 const codes = [...PENALTY_CODES, ...REDRESS_CODES]
 </script>
 
@@ -236,8 +214,13 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
     </p>
     <div v-else class="grid items-start gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,1fr)_auto]">
       <div class="min-w-0">
-        <SectionHeading>Races</SectionHeading>
-        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
+        <SectionHeading class="max-sm:hidden">Races</SectionHeading>
+        <RaceStepper v-model="selectedLabel" :races="slotOptions" class="sm:hidden" />
+        <p v-if="leftUnsaved.length" class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-amber-800 sm:hidden">
+          Not saved yet:
+          <button v-for="s in leftUnsaved" :key="raceLabel(s)" type="button" class="btn h-9 px-3" @click="selected = s">{{ raceName(s) }}</button>
+        </p>
+        <div class="w-fit max-w-full overflow-x-auto max-sm:hidden rounded border border-slate-200 bg-surface">
           <table class="text-[13px] leading-5 tabular-nums">
             <tbody class="divide-y divide-slate-100">
               <tr v-for="d in gridRows" :key="d ?? 'all'">
@@ -273,20 +256,21 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
             </tbody>
           </table>
         </div>
-        <p class="mt-1 text-xs text-slate-500">
+        <p class="mt-1 text-xs text-slate-500 max-sm:hidden">
           Grey races don't count yet (PR 22(c)).<template v-if="!locked"> Choose + to score the next race.</template>
           <template v-if="unsaved.length"> A dot marks finishes that aren't saved yet.</template>
         </p>
 
-        <form class="mt-3" @submit.prevent="saveRace">
-          <SectionHeading>
+        <form class="sm:mt-3" @submit.prevent="saveRace">
+          <RaceKeypad :rows="rows" :finishing="finishing" :fleet="fleet" :label="boatLabel" :combined="combined" :locked="locked" class="sm:hidden" />
+          <SectionHeading class="max-sm:hidden">
             Race {{ raceName(selected) }}
             <span class="font-normal normal-case">
               {{ exists ? 'scored' : 'new' }} · places 1–{{ fleet }}{{ combined ? ' across all divisions' : '' }} · boats left
               blank score DNC
             </span>
           </SectionHeading>
-          <div v-if="!locked" class="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div v-if="!locked" class="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:hidden">
             <label for="finish-sail" class="text-[13px] text-slate-600">Sail finished</label>
             <input
               id="finish-sail"
@@ -300,8 +284,8 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
             />
             <span class="text-xs text-slate-500">Enter gives it the next place, or press Finish beside the boat.</span>
           </div>
-          <p v-if="sailError" class="mb-1 text-[13px] text-red-700" role="alert">{{ sailError }}</p>
-          <fieldset :disabled="locked" class="w-fit min-w-0 max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
+          <p v-if="sailError" class="mb-1 max-sm:hidden text-[13px] text-red-700" role="alert">{{ sailError }}</p>
+          <fieldset :disabled="locked" class="w-fit min-w-0 max-w-full overflow-x-auto max-sm:hidden rounded border border-slate-200 bg-surface">
             <table class="text-[13px] leading-5">
               <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
@@ -370,35 +354,46 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
               </tbody>
             </table>
           </fieldset>
-          <p v-if="finishOrder.length" class="mt-1 text-[13px] text-slate-600 tabular-nums">
-            Finish order by sail: {{ finishOrder.map((r) => r.sail).join(' · ') }}
+          <p v-if="finishing.order.value.length" class="mt-1 text-[13px] text-slate-600 tabular-nums">
+            Finish order by sail: {{ finishing.order.value.map((r) => r.sail).join(' · ') }}
           </p>
           <FormErrors :errors="[...liveErrors, ...(draft?.errors ?? []), ...removal.errors.value]" class="mt-1" />
           <p v-if="changedSince && !draft?.errors" class="mt-1 text-[13px] text-amber-800">
             Someone else saved race {{ raceName(selected) }} after you started on it. Saving replaces what they entered.
           </p>
           <div v-if="!locked" class="mt-1.5 flex flex-wrap items-center gap-2">
-            <button type="submit" class="btn btn-primary" :disabled="saving || !!liveErrors.length">
+            <button type="submit" class="btn btn-primary max-sm:hidden" :disabled="saving || !!liveErrors.length">
               {{ saving ? 'Saving…' : `Save race ${raceName(selected)}` }}
             </button>
-            <button type="button" class="btn" :disabled="!finishOrder.length" @click="undoLast">Undo last finish</button>
-            <button type="button" class="btn" :disabled="enteredCount === rows.length" @click="fillRemaining">Fill remaining places</button>
-            <button v-if="exists" type="button" class="btn btn-danger" :disabled="saving || removal.pending.value" @click="deleteRace">
+            <button type="button" class="btn max-sm:hidden" :disabled="!finishing.canUndo.value" @click="finishing.undo()">Undo last finish</button>
+            <button type="button" class="btn max-sm:h-11" :disabled="enteredCount === rows.length" @click="finishing.fillRemaining()">Fill remaining places</button>
+            <button v-if="exists" type="button" class="btn btn-danger max-sm:h-11" :disabled="saving || removal.pending.value" @click="deleteRace">
               Delete race
             </button>
-            <span class="text-xs text-slate-500">Enter moves to the next boat.</span>
+            <span class="text-xs text-slate-500 max-sm:hidden">Enter moves to the next boat.</span>
           </div>
           <p v-if="draft && !saving" class="mt-1 text-xs text-slate-500">
             Not saved yet. These finishes are kept on this device until you save them or
             <button type="button" class="btn-link" @click="discard">discard them</button>.
           </p>
+          <!-- Not a submit button: the table's boxes are hidden here, so the browser couldn't point at one it objects to. -->
+          <div v-if="!locked" class="sticky bottom-0 z-10 -mx-3 mt-2 flex gap-1.5 border-t border-slate-200 bg-page px-3 py-1.5 sm:hidden">
+            <button type="button" class="btn h-12 px-3 text-sm" :disabled="!finishing.canUndo.value" @click="finishing.undo()">Undo</button>
+            <button type="button" class="btn btn-primary h-12 flex-1 justify-center text-base" :disabled="saving || !!liveErrors.length" @click="saveRace">
+              {{ saving ? 'Saving…' : `Save race ${raceName(selected)}` }}
+            </button>
+            <button type="button" class="btn h-12 px-3 text-sm" @click="showStandings = true">Standings</button>
+          </div>
         </form>
       </div>
 
-      <section>
+      <section :class="{ 'max-sm:hidden': !locked }">
         <SectionHeading>Standings</SectionHeading>
         <StandingsTable :regatta="data.regatta" :standings="data.standings" />
       </section>
+      <AppDialog v-model="showStandings" title="Standings">
+        <StandingsTable :regatta="data.regatta" :standings="data.standings" plain />
+      </AppDialog>
     </div>
   </div>
 </template>

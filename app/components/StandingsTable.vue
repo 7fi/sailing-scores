@@ -4,7 +4,8 @@ import type { Column } from '~/types/table'
 import { DIVISIONS } from '~~/shared/scoring/types'
 import { pts } from '~~/shared/utils/format'
 
-const props = defineProps<{ regatta: RegattaSummary; standings: StandingRow[] }>()
+/** `plain` has no links, for a look at the standings that shouldn't lead anywhere else. */
+const props = defineProps<{ regatta: RegattaSummary; standings: StandingRow[]; plain?: boolean }>()
 
 const divisions = computed(() => DIVISIONS.slice(0, props.regatta.divisionCount))
 const single = computed(() => props.regatta.singlehanded)
@@ -31,13 +32,13 @@ const columns = computed<Column<StandingRow>[]>(() => [
     <p v-if="!scored && standings.length" class="mb-1 text-[13px] text-slate-500">
       No races scored yet.<template v-if="divisions.length > 1"> Standings appear once every division has finished a race.</template>
     </p>
-    <DataTable :columns="columns" :rows="standings" :row-key="(r) => r.entryId" :row-link="(r) => (r.sailor ? `/profile/${r.sailor.slug}` : `/teams/${r.team.slug}`)" fit>
+    <DataTable :columns="columns" :rows="standings" :row-key="(r) => r.entryId" :row-link="plain ? undefined : (r) => (r.sailor ? `/profile/${r.sailor.slug}` : `/teams/${r.team.slug}`)" fit>
       <template #cell-position="{ row }">
         <span class="font-semibold tabular-nums">{{ row.position ?? '–' }}</span>
       </template>
       <template #cell-team="{ row }">
         <span class="flex items-center sm:pr-4 sm:whitespace-nowrap">
-          <EntryLink :team="row.team" :name="row.entryName" :sailor="row.sailor" stack />
+          <EntryLink :team="row.team" :name="row.entryName" :sailor="row.sailor" :plain="plain" stack />
           <sup v-if="row.tiebreakNote" class="ml-0.5 text-navy-500" :title="row.tiebreakNote">*</sup>
         </span>
       </template>
