@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { placesToSailFor } from '~~/shared/scoring/teamRanking'
 import { inFlights, roundRobin } from '~~/shared/scoring/teamSchedule'
 import type { TeamRaceBoat } from '~~/shared/types/api'
+import { ordinal } from '~~/shared/utils/format'
 import type { TeamRoundInput } from '~~/shared/validation/schemas'
 import { addRound } from '~/services/teamScoring'
 
@@ -23,12 +25,26 @@ const ranked = computed(() => data.value.standings.some((s) => s.position != nul
 const teams = computed(() => (ranked.value ? data.value.standings : data.value.standings.toSorted((a, b) => a.team.schoolName.localeCompare(b.team.schoolName))))
 const chosen = ref<number[]>(data.value.entries.map((e) => e.id))
 watch(() => data.value.entries.length, () => (chosen.value = data.value.entries.map((e) => e.id)))
-const placesFrom = ref<string | number>('')
+
+/** What the scorer typed; null until they do, and then it's worked out from the teams. */
+const typedFrom = ref<string | number | null>(null)
+const placesFrom = computed({
+  get: () => typedFrom.value ?? (kind.value === 'round_robin' && ranked.value ? placesToSailFor(chosen.value, teams.value.map((s) => s.entryId), racing.value.races) : null) ?? '',
+  set: (value) => (typedFrom.value = value),
+})
+const placesHint = computed(() => {
+  const from = Number(placesFrom.value)
+  const some = kind.value !== 'races' && chosen.value.length < teams.value.length
+  // Before they've raced there's no telling seeded groups, which stay apart, from pools, which don't.
+  if (!from && some) return `If these teams can only finish in certain places, enter the first: 1 for the top group, ${chosen.value.length + 1} for the next. Leave it empty for pools.`
+  if (!from || !some) return 'Only for teams that sail for certain places, such as a final four for 1st to 4th.'
+  return `They sail for ${ordinal(from)} to ${ordinal(from + chosen.value.length - 1)}, and none of them can finish outside those. Clear this if it's only more races for their records.`
+})
 const range = reactive({ from: 1, to: 4 })
 /** Take the teams in some places of the ranking so far, to sail for those places: a gold group, then a silver one. */
 function chooseRange() {
   chosen.value = teams.value.slice(range.from - 1, range.to).map((s) => s.entryId)
-  placesFrom.value = range.from
+  typedFrom.value = null
   // On to the next group of as many, if there is one.
   if (range.to < teams.value.length) Object.assign(range, { from: range.to + 1, to: Math.min(teams.value.length, range.to * 2 - range.from + 1) })
 }
@@ -76,7 +92,7 @@ async function add() {
   }
   if (await action.run(() => addRound(key.value, body))) {
     name.value = ''
-    placesFrom.value = ''
+    typedFrom.value = null
     await refresh()
   }
 }
@@ -123,8 +139,10 @@ async function add() {
 
     <div v-if="kind !== 'sail_off'">
       <label for="round-places" class="field-label">For places from</label>
-      <input id="round-places" v-model="placesFrom" type="number" min="1" :max="teams.length" placeholder="All" class="input w-16 tabular-nums" />
-      <span class="ml-2 text-xs text-slate-500">For a gold or silver group: 1 for the first group, 5 for the next if the first has four teams.</span>
+      <div class="flex items-center gap-2">
+        <input id="round-places" v-model="placesFrom" type="number" min="1" :max="teams.length" placeholder="All" class="input w-16 shrink-0 tabular-nums" />
+        <span class="text-xs text-slate-500">{{ placesHint }}</span>
+      </div>
     </div>
 
     <div v-if="kind !== 'races'">

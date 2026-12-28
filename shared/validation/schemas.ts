@@ -154,6 +154,11 @@ export const tieOrderInput = z.object({
   remove: z.boolean(),
 })
 export type TieOrderInput = z.infer<typeof tieOrderInput>
+/** Every place set by hand; none goes back to what the rules say. */
+export const setPlacesInput = z.object({
+  places: z.array(z.object({ entryId: id, place: z.number().int().min(1).max(200), note: z.string().trim().max(120).nullable() })).max(200),
+})
+export type SetPlacesInput = z.infer<typeof setPlacesInput>
 
 // ---------------------------------------------------------------- RP
 

@@ -1,6 +1,6 @@
-/** Running a team racing regatta: rounds and pairings, results, penalties on a team's record, and ties. The rest is in scoring.ts. */
+/** Running a team racing regatta: rounds and pairings, results, penalties on a team's record, ties, and places set by hand. The rest is in scoring.ts. */
 import type { TeamRaceInput } from '~~/shared/scoring/teamRace'
-import type { TeamPenaltyInput, TeamRoundChanges, TeamRoundInput, TieOrderInput } from '~~/shared/validation/schemas'
+import type { SetPlacesInput, TeamPenaltyInput, TeamRoundChanges, TeamRoundInput, TieOrderInput } from '~~/shared/validation/schemas'
 import type { RegattaKey } from './regattas'
 
 const path = (r: RegattaKey) => `/api/manage/regattas/${r.season}/${r.slug}`
@@ -40,3 +40,6 @@ export const setQualifyingPlaces = (r: RegattaKey, places: number | null) => $fe
 
 /** Set the order of tied teams, or go back to what the rules say. */
 export const setTieOrder = (r: RegattaKey, body: TieOrderInput) => $fetch(`${path(r)}/tie-order`, { method: 'PUT', body })
+
+/** Give teams places whatever the rules say, in place of any set before. */
+export const setPlaces = (r: RegattaKey, body: SetPlacesInput) => $fetch(`${path(r)}/places`, { method: 'PUT', body })

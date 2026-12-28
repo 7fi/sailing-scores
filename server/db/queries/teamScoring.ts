@@ -1,11 +1,11 @@
 /**
- * Results of team races, penalties on a team's record, and ties, for a regatta scored here. Each write locks the
+ * Results of team races, penalties on a team's record, ties, and places set by hand, for a regatta scored here. Each write locks the
  * regatta, refuses if it's final, and ranks the teams again in the same transaction.
  */
 import { codesText, placesText, racePenalties, scoreTeamRace, type TeamRaceInput } from '../../../shared/scoring/teamRace'
-import type { HandOrder } from '../../../shared/scoring/teamRanking'
+import { PLACES_CLASH, placesFit, type HandOrder } from '../../../shared/scoring/teamRanking'
 import { recordChange, recordChangeText } from '../../../shared/utils/teamRacing'
-import type { TeamPenaltyInput, TieOrderInput } from '../../../shared/validation/schemas'
+import type { SetPlacesInput, TeamPenaltyInput, TieOrderInput } from '../../../shared/validation/schemas'
 import { validateTeamRace } from '../../../shared/validation/teamRace'
 import { connExec, connQuery, withTransaction, type Conn } from '../../utils/db'
 import { fail, rejectIf } from '../../utils/http'
@@ -115,7 +115,7 @@ export function removeTeamPenalty(regattaId: number, penaltyId: number) {
   })
 }
 
-// ---------------------------------------------------------------- ties
+// ---------------------------------------------------------------- ties and places
 
 export function setQualifyingPlaces(regattaId: number, places: number | null) {
   return withTransaction(async (conn) => {
@@ -125,17 +125,33 @@ export function setQualifyingPlaces(regattaId: number, places: number | null) {
   })
 }
 
+async function checkEachOnce(conn: Conn, regattaId: number, entryIds: number[]) {
+  const entered = await entryIdsOf(conn, regattaId)
+  if (new Set(entryIds).size !== entryIds.length || !entryIds.every((id) => entered.includes(id))) fail(422, 'Choose teams of this regatta, each once.')
+  return entered
+}
+
 const sameTeams = (a: number[], b: number[]) => a.length === b.length && a.every((id) => b.includes(id))
 
 /** Set the order of tied teams by hand, or take it back. It only counts while exactly these teams are tied. */
 export function setTieOrder(regattaId: number, { entryIds, note, remove }: TieOrderInput) {
   return withTransaction(async (conn) => {
     const row = await lockTeamRegatta(conn, regattaId)
-    const entered = await entryIdsOf(conn, regattaId)
-    if (new Set(entryIds).size !== entryIds.length || !entryIds.every((id) => entered.includes(id))) fail(422, 'Choose teams of this regatta, each once.')
+    await checkEachOnce(conn, regattaId, entryIds)
     const orders: HandOrder[] = (row.tie_orders ?? []).filter((o) => !sameTeams(o.entryIds, entryIds))
     if (!remove) orders.push({ entryIds, note: note || null })
     await connExec(conn, 'UPDATE regattas SET tie_orders = ? WHERE id = ?', [orders.length ? JSON.stringify(orders) : null, regattaId])
+    await recomputeRegatta(conn, regattaId)
+  })
+}
+
+/** Give teams places whatever the rules say, in place of any set before. With none, it's back to the rules. */
+export function setPlaces(regattaId: number, { places }: SetPlacesInput) {
+  return withTransaction(async (conn) => {
+    await lockTeamRegatta(conn, regattaId)
+    const entered = await checkEachOnce(conn, regattaId, places.map((p) => p.entryId))
+    if (!placesFit(places, entered.length)) fail(422, PLACES_CLASH)
+    await connExec(conn, 'UPDATE regattas SET set_places = ? WHERE id = ?', [places.length ? JSON.stringify(places) : null, regattaId])
     await recomputeRegatta(conn, regattaId)
   })
 }

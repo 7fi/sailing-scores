@@ -329,7 +329,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
   - `team_races.entered`: what was typed in, each boat's place, code and points, and a winner decided by hand. The places, codes, result and the penalties in the race are worked out from it. `team_races.note` is public.
   - `team_rounds.ended`: over before every race was sailed. `counted` then says whether it still counts. A round that isn't `counted` and hasn't `ended` is a sail-off.
   - `team_rounds.places_from`: the first of the places its teams sail for, in a gold or silver group.
-  - `regattas.qualifying_places` and `regattas.tie_orders`: how many teams go on from here, and orders set by hand.
+  - `regattas.qualifying_places`, `regattas.tie_orders` and `regattas.set_places`: how many teams go on from here, the orders of ties set by hand, and the places set by hand.
 - **Placements.** Lists and profiles read the two results tables. Only the full-scores page reads `finishes`.
 - **Rankings.** `ranking_runs` has a row for each day that rankings were worked out for, and `team_rankings`, `sailor_rankings` and `pair_rankings` hold them. A team has a row for each list it's on, open or women's, fleet or team racing. `rating_changes` has what each regatta did to the rating of everyone who sailed it, saved with the first rankings that counted it. Only `npm run rankings` writes these, and every run is kept. The rankings, team and profile pages read them (`server/db/queries/rankings.ts`).
 
@@ -385,7 +385,7 @@ More points can be added to any of these, or to a team's total. The scorer can a
 | The same, but they haven't all met | Sail-off; points against common opponents; a later sail-off |
 | Any other | Races between them; points in races between them; the tie stands |
 
-When a step breaks part of a tie, the teams left start again at the top, without another sail-off. While a sail-off is called for but not sailed, the next step decides for the time being and the scorer is told. The scorer can set the order by hand instead, which holds while exactly those teams are tied. The sail-off can be:
+Races in a sail-off count among the races between the teams, though not in their records. When a step breaks part of a tie, the teams left start again at the top, without another sail-off. While a sail-off is called for but not sailed, the next step decides for the time being and the scorer is told. The scorer can set the order by hand instead, which holds while exactly those teams are tied. The sail-off can be:
 - a sail-off round where every two of the tied teams raced, sailed after the last counted round any of them was in
 - the races of a round that was cut short and doesn't count (PR 25(d)(ii))
 
@@ -393,15 +393,27 @@ Interpretations the rule text leaves open:
 - "Most races won" and "fewest points" between tied teams are plain totals, even if some teams met more often. Points against common opponents are per race, since those teams have rarely raced equally often. A tied race isn't a win.
 - A tie is for a qualifying place only if it's across the line (4th and 5th when four go on), or if a sail-off was sailed for it.
 - A round is the first if none of its teams raced in an earlier one, so every pool of a regatta that starts in pools is. If nothing else counts, a first round below 80% does.
-- In a gold or silver group, teams rank among themselves on their whole record. Teams in no group go where the groups leave room for them, or last.
+- A sail-off held although the races between the teams had already decided the tie counts as more races between them. One that only some of the tied teams were in doesn't count for the others.
+- In a gold or silver group, teams rank among themselves on their whole record. Teams in no group take the places the groups leave, the best of them first: a team that has won everything stays 1st while four others sail for 2nd to 5th.
 - The minimum for a regatta counts pairs of teams that have met, so a second race between two teams doesn't add to the 80%.
 
-**Checked against techscore.** Run over the 673 team racing regattas copied from techscore, with later rounds marked with the places they were for, this gives 578 of them (86%) the same places throughout, and 4,837 of 5,064 teams (96%) the same place. The other 95:
-- 61 have a tie broken differently: techscore leaves 26 level that PR 25 breaks, 18 come out in the other order, 10 carry on to points where the rule starts again, 5 have a note about a sail-off that isn't among the races, and 2 differ on common opponents. In 12 of the 61, techscore went by a sail-off although the races between the teams had decided it.
-- 28 aren't in order of record at all: knockouts, brackets and orders set by hand.
-- 6 have a record that doesn't follow from their races and penalties.
+**Places set by hand.** A record can't show who won a bracket: at one regatta in 2025 the winner of the final had the worse record. So the scorer can give any team its place, with a reason that's shown to everyone, and the others take the places left. Techscore has the same, and at least 34 of the regattas below used it.
 
-Techscore's rankings are final, sometimes set by hand, and mostly older than the current text of the rule.
+**Checked against techscore.** Each of the 673 team racing regattas copied from techscore was ranked again as if it had been scored here, with every later round for the places the form fills in.
+
+| | Every team in the same place | Teams in the same place |
+|---|---|---|
+| Since August 2024, when PR 25(e) got its present order | 135 of 140 (96%) | 1,049 of 1,064 (99%) |
+| All, since 2012 | 586 of 673 (87%) | 4,828 of 5,064 (95%) |
+
+The five since August 2024:
+- Friis 2025 was a bracket, so its places have to be set by hand.
+- McCarthy 2025 and Mystic Lake 2025 have ties techscore leaves standing and the rule breaks: by starting again after a partial break, and by common opponents.
+- McCarthy 2026 has two teams level that the races between them separate, and Salve 2026 two the other way round from their records, with no reason given.
+
+The other 82 are older: 38 with a tie broken differently (earlier rules could put the sail-off first), 18 with places set by hand, 8 not in order of record, 6 with a record that doesn't follow from the races and penalties, and 12 others, such as those that started in seeded groups.
+
+Techscore itself ranks by the share of races won, then races won between the tied teams, then points between them, in `lib/regatta/ICSATeamRanker.php` of [its source](https://github.com/openwebsolns/techscore). It doesn't start again after a partial break, and treats a tie for a trophy like any other.
 
 ## Team hub
 
@@ -528,8 +540,8 @@ The seed and the import empty `team_managers`, `regatta_scorers` and `sailor_cla
 - **Sailors**, in place of RP at a singlehanded regatta: whose each boat is, from the team's roster. The RP follows from it: they're down for every race sailed, before and after they were named. Pick Singlehanded under Format when creating the regatta.
 
 **Scoring a team racing regatta.** Pick Team racing under Format when creating it. The format is fixed once there are rounds. Its Manage tabs are Details and RP, and in between:
-- **Rounds:** add a round robin of all or some teams, a sail-off, or races one by one. Each team is team 1 about as often as team 2, and two teams that meet again swap. With a number of boat sets (three boats each, two sets a race) the races are split into flights, each race gets its sails and colors, and teams rest between flights where they can. Rounds and races that haven't been sailed can be moved or deleted. Moving a race moves its teams: the numbers, flights and boats stay where they are, and a number that has been sailed never changes. A round can be ended early and resumed.
-- **Races:** pick a race and enter either team's three places, typed ("125") or tapped; the other team gets the rest. The winner shows straight away. Codes, points, a winner decided by hand and a note are under "Codes, penalties and notes". Below it are the ties that need a sail-off or an order set by hand, and how many teams go on from here.
+- **Rounds:** add a round robin of all or some teams, a sail-off, or races one by one. Each team is team 1 about as often as team 2, and two teams that meet again swap. With a number of boat sets (three boats each, two sets a race) the races are split into flights, each race gets its sails and colors, and teams rest between flights where they can. Rounds and races that haven't been sailed can be moved or deleted. A later round for some of the teams is taken to be for the places they hold, such as a final four for 1st to 4th, unless the scorer says otherwise. Moving a race moves its teams: the numbers, flights and boats stay where they are, and a number that has been sailed never changes. A round can be ended early and resumed.
+- **Races:** pick a race and enter either team's three places, typed ("125") or tapped; the other team gets the rest. The winner shows straight away. Codes, points, a winner decided by hand and a note are under "Codes, penalties and notes". Below it are the ties that need a sail-off or an order set by hand, and how many teams go on from here. Under the standings, places can be set by hand.
 - **Penalties:** wins off and losses added to a team's record. Penalties on a boat are part of the race's result.
 
 RP lists boats A, B and C in place of divisions, and only the races the team sailed. Pairs can change boats every race, so of the PR 14(b) warnings only the ones about sailing for two teams or at two regattas apply. A team that has raced can't be removed until the results of its races are cleared. Finalizing ends any round with races left to sail, and asks first if a tie, a round or the number of races falls short of the rules.

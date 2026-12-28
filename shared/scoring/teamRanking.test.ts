@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countedRounds, rankTeams, type RankedRace, type RankedRound, type TeamRankingInput } from './teamRanking'
+import { countedRounds, placesFit, placesToSailFor, rankTeams, type RankedRace, type RankedRound, type TeamRankingInput } from './teamRanking'
 
 /** Teams are A, B, C… and their ids 1, 2, 3… */
 const id = (letter: string) => letter.charCodeAt(0) - 64
@@ -31,6 +31,7 @@ function rank(teams: string, rounds: Round[], more: Partial<TeamRankingInput> = 
     changes: [],
     qualifiers: null,
     handOrders: [],
+    setPlaces: [],
     ...more,
   })
   const of = (letter: string) => out.teams.find((t) => t.entryId === id(letter))!
@@ -208,9 +209,30 @@ describe('ties for a trophy, between teams that all met', () => {
     expect(split.places).toBe('1A 2B')
   })
 
-  it("doesn't use a sail-off sailed before a round they both raced in", () => {
-    const r = rank('AB', ['A>B 9:12', { sailOff: true, races: 'B>A' }, 'B>A 10:11'])
-    expect(r.calls).toEqual(['sail_off AB for 1'])
+  it('counts an earlier sail-off among the races between them, but not as the sail-off for this tie', () => {
+    const r = rank('AB', ['A>B', { sailOff: true, races: 'B>A' }, 'B>A'])
+    expect(r.places).toBe('1B 2A')
+    expect(r.note('B')).toBe('Tied at 1–1: broken by races between them (won 2)')
+    // C wasn't in it, so it's left out of a tie that C is in: B would have two more races to win.
+    const three = rank('ABC', ['A>B, B>C, C>A', { sailOff: true, races: 'B>A' }, 'A>B, B>C, C>A'])
+    expect(three.calls).toEqual(['sail_off ABC for 1'])
+    expect(three.places).toBe('1A 1B 1C')
+  })
+
+  it('takes a sail-off that was held although the races between them had decided it', () => {
+    const r = rank('AB', ['A>B, B>A, A>B, B>A', { sailOff: true, races: 'B>A' }])
+    expect(r.places).toBe('1B 2A')
+    const needless = rank('ABCD', ['A>B, A>C, D>A, B>C, B>D, C>D', { sailOff: true, races: 'B>A' }])
+    expect(needless.places).toBe('1B 2A 3C 4D')
+    expect(needless.note('B')).toBe('Tied at 2–1: broken by a sail-off (won 1)')
+  })
+
+  it('goes by points in the first races and the sail-off together (nationals, spring 2025)', () => {
+    // Tulane, Navy and Boston College, as T, N and B, for the last two places in the round of 8.
+    const races = ['T>N 6:15, N>B 7:14, B>T 9:12', { sailOff: true, races: 'B>T 9:12, T>N 9:12, N>B 10:11' }]
+    const r = rank('TNB', races, { qualifiers: 2 })
+    expect(r.places).toBe('1T 2B 3N')
+    expect(r.note('B')).toBe('Tied at 1–1: broken by points in races between them (43)')
   })
 })
 
@@ -369,4 +391,85 @@ describe('gold and silver', () => {
 it('says when tied teams still have races to sail', () => {
   expect(rank('ABC', ['A>C, B>C, A-B']).note('A')).toBeNull()
   expect(rank('ABC', ['A>C, B>C, A-B']).ties).toEqual([expect.objectContaining({ entryIds: [1, 2], racing: true })])
+})
+
+describe('places the scorer sets', () => {
+  const RACES = ['A>B, A>C, A>D, B>C, B>D, C>D']
+  const set = (text: string) => text.split(' ').map((t) => ({ entryId: id(t[1]!), place: Number(t[0]), note: null }))
+
+  it('go before the rules, and the other teams keep their order around them', () => {
+    const r = rank('ABCD', RACES, { setPlaces: [{ entryId: id('C'), place: 1, note: 'Won the final' }] })
+    expect(r.places).toBe('1C 2A 3B 4D')
+    expect(r.note('C')).toBe('Place set by hand: Won the final')
+    expect(r.note('A')).toBeNull()
+    expect(r.record('C')).toEqual({ wins: 1, losses: 2, ties: 0 })
+    expect(rank('ABCD', RACES, { setPlaces: set('2D 4A') }).places).toBe('1B 2D 3C 4A')
+  })
+
+  it('can be shared', () => {
+    expect(rank('ABCD', RACES, { setPlaces: set('1C 1D') }).places).toBe('1C 1D 3A 4B')
+    expect(rank('ABCD', RACES, { setPlaces: set('2C 2D') }).places).toBe('1A 2C 2D 4B')
+  })
+
+  it('take a team out of a tie, and keep the rest of the tie together', () => {
+    const tied = ['A>B 9:12, B>C 9:12, C>A 9:12, A>D, B>D, C>D']
+    expect(rank('ABCD', tied).calls).toEqual(['sail_off ABC for 1'])
+    const r = rank('ABCD', tied, { setPlaces: set('1D') })
+    expect(r.places).toBe('1D 2A 2B 2C')
+    expect(r.calls).toEqual(['sail_off ABC for 2'])
+    const last = rank('ABCD', tied, { setPlaces: set('1A 2B') })
+    expect(last.calls).toEqual([])
+    expect(last.places).toBe('1A 2B 3C 4D')
+    expect(last.note('C')).toBeNull()
+  })
+
+  it('keep the parts of the ranking where they were', () => {
+    const split = [...RACES, { races: 'B>A 9:11', placesFrom: 1 }]
+    const r = rank('ABCD', split, { setPlaces: set('1C') })
+    expect(r.places).toBe('1C 2A 3B 4D')
+    expect(r.teams.map((t) => t.group)).toEqual([1, 1, 2, 2])
+  })
+
+  it("are left out when they no longer fit, and for teams that aren't there", () => {
+    expect(rank('ABCD', RACES, { setPlaces: set('5C') }).places).toBe('1A 2B 3C 4D')
+    expect(rank('ABCD', RACES, { setPlaces: set('1Z 2D') }).places).toBe('1A 2D 3B 4C')
+  })
+
+  it('have to fit together', () => {
+    const fit = (...places: number[]) => placesFit(places.map((place) => ({ place })), 4)
+    expect(fit()).toBe(true)
+    expect(fit(4, 1, 2, 3)).toBe(true)
+    expect(fit(1, 1, 3)).toBe(true)
+    expect(fit(3, 3)).toBe(true)
+    expect(fit(3, 3, 4)).toBe(false)
+    expect(fit(1, 1, 2)).toBe(false)
+    expect(fit(4, 4)).toBe(false)
+    expect(fit(5)).toBe(false)
+  })
+})
+
+describe('the places a later round is for', () => {
+  const sailed = races(0, 'A>B, C>D, E>F')
+  const from = (teams: string, ranking = 'ABCDEF', list = sailed) => placesToSailFor([...teams].map(id), [...ranking].map(id), list)
+
+  it('is the best place its teams have now', () => {
+    expect(from('ABCD')).toBe(1)
+    expect(from('FE')).toBe(5)
+    // Third sits out, and the round is still for the places from 1st.
+    expect(from('ABD')).toBe(1)
+  })
+
+  it("isn't for places with every team, or with one that hasn't raced", () => {
+    expect(from('ABCDEF')).toBeNull()
+    expect(from('')).toBeNull()
+    expect(from('AB', 'ABCDEF', races(0, 'A>C, B-D'))).toBeNull()
+  })
+
+  it('leaves places above it to a team that sits the round out', () => {
+    // A has won everything, and B to E sail for 2nd to 5th. F is 6th.
+    const first = 'A>B, A>C, A>D, A>E, A>F, B>C, B>D, B>E, B>F, C>D, C>E, C>F, D>E, D>F, E>F'
+    const r = rank('ABCDEF', [first, { races: 'B>C, B>D, B>E, C>D, C>E, D>E', placesFrom: 2 }])
+    expect(r.record('B').wins).toBeGreaterThan(r.record('A').wins)
+    expect(r.places).toBe('1A 2B 3C 4D 5E 6F')
+  })
 })

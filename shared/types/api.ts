@@ -5,7 +5,7 @@
 import type { Division, FinishCode } from '../scoring'
 import type { Rotation } from '../scoring/rotation'
 import type { TeamRaceInput } from '../scoring/teamRace'
-import type { RegattaMinimum, TeamTie } from '../scoring/teamRanking'
+import type { RegattaMinimum, SetPlace, TeamTie } from '../scoring/teamRanking'
 import type { RankingList, SailorList } from '../utils/rankings'
 import type { NOTIFICATION_KINDS } from '../validation/constants'
 import type { AlsoSailing } from '../validation/rp'
@@ -489,6 +489,8 @@ export interface ManageTeamRacing {
   minimum: RegattaMinimum
   /** How many teams go on to another round or regatta. */
   qualifyingPlaces: number | null
+  /** Places set by hand, whatever the rules say. */
+  setPlaces: SetPlace[]
 }
 
 export interface ManageTeamRace extends TeamRotationRace {

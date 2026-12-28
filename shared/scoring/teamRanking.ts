@@ -32,6 +32,13 @@ export interface HandOrder {
   note: string | null
 }
 
+/** A place the scorer gave a team, whatever the rules say: it won the final of a bracket, say. */
+export interface SetPlace {
+  entryId: number
+  place: number
+  note: string | null
+}
+
 export interface TeamRankingInput {
   entryIds: number[]
   /** In sailing order. */
@@ -42,6 +49,7 @@ export interface TeamRankingInput {
   /** How many teams go on from here, to another round or regatta (PR 25(e)'s qualifying places). */
   qualifiers: number | null
   handOrders: HandOrder[]
+  setPlaces: SetPlace[]
 }
 
 export interface TeamRank {
@@ -117,12 +125,24 @@ export function countedRounds(rounds: RankedRound[], races: RankedRace[]): boole
   return counted.map((c, i) => c || (!rounds[i]!.sailOff && isFirst[i]!))
 }
 
+/** Teams ranked among themselves, and the places they're ranked for: usually a row, but it can have a gap. */
+export interface RankingPart {
+  entryIds: number[]
+  slots: { place: number; group: number }[]
+}
+
+/** Parts that take up the places one after another. */
+export function inARow(lists: number[][]): RankingPart[] {
+  let place = 1
+  return lists.map((entryIds, i) => ({ entryIds, slots: entryIds.map(() => ({ place: place++, group: i + 1 })) }))
+}
+
 /**
- * The parts of the ranking, best first. A team is in the part its latest round for places was for, and a later round
- * goes ahead of an earlier one for the same places: a final four (from 1st), then the rest of a top eight (also from
- * 1st). Teams in no such round go where the others leave room for them all (between 1st to 4th and 9th on), or last.
+ * The parts of the ranking. A team is in the part its latest round for places was for, and a later round goes ahead
+ * of an earlier one for the same places: a final four (from 1st), then the rest of a top eight (also from 1st). Teams
+ * in no such round fill the places left, the best of them first: 1st, when four others sail for 2nd to 5th, and 6th on.
  */
-function parts(entryIds: number[], rounds: RankedRound[], races: RankedRace[]): number[][] {
+function parts(entryIds: number[], rounds: RankedRound[], races: RankedRace[]): RankingPart[] {
   const roundOf = new Map(
     entryIds.map((id) => [id, rounds.findLastIndex((r, i) => r.placesFrom != null && races.some((x) => x.round === i && x.entryIds.includes(id)))]),
   )
@@ -131,25 +151,80 @@ function parts(entryIds: number[], rounds: RankedRound[], races: RankedRace[]): 
   const placed = [...byRound.keys()].filter((round) => round >= 0).sort((a, b) => from(a) - from(b) || b - a)
   const rest = byRound.get(-1) ?? []
 
-  const list: number[][] = []
+  const list: RankingPart[] = []
+  const free: RankingPart['slots'] = []
   let place = 1
-  let left = rest.length
-  for (const round of placed) {
-    if (left && from(round) - place >= left) {
-      list.push(rest)
-      place += left
-      left = 0
-    }
-    list.push(byRound.get(round)!)
-    place += byRound.get(round)!.length
+  let group = 0
+  const take = (n: number) => {
+    if (n) group++
+    return Array.from({ length: n }, () => ({ place: place++, group }))
   }
-  return left ? [...list, rest] : list
+  for (const round of placed) {
+    free.push(...take(Math.max(0, Math.min(from(round) - place, rest.length - free.length))))
+    const teams = byRound.get(round)!
+    list.push({ entryIds: teams, slots: take(teams.length) })
+  }
+  free.push(...take(rest.length - free.length))
+  return rest.length ? [...list, { entryIds: rest, slots: free }] : list
 }
 
 export function rankTeams(input: TeamRankingInput): TeamRanking {
   const counted = countedRounds(input.rounds, input.races)
-  const teams = input.races.some((r) => r.result) ? rankParts(parts(input.entryIds, input.rounds, input.races), input, counted) : { teams: [], ties: [] }
-  return { ...teams, counted, minimum: regattaMinimum(input, counted) }
+  const ranking = input.races.some((r) => r.result) ? rankParts(parts(input.entryIds, input.rounds, input.races), input, counted) : { teams: [], ties: [] }
+  return { ...placeByHand(ranking, input.setPlaces), counted, minimum: regattaMinimum(input, counted) }
+}
+
+export const PLACES_CLASH = "These places don't fit together. Two teams that share 3rd leave no 4th."
+
+/** Whether places set by hand can all be had among this many teams. Two teams that share 3rd leave no 4th. */
+export function placesFit(set: Pick<SetPlace, 'place'>[], teams: number): boolean {
+  let next = 1
+  return [...Map.groupBy(set, (s) => s.place)].sort(([a], [b]) => a - b).every(([place, sharing]) => {
+    const fits = place >= next
+    next = place + sharing.length
+    return fits && next <= teams + 1
+  })
+}
+
+/** Give teams the places the scorer set. The others stay in order and take the places left. */
+function placeByHand({ teams, ties }: Pick<TeamRanking, 'teams' | 'ties'>, setPlaces: SetPlace[]): Pick<TeamRanking, 'teams' | 'ties'> {
+  const set = new Map(setPlaces.filter((s) => teams.some((t) => t.entryId === s.entryId)).map((s) => [s.entryId, s]))
+  // They fitted when they were set, but a team may have been taken out since.
+  if (!set.size || !placesFit([...set.values()], teams.length)) return { teams, ties }
+
+  const groups = teams.toSorted((a, b) => a.rank - b.rank).map((t) => t.group)
+  const at = (t: TeamRank, rank: number): TeamRank => ({ ...t, rank, group: groups[rank - 1]! })
+  const taken = new Set([...Map.groupBy(set.values(), (s) => s.place)].flatMap(([place, sharing]) => sharing.map((_, i) => place + i)))
+  const free = teams.map((_, i) => i + 1).filter((place) => !taken.has(place))
+  const out: TeamRank[] = teams.flatMap((t) => {
+    const s = set.get(t.entryId)
+    return s ? [{ ...at(t, s.place), tiebreakNote: `Place set by hand${s.note ? `: ${s.note}` : ''}` }] : []
+  })
+  for (const [rank, level] of Map.groupBy(teams.filter((t) => !set.has(t.entryId)), (t) => t.rank)) {
+    const [first] = free.splice(0, level.length)
+    // The last one of a tie isn't tied any more, so what its note says no longer goes.
+    const alone = level.length === 1 && teams.some((t) => t.rank === rank && set.has(t.entryId))
+    out.push(...level.map((t) => ({ ...at(t, first!), ...(alone ? { tiebreakNote: null } : {}) })))
+  }
+  const placeOf = new Map(out.map((t) => [t.entryId, t.rank]))
+  return {
+    teams: out.sort((a, b) => a.rank - b.rank),
+    ties: ties.flatMap((tie) => {
+      const left = tie.entryIds.filter((id) => !set.has(id))
+      return left.length > 1 ? [{ ...tie, entryIds: left, place: Math.min(...left.map((id) => placeOf.get(id)!)) }] : []
+    }),
+  }
+}
+
+/**
+ * The first of the places these teams would sail for in a round of their own, or null if it wouldn't be for places:
+ * it has every team, or some that haven't raced yet. `ranking` is every team, best first. Nearly all later rounds are
+ * for places: in 373 of 388 of techscore's, the teams ended up next to each other in the final ranking.
+ */
+export function placesToSailFor(teams: number[], ranking: number[], races: Pick<RankedRace, 'entryIds' | 'result'>[]): number | null {
+  const raced = new Set(races.filter((r) => r.result).flatMap((r) => r.entryIds))
+  if (!teams.length || teams.length >= ranking.length || !teams.every((id) => raced.has(id))) return null
+  return ranking.findIndex((id) => teams.includes(id)) + 1
 }
 
 function regattaMinimum({ entryIds, races }: TeamRankingInput, counted: boolean[]): RegattaMinimum {
@@ -167,7 +242,7 @@ interface Step {
 }
 
 /** Rank the teams within each part, given the parts. Exported to check it against techscore's rankings. */
-export function rankParts(partList: number[][], input: TeamRankingInput, counted: boolean[]): Pick<TeamRanking, 'teams' | 'ties'> {
+export function rankParts(partList: RankingPart[], input: TeamRankingInput, counted: boolean[]): Pick<TeamRanking, 'teams' | 'ties'> {
   const sailed = input.races.filter((r) => r.result && counted[r.round])
   const out: TeamRank[] = []
   const ties: TeamTie[] = []
@@ -193,6 +268,15 @@ export function rankParts(partList: number[][], input: TeamRankingInput, counted
     const met = new Set(races.map((r) => pairKey(...r.entryIds)))
     return ids.every((a, i) => ids.slice(i + 1).every((b) => met.has(pairKey(a, b))))
   }
+  /**
+   * "All races between the tied teams". Sail-offs are among them, as at the 2025 nationals, where points from the first
+   * round and the sail-off together broke a tie for the last two places in the top eight. One that only some of these
+   * teams sailed isn't: it broke a tie among those.
+   */
+  const meetings = (ids: number[]) => {
+    const sailOffs = between(input.races, ids).filter((r) => r.result && input.rounds[r.round]!.sailOff)
+    return [...between(sailed, ids), ...(allMet(sailOffs, ids) ? sailOffs : [])]
+  }
   /** Teams by a number each, lowest first or highest first. */
   const order = (ids: number[], value: (id: number) => number, high = false): number[][] => {
     const values = new Map(ids.map((id) => [id, value(id)]))
@@ -206,13 +290,13 @@ export function rankParts(partList: number[][], input: TeamRankingInput, counted
   }
 
   /** "Most races won in all races between the tied teams": a count, even if some met more often. A tied race isn't won. */
-  const headToHead = (ids: number[]): Step => {
-    const races = between(sailed, ids)
-    return { groups: order(ids, (id) => winsIn(races, id), true), words: (id) => `races between them (won ${winsIn(races, id)})` }
-  }
+  const headToHead = (ids: number[], races = meetings(ids)): Step => ({
+    groups: order(ids, (id) => winsIn(races, id), true),
+    words: (id) => `races between them (won ${winsIn(races, id)})`,
+  })
   /** "Fewest points scored in all races between the tied teams": their total, penalties included. */
   const headToHeadPoints = (ids: number[]): Step => {
-    const races = between(sailed, ids)
+    const races = meetings(ids)
     return { groups: order(ids, (id) => pointsIn(races, id)), words: (id) => `points in races between them (${number(pointsIn(races, id))})` }
   }
   /** Points against teams all of them have raced. Per race, since teams that didn't all meet have rarely raced equally often. */
@@ -227,26 +311,27 @@ export function rankParts(partList: number[][], input: TeamRankingInput, counted
 
   /**
    * A sail-off is a full round robin of the tied teams. One made for the purpose comes first, if it was after the last
-   * round any of them raced in: an earlier one broke an earlier tie, and no race counts for two purposes. Otherwise the
-   * races of a round cut short serve as one (PR 25(d)(ii)).
+   * round any of them raced in: an earlier one broke an earlier tie, and is only among the races between them now. Otherwise
+   * the races of a round cut short serve as one (PR 25(d)(ii)).
    */
-  const sailOffBetween = (ids: number[]): (Step & { made: boolean }) | null => {
+  const sailOffBetween = (ids: number[]): (Step & { made: boolean; before: RankedRace[] }) | null => {
     const lastRound = Math.max(-1, ...sailed.filter((r) => r.entryIds.some((id) => ids.includes(id))).map((r) => r.round))
     const made = between(input.races, ids).filter((r) => r.result && input.rounds[r.round]!.sailOff && r.round > lastRound)
-    if (allMet(made, ids)) return { made: true, groups: order(ids, (id) => winsIn(made, id), true), words: (id) => `a sail-off (won ${winsIn(made, id)})` }
+    if (allMet(made, ids)) return { made: true, before: meetings(ids).filter((r) => !made.includes(r)), groups: order(ids, (id) => winsIn(made, id), true), words: (id) => `a sail-off (won ${winsIn(made, id)})` }
     const unfinished = between(input.races, ids).filter((r) => r.result && !counted[r.round] && !input.rounds[r.round]!.sailOff)
     if (!allMet(unfinished, ids)) return null
-    return { made: false, groups: order(ids, (id) => winsIn(unfinished, id), true), words: (id) => `races of an unfinished round, as a sail-off (won ${winsIn(unfinished, id)})` }
+    return { made: false, before: meetings(ids), groups: order(ids, (id) => winsIn(unfinished, id), true), words: (id) => `races of an unfinished round, as a sail-off (won ${winsIn(unfinished, id)})` }
   }
   const handOrder = (ids: number[]) => input.handOrders.find((h) => h.entryIds.length === ids.length && h.entryIds.every((id) => ids.includes(id)))
   const stillRacing = (ids: number[]) => input.races.some((r) => !r.result && !input.rounds[r.round]!.ended && !input.rounds[r.round]!.sailOff && r.entryIds.some((id) => ids.includes(id)))
 
   /**
-   * PR 25(e) for teams tied from `place` on. When a step partly breaks a tie, the teams left start again from the first
+   * PR 25(e) for teams tied from `slots[at]` on. When a step partly breaks a tie, the teams left start again from the first
    * one, with the places they're now tied for, but not another sail-off (`sailedOff`). `called`: a sail-off is already
    * called for among these teams, so their remainders aren't reported as ties of their own.
    */
-  function breakTie(ids: number[], place: number, group: number, why: Map<number, string[]>, state: { sailedOff: boolean; called: boolean }) {
+  function breakTie(ids: number[], slots: RankingPart['slots'], at: number, why: Map<number, string[]>, state: { sailedOff: boolean; called: boolean }) {
+    const { place, group } = slots[at]!
     const tied = record(records.get(ids[0]!)!)
     if (ids.length === 1) {
       const steps = why.get(ids[0]!) ?? []
@@ -255,17 +340,17 @@ export function rankParts(partList: number[][], input: TeamRankingInput, counted
     }
     const sailOff = state.sailedOff ? null : sailOffBetween(ids)
     // A sail-off is only held for a place that matters, so one that was sailed says this place does.
-    const qualifying = (input.qualifiers != null && place <= input.qualifiers && place + ids.length - 1 > input.qualifiers) || !!sailOff?.made
+    const qualifying = (input.qualifiers != null && place <= input.qualifiers && slots[at + ids.length - 1]!.place > input.qualifiers) || !!sailOff?.made
     const trophy = place <= TROPHY_PLACES
     const met = allMet(sailed, ids)
 
     /** Split them up as `step` says, or return false if it can't. */
-    const apply = (step: Step, next: Partial<typeof state> = {}): boolean => {
+    const apply = (step: Step, change: Partial<typeof state> = {}): boolean => {
       if (step.groups.length < 2) return false
-      let at = place
+      let next = at
       for (const g of step.groups) {
-        breakTie(g, at, group, new Map(g.map((id) => [id, [...(why.get(id) ?? []), step.words(id)]])), { ...state, ...next })
-        at += g.length
+        breakTie(g, slots, next, new Map(g.map((id) => [id, [...(why.get(id) ?? []), step.words(id)]])), { ...state, ...change })
+        next += g.length
       }
       return true
     }
@@ -279,7 +364,9 @@ export function rankParts(partList: number[][], input: TeamRankingInput, counted
     const held = state.sailedOff || !!sailOff
     let called = state.called
     if (trophy || qualifying) {
-      if (met && apply(headToHead(ids))) return
+      // If they were level before the sail-off, counting it in comes to the same as going by it, so say it was that.
+      const decidedBefore = !sailOff || headToHead(ids, sailOff.before).groups.length > 1
+      if (met && decidedBefore && apply(headToHead(ids), { sailedOff: state.sailedOff || !!sailOff?.made })) return
       if (sailOff && apply(sailOff, { sailedOff: true })) return
       if (!held) {
         if (byHand()) return
@@ -303,15 +390,15 @@ export function rankParts(partList: number[][], input: TeamRankingInput, counted
     }
   }
 
-  let place = 1
-  partList.forEach((ids, i) => {
+  for (const { entryIds: ids, slots } of partList) {
     // By wins, or by the share of races won if the teams haven't all sailed the same number (RRS D4.3(a)).
     const even = new Set(ids.map((id) => racesOf(id).length)).size === 1
     const share = (r: TeamRecord) => (r.wins + r.losses + r.ties > 0 ? r.wins / (r.wins + r.losses + r.ties) : 0)
+    let at = 0
     for (const tied of order(ids, (id) => (even ? records.get(id)!.wins : share(records.get(id)!)), true)) {
-      breakTie(tied, place, i + 1, new Map(), { sailedOff: false, called: false })
-      place += tied.length
+      breakTie(tied, slots, at, new Map(), { sailedOff: false, called: false })
+      at += tied.length
     }
-  })
-  return { teams: out, ties }
+  }
+  return { teams: out.sort((a, b) => a.rank - b.rank), ties }
 }

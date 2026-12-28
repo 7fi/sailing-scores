@@ -154,6 +154,7 @@ const showSailOff = () => select(races.value.find((r) => racing.value.rounds[r.r
       <section v-if="sailed.length" class="min-w-0">
         <SectionHeading>Standings</SectionHeading>
         <TeamRaceStandings :standings="data.standings" :racing="racing" compact />
+        <TeamRacePlaces v-if="!locked" class="mt-3" />
       </section>
       <section v-if="sailed.length" class="min-w-0 lg:col-span-2">
         <SectionHeading>Results</SectionHeading>

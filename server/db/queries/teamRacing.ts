@@ -93,5 +93,6 @@ export async function manageTeamRacing(row: RegattaRow): Promise<ManageTeamRacin
     ties: ranking.ties,
     minimum: ranking.minimum,
     qualifyingPlaces: row.qualifying_places,
+    setPlaces: row.set_places ?? [],
   }
 }

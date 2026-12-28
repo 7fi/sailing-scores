@@ -1,7 +1,7 @@
 /** Ranking a team racing regatta scored on this site, and writing what follows from its races. Copied ones have techscore's ranking. */
 import type mysql from 'mysql2/promise'
 import { scoreTeamRace, type TeamRaceInput } from '../../shared/scoring/teamRace'
-import { rankTeams, type HandOrder, type TeamRanking } from '../../shared/scoring/teamRanking'
+import { rankTeams, type HandOrder, type SetPlace, type TeamRanking } from '../../shared/scoring/teamRanking'
 import type { TeamRaceResult } from '../../shared/types/api'
 import { recordChange } from '../../shared/utils/teamRacing'
 import { oneByOne, type Runner, type Statement } from './statements'
@@ -15,13 +15,13 @@ interface LoadedRanking {
 
 export async function loadTeamRanking(run: Runner, regattaId: number): Promise<LoadedRanking> {
   const [[regatta], entries, rounds, races, penalties] = (await run([
-    ['SELECT qualifying_places, tie_orders FROM regattas WHERE id = ?', [regattaId]],
+    ['SELECT qualifying_places, tie_orders, set_places FROM regattas WHERE id = ?', [regattaId]],
     ['SELECT id FROM entries WHERE regatta_id = ? ORDER BY id', [regattaId]],
     ['SELECT id, counted, ended, places_from FROM team_rounds WHERE regatta_id = ? ORDER BY position', [regattaId]],
     ['SELECT number, round_id, entry1_id, entry2_id, result, entered FROM team_races WHERE regatta_id = ? ORDER BY number', [regattaId]],
     ['SELECT p.entry_id, p.amount FROM team_race_penalties p JOIN entries e ON e.id = p.entry_id WHERE e.regatta_id = ?', [regattaId]],
   ])) as [
-    { qualifying_places: number | null; tie_orders: HandOrder[] | null }[],
+    { qualifying_places: number | null; tie_orders: HandOrder[] | null; set_places: SetPlace[] | null }[],
     { id: number }[],
     { id: number; counted: 0 | 1; ended: 0 | 1; places_from: number | null }[],
     { number: number; round_id: number; entry1_id: number; entry2_id: number; result: TeamRaceResult | null; entered: TeamRaceInput | null }[],
@@ -42,6 +42,7 @@ export async function loadTeamRanking(run: Runner, regattaId: number): Promise<L
     changes: penalties.map((p) => ({ entryId: p.entry_id, ...recordChange(p.amount) })),
     qualifiers: regatta!.qualifying_places,
     handOrders: regatta!.tie_orders ?? [],
+    setPlaces: regatta!.set_places ?? [],
   })
   return { entryIds, roundIds, races: races.map((r) => ({ number: r.number, round: index.get(r.round_id)!, sailed: !!r.result })), ranking }
 }
