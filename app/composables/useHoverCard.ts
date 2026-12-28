@@ -39,6 +39,16 @@ export function useHoverCard<T>(within: string) {
     clearTimeout(closeTimer)
     hovered.value = null
   }
+  // For a button in what opens the card: getting to it with the keyboard is like pointing at it.
+  let byKeyboard = false
+  function focusCard(e: FocusEvent, what: T) {
+    byKeyboard = (e.currentTarget as Element).matches(':focus-visible')
+    if (byKeyboard) openCard(e, what)
+  }
+  function blurCard() {
+    if (byKeyboard) closeCard()
+    byKeyboard = false
+  }
   /** A tap outside the card and what opens it closes it. */
   function onDocPointerDown(e: PointerEvent) {
     if (!(e.target as Element | null)?.closest(within)) closeCard()
@@ -58,5 +68,5 @@ export function useHoverCard<T>(within: string) {
     window.removeEventListener('resize', closeCard)
   })
 
-  return { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard }
+  return { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard, focusCard, blurCard }
 }

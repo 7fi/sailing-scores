@@ -39,11 +39,11 @@ const sections = computed(() => {
   return out
 })
 
-const { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard } = useHoverCard<{ race: TeamRace }>('[data-team-race], [data-team-race-card]')
+const { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard, focusCard, blurCard } = useHoverCard<{ race: TeamRace }>('[data-team-race], [data-team-race-card]')
 </script>
 
 <template>
-  <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface" @scroll="closeCard">
+  <div class="relative w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface" @scroll="closeCard">
     <table class="text-[13px] leading-5 tabular-nums">
       <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
         <tr>
@@ -73,7 +73,7 @@ const { card, hovered, cardStyle, openCard, keepCard, scheduleClose, closeCard }
           @pointerenter="openCard($event, { race: line.race })"
           @pointerleave="scheduleClose"
         >
-          <td class="px-1.5 py-0.5 text-right text-slate-500 sm:px-2">{{ line.race.number }}<sup v-if="line.race.note" :title="line.race.note">*</sup></td>
+          <td class="px-1.5 py-0.5 text-right text-slate-500 sm:px-2">{{ line.race.number }}<button v-if="line.race.note" type="button" class="cursor-default" @focus="focusCard($event, { race: line.race })" @blur="blurCard"><sup>*</sup><span class="sr-only">{{ line.race.note }}</span></button></td>
           <template v-for="(side, s) in line.sides" :key="side.id">
             <td class="px-1.5 py-0.5 sm:px-2" :class="{ 'border-l border-slate-100': s, 'bg-navy-50': marked?.has(side.id) && side.id !== focus }">
               <span v-if="side.id === focus && side.outcome" class="inline-block w-5 rounded-sm text-center text-xs font-semibold" :class="outcomeClass[side.outcome]">{{ outcomeLetter[side.outcome] }}</span>

@@ -22,7 +22,7 @@ onMounted(() => {
   <span
     ref="el"
     popover="manual"
-    class="fixed inset-auto z-50 m-0 w-max max-w-[min(18rem,calc(100vw-16px))] rounded border border-slate-200 bg-surface px-2.5 py-1.5 text-left text-[13px] leading-5 font-normal tracking-normal whitespace-pre-line text-slate-700 normal-case shadow-lg"
+    class="fixed inset-auto z-50 m-0 max-h-[70vh] w-max max-w-[min(18rem,calc(100vw-16px))] overflow-y-auto rounded border border-slate-200 bg-surface px-2.5 py-1.5 text-left text-[13px] leading-5 font-normal tracking-normal whitespace-pre-line text-slate-700 normal-case shadow-lg"
     :style="style"
   >
     <slot />

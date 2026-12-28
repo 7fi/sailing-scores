@@ -3,6 +3,7 @@ import type { Division } from '~~/shared/scoring/types'
 import type { FollowedBoat, FullScores, RegattaSummary, RpRow, StandingRow } from '~~/shared/types/api'
 import type { LiveChanges } from '~/composables/useLiveChanges'
 import { DIVISIONS } from '~~/shared/scoring/types'
+import { FINISH_CODES, codeText } from '~~/shared/scoring/codes'
 import { ordinal, pts, raceRanges } from '~~/shared/utils/format'
 
 /**
@@ -62,6 +63,9 @@ const teams = computed(() => {
       }),
     }))
 })
+/** What each penalty is for, how many points, and the scorer's comment. */
+const penaltyNote = (line: { penalties: FullScores['penalties'] }) =>
+  line.penalties.map((p) => `${codeText(p.type) ?? `${p.type}.`} ${pts(p.points)} points${p.comment ? ` (${p.comment})` : ''}`).join('\n')
 const hasPenalties = computed(() => teams.value.some((t) => t.lines.some((l) => l.penalties.length)))
 const hasUncounted = computed(() => props.races.some((r) => !r.counted && shown.value.includes(r.division)))
 
@@ -100,7 +104,7 @@ type Line = Team['lines'][number]
 type Cell = Line['cells'][number]
 
 /** The score card: who sailed the hovered score. */
-const { card, hovered, cardStyle, openCard: open, keepCard, scheduleClose, closeCard } = useHoverCard<{ team: Team; division: Division; cell: Cell }>(
+const { card, hovered, cardStyle, openCard: open, keepCard, scheduleClose, closeCard, focusCard, blurCard } = useHoverCard<{ team: Team; division: Division; cell: Cell }>(
   '[data-score], [data-score-card]',
 )
 const openCard = (e: PointerEvent, team: Team, line: Line, cell: Cell) => cell.finish && open(e, { team, division: line.division, cell })
@@ -130,7 +134,8 @@ const hoveredSailors = computed(() => {
         </label>
       </div>
 
-      <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface" @scroll="closeCard">
+      <!-- Relative, so that text for screen readers in its cells scrolls with it instead of widening the page. -->
+      <div class="relative w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface" @scroll="closeCard">
         <table class="text-[13px] leading-5 tabular-nums">
           <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
             <tr>
@@ -152,8 +157,8 @@ const hoveredSailors = computed(() => {
                   <!-- Moves are overall, so not beside a division's places. -->
                   <PlacesMoved v-if="live && !(multi && selected)" :position="team.position ?? null" :moved="changes?.moved[team.standing.entryId]" />{{ team.position ?? '–' }}
                 </td>
-                <td :rowspan="team.lines.length" :class="[td, { 'font-semibold': followedIds.has(team.standing.entryId) }]" class="sticky left-0 z-10 bg-inherit px-2 pr-4 align-top whitespace-nowrap">
-                  <EntryLink :team="team.standing.team" :name="team.standing.entryName" :sailor="team.standing.sailor" />
+                <td :rowspan="team.lines.length" :class="[td, { 'font-semibold': followedIds.has(team.standing.entryId) }]" class="sticky left-0 z-10 bg-inherit px-2 align-top max-sm:max-w-36 max-sm:leading-4 sm:pr-4 sm:whitespace-nowrap">
+                  <EntryLink :team="team.standing.team" :name="team.standing.entryName" :sailor="team.standing.sailor" stack />
                   <ul v-if="canListSailors && listSailors" class="text-xs leading-4 font-normal">
                     <li v-for="p in boatSailors(team.standing.entryId, line.division)" :key="`${p.role}:${p.sailor.slug}`">
                       <NuxtLink :to="`/profile/${p.sailor.slug}`">{{ p.sailor.name }}</NuxtLink>
@@ -168,16 +173,18 @@ const hoveredSailors = computed(() => {
               </td>
               <td v-for="cell in line.cells" :key="cell.number" :class="[td, { 'text-faint': cell.race && !cell.race.counted }, cell.finish && 'cursor-default hover:bg-navy-100', isNew(line.division, cell.number) && 'fade-new', hovered?.cell === cell && 'bg-navy-100']" class="min-w-9 px-0.5 text-center whitespace-nowrap" :data-score="cell.finish ? '' : undefined" @pointerenter="openCard($event, team, line, cell)" @pointerleave="scheduleClose">
                 <template v-if="cell.finish">
-                  <span v-if="cell.finish.code" :class="cell.race!.counted ? 'text-red-700' : ''">
+                  <!-- A button, so that the keyboard gets to what a code means. The pointer has the cell. -->
+                  <button v-if="cell.finish.code" type="button" class="cursor-default" :class="{ 'text-red-700': cell.race!.counted }" @focus="focusCard($event, { team, division: line.division, cell })" @blur="blurCard">
                     {{ pts(cell.finish.points) }}<sup class="ml-px text-[8px] font-medium">{{ cell.finish.code }}</sup>
-                  </span>
+                    <span class="sr-only">{{ FINISH_CODES[cell.finish.code].stands }}</span>
+                  </button>
                   <span v-else :class="{ 'font-semibold': cell.finish.points === 1 }">{{ pts(cell.finish.points) }}</span>
                 </template>
                 <span v-else class="text-faint">·</span>
               </td>
               <td v-if="hasPenalties" :class="td" class="px-1.5 text-center text-red-700">
-                <span v-if="line.penalties.length" :title="line.penalties.map((p) => `${p.type}: ${pts(p.points)}${p.comment ? ` (${p.comment})` : ''}`).join('\n')"
-                  >{{ pts(line.penaltyTotal) }}<sup class="ml-px text-[9px]">{{ line.penalties.map((p) => p.type).join(',') }}</sup></span
+                <Hint v-if="line.penalties.length" :text="penaltyNote(line)" mark
+                  >{{ pts(line.penaltyTotal) }}<sup class="ml-px text-[9px]">{{ line.penalties.map((p) => p.type).join(',') }}</sup></Hint
                 >
               </td>
               <td v-if="combined" :class="td" class="px-2 pl-3 text-right text-slate-600">{{ pts(line.points) || '–' }}</td>
@@ -190,7 +197,7 @@ const hoveredSailors = computed(() => {
       </div>
       <p class="mt-1.5 text-xs text-slate-500">
         <template v-if="hasUncounted">Grey races don't count yet: only races every division has completed count (PR 22(c)). </template>
-        <template v-if="!regatta.singlehanded">Hover a score to see who sailed it.</template>
+        <template v-if="!regatta.singlehanded">Hover or tap a score to see who sailed it.</template>
       </p>
       <FollowedNote v-if="live" :boats="followed" :singlehanded="regatta.singlehanded" />
 
@@ -205,6 +212,7 @@ const hoveredSailors = computed(() => {
             <div v-if="hovered.cell.finish" class="tabular-nums">
               <span class="font-semibold" :class="{ 'text-red-700': hovered.cell.finish.code }">{{ hovered.cell.finish.code ?? (hovered.cell.finish.place ? ordinal(hovered.cell.finish.place) : '–') }}</span>
               <span class="text-slate-500"> · {{ pts(hovered.cell.finish.points) }} {{ hovered.cell.finish.points === 1 ? 'pt' : 'pts' }}</span>
+              <div v-if="hovered.cell.finish.code" class="text-xs text-slate-700">{{ FINISH_CODES[hovered.cell.finish.code].stands }}. {{ FINISH_CODES[hovered.cell.finish.code].text }}</div>
               <div v-if="hovered.cell.finish.explanation" class="text-xs text-slate-500">{{ hovered.cell.finish.explanation }}</div>
             </div>
             <dl v-if="hoveredSailors.length" class="mt-1 grid grid-cols-[auto_1fr] gap-x-2 border-t border-slate-100 pt-1">

@@ -2,6 +2,7 @@
 import type { FollowedBoat, StandingRow, TeamRacing } from '~~/shared/types/api'
 import type { LiveChanges } from '~/composables/useLiveChanges'
 import type { Column } from '~/types/table'
+import { codeText } from '~~/shared/scoring/codes'
 import { raceRanges } from '~~/shared/utils/format'
 import { countedRaces, recordText, winPercent, winShare } from '~~/shared/utils/teamRacing'
 
@@ -25,6 +26,11 @@ const penalties = computed(() =>
   props.standings.flatMap((s) => props.racing.penalties.filter((p) => p.entryId === s.entryId && onRecord(p)).map((p) => ({ ...p, team: s }))),
 )
 const penalized = computed(() => new Set(penalties.value.map((p) => p.entryId)))
+const penaltyNote = (id: number) =>
+  penalties.value
+    .filter((p) => p.entryId === id)
+    .map((p) => `${codeText(p.type) ?? `${p.type}.`} ${penaltyText(p.amount)}${p.comment ? ` (${p.comment})` : ''}`)
+    .join('\n')
 const extra = computed(() => uncountedRounds(props.racing).filter((s) => s.races.length))
 
 const columns = computed<Column<StandingRow>[]>(() => [
@@ -60,12 +66,12 @@ const byGroup = {
         <template #cell-team="{ row }">
           <span class="flex items-center sm:pr-4 sm:whitespace-nowrap">
             <TeamLink :team="row.team" :suffix="row.entryName" stack />
-            <sup v-if="row.tiebreakNote" class="ml-0.5 text-navy-500" :title="row.tiebreakNote">*</sup>
+            <Hint v-if="row.tiebreakNote" :text="row.tiebreakNote" mark class="ml-0.5 text-navy-500"><sup>*</sup></Hint>
           </span>
         </template>
         <template #cell-record="{ row }">
           <span class="font-semibold whitespace-nowrap tabular-nums">
-            {{ row.record ? recordText(row.record) : '–' }}<span v-if="penalized.has(row.entryId)" class="text-red-700" title="Includes a penalty">*</span>
+            {{ row.record ? recordText(row.record) : '–' }}<Hint v-if="penalized.has(row.entryId)" :text="penaltyNote(row.entryId)" mark class="text-red-700">*</Hint>
           </span>
         </template>
         <template #cell-percent="{ row }">
@@ -90,7 +96,7 @@ const byGroup = {
     <section v-if="sailed.length && !compact" class="min-w-0">
       <SectionHeading>Head to head</SectionHeading>
       <TeamRaceGrid :teams="standings" :standings="standings" :rounds="racing.rounds" :races="countedRaces(racing)" :marked="followedIds" total />
-      <p class="mt-1.5 text-xs text-slate-500">Read across: each team's races won and lost against the team above. Hover one to see its races.</p>
+      <p class="mt-1.5 text-xs text-slate-500">Read across: each team's races won and lost against the team above. Hover or tap one to see its races.</p>
     </section>
   </div>
 </template>

@@ -93,7 +93,7 @@ async function removeManager(m: { userId: string; name: string }) {
               <tr>
                 <th scope="col" class="px-2 py-1 text-left">Sailor</th>
                 <th scope="col" class="px-2 py-1 text-right">Class</th>
-                <th scope="col" class="px-2 py-1 text-right" title="Races in this team's RP this season">Races</th>
+                <th scope="col" class="px-2 py-1 text-right"><Hint text="Races in this team's RP this season">Races</Hint></th>
                 <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Account</th>
                 <th scope="col" class="px-2 py-1"><span class="sr-only">Remove</span></th>
               </tr>

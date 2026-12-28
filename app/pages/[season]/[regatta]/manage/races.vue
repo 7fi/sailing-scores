@@ -311,8 +311,10 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
                   <th v-if="!locked" scope="col" class="px-1 py-1"><span class="sr-only">Finish</span></th>
                   <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Place</th>
                   <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Code</th>
-                  <th scope="col" class="px-1 py-1 sm:px-1.5 text-left" title="Points set by hand: for BKD, RDG or BYE instead of the average, for a penalty instead of fleet + 1">
-                    <span class="sm:hidden">Pts</span><span class="hidden sm:inline">Assigned</span>
+                  <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">
+                    <Hint text="Points set by hand: for BKD, RDG or BYE instead of the average, for a penalty instead of fleet + 1"
+                      ><span class="sm:hidden">Pts</span><span class="hidden sm:inline">Assigned</span></Hint
+                    >
                   </th>
                   <th v-if="exists" scope="col" class="hidden px-2 py-1 text-right sm:table-cell">Pts</th>
                 </tr>

@@ -61,6 +61,8 @@ const dotSize = (n: number) => (most.value === 1 ? 7 : Math.round(5 + 5 * ((Math
 type Row = (typeof rows.value)[number]
 const dotTitle = (d: Row['dots'][number][1]) =>
   `${d.hollow ? `${pts(d.points)} pts` : ordinal(d.points)}${d.races.length > 1 ? ` ×${d.races.length}` : ''}: race${d.races.length > 1 ? 's' : ''} ${d.races.join(', ')}`
+/** The same for all of a row's dots, best first: they're too small to tap. */
+const dotsText = (r: Row) => r.dots.map(([, d]) => d).sort((a, b) => a.points - b.points).map(dotTitle).join('\n')
 
 /**
  * A DNF or DSQ scores one more than last place, which isn't a place anyone can finish in. Last
@@ -122,7 +124,7 @@ const hovered = ref<number | null>(null)
         <span class="flex min-w-0 items-center gap-1 text-xs">
           <span class="w-4 shrink-0 text-right font-semibold tabular-nums">{{ r.standing.position }}</span>
           <TeamBurgee :slug="r.standing.team.slug" size="xs" />
-          <span class="truncate">{{ r.standing.sailor?.name ?? r.standing.team.schoolName }}</span>
+          <Hint :text="dotsText(r)" cut class="min-w-0">{{ r.standing.sailor?.name ?? r.standing.team.schoolName }}</Hint>
           <span v-if="!r.standing.sailor && /\d$/.test(r.standing.entryName)" class="shrink-0 text-slate-500">{{ r.standing.entryName.match(/\d+$/)![0] }}</span>
         </span>
         <span class="rounded bg-slate-100 px-2">

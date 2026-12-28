@@ -48,18 +48,13 @@ const columns = computed<Column<StandingRow>[]>(() => [
       <template #cell-team="{ row }">
         <span class="flex items-center sm:pr-4 sm:whitespace-nowrap">
           <EntryLink :team="row.team" :name="row.entryName" :sailor="row.sailor" stack />
-          <sup v-if="row.tiebreakNote" class="ml-0.5 text-navy-500" :title="row.tiebreakNote">*</sup>
+          <Hint v-if="row.tiebreakNote" :text="row.tiebreakNote" mark class="ml-0.5 text-navy-500"><sup>*</sup></Hint>
         </span>
       </template>
       <template v-for="d in divisions" :key="d" #[`cell-div-${d}`]="{ row }">
         <span v-if="row.divisions[d]" class="whitespace-nowrap tabular-nums">
           {{ pts(row.divisions[d]!.points)
-          }}<span
-            v-if="row.divisions[d]!.penaltyPoints"
-            class="text-red-700"
-            :title="`Includes ${pts(row.divisions[d]!.penaltyPoints)} penalty points`"
-            >*</span
-          >
+          }}<Hint v-if="row.divisions[d]!.penaltyPoints" :text="`Includes ${pts(row.divisions[d]!.penaltyPoints)} penalty points`" mark class="text-red-700">*</Hint>
         </span>
         <span v-else class="text-slate-400">–</span>
       </template>

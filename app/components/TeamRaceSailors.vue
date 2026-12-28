@@ -71,7 +71,7 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
                   </div>
                   <span v-if="!p.crews.length" class="text-faint">–</span>
                 </td>
-                <td class="px-2 py-0.5 text-right text-slate-600 tabular-nums" :title="`Races ${raceRanges(p.races)}`">{{ p.races.length }}</td>
+                <td class="px-2 py-0.5 text-right text-slate-600 tabular-nums"><Hint :text="`${p.races.length === 1 ? 'Race' : 'Races'} ${raceRanges(p.races)}`">{{ p.races.length }}</Hint></td>
                 <td class="px-2 py-0.5 text-right whitespace-nowrap text-slate-600 tabular-nums">{{ recordText(p.record) }}</td>
               </tr>
             </tbody>
