@@ -4,9 +4,9 @@ import { remind } from '../../../../../db/queries/hubReminders'
 
 /** Email the people who haven't answered a practice. */
 export default defineEventHandler(async (event) => {
-  const { user, team, manager } = await hubManagerContext(event)
+  const { user, team, manager, clock } = await hubManagerContext(event)
   const id = requireIdParam(event, 'id')
-  const [clock, people] = [hubClock(), await hubPeople(team.id)]
+  const people = await hubPeople(team.id)
   const practice = await hubEvent(team.id, id, { userId: user.id, manager, clock }, people)
   if (!practice.asksRsvp) fail(409, "This event doesn't ask who's going.")
   if (!practice.reminder) fail(409, 'This practice has already started.')

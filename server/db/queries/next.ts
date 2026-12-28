@@ -6,9 +6,8 @@ import type { HomeNext, NextPractice, NextRegatta, StartedAs, TeamRef } from '..
 import type { HubEvent } from '../../../shared/types/hub'
 import { isAhead, pickNext } from '../../../shared/utils/nextUp'
 import { isOff } from '../../../shared/utils/schedule'
-import { teamZone } from '../../../shared/utils/teamZone'
 import { addDays } from '../../../shared/utils/weekend'
-import { localTime, today as todayOf, type Clock } from '../../notifications/rules'
+import { clockOf, localTime, today as todayOf, type Clock } from '../../notifications/rules'
 import { query, queryOne } from '../../utils/db'
 import { followedBy, MAY_BE_ABOARD } from './following'
 import { hubPeople, teamsOf } from './hub'
@@ -99,7 +98,7 @@ interface Viewer {
 
 /** The next practice they're on the roster for, or for a manager the team's next. */
 async function nextPractice(team: Team, events: HubEvent[], { userId, clock }: Viewer): Promise<NextPractice | null> {
-  const now = localTime(clock.now, teamZone(team, clock.timeZone))
+  const now = localTime(clock.now, clock.timeZone)
   const event = events.find((e) => e.kind === 'practice' && (team.manager || e.onRoster) && isAhead(e, now))
   if (!event) return null
   if (!team.manager || !event.asksRsvp) return { team: ref(team), event, noAnswer: null }
@@ -128,7 +127,9 @@ async function ownRegattas(team: Team, events: HubEvent[] | null, { sailorId }: 
     .map(({ regatta, ...standing }) => ({ ...found, regatta, event: null, standing, part: named(regatta.id) ? 'lineup' : null }))
 }
 
-async function forTeam(team: Team, viewer: Viewer, today: string) {
+async function forTeam(team: Team, { clock: site, ...who }: Viewer) {
+  const viewer = { ...who, clock: clockOf(team, site) }
+  const today = todayOf(viewer.clock)
   if (team.hub) await addTeamRegattas(team.id)
   const events = team.hub ? await hubEvents(team.id, { ...viewer, manager: team.manager }, today, null) : null
   const [practice, regattas, unanswered, todo] = await Promise.all([
@@ -167,7 +168,7 @@ export async function whatsNext(userId: string, clock: Clock): Promise<HomeNext>
     // The rest of the page doesn't need this: if a team's can't be read, it's left out.
     Promise.all(
       teams.map((team) =>
-        forTeam(team, viewer, today).catch((err) => {
+        forTeam(team, viewer).catch((err) => {
           console.error("Could not read what's next for a team:", err)
           return { practice: null, regatta: null, toAnswer: null, toDo: null }
         }),

@@ -1,15 +1,14 @@
 import type { H3Event } from 'h3'
 import type { HubMessage, HubStreamEvent } from '../../shared/types/hub'
-import { todayIn } from '../../shared/utils/weekend'
 import { hubMembership, hubPeople } from '../db/queries/hub'
 import type { CarRequest } from '../db/queries/hubCars'
 import { channelReaders, hubChannel, openChannel } from '../db/queries/hubChannels'
 import { findTeam } from '../db/queries/teams'
-import type { Clock } from '../notifications/rules'
+import { clockOf, today, type Clock } from '../notifications/rules'
 import { query } from './db'
 
 /**
- * The signed-in user and the team from /api/hub/[team], if its hub is on and they're on the team.
+ * The signed-in user and the team from /api/hub/[team], if its hub is on and they're on the team, and what time it is there.
  * Anyone else gets the same 404 whatever the reason, so nothing gives away which teams have a hub.
  */
 export async function hubContext(event: H3Event) {
@@ -17,7 +16,7 @@ export async function hubContext(event: H3Event) {
   const team = await findTeam(requireParam(event, 'team'))
   const membership = team && (await hubMembership(team.id, user.id))
   if (!team || !membership) notFound('Page')
-  return { user, team, manager: membership.manager }
+  return { user, team, manager: membership.manager, clock: teamClock(team) }
 }
 
 export async function hubManagerContext(event: H3Event) {
@@ -26,24 +25,27 @@ export async function hubManagerContext(event: H3Event) {
   return ctx
 }
 
-/** Now, where the team is: hub dates and times are its local time. */
-export const hubClock = (): Clock => ({ now: new Date(), timeZone: useRuntimeConfig().timezone })
+/** Now, where the site is. */
+export const siteClock = (): Clock => ({ now: new Date(), timeZone: useRuntimeConfig().timezone })
+/** Now, where a team is: the dates and times in its hub are its local time. */
+export const teamClock = ({ slug, conference }: { slug: string; conference: { abbreviation: string } | null }): Clock =>
+  clockOf({ slug, conference: conference?.abbreviation ?? null }, siteClock())
 
 /** Whose weekends this is about: the user's own, or a sailor's that a manager names with `?person=`. */
 export async function weekendsContext(event: H3Event) {
-  const { user, team, manager } = await hubContext(event)
+  const { user, team, manager, clock } = await hubContext(event)
   const asked = getQuery(event).person
   const people = await hubPeople(team.id)
   const person = typeof asked === 'string' ? people.find((p) => p.key === asked) : people.find((p) => p.userId === user.id)
   if (person && person.userId !== user.id && !manager) fail(403, "Only the team's managers can see that.")
   if (!person?.sailorId) notFound('Sailor')
-  return { team, person: { ...person, sailorId: person.sailorId } }
+  return { team, clock, person: { ...person, sailorId: person.sailorId } }
 }
 
 /** Who wants to change the cars of the event from [id], with the team's people. */
 export async function carContext(event: H3Event, { managersOnly = false } = {}): Promise<{ req: CarRequest; people: Awaited<ReturnType<typeof hubPeople>> }> {
-  const { user, team, manager } = await (managersOnly ? hubManagerContext(event) : hubContext(event))
-  const req = { teamId: team.id, eventId: requireIdParam(event, 'id'), userId: user.id, manager, today: todayIn(useRuntimeConfig().timezone) }
+  const { user, team, manager, clock } = await (managersOnly ? hubManagerContext(event) : hubContext(event))
+  const req = { teamId: team.id, eventId: requireIdParam(event, 'id'), userId: user.id, manager, today: today(clock) }
   return { req, people: await hubPeople(team.id) }
 }
 

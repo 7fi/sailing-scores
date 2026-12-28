@@ -59,7 +59,7 @@ describe('results', () => {
   })
 })
 
-const team = { slug: 'neu', schoolName: 'Northeastern' }
+const team = { slug: 'neu', schoolName: 'Northeastern', conference: 'NEISA' }
 const practice = (id: number, startDate: string, over: Partial<EventFact> = {}): EventFact => ({
   id, title: 'Practice', startDate, endDate: startDate, startTime: '15:30', endTime: '18:00', location: 'Boathouse', team, ...over,
 })
@@ -76,6 +76,13 @@ describe('practices', () => {
     expect(letter.subject).toBe('Are you going tomorrow? Practice, Tue Dec 8')
     expect(letterText(letter)).toContain('Tomorrow, Tue Dec 8 · 3:30–6 pm')
   })
+  it('go by the day it is for the team', () => {
+    // 1:00 on the 8th in New York is still the 7th in California.
+    const night = { ...clock, now: new Date('2026-12-08T06:00:00Z') }
+    const west = { slug: 'stanford', schoolName: 'Stanford', conference: 'PCCSC' }
+    expect(practicesLetter([practice(7, '2026-12-08', { team: west })], site, night).subject).toBe('Are you going tomorrow? Practice, Tue Dec 8')
+    expect(practicesLetter([practice(7, '2026-12-08')], site, night).subject).toBe('Are you going? Practice, Tue Dec 8')
+  })
   it('say so when a manager is asking again', () => {
     const letter = practicesLetter([practice(7, '2026-12-08')], site, clock, true)
     expect(letter.subject).toBe('Reminder: are you going tomorrow? Practice, Tue Dec 8')
@@ -89,7 +96,7 @@ describe('practices', () => {
     expect(letter.button!.url).toBe(`${site}/hub/neu`)
   })
   it('of two teams are kept apart', () => {
-    const letter = practicesLetter([practice(1, '2026-12-10'), practice(2, '2026-12-11', { team: { slug: 'bu', schoolName: 'BU' } })], site, clock)
+    const letter = practicesLetter([practice(1, '2026-12-10'), practice(2, '2026-12-11', { team: { slug: 'bu', schoolName: 'BU', conference: 'NEISA' } })], site, clock)
     expect(letter.sections!.map((s) => s.heading)).toEqual(['Northeastern', 'BU'])
     expect(letter.button).toBeUndefined()
   })

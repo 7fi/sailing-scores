@@ -4,9 +4,9 @@ import { moveInLineup } from '../../../../../../db/queries/hubLineups'
 
 /** Put one person in a seat or among the reserves, or take them out. */
 export default defineEventHandler(async (event) => {
-  const { team } = await hubManagerContext(event)
+  const { team, clock } = await hubManagerContext(event)
   const id = requireIdParam(event, 'id')
-  const lineup = await moveInLineup(team.id, id, await readInput(event, hubLineupMoveInput), await hubPeople(team.id), hubClock())
+  const lineup = await moveInLineup(team.id, id, await readInput(event, hubLineupMoveInput), await hubPeople(team.id), clock)
   await sendToManagers(team.id, { type: 'lineup', eventId: id })
   return lineup
 })

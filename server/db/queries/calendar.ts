@@ -3,12 +3,11 @@
  * the address, so what its owner may see is worked out again every time.
  */
 import type { CalendarTeam } from '../../../shared/types/api'
-import { teamZone } from '../../../shared/utils/teamZone'
 import { addDays, todayIn } from '../../../shared/utils/weekend'
 import { newCalendarKey } from '../../calendar/address'
 import { hubEntry, publicEntry } from '../../calendar/entries'
 import type { Calendar, CalendarEntry } from '../../calendar/ics'
-import type { Clock } from '../../notifications/rules'
+import { clockOf, type Clock } from '../../notifications/rules'
 import { exec, query, queryOne } from '../../utils/db'
 import { teamsOf } from './hub'
 import { addTeamRegattas, hubEvents, TEAM_REGATTAS } from './hubEvents'
@@ -50,7 +49,8 @@ interface Feed {
 }
 type Context = Parameters<typeof hubEntry>[4]
 
-async function hubEntries(team: Team, userId: string, context: Context, clock: Clock, from: string): Promise<CalendarEntry[]> {
+async function hubEntries(team: Team, userId: string, context: Context, site: Clock, from: string): Promise<CalendarEntry[]> {
+  const clock = clockOf(team, site)
   await addTeamRegattas(team.id)
   const all = await hubEvents(team.id, { userId, manager: team.manager, clock }, from, null)
   // A sailor's calendar has what they're on the roster or in the lineup for. Until a regatta's roster is picked, it may be them.
@@ -63,8 +63,7 @@ async function hubEntries(team: Team, userId: string, context: Context, clock: C
     [events.map((e) => e.id)],
   )
   const moreOf = new Map(more.map((m) => [m.id, m]))
-  const zone = teamZone(team, clock.timeZone)
-  return events.flatMap((e) => (moreOf.has(e.id) ? [hubEntry(e, moreOf.get(e.id)!, team.slug, zone, context)] : []))
+  return events.flatMap((e) => (moreOf.has(e.id) ? [hubEntry(e, moreOf.get(e.id)!, team.slug, clock.timeZone, context)] : []))
 }
 
 /** The regattas of a team that doesn't use the hub, from what's public. */

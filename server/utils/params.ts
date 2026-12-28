@@ -12,11 +12,11 @@ export function notFound(what: string): never {
   throw createError({ statusCode: 404, statusMessage: `${what} not found` })
 }
 
-/** Today in the site's timezone. In development `?today=yyyy-mm-dd` picks another day. */
-export function requestToday(event: H3Event): string {
+/** Today, where the site is or in the time zone given. In development `?today=yyyy-mm-dd` picks another day. */
+export function requestToday(event: H3Event, timeZone = useRuntimeConfig().timezone): string {
   const asked = getQuery(event).today
   if (import.meta.dev && typeof asked === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(asked)) return asked
-  return todayIn(useRuntimeConfig().timezone)
+  return todayIn(timeZone)
 }
 
 /** `?skip=`, how many of a list the page already has. */

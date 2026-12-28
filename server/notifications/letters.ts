@@ -5,7 +5,7 @@ import { recordText } from '../../shared/utils/teamRacing'
 import type { ClaimFact, EventFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
 import { REQUEST_LIMITS } from '../../shared/validation/constants'
 import { oneLine, type Letter, type LetterItem } from '../email/letter'
-import { isDayBefore, type Clock } from './rules'
+import { clockOf, isDayBefore, type Clock } from './rules'
 
 /** Enough to be useful; more than this belongs on the site. */
 const MOST_ITEMS = 12
@@ -62,6 +62,8 @@ export function resultsLetter(whose: 'own' | 'followed', facts: ResultFact[], si
 
 // ---------------------------------------------------------------- team hub
 
+/** For the team whose event it is. */
+const isTomorrow = (e: EventFact, clock: Clock) => isDayBefore(e.startDate, clockOf(e.team, clock))
 const eventUrl = (site: string, e: EventFact) => `${site}/hub/${e.team.slug}/events/${e.id}`
 
 /** Events by team, since someone can be in more than one hub. `about` is a line of its own under one. */
@@ -75,7 +77,7 @@ function byTeam<E extends EventFact>(events: E[], site: string, clock: Clock, on
         title: e.title,
         url: eventUrl(site, e),
         lines: [
-          [isDayBefore(e.startDate, clock) ? `Tomorrow, ${eventDates(e)}` : eventDates(e), timeRange(e.startTime, e.endTime), e.location].filter(Boolean).join(' · '),
+          [isTomorrow(e, clock) ? `Tomorrow, ${eventDates(e)}` : eventDates(e), timeRange(e.startTime, e.endTime), e.location].filter(Boolean).join(' · '),
           ...(about(e) ? [about(e)!] : []),
         ],
       }),
@@ -97,7 +99,7 @@ const span = (events: EventFact[]) => dateRange(events[0]!.startDate, events.at(
 /** `nudged`: a manager sent for the answers, so these people have been asked before. */
 export function practicesLetter(events: EventFact[], site: string, clock: Clock, nudged = false): Letter {
   const [first] = events as [EventFact]
-  const tomorrow = events.every((e) => isDayBefore(e.startDate, clock))
+  const tomorrow = events.every((e) => isTomorrow(e, clock))
   const schools = [...new Set(events.map((e) => e.team.schoolName))]
   const what = events.length === 1 ? `${first.title}, ${eventDates(first)}` : tomorrow ? count(events.length, 'practice') : `${count(events.length, 'practice')}, ${span(events)}`
   return {
