@@ -2,7 +2,7 @@
  * Profiles: a sailor's public profile, the logged-in user's own details and home page feed, following,
  * and linking a sailing record to an account.
  */
-import type { AccountOverview, FollowedRecent, FollowingFeed, HomeFeed, MyProfile, PublicProfile, SailorRacing } from '~~/shared/types/api'
+import type { AccountOverview, ClaimToReview, FollowedRecent, FollowingFeed, HomeFeed, MyProfile, PublicProfile, SailorRacing } from '~~/shared/types/api'
 import type { MyProfileInput } from '~~/shared/validation/schemas'
 
 /** An account that has claimed a sailor, or a sailor merged into another, answers with `redirect`: that sailor's slug. */
@@ -13,8 +13,7 @@ export const useMyProfile = () => useFetch<MyProfile>('/api/me/profile')
 
 export const updateMyProfile = (body: MyProfileInput) => $fetch<MyProfile>('/api/me/profile', { method: 'PUT', body })
 
-/** Regattas the user scores and sailor claims they can decide. */
-/** Regattas you score in one season (undefined: the latest you score in), and claims to review. */
+/** Regattas you score in one season (undefined: the latest you score in). */
 export const useAccountOverview = (season: MaybeRefOrGetter<string | undefined>) =>
   useFetch<AccountOverview>('/api/me/overview', { query: computed(() => ({ season: toValue(season) })) })
 
@@ -42,6 +41,10 @@ export const unfollow = (slug: string) => $fetch(`/api/me/following/${slug}`, { 
 export const claimSailor = (slug: string) => $fetch('/api/me/claim', { method: 'POST', body: { sailor: slug } })
 
 export const withdrawClaim = () => $fetch('/api/me/claim', { method: 'DELETE' })
+
+/** Claims the user can decide, on every team they manage or on one. `enabled: false` when there are none to ask for. */
+export const useClaims = (team: MaybeRefOrGetter<string | undefined>, enabled: boolean) =>
+  useFetch<ClaimToReview[]>('/api/manage/claims', { query: computed(() => ({ team: toValue(team) })), immediate: enabled })
 
 /** Team managers and site admins. */
 export const decideClaim = (id: number, approve: boolean) => $fetch(`/api/manage/claims/${id}`, { method: 'POST', body: { approve } })

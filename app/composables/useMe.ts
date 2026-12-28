@@ -1,7 +1,7 @@
 import type { Me } from '~~/shared/types/api'
 import { fetchMe } from '~/services/auth'
 
-const anonymous = (): Me => ({ user: null, isAdmin: false, teams: [], sailor: null, claim: null, hubs: [], following: [] })
+const anonymous = (): Me => ({ user: null, isAdmin: false, teams: [], sailor: null, claim: null, hubs: [], following: [], claimsWaiting: [] })
 
 /** The signed-in user (user is null when signed out). Loaded once per page load by plugins/me.ts. */
 export const useMe = () => useState<Me>('me', anonymous)
@@ -11,6 +11,10 @@ export async function refreshMe() {
   const me = useMe()
   me.value = await fetchMe().catch(anonymous)
 }
+
+/** How many sailor claims are waiting for the user, on every team they manage or on one. */
+export const claimsWaiting = (me: Me, team?: string) =>
+  me.claimsWaiting.filter((c) => !team || c.team === team).reduce((sum, c) => sum + c.count, 0)
 
 /** Whether the user can create regattas: admins and team managers. */
 export const canCreateRegattas = (me: Me) => me.isAdmin || me.teams.length > 0

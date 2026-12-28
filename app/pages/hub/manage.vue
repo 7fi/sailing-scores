@@ -80,6 +80,8 @@ async function removeManager(m: { userId: string; name: string }) {
       :to-answer="hub?.data.value?.toAnswer"
     />
 
+    <ClaimsToReview :team="team" class="mb-4" @decided="refreshRoster()" />
+
     <div class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <section class="min-w-0">
         <SectionHeading>

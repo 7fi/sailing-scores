@@ -18,6 +18,8 @@ const props = defineProps<{
 const route = useRoute()
 const me = useMe()
 const base = computed(() => `/hub/${props.team.slug}`)
+/** Sailor claims to approve or reject. */
+const claims = computed(() => claimsWaiting(me.value, props.team.slug))
 const under = (path: string) => route.path === path || route.path.startsWith(`${path}/`)
 const tabs = computed(() => [
   ...(inHub(me.value, props.team.slug)
@@ -31,7 +33,7 @@ const tabs = computed(() => [
       ]
     : []),
   ...(canManageTeam(me.value, props.team.slug)
-    ? [{ path: `${base.value}/manage`, label: 'Manage', active: under(`${base.value}/manage`) }]
+    ? [{ path: `${base.value}/manage`, label: claims.value ? `Manage (${claims.value})` : 'Manage', active: under(`${base.value}/manage`) }]
     : []),
 ])
 </script>

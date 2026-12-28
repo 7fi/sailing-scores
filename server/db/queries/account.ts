@@ -8,9 +8,15 @@ import { hubsOf } from './hub'
 import { summariesByIds } from './regattas'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
+/** Pending claims on sailors whose current team the user manages (every one for admins). Takes [isAdmin, userId]. */
+const CLAIMS_TO_REVIEW = `
+       FROM sailor_claims c JOIN sailors s ON s.id = c.sailor_id LEFT JOIN teams t ON t.id = s.team_id
+      WHERE c.status = 'pending'
+        AND (? OR EXISTS(SELECT 1 FROM team_managers m WHERE m.team_id = s.team_id AND m.user_id = ?))`
+
 export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me> {
-  const [isAdmin, teams, sailor, claim, hubs, following] = await Promise.all([
-    isSiteAdmin(user.id),
+  const isAdmin = await isSiteAdmin(user.id)
+  const [teams, sailor, claim, hubs, following, claimsWaiting] = await Promise.all([
     managedTeams(user.id),
     queryOne<{ slug: string; name: string }>(
       "SELECT slug, CONCAT(first_name, ' ', last_name) AS name FROM sailors WHERE user_id = ?",
@@ -29,6 +35,10 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me>
       return []
     }),
     query<{ slug: string }>('SELECT s.slug FROM follows f JOIN sailors s ON s.id = f.sailor_id WHERE f.follower_id = ?', [user.id]),
+    query<{ team: string | null; count: number }>(
+      `SELECT t.slug AS team, COUNT(*) AS count ${CLAIMS_TO_REVIEW} GROUP BY t.slug`,
+      [isAdmin, user.id],
+    ),
   ])
   return {
     user,
@@ -38,6 +48,7 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me>
     claim: claim ? { sailor: claim } : null,
     hubs,
     following: following.map((f) => f.slug),
+    claimsWaiting,
   }
 }
 
@@ -45,17 +56,14 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Me>
  * The regattas a user scores in one season, and the seasons they score in. `season` defaults to
  * the latest of those (an unknown one does too), so the list starts with what's current.
  */
-export async function accountOverview(userId: string, isAdmin: boolean, season?: string): Promise<AccountOverview> {
-  const [seasons, claims] = await Promise.all([
-    query<{ slug: string; name: string; regattaCount: number }>(
-      `SELECT s.slug, s.name, COUNT(*) AS regattaCount
-         FROM regattas r JOIN seasons s ON s.id = r.season_id
-        WHERE ${SCORES}
-        GROUP BY s.id, s.slug, s.name, s.start_date ORDER BY s.start_date DESC`,
-      [userId, userId],
-    ),
-    claimsToReview(userId, isAdmin),
-  ])
+export async function accountOverview(userId: string, season?: string): Promise<AccountOverview> {
+  const seasons = await query<{ slug: string; name: string; regattaCount: number }>(
+    `SELECT s.slug, s.name, COUNT(*) AS regattaCount
+       FROM regattas r JOIN seasons s ON s.id = r.season_id
+      WHERE ${SCORES}
+      GROUP BY s.id, s.slug, s.name, s.start_date ORDER BY s.start_date DESC`,
+    [userId, userId],
+  )
   const chosen = seasons.find((s) => s.slug === season) ?? seasons[0]
   const ids = chosen
     ? await query<{ id: number }>(
@@ -66,13 +74,13 @@ export async function accountOverview(userId: string, isAdmin: boolean, season?:
       )
     : []
   const summaries = await summariesByIds(ids.map((r) => r.id))
-  return { season: chosen?.slug ?? null, seasons, regattas: ids.map((r) => summaries.get(r.id)!), claims }
+  return { season: chosen?.slug ?? null, seasons, regattas: ids.map((r) => summaries.get(r.id)!) }
 }
 
 // ---------------------------------------------------------------- sailor claims
 
-/** Pending claims on sailors whose current team this user manages (every pending claim for admins). */
-async function claimsToReview(userId: string, isAdmin: boolean): Promise<ClaimToReview[]> {
+/** The claims a user can decide, oldest first, on one team if it's given. */
+export async function claimsToReview(userId: string, isAdmin: boolean, team?: string): Promise<ClaimToReview[]> {
   const rows = await query<{
     id: number
     slug: string
@@ -86,15 +94,11 @@ async function claimsToReview(userId: string, isAdmin: boolean): Promise<ClaimTo
   }>(
     `SELECT c.id, s.slug, s.first_name, s.last_name, s.grad_year,
             IF(t.id IS NULL, NULL, ${teamRefJson('t')}) AS team,
-            u.name AS user_name, u.email AS user_email, c.created_at
-       FROM sailor_claims c
-       JOIN sailors s ON s.id = c.sailor_id
-       JOIN \`user\` u ON u.id = c.user_id
-       LEFT JOIN teams t ON t.id = s.team_id
-      WHERE c.status = 'pending'
-        AND (? OR EXISTS(SELECT 1 FROM team_managers m WHERE m.team_id = s.team_id AND m.user_id = ?))
+            (SELECT u.name FROM \`user\` u WHERE u.id = c.user_id) AS user_name,
+            (SELECT u.email FROM \`user\` u WHERE u.id = c.user_id) AS user_email, c.created_at
+            ${CLAIMS_TO_REVIEW} ${team ? 'AND t.slug = ?' : ''}
       ORDER BY c.created_at`,
-    [isAdmin, userId],
+    [isAdmin, userId, ...(team ? [team] : [])],
   )
   return rows.map((r) => ({
     id: r.id,

@@ -359,6 +359,8 @@ export interface Me {
   hubs: TeamRef[]
   /** Slugs of the sailors they follow, so any list of sailors can offer to follow or unfollow. */
   following: string[]
+  /** Sailor claims waiting for this user to decide, by the sailor's team (null: none). */
+  claimsWaiting: { team: string | null; count: number }[]
 }
 
 export interface ClaimToReview {
@@ -375,7 +377,6 @@ export interface AccountOverview {
   seasons: { slug: string; name: string; regattaCount: number }[]
   /** Regattas in `season` this user scores or that a team they manage hosts, newest first. */
   regattas: RegattaSummary[]
-  claims: ClaimToReview[]
 }
 
 /** Lists for the regatta form. */

@@ -19,6 +19,7 @@ useSeoMeta({
   description: 'The best way to view college sailing scores: live standings, full scores, sail rotations and sailor records for ICSA fleet and team racing.',
 })
 
+const claims = computed(() => claimsWaiting(me.value))
 const signedIn = computed(() => !!me.value.user && !!feed.value)
 </script>
 
@@ -41,6 +42,10 @@ const signedIn = computed(() => !!me.value.user && !!feed.value)
       <div class="grid items-start gap-x-6 gap-y-5" :class="{ 'lg:grid-cols-[minmax(0,1fr)_22rem]': signedIn }">
         <!-- Personal first on small screens, beside the schedule on large ones. -->
         <aside v-if="signedIn && feed" class="min-w-0 space-y-4 lg:order-2" aria-label="For you">
+          <p v-if="claims" class="rounded border border-amber-500 bg-amber-50 px-2 py-1 text-[13px]">
+            {{ claims === 1 ? 'A sailor is' : `${claims} sailors are` }} waiting for you to confirm who they are.
+            <NuxtLink to="/profile#claims">Review</NuxtLink>
+          </p>
           <section v-if="feed.results.length">
             <SectionHeading>
               Your recent regattas

@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import type { MyProfileInput } from '~~/shared/validation/schemas'
-import { dateRange } from '~~/shared/utils/format'
 import { changePassword as changeAccountPassword, logOut as endSession } from '~/services/auth'
 import {
-  decideClaim as decideSailorClaim,
   updateMyProfile,
   useAccountOverview,
   useMyProfile,
@@ -22,7 +20,7 @@ const me = useMe()
 const route = useRoute()
 // The season of "Regattas you score" lives in the URL (?season=f24); without one the server picks the latest.
 const season = computed(() => (typeof route.query.season === 'string' ? route.query.season : undefined))
-const [{ data: mine, refresh: refreshMine }, { data: overview, refresh: refreshOverview }] = await Promise.all([
+const [{ data: mine, refresh: refreshMine }, { data: overview }] = await Promise.all([
   useMyProfile(),
   useAccountOverview(season),
 ])
@@ -72,10 +70,6 @@ async function save() {
 const claimAction = useAction()
 async function withdraw() {
   if (await claimAction.run(withdrawClaim)) await refreshMe()
-}
-const decide = useAction()
-async function decideClaim(id: number, approve: boolean) {
-  if (await decide.run(() => decideSailorClaim(id, approve))) await refreshOverview()
 }
 
 // ---------------------------------------------------------------- password
@@ -142,6 +136,7 @@ async function changePassword() {
     </template>
 
     <template #main>
+      <ClaimsToReview />
       <section>
         <SectionHeading>
           Regattas you score
@@ -162,47 +157,6 @@ async function changePassword() {
               : 'None. A team manager or an admin can add you as a scorer.'
           }}
         </p>
-      </section>
-      <section v-if="overview.claims.length">
-        <SectionHeading>Sailor claims to review</SectionHeading>
-        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
-          <table class="text-[13px] leading-5">
-            <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-              <tr>
-                <th scope="col" class="px-2 py-1 text-left">Sailor</th>
-                <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Team</th>
-                <th scope="col" class="px-2 py-1 text-left">Claimed by</th>
-                <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Asked</th>
-                <th scope="col" class="px-2 py-1"><span class="sr-only">Decision</span></th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="c in overview.claims" :key="c.id">
-                <td class="px-2 py-1">
-                  <NuxtLink :to="`/profile/${c.sailor.slug}`" class="font-medium">{{ c.sailor.name }}</NuxtLink>
-                  <span v-if="c.sailor.gradYear" class="ml-1 text-xs text-slate-400">{{ c.sailor.gradYear }}</span>
-                </td>
-                <td class="hidden px-2 py-1 whitespace-nowrap sm:table-cell">
-                  <TeamLink v-if="c.sailor.team" :team="c.sailor.team" size="xs" />
-                  <span v-else class="text-slate-400">–</span>
-                </td>
-                <td class="px-2 py-1">
-                  {{ c.user.name }} <span class="block text-xs text-slate-500">{{ c.user.email }}</span>
-                </td>
-                <td class="hidden px-2 py-1 whitespace-nowrap text-slate-600 sm:table-cell">
-                  {{ dateRange(c.createdAt.slice(0, 10), c.createdAt.slice(0, 10)) }}
-                </td>
-                <td class="px-2 py-1 whitespace-nowrap">
-                  <span class="flex flex-wrap gap-1">
-                    <button type="button" class="btn" :disabled="decide.pending.value" @click="decideClaim(c.id, true)">Approve</button>
-                    <button type="button" class="btn btn-danger" :disabled="decide.pending.value" @click="decideClaim(c.id, false)">Reject</button>
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <FormErrors :errors="decide.errors.value" class="mt-1" />
       </section>
     </template>
 
