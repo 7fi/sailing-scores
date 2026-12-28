@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { championshipPath } from '~~/shared/championships/names'
+import { howText } from '~~/shared/championships/text'
 import { DIVISIONS } from '~~/shared/scoring/types'
 import { dateRange, ordinal, pts } from '~~/shared/utils/format'
 import { teamPreview } from '~~/shared/utils/linkPreview'
@@ -28,6 +30,15 @@ const weeks = computed(() => {
   }
   return out
 })
+/** "Open Team Race (won the NEISA championship)"; for sailors on their own, who they are. Provisional until the field is known. */
+const nationals = computed(() => {
+  const { year, championships } = data.value?.nationals ?? { year: 0, championships: [] }
+  return championships.map((c) => ({
+    ...c,
+    to: championshipPath(year, c.key),
+    about: [...c.who.map((w) => w.sailor?.name ?? howText(w.how)), c.provisional && 'provisional'].filter(Boolean).join(', '),
+  }))
+})
 const isTeamRacing = (r: { regatta: { scoring: string } }) => r.regatta.scoring === 'team'
 const maxDivisions = computed(() => Math.max(1, ...(data.value?.regattas ?? []).filter((r) => !isTeamRacing(r)).map((r) => r.regatta.divisionCount)))
 /** Team racing has a record instead of points. */
@@ -38,6 +49,12 @@ const scoreLabel = computed(() => (data.value?.regattas.some(isTeamRacing) ? 'Sc
   <div v-if="data">
     <TeamHeader :team="data.team" :season="data.season" :seasons="data.seasons" :ranks="data.ranks" />
 
+    <p v-if="nationals.length" class="mb-3 text-[13px] text-slate-600">
+      Qualified for nationals:
+      <template v-for="(c, i) in nationals" :key="c.key"
+        ><template v-if="i">, </template><NuxtLink :to="c.to">{{ c.name }}</NuxtLink><template v-if="c.about"> ({{ c.about }})</template></template
+      >
+    </p>
     <section>
       <SectionHeading>
         {{ data.season.name }}

@@ -335,8 +335,8 @@ for (const season of seasons) {
 // ---------------------------------------------------------------- write
 
 const CORE_TABLES = [
-  // Team hubs, rankings and notifications point at teams, sailors and regattas by id, and the ids are about to mean someone else.
-  'pair_rankings', 'sailor_rankings', 'team_rankings', 'ranking_runs', 'notifications', 'notification_news',
+  // Team hubs, rankings, notifications and championship corrections point at teams, sailors and regattas by id, and the ids are about to mean someone else.
+  'championship_corrections', 'pair_rankings', 'sailor_rankings', 'team_rankings', 'ranking_runs', 'notifications', 'notification_news',
   'hub_reads', 'hub_messages', 'hub_channel_members', 'hub_channels', 'hub_pairs', 'hub_rsvps', 'hub_event_roster', 'hub_events', 'hub_removed_sailors', 'team_hubs',
   'regatta_notices', 'team_race_penalties', 'team_races', 'team_rounds', 'posted_sails', 'posted_rotations', 'rotation_sails', 'rotations', 'entry_division_results', 'entry_results', 'rp_entries', 'team_penalties', 'finishes', 'races', 'entries',
   'regatta_scorers', 'regatta_hosts', 'regattas', 'roster_entries', 'seasons', 'sailor_claims', 'team_managers', 'distinct_sailors', 'sailor_merges', 'sailors', 'burgees', 'teams',

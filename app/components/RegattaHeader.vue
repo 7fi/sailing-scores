@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { championshipPath } from '~~/shared/championships/names'
+import { partOf } from '~~/shared/championships/part'
 import type { RegattaSummary } from '~~/shared/types/api'
-import { dateRange, seasonName } from '~~/shared/utils/format'
+import { academicYear, dateRange, seasonName } from '~~/shared/utils/format'
 import { useRegattaAccess } from '~/services/scoring'
 import { regattaTypeLabels } from '~/utils/labels'
 
@@ -20,6 +22,13 @@ const tabs = computed(() => [
   { to: `${base.value}/notices`, label: 'Notice board', exact: true },
   ...(props.manage || access.value?.manage ? [{ to: `${base.value}/manage`, label: 'Manage', exact: false }] : []),
 ])
+/** Where it says who's in the national championship this is, or leads to. */
+const championship = computed(() => {
+  const part = partOf(props.regatta)
+  if (!part) return null
+  const leadsTo = part.stage === 'conference' || part.stage === 'cup'
+  return { to: championshipPath(academicYear(props.regatta.season), part.key), label: leadsTo ? 'Places at nationals' : 'Who qualified' }
+})
 /** Only what the page doesn't already show (team and race counts are visible in the tables). */
 const details = computed(() => {
   const r = props.regatta
@@ -56,6 +65,10 @@ const details = computed(() => {
         <span aria-hidden="true">·</span>
         <span>Host</span>
         <TeamLink v-for="h in regatta.hosts" :key="h.slug" :team="h" size="xs" />
+      </template>
+      <template v-if="championship">
+        <span aria-hidden="true">·</span>
+        <NuxtLink :to="championship.to">{{ championship.label }}</NuxtLink>
       </template>
     </p>
     <RegattaConditions :regatta="regatta" />

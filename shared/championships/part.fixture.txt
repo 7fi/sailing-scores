@@ -1,0 +1,673 @@
+s10 | Central Qualifier | - | MAISA | none
+s10 | Nwicsa Coed Quals | - | NWICSA | open-fleet-race NWICSA
+s10 | SAISA Coed Conference Championships | N | SAISA | open-fleet-race SAISA
+s10 | SEISA Women's | Nw | SEISA | womens-fleet-race SEISA
+s10 | 2010 New England | N | NEISA | open-fleet-race NEISA
+s10/america | America Trophy | - | MAISA | open-fleet-race MAISA
+s10 | Mcsa Coed Qualifiers | - | MCSA | open-fleet-race MCSA
+s10 | Pccsc Co-ed Dinghy Pcc's | N | PCCSC | open-fleet-race PCCSC
+s10 | Maisa Womens | Nw | MAISA | womens-fleet-race MAISA
+s10 | MCSA Women's Qualifier | -w | MCSA | womens-fleet-race MCSA
+s10 | Nwicsa Womens Qualifiers | -w | NWICSA | womens-fleet-race NWICSA
+s10 | PCCSC Women's Dinghy Champs | Nw | PCCSC | womens-fleet-race PCCSC
+s10 | Women's NE/Reed Trophy | Nw | NEISA | womens-fleet-race NEISA
+s10 | SAISA Women's Conference Championships | -w | SAISA | womens-fleet-race SAISA
+s10 | ICSA Eastern Semifinals | N | all | open-fleet-race east
+s10 | ICSA Western Semifinals | N | all | open-fleet-race west
+s10 | ICSA Women's Nationals | Nw | all | womens-fleet-race final
+s10 | ICSA/Gill Coed Dinghy Champs | N | all | open-fleet-race final
+f10 | Lake Champlain Open | - | NEISA | none
+f10 | Maisa Central Qualifier | - | MAISA | none
+f10 | RI State Champs @ SRU | - | NEISA | none
+s11 | Qualifier 1 | - | SEISA | none
+s11 | Maisa Central Spring Qualifier | - | MAISA | none
+s11 | MAISA South Spring Qualifier | - | MAISA | none
+s11 | North Spring Qualifier | - | MAISA | none
+s11 | PCCSC Coed Dinghy Championship | C | PCCSC | open-fleet-race PCCSC
+s11 | SAISA Conference Championship | C | SAISA | open-fleet-race SAISA
+s11 | SEISA Dinghy Championship | C | SEISA | open-fleet-race SEISA
+s11 | America Trophy | C | MAISA | open-fleet-race MAISA
+s11 | MCSA Coed Championship | C | MCSA | open-fleet-race MCSA
+s11 | NEISA Coed Dinghy Championship | C | NEISA | open-fleet-race NEISA
+s11 | MAISA Womens | Cw | MAISA | womens-fleet-race MAISA
+s11 | MCSA Women's Championship | Cw | MCSA | womens-fleet-race MCSA
+s11 | NWICSA Women's Qualifiers | Cw | NWICSA | womens-fleet-race NWICSA
+s11 | Reed Trophy, Women's New England Ch | Cw | NEISA | womens-fleet-race NEISA
+s11 | SAISA Women's Conference Championships | Cw | SAISA | womens-fleet-race SAISA
+s11 | ICSA Coed Dinghy Eastern Semifinals | N | all | open-fleet-race east
+s11 | ICSA Coed Dinghy Western Semifinals | N | all | open-fleet-race west
+s11/sperry-top-sider-icsa-women-nationals | Sperry Top-Sider/ICSA Women's Nationals | Nw | all | womens-fleet-race semifinal
+s11 | Sperry Top-Sider/ICSA Women's FINALS | Nw | all | womens-fleet-race final
+s11 | ICSA/Gill Co-ed National Championship | N | all | open-fleet-race final
+f11 | MAISA Central Qualifier | - | MAISA | none
+f11 | MAISA North #1 Qualifier | - | MAISA | none
+f11 | SAISA Women's | Cw | SAISA | none
+f11 | Women's Pacific Coast Championship | Cw | PCCSC | none
+f11 | 70th Prof Erwin Schell Trophy | C | NEISA | none
+f11 | SAISA Fall Coed Championships | C | SAISA | none
+f11 | War Memorial | C | MAISA | none
+f11 | MAISA Club Championships | - | MAISA | none
+f11 | Atlantic Coast Championship | - | all | none
+f11 | Pacific Coast Championships | - | all | none
+f11 | Women's Atlantic Coast Championship | -w | all | none
+s12 | SEISA Qualifier 1 | - | SEISA | none
+s12 | Central Spring Qualifier | - | MAISA | none
+s12 | MAISA South Spring Qualifier, 2012 | - | MAISA | none
+s12 | SAISA Conference Championships | C | SAISA | open-fleet-race SAISA
+s12 | New England Dinghy Championship | C | NEISA | open-fleet-race NEISA
+s12 | MAISA Women's Dinghy Championship | Cw | MAISA | womens-fleet-race MAISA
+s12 | NEISA Women's Championship, Reed Trophy | Cw | NEISA | womens-fleet-race NEISA
+s12 | NW Co-ed Conference Champs | C | NWICSA | open-fleet-race NWICSA
+s12 | PCCSC Women's Championship | Cw | PCCSC | womens-fleet-race PCCSC
+s12 | SEISA Women's Championship | Cw | SEISA | womens-fleet-race SEISA
+s12 | Little Three Championship | - | NEISA | none
+s12 | NW Women's Champs | Cw | NWICSA | womens-fleet-race NWICSA
+s12 | PCCSC Dinghy Championship | C | PCCSC | open-fleet-race PCCSC
+s12 | MCSA Women's Qualifier | Cw | MCSA | womens-fleet-race MCSA
+s12 | ICSA Eastern Semi-Final | N | all | open-fleet-race east
+s12 | ICSA Western Semi-Final | N | all | open-fleet-race west
+s12 | Sperry Top-Sider Women's Semifinals | Nw | all | womens-fleet-race semifinal
+s12 | Sperry Top-Sider Women's Finals | Nw | all | womens-fleet-race final
+s12 | Gill Dinghy National Championship | N | all | open-fleet-race final
+f12 | MAISA Central qualifer | - | MAISA | none
+f12 | MCSA Sloop Championship | - | MCSA | none
+f12 | Faye Bennet MAISA Womens Singles | C1w | MAISA | womens-singlehanded MAISA
+f12 | NEISA Men's Singlehanded Championship | C1 | NEISA | open-singlehanded NEISA
+f12 | NWICSA Men's Singlehand Champs | C1 | NWICSA | open-singlehanded NWICSA
+f12 | NWICSA Women's Singlehand Champs | C1w | NWICSA | womens-singlehanded NWICSA
+f12 | SAISA Men's Singlehanded | -1 | SAISA | open-singlehanded SAISA
+f12 | MAISA Women's Fall Dinghy Champs | Cw | MAISA | none
+f12 | NEISA Women's Singlehanded Championships | C1w | NEISA | womens-singlehanded NEISA
+f12 | SAISA Women's Single Handed | C1w | SAISA | womens-singlehanded SAISA
+f12 | SEISA Men's Single Handed | -1 | SEISA | open-singlehanded SEISA
+f12 | SEISA Women's Single Handed | -1w | SEISA | womens-singlehanded SEISA
+f12 | SAISA Womens Fall Dinghy Champs | Cw | SAISA | none
+f12 | MCSA Single Handed Championship | C1 | MCSA | open-singlehanded MCSA
+f12 | NEISA Match Race Championship | C | NEISA | match-race NEISA
+f12 | Carl Van Duyne MAISA Men's Singles | C1 | MAISA | open-singlehanded MAISA
+f12 | MCSA Women's Single Handed | C1w | MCSA | womens-singlehanded MCSA
+f12 | North Fall #2 Qualifier | - | MAISA | none
+f12 | SEISA Match Race Championship | C | SEISA | match-race SEISA
+f12 | PCCSC Women's Singlehanded | C1w | PCCSC | womens-singlehanded PCCSC
+f12 | Fall Women's Pacific Coast Championship | Cw | PCCSC | none
+f12 | PCCSC Men's Singlehanded | C1 | PCCSC | open-singlehanded PCCSC
+f12 | SAISA Match Race Championship | C | SAISA | match-race SAISA
+f12 | MCSA Match Race Championship | C | MCSA | match-race MCSA
+f12 | Erwin Schell Trophy | C | NEISA | none
+f12 | SAISA Fall Conference Championship | - | SAISA | none
+f12 | LP / ICSA Women's Singlehanded Nationals | N1w | all | womens-singlehanded final
+f12 | LP / ICSA Men's Singlehanded Nationals | N1 | all | open-singlehanded final
+f12 | Kennedy Cup | N | all | sloop final
+f12 | MAISA Club Team Championship | - | MAISA | none
+f12 | RI State Champs, Sister Esther Open | - | NEISA | none
+f12 | ACC-qualified NE FR Scrimmage | - | NEISA | none
+f12 | Fall Pacific Coast Championship | - | all | none
+f12 | Women's Atlantic Coast Championship | -w | all | none
+s13 | MAISA North Spring Qualifier | - | MAISA | none
+s13 | MAISA South qualifier | - | MAISA | none
+s13 | PCCSC/Patagonia Team Race Champs | Ct | PCCSC | open-team-race PCCSC
+s13 | NWICSA Coed Conference Championship | C | NWICSA | open-fleet-race NWICSA
+s13 | PCCSC/Patagonia Coed Championship | C | PCCSC | open-fleet-race PCCSC
+s13 | SEISA Co-Ed Qualifiers | C | SEISA | open-fleet-race SEISA
+s13 | Captain Prosser Trophy | Ct | MAISA | open-team-race MAISA
+s13 | MCSA COED Qualifiers | C | MCSA | open-fleet-race MCSA
+s13 | NEISA Dinghy Champs/CG Alumni Bowl | C | NEISA | open-fleet-race NEISA
+s13 | SEISA Women's Champs | Cw | SEISA | womens-fleet-race SEISA
+s13 | SAISA Team Race Championship | Ct | SAISA | open-team-race SAISA
+s13 | MAISA Women's Spring Dinghy | Cw | MAISA | womens-fleet-race MAISA
+s13 | PCCSC/Patagonia Womens Champs | Cw | PCCSC | womens-fleet-race PCCSC
+s13 | SAISA Women's | Cw | SAISA | womens-fleet-race SAISA
+s13 | NWICSA Women's Champs | Cw | NWICSA | womens-fleet-race NWICSA
+s13 | SEISA Team Racing Champs | Ct | SEISA | open-team-race SEISA
+s13 | College Sailing Western Semifinal | N | all | open-fleet-race west
+s13 | NEISA Women's Champs, Reed Trophy | Cw | NEISA | womens-fleet-race NEISA
+s13 | College Sailing Eastern Semifinals | N | all | open-fleet-race east
+s13 | NW Team Race Qualifiers | Ct | NWICSA | open-team-race NWICSA
+s13 | Fowle Trophy | Ct | NEISA | open-team-race NEISA
+s13 | Sperry Top-Sider Women's Semifinals | Nw | all | womens-fleet-race semifinal
+s13 | APS Team Race Championship | Nt | all | open-team-race final
+s13 | Gill Coed Championships | N | all | open-fleet-race final
+f13 | SEISA Women's Single Handed | C1w | SEISA | womens-singlehanded SEISA
+f13 | SEISA Men's Single Handed | C1 | SEISA | open-singlehanded SEISA
+f13 | NWICSA Women's Singlehanded Champio | C1w | NWICSA | womens-singlehanded NWICSA
+f13 | NWICSA Men's Singlehanded Champions | C1 | NWICSA | open-singlehanded NWICSA
+f13 | SAISA Men's Singlehanded | C1 | SAISA | open-singlehanded SAISA
+f13 | Faye Bennet | C1 | MAISA | womens-singlehanded MAISA
+f13 | SEISA Match Racing Championship | C | SEISA | match-race SEISA
+f13 | NEISA Men's Singlehanded Champs | C1 | NEISA | open-singlehanded NEISA
+f13 | MAISA Laser Qualifier | -1 | MAISA | none
+f13 | MAISA Women's Fall Championship | Cw | MAISA | none
+f13 | South #1 Dinghy Qualifier | - | MAISA | none
+f13 | SAISA Women's Singlehanded | C1w | SAISA | womens-singlehanded SAISA
+f13 | NEISA Women's Singlehanded | C1w | NEISA | womens-singlehanded NEISA
+f13 | NWICSA Match Race Championship | C | NWICSA | match-race NWICSA
+f13 | SAISA Women's Fall Champs | Cw | SAISA | none
+f13 | MCSA Women's Singlehanded Champs | C1w | MCSA | womens-singlehanded MCSA
+f13 | MCSA Men's Singlehanded Champs | C1 | MCSA | open-singlehanded MCSA
+f13 | NE Sloop Champs, Larry White Trophy | C | NEISA | match-race NEISA
+f13 | Carl Van Duyne | C1 | MAISA | open-singlehanded MAISA
+f13 | PCCSC Women's Singlehanded Champs | C1w | PCCSC | womens-singlehanded PCCSC
+f13 | PCCSC Men's Singlehanded Champs | C1 | PCCSC | open-singlehanded PCCSC
+f13 | McMillan Cup | - | all | sloop cup
+f13 | 73rd Annual Professor Schell Trophy | C | NEISA | none
+f13 | SAISA Fall Conference Championship | C | SAISA | none
+f13 | PCCSC Match Race Championship | C | PCCSC | match-race PCCSC
+f13 | ICSA/LP Men's Singlehanded Champs | N1 | all | open-singlehanded final
+f13 | ICSA/LP Women's Singlehanded Champs | N1w | all | womens-singlehanded final
+f13 | Kennedy Cup | - | all | sloop final
+f13 | Atlantic Coast Championships | - | all | none
+f13 | Pacific Coast Championship | - | all | none
+f13 | Fall Dinghy Championship - 2 div | - | all | none
+f13 | Fall Dinghy Championship - JV | - | all | none
+s14 | SEISA Womens Champs | Cw | SEISA | womens-fleet-race SEISA
+s14 | Prosser Trophy | Ct | MAISA | open-team-race MAISA
+s14 | Fowle New England Team Race Champs | Ct | NEISA | open-team-race NEISA
+s14 | NW Team Race Championship | Ct | NWICSA | open-team-race NWICSA
+s14 | SEISA Co-Ed Championships | C | SEISA | open-fleet-race SEISA
+s14 | South Spring Qualifier | - | MAISA | none
+s14 | MAISA Women's Championship | Cw | MAISA | womens-fleet-race MAISA
+s14 | Reed Trophy / NEISA Women's Champs | Cw | NEISA | womens-fleet-race NEISA
+s14 | SAISA Women's Championships | Cw | SAISA | womens-fleet-race SAISA
+s14 | MCSA Team Race Championship | Ct | MCSA | open-team-race MCSA
+s14 | Coast Guard Bowl/N.E. Dinghy Champs | C | NEISA | open-fleet-race NEISA
+s14 | MCSA Coed Qualifiers | C | MCSA | open-fleet-race MCSA
+s14 | PCCSC Coed Championship | C | PCCSC | open-fleet-race PCCSC
+s14 | SAISA Spring Championships | - | SAISA | open-fleet-race SAISA
+s14 | Women's Fleet Racing Quals | Cw | NWICSA | womens-fleet-race NWICSA
+s14 | SEISA Team Racing Championship | Ct | SEISA | open-team-race SEISA
+s14 | NWICSA Coed Qualifiers | C | NWICSA | open-fleet-race NWICSA
+s14 | 2014 Carter Ford Team Race | Ct | PCCSC | open-team-race PCCSC
+s14 | Sperry Women's Eastern Semifinal | Nw | all | womens-fleet-race east
+s14 | Sperry Women's Western Semifinal | Nw | all | womens-fleet-race west
+s14 | Sperry Top-Sider Women's Nationals | Nw | all | womens-fleet-race final
+s14 | APS Team Race National Championship | Nt | all | open-team-race final
+s14 | Gill National Champs 1st round-East | N | all | open-fleet-race east
+s14 | Gill National Champs 1st round-West | N | all | open-fleet-race west
+s14 | Gill National Championship Finals | N | all | open-fleet-race final
+f14 | Central Fall Qualifer | - | MAISA | none
+f14 | MCSA Womens Singlehands | C1w | MCSA | womens-singlehanded MCSA
+f14 | MCSA Mens Singlehands | C1 | MCSA | open-singlehanded MCSA
+f14 | NW Womens Singlehanded Championship | C1w | NWICSA | womens-singlehanded NWICSA
+f14 | SAISA Men's Singlehanded Champs | C1 | SAISA | open-singlehanded SAISA
+f14 | Faye Bennet MAISA Women's Singles | C1w | MAISA | womens-singlehanded MAISA
+f14 | NE Singlehanded Championship | C1 | NEISA | open-singlehanded NEISA
+f14 | NW Men's Singlehanded Championship | C | NWICSA | open-singlehanded NWICSA
+f14 | MAISA Women's Fall Dinghy | Cw | MAISA | none
+f14 | MAISA South Dinghy Fall Qualifier | - | MAISA | none
+f14 | SAISA Fall Womens Singlehanded | C1w | SAISA | womens-singlehanded SAISA
+f14 | SEISA Singlehanded Men | C1 | SEISA | open-singlehanded SEISA
+f14 | 2014 SEISA Singlehanded Women | C1w | SEISA | womens-singlehanded SEISA
+f14 | NEISA Women's Singlehanded Champs | C1w | NEISA | womens-singlehanded NEISA
+f14 | SAISA Womens Fall 2014 Doublehanded | Cw | SAISA | none
+f14 | NE Match Racing Championship | C | NEISA | match-race NEISA
+f14 | 2014 PCCSC Women's Singlehanded | C1w | PCCSC | womens-singlehanded PCCSC
+f14 | 2014 PCCSC Men's Singlehanded | C1 | PCCSC | open-singlehanded PCCSC
+f14 | SAISA Sloops Qualifiers | C | SAISA | none
+f14 | 74th Professor Erwin Schell Trophy | C | NEISA | none
+f14 | North/North NW Fall Champs | C | NWICSA | none
+f14 | SAISA Conference Championship | C | SAISA | none
+f14 | Men's Singlehanded Nationals | N1 | all | open-singlehanded final
+f14 | Women's Singlehanded Nationals | N1w | all | womens-singlehanded final
+f14 | Atlantic Coast Championship | - | all | none
+f14 | Atlantic Coast Women's Championship | -w | all | none
+f14 | Pacific Coast Champs - 2 Div | - | all | none
+f14 | Pacific Coast Champs JV | - | all | none
+s15 | SAISA Team Race | Ct | SAISA | open-team-race SAISA
+s15 | Captain "Joe" Prosser Trophy | Ct | MAISA | open-team-race MAISA
+s15 | 2015 SEISA Coed Championship | C | SEISA | open-fleet-race SEISA
+s15 | North West Women's Quals | Cw | NWICSA | womens-fleet-race NWICSA
+s15 | MAISA Women's Dinghy Championships | Cw | MAISA | womens-fleet-race MAISA
+s15 | SAISA Women's Champs | Cw | SAISA | womens-fleet-race SAISA
+s15 | SEISA Team Racing Championship 2015 | Ct | SEISA | open-team-race SEISA
+s15 | NW Team Race Quals | Ct | NWICSA | open-team-race NWICSA
+s15 | 2015 PCCSC Coed Championships | C | PCCSC | open-fleet-race PCCSC
+s15 | America Trophy/MAISA Dinghy Champs | C | MAISA | open-fleet-race MAISA
+s15 | Coast Guard Alumni Bowl/NE Champs | C | NEISA | open-fleet-race NEISA
+s15 | Coed Qualifiers | C | NWICSA | open-fleet-race NWICSA
+s15 | MCSA Women's Championships | Cw | MCSA | womens-fleet-race MCSA
+s15 | SAISA Spring Coed Championship | C | SAISA | open-fleet-race SAISA
+s15 | 2015 PCCSC Team Race Championship | Ct | PCCSC | open-team-race PCCSC
+s15 | Sperry Women's Eastern Semifinal | Nw | all | womens-fleet-race east
+s15 | Sperry ICSA Women’s National Championship | Nw | all | womens-fleet-race final
+s15 | LaserPerformance Team Race National Championships | Nt | all | open-team-race final
+s15 | Gill Coed Eastern Semifinals | N | all | open-fleet-race east
+s15 | Gill Coed Western Semifinals | N | all | open-fleet-race west
+s15 | Gill College Sailing Coed National Championship | N | all | open-fleet-race final
+f15 | Central Fall Qualifier | - | MAISA | none
+f15 | PCCSC Women's Singlehanded Championship | C1w | PCCSC | womens-singlehanded PCCSC
+f15 | North Fall Qualifier | - | MAISA | none
+f15 | NWICSA Women's Singlehanded Champs | C1w | NWICSA | womens-singlehanded NWICSA
+f15 | SAISA Singlehanded Championships | C1 | SAISA | open-singlehanded SAISA
+f15 | NWICSA Men's Singlehanded Champs | C1 | NWICSA | open-singlehanded NWICSA
+f15 | 2015 SEISA Match Racing Championship | C | SEISA | match-race SEISA
+f15 | PCCSC Men's Singlehanded Championship | C1 | PCCSC | open-singlehanded PCCSC
+f15 | SAISA Women's Champs | Cw | SAISA | none
+f15 | SAISA Women's Singlehanded Champs | C1w | SAISA | womens-singlehanded SAISA
+f15 | SEISA Men's Singlehanded Champs | C1 | SEISA | open-singlehanded SEISA
+f15 | SEISA Women's Singlehanded Champs | C1w | SEISA | womens-singlehanded SEISA
+f15 | MAISA Women's Fall Dinghy Championships | Cw | MAISA | none
+f15 | MAISA Match Race Championship | C | MAISA | match-race MAISA
+f15 | 74th Erwin Schell Trophy | C | NEISA | none
+f15 | North North | C | NWICSA | none
+f15 | SAISA Fall Coed Dinghy Championship | C | SAISA | none
+f15 | 2015 Match Race PCCSC Championship | C | PCCSC | match-race PCCSC
+f15 | Kennedy Cup | - | all | sloop final
+f15 | MAISA Club Championship | C | MAISA | none
+f15 | LaserPerformance Women's Singlehanded Championship | N1w | all | womens-singlehanded final
+f15 | LaserPerformance Men's Singlehanded Championship | N1 | all | open-singlehanded final
+f15 | Coed Atlantic Coast Championship | - | all | none
+f15 | Fall Pacific Coast Championship JV | - | all | none
+f15 | Fall Pacific Coast Championship - 2 Div | - | all | none
+f15 | MCSA Fall Championship | C | MCSA | none
+f15 | Women's Atlantic Coast Championships | -w | all | none
+s16 | Staake Trophy NE Qualifier | -t | NEISA | none
+s16 | SAISA Coed Conference Championships | C | SAISA | open-fleet-race SAISA
+s16 | MAISA Team Race Championship/Capt. Prosser Trophy | Ct | MAISA | open-team-race MAISA
+s16 | MCSA Co-ed Championship | C | MCSA | open-fleet-race MCSA
+s16 | SEISA Coed Dinghy Championship | C | SEISA | open-fleet-race SEISA
+s16 | MAISA Women’s Championship | Cw | MAISA | womens-fleet-race MAISA
+s16 | NWICSA Women's Championship | Cw | NWICSA | womens-fleet-race NWICSA
+s16 | Reed Trophy | C | NEISA | womens-fleet-race NEISA
+s16 | PCCSC Team Race Championship Carter Ford Trophy | Ct | PCCSC | open-team-race PCCSC
+s16 | Coast Guard Alumni Bowl | C | NEISA | open-fleet-race NEISA
+s16 | NWICSA Co-Ed Fleet Race | C | NWICSA | open-fleet-race NWICSA
+s16 | Sperry Women's Western Semifinal | Nw | all | womens-fleet-race west
+s16 | Sperry College Sailing Women's Nationals | Nw | all | womens-fleet-race final
+s16 | LaserPerformance Team Race Nationals | Nt | all | open-team-race final
+s16 | Gill Coed Eastern Semifinal | N | all | open-fleet-race east
+s16 | Gill Coed Western Semifinal | N | all | open-fleet-race west
+s16 | Gill Coed National Championship | N | all | open-fleet-race final
+f16 | MCSA Sloop Championship | C | MCSA | none
+f16 | MAISA North Qualifier | - | MAISA | none
+f16 | NWICSA Singlehand Men's Qualifier | C1 | NWICSA | open-singlehanded NWICSA
+f16 | NWICSA Singlehand Women's Qualifier | C1w | NWICSA | womens-singlehanded NWICSA
+f16 | NEISA Women Singles | C1w | NEISA | womens-singlehanded NEISA
+f16 | NEISA Men Singles | C1 | NEISA | open-singlehanded NEISA
+f16 | SAISA Women's Fall Dinghy Champs | Cw | SAISA | none
+f16 | SAISA Women's Singlehandeds | C1w | SAISA | womens-singlehanded SAISA
+f16 | Carl Van Duyne MAISA Singles | C1 | MAISA | open-singlehanded MAISA
+f16 | SEISA Men's Singlehanded Champsionship | C1 | SEISA | open-singlehanded SEISA
+f16 | SEISA Women's Singlehanded Championship | C1w | SEISA | womens-singlehanded SEISA
+f16 | PCCSC Single-Handed Women's | C1w | PCCSC | womens-singlehanded PCCSC
+f16 | McMillan Cup at Navy | - | all | sloop cup
+f16 | Victorian Coffee Urn | C | NEISA | none
+f16 | War Memorial Backup | C | MAISA | none
+f16 | LaserPerformance Men's Singlehanded Nationals | N1 | all | open-singlehanded final
+f16 | LaserPerformance Women's Singlehanded Nationals | N1w | all | womens-singlehanded final
+f16 | 43rd Atlantic Coast Dinghy Championship | - | all | none
+s17 | Women's Championships | Cw | NWICSA | womens-fleet-race NWICSA
+s17 | SAISA Coed Fleet Race Championships | C | SAISA | open-fleet-race SAISA
+s17 | SAISA Team Race Championships | Ct | SAISA | open-team-race SAISA
+s17 | New England Team Race Championship/Fowle Trophy | Ct | NEISA | open-team-race NEISA
+s17 | 2017 SEISA Team Racing Championship | Ct | SEISA | open-team-race SEISA
+s17 | Women's Pacific Coast Championship | Cw | PCCSC | womens-fleet-race PCCSC
+s17 | NEISA Women's Championship/Reed Trophy | Cw | NEISA | womens-fleet-race NEISA
+s17 | SEISA Coed Champs | C | SEISA | open-fleet-race SEISA
+s17 | NWICSA Team Race Championships | Ct | NWICSA | open-team-race NWICSA
+s17 | 2017 PCCSC Coed Conference Championship | C | PCCSC | open-fleet-race PCCSC
+s17 | America Trophy - MAISA Conference Championship | C | MAISA | open-fleet-race MAISA
+s17 | NEISA Coed Championship/US Coast Guard Alumni Bowl | C | NEISA | open-fleet-race NEISA
+s17 | NWICSA Co-Ed Championships | C | NWICSA | open-fleet-race NWICSA
+s17 | PCCSC Team Race Championships - Carter Ford Trophy | Ct | PCCSC | open-team-race PCCSC
+s17 | LaserPerformance Team Race National Championship | Nt | all | open-team-race final
+s17 | Gill Coed College Sailing National Championship | N | all | open-fleet-race final
+f17 | South Qualifier | - | MAISA | none
+f17 | Faye Benent - MAISA Women's Singles | C1w | MAISA | womens-singlehanded MAISA
+f17 | NWICSA Men's Singlehanded Championship | C1 | NWICSA | open-singlehanded NWICSA
+f17 | NWICSA Women's Singlehanded Championship | C1w | NWICSA | womens-singlehanded NWICSA
+f17 | NEISA Women's Singlehanded Championship | C1w | NEISA | womens-singlehanded NEISA
+f17 | 2017 PCCSC Match Race Championship | C | PCCSC | match-race PCCSC
+f17 | SAISA Women's Fall Championships | Cw | SAISA | none
+f17 | NWICSA Match Race | C | NWICSA | match-race NWICSA
+f17 | MAISA Match Race | C | MAISA | match-race MAISA
+f17 | Carl Van Duyne - MAISA Singles | C1 | MAISA | open-singlehanded MAISA
+f17 | SEISA Women's Single Handed Champs | C1w | SEISA | womens-singlehanded SEISA
+f17 | SEISA Single Handed Champs | C1 | SEISA | open-singlehanded SEISA
+f17 | PCCSC Women's Single-Handed Championship | C1w | PCCSC | womens-singlehanded PCCSC
+f17 | PCCSC Men's Single-Handed Championship | C1 | PCCSC | open-singlehanded PCCSC
+f17 | NEISA Match Race Championships | C | NEISA | match-race NEISA
+f17 | MCSA Women's Singlehanded Championship | C1w | MCSA | womens-singlehanded MCSA
+f17 | MCSA Men's Singlehanded Championships | C1 | MCSA | open-singlehanded MCSA
+f17 | SAISA Match Race Championships | C | SAISA | match-race SAISA
+f17 | 2017 Victorian Urn Trophy | C | NEISA | none
+f17 | 2017 Women's PCC's | Cw | PCCSC | none
+f17 | The 77th Professor Schell Trophy | C | NEISA | none
+f17 | North/North | C | NWICSA | none
+f17 | SAISA Fall Coed Conference Championships | C | SAISA | none
+f17 | Laser Performance Women's Singlehanded Nationals | N1w | all | womens-singlehanded final
+f17 | Laser Performance Men's Singlehanded Nationals | N1 | all | open-singlehanded final
+f17 | ICSA Match Race Nationals | N | all | match-race final
+f17 | Fall Pacific Coast Champs - JV | - | all | none
+f17 | Fall Pacific Coast Championship - 2 division | - | all | none
+s18 | SAISA Co-Ed Conference Championships | C | SAISA | open-fleet-race SAISA
+s18 | Capt. Prosser Trophy - MAISA TR Championship | Ct | MAISA | open-team-race MAISA
+s18 | NWICSA Team Race Qualifier | Ct | NWICSA | open-team-race NWICSA
+s18 | NWICSA Women's Qualifier | Cw | NWICSA | womens-fleet-race NWICSA
+s18 | NWICSA Coed Champs | C | NWICSA | open-fleet-race NWICSA
+s18/priddy | Priddy Trophy | C | NEISA | none
+s18 | Pacific Coast Coed Dinghy Championships | C | PCCSC | open-fleet-race PCCSC
+s18 | Pacific Coast Team Race Championships | Ct | PCCSC | open-team-race PCCSC
+s18 | Sperry Women's National Championship | Nw | all | womens-fleet-race final
+s18 | Gill Coed Western Semifinal | N | all | open-fleet-race west
+s18 | Gill Coed National Championships | N | all | open-fleet-race final
+f18 | Laser North Qualifier | -1 | MAISA | none
+f18 | Central Early Fall Qualifier | - | MAISA | none
+f18 | NEISA Men's Singlehanded Championships | C1 | NEISA | open-singlehanded NEISA
+f18 | SEISA Singlehanded Championship (Coed) | C1 | SEISA | open-singlehanded SEISA
+f18 | SESIA Singlehanded Championships (woman) | C1 | SEISA | womens-singlehanded SEISA
+f18 | SAISA Women's Singlehanded Championship | C1w | SAISA | womens-singlehanded SAISA
+f18 | SAISA Men's Singlehanded Championship | C1 | SAISA | open-singlehanded SAISA
+f18 | SAISA Match Race Championship | Ct | SAISA | match-race SAISA
+f18 | MAISA Match Race Championship | Ct | MAISA | match-race MAISA
+f18 | NWICSA Singlehanded Men's Qualifier | C1 | NWICSA | open-singlehanded NWICSA
+f18 | NWICSA Singlehanded Women's Qualifier | C1w | NWICSA | womens-singlehanded NWICSA
+f18 | MCSA Match Race Championship | Ct | MCSA | match-race MCSA
+f18 | NWICSA Match Race Championships | Ct | NWICSA | match-race NWICSA
+f18 | MCSA Women's Singlehanded Championships | C1w | MCSA | womens-singlehanded MCSA
+f18 | 2018-NEISA Match Race Champs-Larry White Trophy | C | NEISA | match-race NEISA
+f18 | MAISA Women's Championship | Cw | MAISA | none
+f18 | 2018 PCCSC Match Race Championship | Ct | PCCSC | match-race PCCSC
+f18 | NE Fall Tournament | C | NEISA | none
+f18 | PCCSC Fall Women's Champs | Cw | PCCSC | none
+f18 | SAISA Fall Co-ed Championships | C | SAISA | none
+f18 | SAISA Fall Women's Championships | Cw | SAISA | none
+f18 | Victorian Urn Trophy | C | NEISA | none
+f18 | LaserPerformance Women's Singlehanded Nationals | N1w | all | womens-singlehanded final
+f18 | Fall Pacific Coast Championship | C | all | none
+f18 | ICSA Match Race National Championship | N | all | match-race final
+s19 | Staake Team Race NE Qualifier | -t | NEISA | none
+s19 | SAISA Team Race Conference Championships | Ct | SAISA | open-team-race SAISA
+s19 | NEISA Team Race Championship | Ct | NEISA | open-team-race NEISA
+s19 | Carter Ford PCCSC Team Race Championship | Ct | PCCSC | open-team-race PCCSC
+s19 | PRIDDY - Freshman Championship | - | NEISA | none
+s19 | MAISA Spring Women's Dinghy Championship | Cw | MAISA | womens-fleet-race MAISA
+s19 | NEISA Women's Championship | Cw | NEISA | womens-fleet-race NEISA
+s19 | PCCSC Women's Conference Champs | Cw | PCCSC | womens-fleet-race PCCSC
+s19 | SEISA Coed Championship | C | SEISA | open-fleet-race SEISA
+s19 | MCSA Women's Qualifiers | Cw | MCSA | womens-fleet-race MCSA
+s19 | SEISA Team Race Championship | Ct | SEISA | open-team-race SEISA
+s19 | NWICSA Team Race Champs | Ct | NWICSA | open-team-race NWICSA
+s19 | NEISA Coed Championship | C | NEISA | open-fleet-race NEISA
+s19 | NWICSA Co-ed Champs | C | NWICSA | open-fleet-race NWICSA
+s19 | PCCSC Coed Dinghy Conference Championships | C | PCCSC | open-fleet-race PCCSC
+s19 | Sperry Women's Eastern Semifinals | Nw | all | womens-fleet-race east
+s19 | Gill Coed Eastern Semifinals | N | all | open-fleet-race east
+f19 | SEISA Men's Singlehanded Championship | C1 | SEISA | open-singlehanded SEISA
+f19 | SAISA Women's Singlehanded | -1w | SAISA | womens-singlehanded SAISA
+f19 | SEISA Match Race Elimination | C | SEISA | match-race SEISA
+f19 | British America Trophy Team Race | -t | all | none
+f19 | NEISA Showcase Qualifier | - | NEISA | none
+f19 | SAISA Match Race Conference Championships | C | SAISA | match-race SAISA
+f19 | MCSA Men's Singlehanded Championship | C1 | MCSA | open-singlehanded MCSA
+f19 | Women's Showcase Qualifier A | -w | all | none
+f19 | Women's Showcase Qualifier B | -w | all | none
+f19 | Coed Showcase Qualifier B | - | all | none
+f19 | Truxtun Umsted Coed Showcase Qualifier A | - | all | none
+f19 | PCCSC Match Race Championship | Ct | PCCSC | match-race PCCSC
+f19 | Jen Harris Women's Showcase Championship | -w | all | none
+f19 | NEISA Match Race Championship, Larry White Trophy | C | NEISA | match-race NEISA
+f19 | Coed Showcase Championship | - | all | none
+f19 | McMillan Cup 2019 | - | all | sloop cup
+f19 | 2019 Coed Champs | - | SEISA | none
+f19 | The 79th Professor Erwin Schell Trophy | C | NEISA | none
+f19 | New England Dinghy Tournament | C | NEISA | none
+f19 | SAISA Fall Women's Conference Championships | Cw | SAISA | none
+f19 | The Victorian Urn | C | NEISA | none
+f19 | Women's PCCs | Cw | PCCSC | none
+f19 | 2019 Womens Champs | -w | SEISA | none
+f19 | SAISA Co-Ed Conference Championships | C | SAISA | none
+s21 | SAISA Women's Conference Championship | Cw | SAISA | womens-fleet-race SAISA
+s21 | Coed New England Championship | C | NEISA | open-fleet-race NEISA
+s21 | MAISA North National Qualifier - Coed | C | MAISA | open-fleet-race MAISA
+s21 | MAISA South Women's Championships | Cw | MAISA | womens-fleet-race MAISA
+s21 | New England Women's Championship | Cw | NEISA | womens-fleet-race NEISA
+s21 | SAISA Coed Championships | C | SAISA | open-fleet-race SAISA
+s21 | MAISA North National Qualifier - Team Race | Ct | MAISA | open-team-race MAISA
+s21 | SAISA Team Race Championships 2021 | Ct | SAISA | open-team-race SAISA
+s21 | MAISA South Coed Conference Championships | C | MAISA | open-fleet-race MAISA
+s21 | MAISA South Team Race Championships | Ct | MAISA | open-team-race MAISA
+s21 | NEISA Team Race Championship for Fowle Trophy | Ct | NEISA | open-team-race NEISA
+s21 | PCCSC Team Race Championship | Ct | PCCSC | open-team-race PCCSC
+s21 | Men's Open Singlehanded National Championship | N1 | all | open-singlehanded final
+s21 | Women's Open Singlehanded National Championship | N1w | all | womens-singlehanded final
+s21 | NWICSA Coed Championship | C | NWICSA | open-fleet-race NWICSA
+s21 | 2021 College Sailing Women's Nationals | Nw | all | womens-fleet-race final
+s21 | 2021 College Sailing Team Race Nationals | Nt | all | open-team-race final
+s21 | 2021 Gill College Sailing Coed Nationals | N | all | open-fleet-race final
+f21 | Montotype Trophy - NEISA Singlehanded Championship | C1 | NEISA | open-singlehanded NEISA
+f21 | Intrepid Trophy - MAISA Match Race | C | MAISA | match-race MAISA
+f21 | PCCSC Match Race Champiosnhips | Ct | PCCSC | match-race PCCSC
+f21 | Carl Van Duyne Trophy | C1 | MAISA | open-singlehanded MAISA
+f21 | 2021 Women's Atlantic Coast Championship | -w | all | none
+f21 | Larry White Trophy | C | NEISA | match-race NEISA
+f21 | 2021 McMillan Cup | - | all | sloop cup
+f21 | Atlantic Coast Championship Finals | - | all | none
+f21 | The 2021 Victorian Urn Trophy | C | NEISA | none
+f21 | MAISA Fall Women's | Cw | MAISA | none
+f21 | SAISA Coed Conference Championships | C | SAISA | none
+f21 | SAISA Women's Conference Championships | Cw | SAISA | none
+f21 | SEISA Fall Coed Championship | C | SEISA | none
+f21 | Women's PCC Fleet Race Championship | Cw | PCCSC | none
+f21 | SEISA Fall Women's Championship | Cw | SEISA | none
+f21 | Women's PCC Team Race Championship | Ctw | PCCSC | none
+f21 | College Sailing Singlehanded Nationals | N1 | all | open-singlehanded final
+f21 | College Sailing Women's Singlehanded Nationals | N1w | all | womens-singlehanded final
+f21 | 2021 Kennedy Cup | - | all | sloop final
+f21 | ICSA Match Race National Championship | Nt | all | match-race final
+s22 | PCCSC Women's Team Race Championship | Ctw | PCCSC,NWICSA | womens-team-race PCCSC
+s22 | Connecticut Valley Dinghy Championship Trophy | - | all | none
+s22 | SAISA Women's Spring Fleet Racing Championship | Cw | SAISA | womens-fleet-race SAISA
+s22 | MCSA Women's Team Race Championship | Ctw | MCSA | womens-team-race MCSA
+s22 | NEISA Women's Team Race Champs/Dellenbaugh Trophy | Ctw | NEISA | womens-team-race NEISA
+s22 | MAISA Women's Team Race Championship | Ctw | MAISA | womens-team-race MAISA
+s22 | SAISA Women's Team Racing Championship | Ctw | SAISA | womens-team-race SAISA
+s22 | Carter Ford PCCSC Open Team Race Championship | Ct | PCCSC,NWICSA | open-team-race PCCSC
+s22 | MCSA Open Team Race Championship | Ct | MCSA | open-team-race MCSA
+s22 | MCSA Open Fleet Race Championship | C | MCSA | open-fleet-race MCSA
+s22 | Mark Healy PCCSC Open Conference Championship | C | PCCSC,NWICSA | open-fleet-race PCCSC
+s22 | SAISA Open Fleet Race Championships | C | SAISA | open-fleet-race SAISA
+s22 | SAISA Open Team Race Championships | Ct | SAISA | open-team-race SAISA
+s22 | SEISA Women's Team Race Championship | Ctw | SEISA | womens-team-race SEISA
+s22 | 2022 NEISA Team Race Championship | Ct | NEISA | open-team-race NEISA
+s22 | Prosser Trophy MAISA Team Race Championship | Ct | MAISA | open-team-race MAISA
+s22 | SEISA Open Team Race Championship | Ct | SEISA | open-team-race SEISA
+s22 | 2022 Womens PCCs | Cw | PCCSC,NWICSA | womens-fleet-race PCCSC
+s22 | MAISA Spring Women's Championship | Cw | MAISA | womens-fleet-race MAISA
+s22 | MCSA Women's Fleet Race Championship | Cw | MCSA | womens-fleet-race MCSA
+s22 | Women's Team Race National Championship | Ntw | all | womens-team-race final
+s22 | America Trophy - MAISA Open Dinghy Championships | C | MAISA | open-fleet-race MAISA
+s22 | New England Dinghy Champs for the CG Alumni Bowl | C | NEISA | open-fleet-race NEISA
+s22 | NWICSA Championships | C | NWICSA | open-fleet-race NWICSA
+s22 | NWICSA Championships JV | - | NWICSA | none
+s22 | College Sailing Team Race National Championship | Nt | all | open-team-race final
+s22 | College Sailing Open Eastern Semifinal | N | all | open-fleet-race east
+s22 | College Sailing Open Western Semifinal | N | all | open-fleet-race west
+s22 | College Sailing Dinghy National Championship | N | all | open-fleet-race final
+s22 | College Sailing Women's Eastern Semifinals | Nw | all | womens-fleet-race east
+s22 | College Sailing Women's Western Semifinal | Nw | all | womens-fleet-race west
+s22 | College Sailing Women’s National Championship | Nw | all | womens-fleet-race final
+f22 | SAISA Open Singlehanded | C1 | SAISA | open-singlehanded SAISA
+f22 | SEISA Singlehanded Champs | C1 | SEISA | open-singlehanded SEISA
+f22 | MCSA Men's Singlehanded Qualifiers | C1 | MCSA | open-singlehanded MCSA
+f22 | SAISA Match Race Conference Championships | Ct | SAISA | match-race SAISA
+f22 | PCCSC Open Singlehanded Championship | C1 | PCCSC | open-singlehanded PCCSC
+f22 | Open Atlantic Coast Dinghy Championships Round 1B | - | all | none
+f22 | Open Atlantic Coast Dinghy Championships, Round 1A | - | all | none
+f22 | Women's Atlantic Coast Dinghy Championship, Finals | -w | all | none
+f22 | PCCSC Match Race Conference Championship | Ct | PCCSC | match-race PCCSC
+f22 | Open Atlantic Coast Championships, Final | - | all | none
+f22 | Greater Boston Solo Championship | -1 | NEISA | none
+f22 | SAISA Fall Women's Championship | Cw | SAISA | none
+f22 | (Day 1) PCCSC Fall Women's Fleet Race Championship | Cw | all | none
+f22 | SAISA Fall Open Championship | C | SAISA | none
+f22 | Schell Trophy | C | NEISA | none
+f22 | SEISA Fall Open Championship | C | SEISA | none
+f22 | (Day 2) PCCSC Fall Women's Fleet Race Championship | Cw | all | none
+f22 | MCSA Fall Championship | - | MCSA | none
+f22 | Janet Lutz Trophy | N1 | all | womens-singlehanded final
+f22 | Glen S. Foster Trophy | N1 | all | open-singlehanded final
+s23 | SAISA Open Team Race Championship | Ct | SAISA | open-team-race SAISA
+s23 | SAISA Open Fleet Race Champs (Tillman Trophy) | C | SAISA | open-fleet-race SAISA
+s23 | NEISA Open Team Race Championship/Fowle | Ct | NEISA | open-team-race NEISA
+s23 | Prosser Trophy - MAISA Open Team Race Championship | Ct | MAISA | open-team-race MAISA
+s23 | PCCSC Carter Ford Team Race Championship | Ct | PCCSC | open-team-race PCCSC
+s23 | MCSA Open Team Racing Championship | Ct | MCSA | open-team-race MCSA
+s23 | Charley Dole PCCSC Women's Fleet Race Championship | Cw | PCCSC,NWICSA | womens-fleet-race PCCSC
+s23 | MCSA Open Fleet Racing Championship | C | MCSA | open-fleet-race MCSA
+s23 | SAISA Women's Fleet Race Championship | Cw | SAISA | womens-fleet-race SAISA
+s23 | SAISA Women's Team Race Championship | Ctw | SAISA | womens-team-race SAISA
+s23 | MAISA Women’s Team Race Conference Championship | Ctw | MAISA | womens-team-race MAISA
+s23 | NEISA Women's Team Racing Championship | Ctw | NEISA | womens-team-race NEISA
+s23 | SEISA Women’s Team Race Championship | Ctw | SEISA | womens-team-race SEISA
+s23 | Pacific Coast Open Fleet Race Championships | C | PCCSC,NWICSA | open-fleet-race PCCSC
+s23 | 2023 Intercollegiate Tech Dinghy Championship | -1 | NEISA | none
+s23 | Open New England Fleet Race Championship | - | NEISA | open-fleet-race NEISA
+s23 | College Sailing Women's Eastern Semifinal | Nw | all | womens-fleet-race east
+s23 | College Sailing Women's National Championship | Nw | all | womens-fleet-race final
+f23 | MCSA Singlehanded Championship: Open ILCA 7 | C1 | MCSA | open-singlehanded MCSA
+f23 | SAISA Women's Singlehanded Championships | C1w | SAISA | womens-singlehanded SAISA
+f23 | SAISA Open Singlehanded Championships | C1 | SAISA | open-singlehanded SAISA
+f23 | Faye Bennet MAISA Women's Singlehanded | C1w | MAISA | womens-singlehanded MAISA
+f23 | MCSA Singlehanded Championship: Womens ILCA 6 | C1w | MCSA | womens-singlehanded MCSA
+f23 | SEISA Singlehand Open Championship | C1 | SEISA | open-singlehanded SEISA
+f23 | SEISA Singlehanded Women's Championship | C1w | SEISA | womens-singlehanded SEISA
+f23 | PCCSC Single-Handed Championship - Women | C1w | PCCSC,NWICSA | womens-singlehanded PCCSC
+f23 | PCCSC Single-Handed Championship - Open | C1 | NWICSA,PCCSC | open-singlehanded PCCSC
+f23 | Atlantic Coast Women's Championships Round 1B | -w | all | none
+f23 | MAISA Men's Singlehanded's - Carl Van Duyne Trophy | C1 | MAISA | open-singlehanded MAISA
+f23 | Open Atlantic Coast Championships Round 1A | - | all | none
+f23 | 2023 MCSA Match Race Championship | C | MCSA | match-race MCSA
+f23 | 2023 McMillan Cup | - | all | sloop cup
+f23 | Atlantic Coast Open Championship Finals | - | all | none
+f23 | MAISA Women's Fall Dinghy Championship | Cw | MAISA | none
+f23 | PCCSC Fall Women's Championship | Cw | all | none
+f23 | SAISA Fall Open Champs (Robert L Armstrong Trophy) | C | SAISA | none
+f23 | SEISA Open Fall Championship | C | SEISA | none
+f23 | The Victorian Urn Trophy | C | NEISA | none
+f23 | WAR MEMORIAL | C | MAISA | none
+f23 | SEISA Women's Fall Championship | Cw | SEISA | none
+f23 | ICSA Match Race National Championship | N | all | match-race final
+f23 | MCSA Open Fall Championship | C | MCSA | none
+f23 | Glen S. Foster Trophy | N1 | all | open-singlehanded final
+s24 | MAISA Spring Women's Fleet Race Championship | Cw | MAISA | womens-fleet-race MAISA
+s24 | SEISA Women's Fleet Championship | Cw | SEISA | womens-fleet-race SEISA
+s24 | MCSA Open Team Race Qualifier | Ct | MCSA | open-team-race MCSA
+s24 | SAISA Spring Open Team Race Championships | Ct | SAISA | open-team-race SAISA
+s24 | MCSA Open Fleet Race Qualifier | C | MCSA | open-fleet-race MCSA
+s24 | SAISA Spring Open Championship (Tillman Trophy) | C | SAISA | open-fleet-race SAISA
+s24 | SEISA Open Fleet Championship | C | SEISA | open-fleet-race SEISA
+s24 | MAISA Open Team Race/Prosser Trophy | Ct | MAISA | open-team-race MAISA
+s24 | SEISA Open Team Racing Championship | Ct | SEISA | open-team-race SEISA
+s24 | PCCSC Women's Fleet Race Championship | Cw | PCCSC,NWICSA | womens-fleet-race PCCSC
+s24 | SAISA Spring Women's Team Race Championships | Ctw | SAISA | womens-team-race SAISA
+s24 | SAISA Spring Women's Championship (Boyd Trophy) | Cw | SAISA | womens-fleet-race SAISA
+s24 | MAISA Women's Team Race Championships | Ctw | MAISA | womens-team-race MAISA
+s24 | NEISA Women’s Team Race Champs/Legler Trophy | Ctw | NEISA | womens-team-race NEISA
+s24 | Carter Ford Open PCCSC Team Race Championship | Ct | PCCSC | open-team-race PCCSC
+s24 | America Trophy - Conference Championship | C | MAISA | open-fleet-race MAISA
+s24 | NEISA Open Dinghy Championship/CG Alumni Bowl | C | NEISA | open-fleet-race NEISA
+s24 | Women's New England Fleet Race Championship | Cw | NEISA | womens-fleet-race NEISA
+s24 | ICSA Open Team Racing National Championship | Nt | all | open-team-race final
+s24 | College Sailing Regional Teams Championship | - | NEISA | none
+s24 | ICSA Women's Team Race National Championship | Ntw | all | womens-team-race final
+s24 | Eastern Women's National Semi-final | Nw | all | womens-fleet-race east
+s24 | Western Women’s National Semi-finals | Nw | all | womens-fleet-race west
+s24 | Women's Dinghy National Championship | Nw | all | womens-fleet-race final
+s24 | Eastern Open National Semi-Final | N | all | open-fleet-race east
+s24 | Western Open National Semi-Finals | N | all | open-fleet-race west
+s24 | Open Dinghy National Championship | N | all | open-fleet-race final
+f24 | MCSA Open Singlehanded Championship | C1 | MCSA | open-singlehanded MCSA
+f24 | Montotype Trophy - NEISA Open Singlehanded Champs | C1 | NEISA | open-singlehanded NEISA
+f24 | SAISA Open Singlehanded Champs | C1 | SAISA | open-singlehanded SAISA
+f24 | SEISA Singlehanded Open Championship | C1 | SEISA | open-singlehanded SEISA
+f24 | PCCSC Richard Sweet Match Race Championship | C | PCCSC | match-race PCCSC
+f24 | Intrepid Trophy - MAISA Match Race Championship | C | MAISA | match-race MAISA
+f24 | Carl Van Duyne MAISA Open Singles | C1 | MAISA | open-singlehanded MAISA
+f24 | Open Atlantic Coast Championship Round 1A | - | all | none
+f24 | Open Atlantic Coast Championship Round 1B | - | all | none
+f24 | Women's Atlantic Coast Championship Finals | -w | all | none
+f24 | Open Atlantic Coast Championship Final | - | all | none
+f24 | NEISA Fall Tournament | C | NEISA | none
+f24 | PCCSC Women's Fall Championship | Cw | all | none
+f24 | SAISA Fall Open Champs, Robert L. Armstrong Trophy | C | SAISA | none
+f24 | Schell Trophy NEISA Open Championship | C | NEISA | none
+f24 | Women's Urn Trophy/NEISA Women’s Fall Champs | Cw | NEISA | none
+f24 | Janet Lutz Trophy | N1 | all | womens-singlehanded final
+s25 | SEISA Women's Fleet Race Championship | Cw | SEISA | womens-fleet-race SEISA
+s25 | PCCSC Wahine Team Race Champs | Ct | PCCSC | womens-team-race PCCSC
+s25 | PCCSC Wahine Championships | C | PCCSC,NWICSA | womens-fleet-race PCCSC
+s25 | SEISA Open Fleet Race Championship | C | SEISA | open-fleet-race SEISA
+s25 | SAISA Open Team Race Champs | Ct | SAISA | open-team-race SAISA
+s25 | Prosser Trophy - MAISA Team Race Championship | Ct | MAISA | open-team-race MAISA
+s25 | 2025 SEISA Women's Team Race Championship | Ctw | SEISA | womens-team-race SEISA
+s25 | SAISA Women's Team Racing Championships | Ctw | SAISA | womens-team-race SAISA
+s25 | SAISA Women's Fleet Race Champs - Ann Boyd Trophy | Cw | SAISA | womens-fleet-race SAISA
+s25 | PCCSC Carter Ford Open Team Race Championship | Ct | PCCSC,NWICSA | open-team-race PCCSC
+s25 | NEISA Women's TR Champs - Legler Trophy | Ctw | NEISA | womens-team-race NEISA
+s25 | ICSA Regional Teams Championship | - | all | none
+s25 | NEISA Spring Women's Fleet Race Championship | Cw | NEISA | womens-fleet-race NEISA
+s25 | NEISA Open FR Champs/Coast Guard Alumni Bowl | C | NEISA | open-fleet-race NEISA
+s25 | PCCSC Mark Healy Open Fleet Race Championship | C | PCCSC,NWICSA | open-fleet-race PCCSC
+s25 | SAISA Spring Open Championship - Tillman Trophy | C | SAISA | open-fleet-race SAISA
+s25 | ICSA Open Team Race National Championship | Nt | all | open-team-race final
+s25 | Women's Eastern National Semi Finals | Nw | all | womens-fleet-race east
+s25 | Women's Western National Semi Finals | Nw | all | womens-fleet-race west
+s25 | Women's Fleet Race National Championships | Nw | all | womens-fleet-race final
+s25 | Open Eastern Semi Finals | N | all | open-fleet-race east
+s25 | Open Western Semi Finals | N | all | open-fleet-race west
+s25 | Open Fleet Race National Championships | N | all | open-fleet-race final
+f25 | Northeast Qualifier #1 | - | MAISA | none
+f25 | Monotype Trophy - NEISA Open Singlehanded Champs | C1 | NEISA | open-singlehanded NEISA
+f25 | SEISA ILCA 6 Womens Qualifier | C1w | SEISA | womens-singlehanded SEISA
+f25 | SEISA ILCA 7 Mens Qualifier | C1 | SEISA | open-singlehanded SEISA
+f25 | MCSA Women’s Singlehanded Championship | C1w | MCSA | womens-singlehanded MCSA
+f25 | MAISA Match Race Intrepid Trophy | C | MAISA | match-race MAISA
+f25 | Women's Atlantic Coast Championship Round 1B | -w | all | none
+f25 | Women's Atlantic Coast Championships Round 1A | -w | all | none
+f25 | MAISA Open Singlehanded's - Carl Van Duyne Trophy | C1 | MAISA | open-singlehanded MAISA
+f25 | Women's Atlantic Coast Championships Finals | -w | all | none
+f25 | Open Atlantic Coast Championship Finals | - | all | none
+f25 | McMillan Cup | - | all | sloop cup
+f25 | SAISA Fall Open Fleet Race Championship | C | SAISA | none
+f25 | SEISA Fall Open Fleet Race Champs | C | SEISA | none
+f25 | SEISA Fall Women's Fleet Race Champs | Cw | SEISA | none
+f25 | Kennedy Cup | N | all | sloop final
+f25 | West Coast Championships | - | all | none
+f25 | College Sailing Match Race National Championship | N | all | match-race final
+s26 | 2026 Carolina State Championships | - | SAISA | none
+s26 | 2026 TAG State Championships | - | SAISA | none
+s26 | SEISA Women's Team Race Conference Championship | Ctw | SEISA | womens-team-race SEISA
+s26 | SEISA Open Team Race Conference Championship | Ct | SEISA | open-team-race SEISA
+s26 | Prosser Trophy MAISA Open Team Race Championship | Ct | MAISA | open-team-race MAISA
+s26 | NEISA Open Team Race Championship/Fowle Trophy | Ct | NEISA | open-team-race NEISA
+s26 | SAISA Women's Team Race Champs | Ctw | SAISA | womens-team-race SAISA
+s26 | SAISA Women's Champs: Ann Boyd Trophy | Cw | SAISA | womens-fleet-race SAISA
+s26 | MAISA Women’s Team Race Championship | Ctw | MAISA | womens-team-race MAISA
+s26 | NEISA Women's Team Race Championship - Legler | Ctw | NEISA | womens-team-race NEISA
+s26 | NEISA Open FR Champs - Coast Guard Alumni Bowl | C | NEISA | open-fleet-race NEISA
+s26 | NEISA Women's Fleet Race Championship -Reed Trophy | Cw | NEISA | womens-fleet-race NEISA
+s26 | SAISA Coed Champs: Richard Tillman Trophy | C | SAISA | open-fleet-race SAISA
+s26 | SEISA Open Fleet Race Conference Championship | C | SEISA | open-fleet-race SEISA
+s26 | SEISA Women’s Fleet Race Conference Championship | Cw | SEISA | womens-fleet-race SEISA
+s26 | PCCSC Silver Champs | - | PCCSC | none
+s26 | Women's Eastern National Semis | Nw | all | womens-fleet-race east
+s26 | Women's Western National Semis | Nw | all | womens-fleet-race west
+s26 | Women's Fleet Race National Championhips | Nw | all | womens-fleet-race final
+s26 | Open Eastern National Semis | N | all | open-fleet-race east
+s26 | Open Western National Semis | N | all | open-fleet-race west
+f26 | SEISA Women's Single Handed Championship | C1w | SEISA | womens-singlehanded SEISA
+f26 | SAISA Open Singlehanded Championship | C1 | SAISA | open-singlehanded SAISA
+f26 | Northeast Qualifier 1 | - | MAISA | none
+f26 | SEISA Men's Single Handed Championship | C1 | SEISA | open-singlehanded SEISA
+f26 | NEISA Open Singlehanded Championship | C1 | NEISA | open-singlehanded NEISA
+f26 | Women's Atlantic Coast Championship Round 1 B | -w | all | none
+f26 | Women's Atlantic Coast Championship Round 1A | -w | all | none
+f26 | Carl Van Duyne - MAISA Open Singles | C1 | MAISA | open-singlehanded MAISA
+f26 | Open Atlantic Coast Championships Round 1B | - | all | none
+f26 | MCSA Open Singlehanded Champs | C1 | MCSA | open-singlehanded MCSA
+f26 | MCSA Womens Singlehanded Champs | C1w | MCSA | womens-singlehanded MCSA
+f26 | Open Atlantic Coast Championship | - | all | none
+f26 | SAISA Fall Women's Fleet Race Championship | Cw | SAISA | none
+f26 | SEISA Fall Open Fleet Racing Championship | C | SEISA | none
+f26 | MAISA Fall Women's Championship | Cw | MAISA | none
+f26 | SEISA Fall Women's Fleet Race Championship | Cw | SEISA | none

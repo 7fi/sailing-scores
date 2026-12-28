@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { championshipPath } from '~~/shared/championships/names'
+import { academicYear } from '~~/shared/utils/format'
 import { useSeason, useSeasons } from '~/services/seasons'
 import { isSeasonSlug } from '~/utils/routes'
 
@@ -29,7 +31,9 @@ const regattas = computed(() => (data.value?.regattas ?? []).filter((r) => !raci
     <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
       <h1 class="text-xl font-bold tracking-tight">
         {{ data.season.name }}
-        <span class="ml-1 text-sm font-normal text-slate-500">{{ regattas.length }} regattas</span>
+        <span class="ml-1 text-sm font-normal text-slate-500">
+          {{ regattas.length }} regattas · <NuxtLink :to="championshipPath(academicYear(data.season.slug))">National championships</NuxtLink>
+        </span>
       </h1>
       <SeasonPicker v-if="seasons" :seasons="seasons" :current="data.season.slug" />
     </div>
