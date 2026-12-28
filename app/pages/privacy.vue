@@ -44,7 +44,12 @@ const site = config.public.siteName
         </li>
         <li>
           Your email address is not public. Only you and the site's admins can see it, and a team's managers see it when you
-          ask to link a sailor on their team or when they add you as a manager.
+          ask to link a sailor on their team, when you ask to manage it, or when they add you as a manager.
+        </li>
+        <li>
+          If you ask to manage a team, we keep the request: the role, your note, and what was decided. The site's admins and
+          the team's managers see it while it's open, with your name and email address, whether you've confirmed the
+          address, when you made your account, and the sailor and teams it's linked to, so that they can tell who you are.
         </li>
       </ul>
     </section>
@@ -53,7 +58,7 @@ const site = config.public.siteName
       <h2 class="mb-1 text-base font-semibold text-slate-900">Email</h2>
       <p>
         We write to your email address to confirm that it's yours, to let you set a new password when someone asks for one,
-        and, once you've confirmed it, to tell you about results, practices, rosters and sailor claims. You can turn
+        and, once you've confirmed it, to tell you about results, practices, rosters, sailor claims and requests to manage a team. You can turn
         those notifications off, all or some, on your <NuxtLink to="/profile#notifications">profile</NuxtLink> or with the link
         at the end of each one. We keep a list of which ones you were sent and when, so that you don't get any twice. We don't
         send advertising, and we don't track whether you open an email or what you click in it.

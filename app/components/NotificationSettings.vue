@@ -61,7 +61,7 @@ async function confirmAgain() {
       </li>
     </ul>
     <p class="mt-1.5 text-xs text-slate-500">
-      {{ settings.on ? 'Between 10 pm and 8 am they wait until morning, except about claims.' : "You're not getting any notifications. We still email you if you ask for a new password." }}
+      {{ settings.on ? 'Between 10 pm and 8 am they wait until morning, except about claims and requests.' : "You're not getting any notifications. We still email you if you ask for a new password." }}
     </p>
     <FormErrors :errors="saving.errors.value" class="mt-1" />
   </section>

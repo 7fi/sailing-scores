@@ -384,8 +384,37 @@ export interface Me {
   following: string[]
   /** Sailor claims waiting for this user to decide, by the sailor's team (null: none). */
   claimsWaiting: { team: string | null; count: number }[]
+  /** Teams they've asked to manage and haven't heard about. */
+  asked: (TeamRef & { role: ManagerRole })[]
+  /** Requests to manage a team waiting for this user to decide. */
+  requestsWaiting: { team: string; count: number }[]
   /** This site can send email: without it there are no password resets or notifications to offer. */
   canEmail: boolean
+}
+
+/** Someone asking to manage a team, with what helps to tell whether they should. */
+export interface TeamRequest {
+  id: number
+  team: TeamRef
+  role: ManagerRole
+  note: string
+  createdAt: string
+  /** How often they've been turned down for this team before. */
+  refused: number
+  /** Who manages the team now. */
+  managers: { name: string; role: ManagerRole }[]
+  user: {
+    name: string
+    email: string
+    /** They've followed a link sent to that address. */
+    confirmed: boolean
+    /** When the account was made. */
+    since: string
+    sailor: { slug: string; name: string; gradYear: number | null; school: string | null } | null
+    manages: (TeamRef & { role: ManagerRole })[]
+    /** Their address's domain, unless anyone can have one there, and how many others on the team have one too. */
+    domain: { name: string; others: number } | null
+  }
 }
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]

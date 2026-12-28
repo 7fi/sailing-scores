@@ -1,7 +1,8 @@
 /** Team managers, edited by the team's managers and admins. Their season rosters are in rosters.ts. */
 import type { ManagerRole, TeamManagers } from '../../../shared/types/api'
-import { query, queryOne } from '../../utils/db'
+import { query, queryOne, withTransaction } from '../../utils/db'
 import { fail } from '../../utils/http'
+import { closeRequest, mayMakeCoach, setManager } from './teamRequests'
 
 export async function teamManagers(teamId: number): Promise<TeamManagers> {
   const managers = await query<{ userId: string; name: string; email: string; role: ManagerRole }>(
@@ -14,15 +15,15 @@ export async function teamManagers(teamId: number): Promise<TeamManagers> {
   return { managers }
 }
 
-/** Add a manager by email, or change their role if they already are one. */
-export async function addManager(teamId: number, email: string, role: ManagerRole) {
+/** Add a manager by email, or change their role if they already are one. That answers their own request too, if they made one. */
+export async function addManager(teamId: number, email: string, role: ManagerRole, by: string) {
+  if (role === 'coach' && !(await mayMakeCoach(by, teamId))) fail(403, 'Only a coach of the team or a site admin can make someone a coach.')
   const user = await queryOne<{ id: string }>('SELECT id FROM `user` WHERE email = ?', [email])
   if (!user) fail(422, 'No account uses that email. Ask them to sign up first.')
-  await query(
-    `INSERT INTO team_managers (team_id, user_id, role) VALUES (?, ?, ?) AS new
-     ON DUPLICATE KEY UPDATE role = new.role`,
-    [teamId, user.id, role],
-  )
+  await withTransaction(async (conn) => {
+    await setManager(conn, teamId, user.id, role)
+    await closeRequest(conn, teamId, user.id, 'approved', by)
+  })
 }
 
 export async function removeManager(teamId: number, userId: string) {

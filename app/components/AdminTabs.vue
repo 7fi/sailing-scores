@@ -1,9 +1,14 @@
 <script setup lang="ts">
-const tabs = [
-  { to: '/admin/users', label: 'Users' },
-  { to: '/admin/sailors', label: 'Sailors' },
-  { to: '/admin/seasons', label: 'Seasons' },
-]
+const me = useMe()
+const tabs = computed(() => {
+  const waiting = requestsWaiting(me.value)
+  return [
+    { to: '/admin/users', label: 'Users' },
+    { to: '/admin/requests', label: waiting ? `Requests (${waiting})` : 'Requests' },
+    { to: '/admin/sailors', label: 'Sailors' },
+    { to: '/admin/seasons', label: 'Seasons' },
+  ]
+})
 </script>
 
 <template>

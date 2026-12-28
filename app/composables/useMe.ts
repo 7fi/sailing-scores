@@ -1,7 +1,7 @@
 import type { Me } from '~~/shared/types/api'
 import { fetchMe } from '~/services/auth'
 
-const anonymous = (): Me => ({ user: null, isAdmin: false, teams: [], sailor: null, claim: null, hubs: [], following: [], claimsWaiting: [], canEmail: false })
+const anonymous = (): Me => ({ user: null, isAdmin: false, teams: [], sailor: null, claim: null, hubs: [], following: [], claimsWaiting: [], asked: [], requestsWaiting: [], canEmail: false })
 
 /** The signed-in user (user is null when signed out). Loaded once per page load by plugins/me.ts. */
 export const useMe = () => useState<Me>('me', anonymous)
@@ -15,6 +15,13 @@ export async function refreshMe() {
 /** How many sailor claims are waiting for the user, on every team they manage or on one. */
 export const claimsWaiting = (me: Me, team?: string) =>
   me.claimsWaiting.filter((c) => !team || c.team === team).reduce((sum, c) => sum + c.count, 0)
+
+/** The same for requests to manage a team. */
+export const requestsWaiting = (me: Me, team?: string) =>
+  me.requestsWaiting.filter((r) => !team || r.team === team).reduce((sum, r) => sum + r.count, 0)
+
+/** Whether the user can make someone a coach of a team: its coaches and site admins (server/db/queries/teamRequests.ts). */
+export const canMakeCoach = (me: Me, slug: string) => me.isAdmin || me.teams.some((t) => t.slug === slug && t.role === 'coach')
 
 /** Whether the user can create regattas: admins and team managers. */
 export const canCreateRegattas = (me: Me) => me.isAdmin || me.teams.length > 0

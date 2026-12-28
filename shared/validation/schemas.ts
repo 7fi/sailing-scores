@@ -7,7 +7,7 @@ import { ROTATION_STYLES } from '../scoring/rotation'
 import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate } from '../utils/calendar'
-import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, ROSTER_MAX, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
+import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
 
 const id = z.number().int().positive()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
@@ -179,6 +179,14 @@ export const emailInput = z.object({ email })
 
 export const managerInput = z.object({ email, role: z.enum(MANAGER_ROLES) })
 export type ManagerInput = z.infer<typeof managerInput>
+
+/** Asking to manage a team. The note is for whoever decides. */
+export const teamRequestInput = z.object({
+  team: z.string().min(1),
+  role: z.enum(MANAGER_ROLES),
+  note: z.string().trim().max(REQUEST_NOTE_MAX, `Keep the note under ${REQUEST_NOTE_MAX} characters`),
+})
+export type TeamRequestInput = z.infer<typeof teamRequestInput>
 
 const typedPerson = {
   firstName: z.string().trim().min(1, 'Give everyone a first name').max(64),

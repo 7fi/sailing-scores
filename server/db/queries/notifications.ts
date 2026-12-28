@@ -5,12 +5,13 @@
  * Everything is looked up twice: once to find it, and again when its email is about to go out, which can be
  * the next morning. Only what still holds, for someone who may still see it, is in the email.
  */
-import type { NotificationKind, NotificationSettings, TeamRecord } from '../../../shared/types/api'
+import type { ManagerRole, NotificationKind, NotificationSettings, TeamRecord, TeamRef } from '../../../shared/types/api'
 import { NOTIFICATION_KINDS } from '../../../shared/validation/constants'
 import type { PracticeNews, ResultNews, Waiting } from '../../notifications/rules'
 import { connQuery, exec, getPool, query, queryOne, withTransaction } from '../../utils/db'
 import { list } from '../statements'
 import { isCoach, isMember, isOnRoster } from './hub'
+import { mayDecide } from './teamRequests'
 
 // ---------------------------------------------------------------- choices
 
@@ -374,6 +375,49 @@ export async function eventFacts(kind: 'practices' | 'rosters', userId: string, 
   return rows.map((e) => ({
     id: e.id, title: e.title, startDate: e.start_date, endDate: e.end_date, startTime: e.start_time?.slice(0, 5) ?? null, endTime: e.end_time?.slice(0, 5) ?? null,
     location: e.location, team: { slug: e.team_slug, schoolName: e.school_name },
+  }))
+}
+
+/** Requests to manage a team that were decided, for whoever made them, and ones waiting, for everyone who can decide them. */
+export async function requestNews(newsSince: Date): Promise<{ userId: string; requestId: number; toReview: boolean }[]> {
+  const rows = await query<{ user_id: string; request_id: number; to_review: 0 | 1 }>(
+    `SELECT q.user_id, q.id AS request_id, 0 AS to_review FROM team_requests q
+      WHERE q.status IN ('approved', 'rejected') AND q.decided_at >= ? AND NOT (q.decided_by <=> q.user_id)
+     UNION
+     SELECT u.id, q.id, 1 FROM team_requests q
+       JOIN \`user\` u ON u.id <> q.user_id AND (${mayDecide('u.id')})
+      WHERE q.status = 'pending' AND q.created_at >= ?`,
+    [newsSince, newsSince],
+  )
+  return rows.map((r) => ({ userId: r.user_id, requestId: r.request_id, toReview: !!r.to_review }))
+}
+
+export interface RequestFact {
+  id: number
+  /** Their own request, which has been decided, or null for one waiting for them. */
+  outcome: 'approved' | 'rejected' | null
+  team: TeamRef
+  /** What they asked to be, or were made. */
+  role: ManagerRole
+  note: string
+  by: { name: string; email: string }
+}
+
+/** Of these requests, the user's own that have been decided and the ones they can decide. */
+export async function requestFacts(userId: string, requestIds: number[]): Promise<RequestFact[]> {
+  const rows = await query<{
+    id: number; status: 'pending' | 'approved' | 'rejected'; slug: string; school_name: string; role: ManagerRole; note: string; name: string; email: string
+  }>(
+    `SELECT q.id, q.status, t.slug, t.school_name, COALESCE(m.role, q.role) AS role, q.note, u.name, u.email
+       FROM team_requests q JOIN teams t ON t.id = q.team_id JOIN \`user\` u ON u.id = q.user_id
+       LEFT JOIN team_managers m ON m.team_id = q.team_id AND m.user_id = q.user_id
+      WHERE q.id IN (?) AND q.status <> 'withdrawn' AND (q.status <> 'approved' OR m.user_id IS NOT NULL) AND IF(q.status = 'pending', ${mayDecide('?')}, q.user_id = ?)
+      ORDER BY q.created_at, q.id`,
+    [list(requestIds), userId, userId, userId],
+  )
+  return rows.map((q) => ({
+    id: q.id, outcome: q.status === 'pending' ? null : q.status, team: { slug: q.slug, schoolName: q.school_name }, role: q.role, note: q.note,
+    by: { name: q.name, email: q.email },
   }))
 }
 

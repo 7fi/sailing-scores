@@ -51,6 +51,8 @@ async function removeSailor(s: { id: number; name: string }) {
 
 // ---------------------------------------------------------------- managers
 const managerAction = useAction()
+/** Coaches see the notes other coaches share, so only they and site admins can make one. */
+const roles = computed(() => MANAGER_ROLES.filter((r) => r !== 'coach' || canMakeCoach(me.value, team.value)))
 const manager = reactive({ email: '', role: 'manager' as ManagerRole })
 async function addManager() {
   if (await managerAction.run(() => addTeamManager(team.value, manager))) {
@@ -79,6 +81,7 @@ async function removeManager(m: { userId: string; name: string }) {
     />
 
     <ClaimsToReview :team="team" class="mb-4" @decided="refreshRoster()" />
+    <TeamRequests :team="team" class="mb-4" @decided="refreshManagers()" />
 
     <div class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <section class="min-w-0">
@@ -161,13 +164,13 @@ async function removeManager(m: { userId: string; name: string }) {
           <form class="mt-1.5 flex gap-1.5" @submit.prevent="addManager">
             <input v-model="manager.email" type="email" required placeholder="Email of an account" aria-label="Manager email" class="input min-w-0 flex-1" />
             <select v-model="manager.role" class="input" aria-label="Role">
-              <option v-for="r in MANAGER_ROLES" :key="r" :value="r" class="capitalize">{{ r[0]!.toUpperCase() + r.slice(1) }}</option>
+              <option v-for="r in roles" :key="r" :value="r" class="capitalize">{{ r[0]!.toUpperCase() + r.slice(1) }}</option>
             </select>
             <button type="submit" class="btn" :disabled="managerAction.pending.value">Add</button>
           </form>
           <p class="mt-1 text-xs text-slate-500">
             Managers edit the roster and RP, approve sailor claims, create regattas and score the ones the team hosts. Adding an
-            existing manager changes their role.
+            existing manager changes their role.<template v-if="!canMakeCoach(me, team)"> Only a coach or a site admin can add a coach.</template>
           </p>
           <FormErrors :errors="managerAction.errors.value" class="mt-1" />
         </section>

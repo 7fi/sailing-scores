@@ -6,6 +6,7 @@ import type { AccountOverview, ClaimToReview, Me, TeamRef } from '../../../share
 import { SCORES, isSiteAdmin, managedTeams } from './access'
 import { hubsOf } from './hub'
 import { summariesByIds } from './regattas'
+import { openRequests, requestsWaiting } from './teamRequests'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
 /** Pending claims on sailors whose current team the user manages (every one for admins). Takes [isAdmin, userId]. */
@@ -16,7 +17,7 @@ const CLAIMS_TO_REVIEW = `
 
 export async function accountSummary(user: NonNullable<Me['user']>): Promise<Omit<Me, 'canEmail'>> {
   const isAdmin = await isSiteAdmin(user.id)
-  const [teams, sailor, claim, hubs, following, claimsWaiting] = await Promise.all([
+  const [teams, sailor, claim, hubs, following, claimsWaiting, asked, requests] = await Promise.all([
     managedTeams(user.id),
     queryOne<{ slug: string; name: string }>(
       "SELECT slug, CONCAT(first_name, ' ', last_name) AS name FROM sailors WHERE user_id = ?",
@@ -39,6 +40,8 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Omi
       `SELECT t.slug AS team, COUNT(*) AS count ${CLAIMS_TO_REVIEW} GROUP BY t.slug`,
       [isAdmin, user.id],
     ),
+    openRequests(user.id),
+    requestsWaiting(user.id),
   ])
   return {
     user,
@@ -49,6 +52,8 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Omi
     hubs,
     following: following.map((f) => f.slug),
     claimsWaiting,
+    asked,
+    requestsWaiting: requests,
   }
 }
 

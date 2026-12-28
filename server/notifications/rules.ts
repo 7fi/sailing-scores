@@ -109,10 +109,13 @@ export const things = {
   reminder: (eventId: number) => `event:${eventId}:reminder`,
   decided: (claimId: number) => `claim:${claimId}`,
   toReview: (claimId: number) => `claim:${claimId}:review`,
+  requestDecided: (requestId: number) => `request:${requestId}`,
+  requestToReview: (requestId: number) => `request:${requestId}:review`,
 }
 
-/** The regatta, event or claim a thing is about. */
+/** The regatta, event, claim or request a thing is about. */
 export const thingId = (thing: string) => Number(thing.split(':')[1])
+export const isAboutRequest = (thing: string) => thing.startsWith('request:')
 
 // ---------------------------------------------------------------- when it goes out
 

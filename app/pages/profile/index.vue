@@ -137,6 +137,7 @@ async function changePassword() {
 
     <template #main>
       <ClaimsToReview />
+      <TeamRequests />
       <section>
         <SectionHeading>
           Regattas you score
@@ -180,6 +181,12 @@ async function changePassword() {
           sailor profile. Your results then show here.
         </p>
         <FormErrors :errors="claimAction.errors.value" />
+      </section>
+      <section v-if="me.asked.length">
+        <SectionHeading>Teams you asked to manage</SectionHeading>
+        <ul class="text-[13px]">
+          <li v-for="t in me.asked" :key="t.slug"><TeamLink :team="t" size="xs" /> <span class="text-slate-500">as {{ t.role }}, waiting for an answer</span></li>
+        </ul>
       </section>
       <NotificationSettings v-if="me.canEmail" />
       <section>
