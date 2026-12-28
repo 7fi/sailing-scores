@@ -14,6 +14,9 @@ import { divisionFills } from '~/utils/labels'
 const props = defineProps<{ regatta: RegattaSummary; standings: StandingRow[]; progression: Progression }>()
 
 const divisions = computed(() => DIVISIONS.slice(0, props.regatta.divisionCount) as Division[])
+const multi = computed(() => divisions.value.length > 1)
+/** "team" or, at a singlehanded regatta, "sailor". */
+const who = computed(() => (props.regatta.singlehanded ? 'sailor' : 'team'))
 const entryById = computed(() => new Map(props.progression.entries.map((e) => [e.entryId, e])))
 
 const rows = computed(() =>
@@ -30,7 +33,7 @@ const rows = computed(() =>
       for (const f of finishes) {
         const key = `${f.division}${f.points}${f.code ? '*' : ''}`
         const dot = dots.get(key) ?? { division: f.division, points: f.points, hollow: !!f.code, races: [] }
-        dot.races.push(`${f.number}${f.division}${f.code ? ` (${f.code})` : ''}`)
+        dot.races.push(`${f.number}${multi.value ? f.division : ''}${f.code ? ` (${f.code})` : ''}`)
         dots.set(key, dot)
       }
       return { standing: s, finishes, average, usual: middleHalf(finishes.map((f) => f.points)), dots: [...dots.entries()] }
@@ -75,9 +78,7 @@ const usualText = (r: Row) => {
 const example = computed(() => {
   const r = rows.value[0]
   if (!r?.usual) return null
-  const s = r.standing
-  const boat = props.standings.filter((o) => o.team.slug === s.team.slug).length > 1 ? s.entryName.match(/\d+$/)?.[0] : null
-  return `${s.team.schoolName}${boat ? ` ${boat}` : ''} usually finished ${usualText(r).replace('–', ' to ')}.`
+  return `${shortEntryName(r.standing, props.standings)} usually finished ${usualText(r).replace('–', ' to ')}.`
 })
 const cols = 'grid-cols-[7.5rem_minmax(0,1fr)_4rem_1.75rem] sm:grid-cols-[11rem_minmax(0,1fr)_4.25rem_2rem]'
 const hovered = ref<number | null>(null)
@@ -87,11 +88,11 @@ const hovered = ref<number | null>(null)
   <section>
     <SectionHeading>Every finish</SectionHeading>
     <p class="mb-1 text-[13px] text-slate-700">
-      Each row is one team's races, best finishes on the left. The shaded part is its usual range: the middle half of its races.
+      Each row is one {{ who }}'s races, best finishes on the left. The shaded part is its usual range: the middle half of its races.
       {{ example }}
     </p>
     <div class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600">
-      <span v-for="d in divisions" :key="d" class="inline-flex items-center gap-1">
+      <span v-for="d in multi ? divisions : []" :key="d" class="inline-flex items-center gap-1">
         <span class="size-2 rounded-full" :style="{ background: divisionFills[d] }" />{{ d }} Division
       </span>
       <span v-if="most > 1" class="inline-flex items-center gap-1">
@@ -121,8 +122,8 @@ const hovered = ref<number | null>(null)
         <span class="flex min-w-0 items-center gap-1 text-xs">
           <span class="w-4 shrink-0 text-right font-semibold tabular-nums">{{ r.standing.position }}</span>
           <TeamBurgee :slug="r.standing.team.slug" size="xs" />
-          <span class="truncate">{{ r.standing.team.schoolName }}</span>
-          <span v-if="/\d$/.test(r.standing.entryName)" class="shrink-0 text-slate-500">{{ r.standing.entryName.match(/\d+$/)![0] }}</span>
+          <span class="truncate">{{ r.standing.sailor?.name ?? r.standing.team.schoolName }}</span>
+          <span v-if="!r.standing.sailor && /\d$/.test(r.standing.entryName)" class="shrink-0 text-slate-500">{{ r.standing.entryName.match(/\d+$/)![0] }}</span>
         </span>
         <span class="rounded bg-slate-100 px-2">
           <span class="relative block" :style="{ height: `${trackH}px` }">
@@ -159,6 +160,6 @@ const hovered = ref<number | null>(null)
         <span class="text-right text-xs text-slate-600 tabular-nums">{{ r.average != null ? pts(Math.round(r.average * 10) / 10) : '–' }}</span>
       </div>
     </div>
-    <p class="mt-1 text-xs text-slate-500">A short shaded part is a consistent team; a long one mixed good races with bad. Teams are in finishing order.</p>
+    <p class="mt-1 text-xs text-slate-500">A short shaded part is a consistent {{ who }}; a long one mixed good races with bad. They're in finishing order.</p>
   </section>
 </template>

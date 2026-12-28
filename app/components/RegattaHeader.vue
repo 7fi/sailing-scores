@@ -14,7 +14,8 @@ const { data: access } = useRegattaAccess(() => props.regatta, !!me.value.user &
 const tabs = computed(() => [
   { to: base.value, label: 'Standings', exact: true },
   { to: `${base.value}/full-scores`, label: 'Full scores', exact: true },
-  { to: `${base.value}/sailors`, label: 'Sailors', exact: true },
+  // At a singlehanded regatta the standings already say who sailed.
+  ...(props.regatta.singlehanded ? [] : [{ to: `${base.value}/sailors`, label: 'Sailors', exact: true }]),
   { to: `${base.value}/rotation`, label: 'Rotation', exact: true },
   { to: `${base.value}/notices`, label: 'Notice board', exact: true },
   ...(props.manage || access.value?.manage ? [{ to: `${base.value}/manage`, label: 'Manage', exact: false }] : []),
@@ -27,6 +28,7 @@ const details = computed(() => {
     r.participant === 'women' && !/women/i.test(r.name) ? "Women's" : null,
     r.boatClass,
     r.scoring === 'combined' ? 'Combined divisions' : null,
+    r.singlehanded ? (/single\s?-?hand/i.test(r.name) ? null : 'Singlehanded') : r.divisionCount === 1 ? 'One division' : null,
     r.scoring === 'team' && !/team rac/i.test(r.name) ? 'Team racing' : null,
   ].filter((d): d is string => !!d)
 })

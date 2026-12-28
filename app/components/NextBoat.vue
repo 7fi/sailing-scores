@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { boatAhead, type Rotation } from '~~/shared/scoring/rotation'
 import type { Division } from '~~/shared/scoring/types'
-import type { MyBoat, TeamRef } from '~~/shared/types/api'
+import type { MyBoat, RegattaRotation } from '~~/shared/types/api'
 
 /**
  * "Your next boat: 13" for the signed-in sailor, in large text. Until they're on the record of
@@ -9,7 +9,7 @@ import type { MyBoat, TeamRef } from '~~/shared/types/api'
  */
 const props = defineProps<{
   boats: MyBoat[]
-  entries: { id: number; name: string; team: TeamRef }[]
+  entries: RegattaRotation['entries']
   rotation: Rotation
   /** The next race to sail in each division. */
   next: Partial<Record<Division, number>>
@@ -42,7 +42,7 @@ const oneDivision = computed(() => props.rotation.divisions.length === 1)
           <SailNumber :sail="b.sail" :color="b.color" />
         </p>
         <p class="text-[13px] text-slate-600">
-          <template v-if="several">{{ b.entry.name }} · </template>Race {{ b.race }}{{ oneDivision ? '' : b.division }}<template v-if="b.then">, then {{ b.then.sail }} from race {{ b.then.race }}</template>
+          <template v-if="several">{{ b.entry.sailor?.name ?? b.entry.name }} · </template>Race {{ b.race }}{{ oneDivision ? '' : b.division }}<template v-if="b.then">, then {{ b.then.sail }} from race {{ b.then.race }}</template>
         </p>
       </div>
     </div>

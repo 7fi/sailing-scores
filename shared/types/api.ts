@@ -4,7 +4,7 @@
  */
 import type { Division, FinishCode } from '../scoring'
 import type { Rotation } from '../scoring/rotation'
-import type { RankingList } from '../utils/rankings'
+import type { RankingList, SailorList } from '../utils/rankings'
 import type { AlsoSailing } from '../validation/rp'
 
 export type RegattaStatus = 'scheduled' | 'in_progress' | 'final'
@@ -34,6 +34,13 @@ export interface TeamRef {
   schoolName: string
 }
 
+/** The one sailor of an entry at a singlehanded regatta. */
+export interface EntrySailor {
+  slug: string
+  name: string
+  gradYear: number | null
+}
+
 /** What a regatta looks like in any list (home, season, venue, team pages). */
 export interface RegattaSummary {
   id: number
@@ -48,6 +55,8 @@ export interface RegattaSummary {
   participant: 'coed' | 'women'
   /** Always 3 in team racing: the boats each team sails in a race. */
   divisionCount: number
+  /** One division of boats with one sailor in each, so an entry is a person. A school can have several. */
+  singlehanded: boolean
   entryCount: number
   racesCounted: number
   /** Coordinates are null for venues whose location isn't set. */
@@ -106,7 +115,7 @@ export interface TeamRotationRace extends TeamRace {
 export interface RegattaRotation {
   regatta: RegattaSummary
   /** Alphabetical, the default sail order. */
-  entries: { id: number; name: string; team: TeamRef }[]
+  entries: { id: number; name: string; team: TeamRef; sailor?: EntrySailor | null }[]
   /** Null for team racing, which has `teamRacing` instead. */
   rotation: Rotation | null
   teamRacing: { rounds: TeamRacing['rounds']; races: TeamRotationRace[] } | null
@@ -153,6 +162,8 @@ export interface StandingRow {
   entryId: number
   entryName: string
   team: TeamRef
+  /** Singlehanded only: who it is, or null if that isn't known yet. */
+  sailor?: EntrySailor | null
   position: number | null
   points: number | null
   tiebreakNote: string | null
@@ -221,6 +232,8 @@ export interface TeamRegatta {
   regatta: RegattaSummary
   entries: {
     name: string
+    /** Singlehanded only. */
+    sailor?: EntrySailor | null
     position: number | null
     points: number | null
     divisions: Partial<Record<Division, { position: number; points: number }>>
@@ -230,10 +243,10 @@ export interface TeamRegatta {
 }
 
 export interface SailorResult {
-  regatta: { slug: string; season: string; name: string; startDate: string; status: RegattaStatus; entryCount: number }
+  regatta: { slug: string; season: string; name: string; startDate: string; status: RegattaStatus; entryCount: number; singlehanded: boolean }
   entryName: string
   team: TeamRef
-  /** Null in team racing, where a sailor's races are all together: teams don't keep to one boat. */
+  /** Null where there's only one, and in team racing, where teams don't keep to one boat. */
   division: Division | null
   role: 'skipper' | 'crew'
   /** Team racing only: how the team did in this sailor's races, leaving out sail-offs. */
@@ -244,6 +257,7 @@ export interface SailorResult {
   lineups: Lineup[]
   /** Team racing only: the same races, against whom and how they went. */
   teamRaces?: SailorTeamRacing['races']
+  /** Null without a division. */
   divisionPosition: number | null
   overallPosition: number | null
 }
@@ -252,6 +266,7 @@ export interface SailorResult {
 export interface StandingNeighbor {
   team: TeamRef
   entryName: string
+  sailor?: EntrySailor | null
   position: number | null
   points: number
   gap: number
@@ -417,12 +432,13 @@ export interface ManageRegatta {
     boatClassId: number | null
     scoring: 'standard' | 'combined'
     divisionCount: number
+    singlehanded: boolean
     participant: 'coed' | 'women'
     type: RegattaType
     hostTeamIds: number[]
   }
   finalizedAt: string | null
-  entries: { id: number; name: string; team: TeamRef & { id: number } }[]
+  entries: { id: number; name: string; team: TeamRef & { id: number }; sailor?: EntrySailor | null }[]
   scorers: { userId: string; name: string; email: string }[]
   races: { division: Division; number: number; counted: boolean }[]
   finishes: ManageFinish[]
@@ -441,6 +457,14 @@ export interface ManageRp {
   lines: Partial<Record<Division, { sailorId: number; role: 'skipper' | 'crew'; races: number[] }[]>>
   /** Sailors on the roster who are down for another boat here, or for another regatta on the same days. */
   elsewhere: AlsoSailing[]
+}
+
+/** For naming the sailors at a singlehanded regatta. */
+export interface ManageEntrySailors {
+  /** Entries whose sailor this user may choose. */
+  entries: { id: number; name: string; team: TeamRef; sailorId: number | null }[]
+  /** Who can sail for each of those teams this season, by the team's slug. */
+  rosters: Record<string, ManageRp['roster']>
 }
 
 export interface TeamManagers {
@@ -582,16 +606,16 @@ export interface RatingChange {
   points: number
 }
 
-/** A sailor's rankings as a skipper or as a crew. */
+/** A sailor's rankings as a skipper, as a crew or singlehanded. */
 export interface SailorRole {
-  list: 'skippers' | 'crews'
+  list: SailorList
   /** In the latest rankings. Null when they aren't in them, as after graduating. */
   now:
     | (Rated & {
         /** In the last 12 months. */
         races: number
         team: TeamRef
-        /** These add up to the rating, counting from 1500 for skippers and 0 for crews. */
+        /** These add up to the rating, counting from 0 for crews and 1500 for the others. */
         parts: { own: number; team: number; skippers: number | null }
       })
     | null

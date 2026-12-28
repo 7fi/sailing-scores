@@ -31,6 +31,7 @@ export function placing(
     r && {
       team: r.s.team,
       entryName: r.s.entryName,
+      ...(r.s.sailor ? { sailor: r.s.sailor } : {}),
       position: r.p.position,
       points: r.p.points,
       gap: round1(Math.abs(r.p.points - me.points)),
@@ -76,7 +77,9 @@ function entryRegatta(data: RegattaData, entryId: number, own: Set<string>): Sai
   const { summary, standings, scores } = data
   const entry = standings.find((s) => s.entryId === entryId)
   if (!entry) return null
-  const rp = data.rp.filter((r) => r.entryId === entryId)
+  const inRp = data.rp.filter((r) => r.entryId === entryId)
+  // Before a singlehanded regatta's first race there's no RP, but who each boat is may be known.
+  const rp: RpRow[] = !inRp.length && entry.sailor ? [{ entryId, division: 'A', role: 'skipper', sailor: entry.sailor, races: [] }] : inRp
   const about = {
     regatta: summary,
     when: data.when,
@@ -94,7 +97,7 @@ function entryRegatta(data: RegattaData, entryId: number, own: Set<string>): Sai
     const aboard = new Set(rows.filter((r) => own.has(r.sailor.slug)).flatMap((r) => r.races))
     return {
       division,
-      lineups: lineups(rows, own),
+      lineups: inRp.length ? lineups(rows, own) : [{ races: [], sailors: rows.map((r) => ({ ...r.sailor, role: r.role, own: own.has(r.sailor.slug) })) }],
       races: scores.races
         .filter((r) => r.division === division)
         .sort((a, b) => a.number - b.number)
@@ -141,16 +144,17 @@ function sailorTeamRacing(racing: TeamRacing, standings: StandingRow[], entry: S
 /**
  * One regatta from a sailor's point of view, built from the regatta's public data. When the
  * sailor isn't in the RP, `teamSlugs` are the teams they sail for: if one of those is entered
- * and hasn't posted any sailors, the regatta still shows, without boats.
+ * and hasn't posted any sailors (or at a singlehanded regatta, not all), the regatta still shows, without boats.
  */
 export function sailorRegatta(input: RegattaData & { slug: string; teamSlugs: string[] }): SailorRegatta | null {
   const { slug, standings, rp } = input
-  const mine = rp.find((r) => r.sailor.slug === slug)
+  const entryId = rp.find((r) => r.sailor.slug === slug)?.entryId ?? standings.find((s) => s.sailor?.slug === slug)?.entryId
 
-  if (!mine) {
+  if (entryId == null) {
     const teamEntries = standings.filter((s) => input.teamSlugs.includes(s.team.slug))
     const team = teamEntries[0]?.team
-    if (!team || rp.some((r) => teamEntries.some((s) => s.entryId === r.entryId))) return null
+    const posted = input.summary.singlehanded ? teamEntries.every((s) => s.sailor) : rp.some((r) => teamEntries.some((s) => s.entryId === r.entryId))
+    if (!team || posted) return null
     const best = [...teamEntries].sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity))[0]!
     return {
       regatta: input.summary,
@@ -164,7 +168,7 @@ export function sailorRegatta(input: RegattaData & { slug: string; teamSlugs: st
     }
   }
 
-  return entryRegatta(input, mine.entryId, new Set([slug]))
+  return entryRegatta(input, entryId, new Set([slug]))
 }
 
 /**
@@ -172,7 +176,10 @@ export function sailorRegatta(input: RegattaData & { slug: string; teamSlugs: st
  * with any of `slugs` aboard, best placed first. Followed sailors in the same boat share it.
  */
 export function followedRegattas(slugs: Set<string>, data: RegattaData): SailorRegatta[] {
-  const entryIds = new Set(data.rp.filter((r) => slugs.has(r.sailor.slug)).map((r) => r.entryId))
+  const entryIds = new Set([
+    ...data.rp.filter((r) => slugs.has(r.sailor.slug)).map((r) => r.entryId),
+    ...data.standings.filter((s) => s.sailor && slugs.has(s.sailor.slug)).map((s) => s.entryId),
+  ])
   return [...entryIds]
     .map((id) => entryRegatta(data, id, slugs))
     .filter((r) => r != null)

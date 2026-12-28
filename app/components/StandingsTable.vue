@@ -7,12 +7,13 @@ import { pts } from '~~/shared/utils/format'
 const props = defineProps<{ regatta: RegattaSummary; standings: StandingRow[] }>()
 
 const divisions = computed(() => DIVISIONS.slice(0, props.regatta.divisionCount))
+const single = computed(() => props.regatta.singlehanded)
 const scored = computed(() => props.standings.some((s) => s.position != null))
 const notes = computed(() => props.standings.filter((s) => s.tiebreakNote))
 
 const columns = computed<Column<StandingRow>[]>(() => [
   { key: 'position', label: '#', sort: (r) => r.position, align: 'right' },
-  { key: 'team', label: 'Team', sort: (r) => r.team.schoolName },
+  { key: 'team', label: single.value ? 'Sailor' : 'Team', sort: (r) => r.sailor?.name ?? r.team.schoolName },
   ...(props.regatta.divisionCount > 1
     ? divisions.value.map((d) => ({
         key: `div-${d}`,
@@ -28,15 +29,15 @@ const columns = computed<Column<StandingRow>[]>(() => [
 <template>
   <div>
     <p v-if="!scored && standings.length" class="mb-1 text-[13px] text-slate-500">
-      No races scored yet. Standings appear once every division has finished a race.
+      No races scored yet.<template v-if="divisions.length > 1"> Standings appear once every division has finished a race.</template>
     </p>
-    <DataTable :columns="columns" :rows="standings" :row-key="(r) => r.entryId" :row-link="(r) => `/teams/${r.team.slug}`" fit>
+    <DataTable :columns="columns" :rows="standings" :row-key="(r) => r.entryId" :row-link="(r) => (r.sailor ? `/profile/${r.sailor.slug}` : `/teams/${r.team.slug}`)" fit>
       <template #cell-position="{ row }">
         <span class="font-semibold tabular-nums">{{ row.position ?? '–' }}</span>
       </template>
       <template #cell-team="{ row }">
         <span class="flex items-center sm:pr-4 sm:whitespace-nowrap">
-          <TeamLink :team="row.team" :suffix="row.entryName" stack />
+          <EntryLink :team="row.team" :name="row.entryName" :sailor="row.sailor" stack />
           <sup v-if="row.tiebreakNote" class="ml-0.5 text-navy-500" :title="row.tiebreakNote">*</sup>
         </span>
       </template>
@@ -55,11 +56,11 @@ const columns = computed<Column<StandingRow>[]>(() => [
       <template #cell-total="{ row }">
         <span class="font-semibold tabular-nums">{{ pts(row.points) || '–' }}</span>
       </template>
-      <template #empty>No teams entered yet.</template>
+      <template #empty>{{ single ? 'Nobody' : 'No teams' }} entered yet.</template>
     </DataTable>
     <ul v-if="notes.length" class="mt-1.5 space-y-px text-xs text-slate-500">
       <li v-for="n in notes" :key="n.entryId">
-        <span class="text-slate-700">* {{ n.team.schoolName }} {{ n.entryName }}:</span> {{ n.tiebreakNote }}
+        <span class="text-slate-700">* {{ entryText({ ...n, name: n.entryName }) }}:</span> {{ n.tiebreakNote }}
       </li>
     </ul>
   </div>

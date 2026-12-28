@@ -1,8 +1,8 @@
 import type { Division, FinishCode } from '../../../shared/scoring'
 import { query, queryOne } from '../../utils/db'
-import type { FullScores, RegattaStatus, RegattaSummary, RegattaType, RpRow, Scoring, StandingRow, TeamRef } from '../../../shared/types/api'
+import type { EntrySailor, FullScores, RegattaStatus, RegattaSummary, RegattaType, RpRow, Scoring, StandingRow, TeamRef } from '../../../shared/types/api'
 import { teamRacing } from './teamRacing'
-import { parseTeamRef, parseTeamRefs, teamRefJson } from './teamRef'
+import { entrySailorJson, parseEntrySailor, parseTeamRef, parseTeamRefs, teamRefJson } from './teamRef'
 
 interface SummaryRow {
   id: number
@@ -16,6 +16,7 @@ interface SummaryRow {
   scoring: Scoring
   participant: 'coed' | 'women'
   division_count: number
+  singlehanded: 0 | 1
   entry_count: number
   races_counted: number
   venue_slug: string | null
@@ -30,7 +31,7 @@ interface SummaryRow {
 /** Shared SELECT for regatta lists. Callers append a fixed WHERE/ORDER clause; values go in params. */
 const SUMMARY_SELECT = `
   SELECT r.id, r.slug, s.slug AS season_slug, r.name, r.start_date, r.end_date, r.status, r.type,
-         r.scoring, r.participant, r.division_count, r.entry_count, r.races_counted,
+         r.scoring, r.participant, r.division_count, r.singlehanded, r.entry_count, r.races_counted,
          v.slug AS venue_slug, v.name AS venue_name, v.latitude AS venue_latitude, v.longitude AS venue_longitude, b.name AS boat_class,
          (SELECT JSON_ARRAYAGG(${teamRefJson('t')})
             FROM regatta_hosts h JOIN teams t ON t.id = h.team_id
@@ -57,6 +58,7 @@ export function toSummary(row: SummaryRow): RegattaSummary {
     scoring: row.scoring,
     participant: row.participant,
     divisionCount: row.division_count,
+    singlehanded: !!row.singlehanded,
     entryCount: row.entry_count,
     racesCounted: row.races_counted,
     venue: row.venue_slug
@@ -132,6 +134,8 @@ export async function standings(regattaId: number): Promise<StandingRow[]> {
       name: string
       team_slug: string
       school_name: string
+      singlehanded: 0 | 1
+      sailor: EntrySailor | string | null
       position: number | null
       points: number | null
       wins: number | null
@@ -141,9 +145,11 @@ export async function standings(regattaId: number): Promise<StandingRow[]> {
       tiebreak_note: string | null
     }
   >(
-    `SELECT e.id, e.name, t.slug AS team_slug, t.school_name, er.position, er.points, er.wins, er.losses, er.ties, er.rank_group, er.tiebreak_note
+    `SELECT e.id, e.name, t.slug AS team_slug, t.school_name, r.singlehanded, ${entrySailorJson('s')} AS sailor, er.position, er.points, er.wins, er.losses, er.ties, er.rank_group, er.tiebreak_note
        FROM entries e
+       JOIN regattas r ON r.id = e.regatta_id
        JOIN teams t ON t.id = e.team_id
+       LEFT JOIN sailors s ON s.id = e.sailor_id
        LEFT JOIN entry_results er ON er.entry_id = e.id
       WHERE e.regatta_id = ?
       ORDER BY er.position IS NULL, er.position, t.school_name, e.name`,
@@ -171,6 +177,7 @@ export async function standings(regattaId: number): Promise<StandingRow[]> {
     entryId: e.id,
     entryName: e.name,
     team: { slug: e.team_slug, schoolName: e.school_name },
+    ...(e.singlehanded ? { sailor: parseEntrySailor(e.sailor) } : {}),
     position: e.position,
     points: e.points,
     tiebreakNote: e.tiebreak_note,

@@ -24,12 +24,12 @@ export async function followingFeed(userId: string, today: string): Promise<Foll
   const [people, current, unposted, recent] = await Promise.all([
     followedPeople(userId),
     query<{ id: number }>(
-      `SELECT DISTINCT r.id FROM follows f
-         JOIN rp_entries rp ON rp.sailor_id = f.sailor_id
-         JOIN entries e ON e.id = rp.entry_id
-         JOIN regattas r ON r.id = e.regatta_id
-        WHERE f.follower_id = ? AND r.start_date <= ? AND r.end_date >= ?`,
-      [userId, weeks[1].end, weeks[0].start],
+      `SELECT r.id FROM regattas r
+        WHERE r.start_date <= ? AND r.end_date >= ?
+          AND EXISTS(SELECT 1 FROM entries e JOIN follows f ON f.follower_id = ?
+                      WHERE e.regatta_id = r.id
+                        AND (e.sailor_id = f.sailor_id OR EXISTS(SELECT 1 FROM rp_entries rp WHERE rp.entry_id = e.id AND rp.sailor_id = f.sailor_id)))`,
+      [weeks[1].end, weeks[0].start, userId],
     ).then((rows) => cards(userId, rows.map((r) => r.id), weeks)),
     unpostedEntries(userId, weeks),
     followedRecent(userId, today),
@@ -146,11 +146,12 @@ async function unpostedEntries(userId: string, weeks: Weeks): Promise<FollowedEn
        FROM follows f
        JOIN sailors s ON s.id = f.sailor_id
        JOIN regattas r ON r.start_date <= ? AND r.end_date >= ?
-       JOIN entries e ON e.regatta_id = r.id AND ${MAY_SAIL_FOR}
+       JOIN entries e ON e.regatta_id = r.id AND e.sailor_id IS NULL AND ${MAY_SAIL_FOR}
        JOIN teams t ON t.id = e.team_id
        LEFT JOIN entry_results er ON er.entry_id = e.id
       WHERE f.follower_id = ?
         AND NOT (r.participant = 'women' AND s.gender <=> 'M')
+        AND NOT EXISTS(SELECT 1 FROM entries o WHERE o.regatta_id = r.id AND o.sailor_id = s.id)
         AND NOT EXISTS(SELECT 1 FROM entries o JOIN rp_entries rp ON rp.entry_id = o.id
                         WHERE o.regatta_id = r.id AND o.team_id = e.team_id)
         AND NOT EXISTS(SELECT 1 FROM rp_entries rp JOIN entries o ON o.id = rp.entry_id JOIN regattas x ON x.id = o.regatta_id

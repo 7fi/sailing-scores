@@ -62,6 +62,6 @@ export function penaltyText(amount: string): string {
 /** Whether a penalty is on a team's record rather than on a boat in a race. */
 export const onRecord = (p: { amount: string }) => /\b(win|loss)/i.test(p.amount)
 
-/** What someone sailed at a regatta, in few words: "A skipper", or "skipper, 8–1 team racing". */
-export const boatText = (r: Pick<SailorResult, 'division' | 'role' | 'record'>) =>
-  r.record ? `${r.role}, ${recordText(r.record)} team racing` : `${r.division} ${r.role}`
+/** What someone sailed at a regatta, in few words: "A skipper", "singlehanded", or "skipper, 8–1 team racing". */
+export const boatText = (r: Pick<SailorResult, 'division' | 'role' | 'record' | 'regatta'>) =>
+  r.record ? `${r.role}, ${recordText(r.record)} team racing` : r.regatta.singlehanded ? 'singlehanded' : [r.division, r.role].filter(Boolean).join(' ')
