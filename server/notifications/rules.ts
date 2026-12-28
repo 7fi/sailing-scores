@@ -15,8 +15,10 @@ export const NEWS_HOURS = 48
 /** Nothing goes out from 22:00 to 8:00, except about claims, where someone is waiting on someone else. */
 const QUIET = { from: 22, to: 8 }
 const ANY_HOUR: NotificationKind[] = ['claims']
-/** A reminder this soon after the first email about a practice would be nagging. */
-const REMINDER_GAP_HOURS = 12
+/** A reminder this soon after the last email about a practice would be nagging. */
+export const REMINDER_GAP_HOURS = 12
+/** How often a manager can remind people about one practice: this many times, and this many hours apart. */
+export const NUDGES = { most: 3, gapHours: 24 }
 /**
  * Minutes without anything more of a kind before what there is goes out. Regattas become final one by one over
  * a Sunday evening, and a manager may add practices or people one at a time; each should be one email.
@@ -54,6 +56,9 @@ export function isQuiet(clock: Clock): boolean {
   return hour >= QUIET.from || hour < QUIET.to
 }
 
+/** A moment as people there would say it. */
+export const localTime = (now: Date, timeZone: string) => ({ date: today({ now, timeZone }), time: timeOfDay({ now, timeZone }) })
+
 // ---------------------------------------------------------------- what is news
 
 export interface ResultNews {
@@ -81,6 +86,8 @@ export interface PracticeNews {
   silent: boolean
   /** When they were put on its roster, unless it's for everyone. */
   addedAt: Date | null
+  /** When they last got a reminder from a manager. */
+  nudgedAt: Date | null
 }
 
 export const hasStarted = (p: Pick<PracticeNews, 'startDate' | 'startTime'>, clock: Clock) =>
@@ -90,10 +97,8 @@ export const hasStarted = (p: Pick<PracticeNews, 'startDate' | 'startTime'>, clo
 export function practiceNews(p: PracticeNews, clock: Clock): { ask: boolean; remind: boolean } {
   if (hasStarted(p, clock)) return { ask: false, remind: false }
   const asked = [p.silent ? null : p.seenAt, p.addedAt].filter((d) => d != null).sort((a, b) => b.getTime() - a.getTime())[0] ?? null
-  return {
-    ask: isNews(asked, clock),
-    remind: isDayBefore(p.startDate, clock) && !(asked && asked > hoursAgo(clock.now, REMINDER_GAP_HOURS)),
-  }
+  const justHeard = [asked, p.nudgedAt].some((at) => at && at > hoursAgo(clock.now, REMINDER_GAP_HOURS))
+  return { ask: isNews(asked, clock), remind: isDayBefore(p.startDate, clock) && !justHeard }
 }
 
 export const isDayBefore = (date: string, clock: Clock) => date === addDays(today(clock), 1)
@@ -107,14 +112,29 @@ export const things = {
   teamResult: (regattaId: number, teamId: number) => `regatta:${regattaId}:team:${teamId}`,
   event: (eventId: number) => `event:${eventId}`,
   reminder: (eventId: number) => `event:${eventId}:reminder`,
+  /** A manager's reminder. Each is a thing of its own. */
+  nudge: (eventId: number, reminderId: number) => `event:${eventId}:nudge:${reminderId}`,
   decided: (claimId: number) => `claim:${claimId}`,
   toReview: (claimId: number) => `claim:${claimId}:review`,
 }
 
 /** The regatta, event or claim a thing is about. */
 export const thingId = (thing: string) => Number(thing.split(':')[1])
+export const isNudge = (thing: string) => thing.startsWith('event:') && thing.includes(':nudge:')
 
 // ---------------------------------------------------------------- when it goes out
+
+/** The job runs this often. */
+export const EVERY_MINUTES = 5
+
+/** When something found now goes out, if nothing more of its kind comes: at the job's next run after it has settled, or once the night is over. */
+export function goesOut(kind: NotificationKind, clock: Clock): Clock & { morning: boolean } {
+  let now = new Date(clock.now.getTime() + (SETTLE_MINUTES[kind] + EVERY_MINUTES) * MINUTE)
+  const waits = () => isQuiet({ ...clock, now }) && !ANY_HOUR.includes(kind)
+  const morning = waits()
+  while (waits()) now = new Date((Math.floor(now.getTime() / (15 * MINUTE)) + 1) * 15 * MINUTE)
+  return { ...clock, now, morning }
+}
 
 export interface Waiting {
   userId: string

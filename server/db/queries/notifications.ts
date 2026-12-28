@@ -136,11 +136,14 @@ export type FoundPractice = PracticeNews & { userId: string; eventId: number }
 /** Coming practices with people who haven't answered: those tomorrow, and those that may have only just asked them. */
 export async function unansweredPractices(today: string, tomorrow: string, newsSince: Date): Promise<FoundPractice[]> {
   const rows = await query<{
-    user_id: string; event_id: number; start_date: string; start_time: string | null; seen_at: Date; silent: 0 | 1; added_at: Date | null
+    user_id: string; event_id: number; start_date: string; start_time: string | null; seen_at: Date; silent: 0 | 1; added_at: Date | null; nudged_at: Date | null
   }>(
     `SELECT p.user_id, e.id AS event_id, e.start_date, e.start_time, n.seen_at, n.silent,
             (SELECT MAX(l.added_at) FROM hub_event_roster l LEFT JOIN sailors ls ON ls.id = l.sailor_id
-              WHERE l.event_id = e.id AND (l.user_id = p.user_id OR ls.user_id = p.user_id)) AS added_at
+              WHERE l.event_id = e.id AND (l.user_id = p.user_id OR ls.user_id = p.user_id)) AS added_at,
+            -- One that's still waiting to go out counts as sent now.
+            (SELECT MAX(COALESCE(x.sent_at, UTC_TIMESTAMP())) FROM notifications x
+              WHERE x.user_id = p.user_id AND x.kind = 'practices' AND x.thing LIKE CONCAT('event:', e.id, ':nudge:%') AND x.status IN ('waiting', 'sent')) AS nudged_at
        FROM hub_events e
        JOIN team_hubs h ON h.team_id = e.team_id AND h.enabled
        JOIN notification_news n ON n.about = 'practice' AND n.ref_id = e.id
@@ -153,6 +156,7 @@ export async function unansweredPractices(today: string, tomorrow: string, newsS
   )
   return rows.map((r) => ({
     userId: r.user_id, eventId: r.event_id, startDate: r.start_date, startTime: r.start_time, seenAt: r.seen_at, silent: !!r.silent, addedAt: r.added_at,
+    nudgedAt: r.nudged_at,
   }))
 }
 

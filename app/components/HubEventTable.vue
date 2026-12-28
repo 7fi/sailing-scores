@@ -4,7 +4,7 @@ import type { Column } from '~/types/table'
 import { eventDates, timeRange } from '~~/shared/utils/calendar'
 import { dateRange } from '~~/shared/utils/format'
 import { weekOf } from '~~/shared/utils/weekend'
-import { hubEventKinds, rsvpAnswers } from '~/utils/labels'
+import { attendanceMarks, hubEventKinds, rsvpAnswers } from '~/utils/labels'
 
 /** The team's events in the order given, under a header for each Monday–Sunday week. */
 defineProps<{ events: HubEvent[]; empty: string }>()
@@ -36,13 +36,15 @@ const kind = (e: HubEvent) => {
   return e.regatta || e.kind === 'other' || e.title.toLowerCase().includes(label.toLowerCase()) ? null : label
 }
 function roster(e: HubEvent) {
+  if (e.attendance) return `${e.attendance.came} of ${e.attendance.people} came`
   if (e.asksRsvp) return `${e.goingCount} going${e.maybeCount ? `, ${e.maybeCount} maybe` : ''}`
   if (e.everyone) return 'Everyone'
   const others = e.rosterCount - (e.onRoster ? 1 : 0)
   if (e.onRoster) return others ? `You + ${others}` : 'You'
   return others ? String(others) : '–'
 }
-const canAnswer = (e: HubEvent) => e.asksRsvp && e.onRoster && e.endDate >= hub.value.today
+const isAhead = (e: HubEvent) => e.endDate >= hub.value.today
+const canAnswer = (e: HubEvent) => e.asksRsvp && e.onRoster && isAhead(e)
 </script>
 
 <template>
@@ -55,10 +57,13 @@ const canAnswer = (e: HubEvent) => e.asksRsvp && e.onRoster && e.endDate >= hub.
       ><span class="text-slate-600 tabular-nums">{{ time(row) }}</span></template
     >
     <template #cell-title="{ row }">
-      <span class="inline-flex max-w-full items-center gap-1.5">
-        <TeamBurgee v-for="h in row.regatta?.hosts" :key="h.slug" :slug="h.slug" size="xs" :label="`Host: ${h.schoolName}`" />
-        <NuxtLink :to="`${base}/events/${row.id}`" class="font-medium">{{ row.title }}</NuxtLink>
-        <span v-if="kind(row)" class="hidden text-slate-500 sm:inline">{{ kind(row) }}</span>
+      <span class="flex flex-wrap items-center gap-x-1.5">
+        <span class="inline-flex max-w-full items-center gap-1.5">
+          <TeamBurgee v-for="h in row.regatta?.hosts" :key="h.slug" :slug="h.slug" size="xs" :label="`Host: ${h.schoolName}`" />
+          <NuxtLink :to="`${base}/events/${row.id}`" class="font-medium">{{ row.title }}</NuxtLink>
+          <span v-if="kind(row)" class="hidden text-slate-500 sm:inline">{{ kind(row) }}</span>
+        </span>
+        <RideSign v-if="isAhead(row)" :ride="row.ride" />
       </span>
       <span v-if="where(row)" class="block text-xs text-slate-500 md:hidden">{{ where(row) }}</span>
     </template>
@@ -68,8 +73,10 @@ const canAnswer = (e: HubEvent) => e.asksRsvp && e.onRoster && e.endDate >= hub.
     <template #cell-roster="{ row }">
       <div class="flex flex-col gap-x-2 sm:flex-row sm:items-center">
         <HubRsvp v-if="canAnswer(row)" :event="row" menu />
-        <span v-else-if="row.answer" class="font-medium">{{ rsvpAnswers[row.answer] }}</span>
+        <!-- Next to how many came, a manager's own would read as part of the count. -->
+        <span v-else-if="!row.attendance && (row.myMark || row.answer)" class="font-medium">{{ row.myMark ? attendanceMarks[row.myMark] : rsvpAnswers[row.answer!] }}</span>
         <span :class="row.onRoster && !row.asksRsvp ? 'font-medium' : 'text-slate-600'">{{ roster(row) }}</span>
+        <NuxtLink v-if="row.toMark" :to="`${base}/events/${row.id}?mark=1`">Mark who came</NuxtLink>
       </div>
     </template>
     <template #empty>{{ empty }}</template>

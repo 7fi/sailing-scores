@@ -10,14 +10,20 @@ const EDGE = 56
  * from the keyboard). A place is any element with `data-place`; its value goes to `onDrop`.
  *
  * Built on pointer events because the browser's own drag and drop doesn't work with touch on every
- * phone. The element around the people and places needs `@touchmove="blockScroll"`.
+ * phone. The element around the people and places, `root`, needs `@touchmove="blockScroll"`. Places outside it are
+ * someone else's and don't count: a practice can have pairs and cars on one page.
  */
-export function usePersonDrag(onDrop: (person: HubPerson, place: string) => void) {
+export function usePersonDrag(root: Readonly<Ref<HTMLElement | null>>, onDrop: (person: HubPerson, place: string) => void) {
   /** Whoever is being dragged, or was clicked and is waiting for a place. */
   const held = shallowRef<HubPerson | null>(null)
   const dragging = ref(false)
   const over = ref<string | null>(null)
   const at = reactive({ x: 0, y: 0 })
+
+  const placeAt = () => {
+    const place = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>('[data-place]')
+    return place && root.value?.contains(place) ? place.dataset.place! : null
+  }
 
   let pressed: { person: HubPerson; x: number; y: number; touch: boolean } | null = null
   let hold: ReturnType<typeof setTimeout> | undefined
@@ -35,7 +41,7 @@ export function usePersonDrag(onDrop: (person: HubPerson, place: string) => void
   function follow() {
     if (at.y < EDGE) window.scrollBy(0, -8)
     else if (at.y > window.innerHeight - EDGE) window.scrollBy(0, 8)
-    over.value = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>('[data-place]')?.dataset.place ?? null
+    over.value = placeAt()
     frame = requestAnimationFrame(follow)
   }
   function release() {
@@ -66,7 +72,7 @@ export function usePersonDrag(onDrop: (person: HubPerson, place: string) => void
   function dropped() {
     if (!dragging.value) return release()
     const person = held.value
-    const place = document.elementFromPoint(at.x, at.y)?.closest<HTMLElement>('[data-place]')?.dataset.place
+    const place = placeAt()
     ignoreClick = true
     setTimeout(() => (ignoreClick = false), 100)
     cancel()

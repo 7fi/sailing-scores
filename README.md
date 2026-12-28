@@ -23,7 +23,7 @@ npm run dev               # http://localhost:3000
 
 | Script | What it does |
 |---|---|
-| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, format and wind helpers, sailors' stats, head to head records, what notifications are due and what emails say |
+| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, format and wind helpers, sailors' stats, head to head records, seats in cars, attendance counts, what notifications are due and what emails say |
 | `npm run typecheck` | `nuxt typecheck` |
 | `npm run db:import` | Replaces all regatta data with real techscore results (see Importing real results) |
 | `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore) |
@@ -230,6 +230,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp`, `…/sailors` | Scoring and RP. A singlehanded regatta has a Sailors tab in place of RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. A regatta copied from techscore can only have its rotation changed; the rest links there. |
 | `…/manage/rounds`, `…/team-races`, `…/team-penalties` | The same for a team racing regatta scored here, in place of Races, Rotation and Penalties: who races whom, results race by race, and wins taken off a record. |
 | `/hub/[team]` and under it | The team hub: private events, calendar and chat, for teams that turn it on (see Team hub). A 404 for everyone else. The team's name in the header opens it. |
+| `/hub/[team]/attendance` | Who came to practice, by season (`?season=`) or between two dates (`?from=` and `?to=`). Managers get everyone, those who come least first, and one person's practices with `?person=`. A sailor only ever gets their own. |
 | `/hub/[team]/manage` | The hub's Manage tab: season roster, team managers, sailor claims to approve or reject, and the hub's switch and who gets in. Managers and site admins can open it whether or not the hub is on. `/teams/[team]/manage` redirects here. |
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
@@ -454,13 +455,34 @@ A team's private side: chat, events and a calendar. A team manager (or a site ad
 - *RSVP* (`hub_events.asks_rsvp`): everyone on the roster has to say going, maybe or not going, and can change it until the practice is over. Coaches (by their role on the Manage tab) count as going until they say otherwise; captains and managers have to answer like everyone else. Answers belong to accounts (`hub_rsvps`), so someone without one shows under No answer. Practices in the next 7 days that you haven't answered are counted on the Events tab. The whole team sees who answered what.
 - *Pairs* (`hub_events.has_pairs`): managers drag people from the roster into skipper/crew pairs (`hub_pairs`), or click a name and then a seat. Anyone but those who said they're not going can be placed, and people who said maybe or haven't answered look different. Someone who later says they're not going stays in their pair, crossed out, so the managers see the gap. Each move is saved on its own under a lock on the event, so two managers can work at once. `shared/utils/pairs.ts` has the rules, used by both the page and the server.
 
+**Attendance.** Once a practice has started, a manager marks who was there: there, late, missed or excused (`hub_attendance`). The list starts from the answers (going is there, anything else is missed), so only the exceptions take a tap.
+- Nothing is recorded until it's saved, and a practice nobody has marked counts for nobody. So does a person left out of a marked one. Taps that haven't been saved stay on the device.
+- What's saved is a list of its own. Someone joining or leaving the roster or the team later doesn't change it.
+- Late counts as having come. Excused doesn't count either way: it's left out of the "of 10". Coaches aren't marked.
+- `hub_events.attendance_version` goes up with every save. When two managers save at once, the second is told, and keeps their own taps over the other's marks.
+- Managers see everyone's. Sailors get only their own from the server, on the practice and on the Attendance tab.
+
+**Reminders.** On a practice that asks for an RSVP, a manager can email everyone on the roster who hasn't answered. The page says who that won't reach: people without an account, and people who don't get these emails (it doesn't say whether they turned them off or never confirmed their address). It only puts rows in `notifications`, so quiet hours, opt-outs and the last check before sending all apply, and someone who answers before it goes out doesn't get it (see Email). `hub_reminders` remembers each one: at most 3 per practice, 24 hours apart.
+
+**Cars.** Any event can have them (`hub_events.cars`), off to begin with. Either everyone picks their own seat, or the managers fill the seats; managers can move people either way. Anyone on the roster can add one car of their own and change or remove it. Managers can do that for anyone, or for a rental that's nobody's and may not have a driver yet. The seats are for passengers, and the driver has their own.
+- A person has one place per event (`hub_car_people`): a car, or "getting there another way". Everyone else on the roster is listed as without a seat, unless they said they're not going.
+- Every change locks the event's row first, so the last seat goes to one person and the other is told it's full.
+- A place counts only while its person is on the roster and hasn't said they're not going. Someone who changes their mind gets it back if nobody has changed the cars since.
+- A car can't have fewer seats than passengers. Removing one with people in it asks first, and is refused if someone got in meanwhile.
+- `hub_cars.leaves_day` counts from the event's first day (-1 is the day before), so moving the event moves its cars.
+- Copying an earlier event's cars leaves out the ones already there and those whose owner isn't coming.
+- Turning cars off hides them and keeps them.
+- Everyone has the same car both ways. `trip` in both tables leaves room for going and coming back to differ.
+
+`shared/utils/cars.ts` has the rules for seats, used by both the page and the server.
+
 **Live updates.** While a hub page is open, the browser holds one connection to `/api/hub/{team}/stream` (server-sent events). Everything is written with ordinary requests, then announced on the stream (`server/utils/hubStream.ts`). Who can read a channel is checked again for every message sent, so an open page stops getting messages as soon as its user loses access. The connection ends every 10 minutes and the browser reconnects, because Railway cuts any request at 15; after each reconnect the page fetches what it missed.
 
 The list of open connections is in the server's memory, so **run one instance of the site**. With more, messages would only arrive live for people on the instance that took them (others would see them on their next reconnect). To scale out, pass the events between instances in `sendToHub`, e.g. with Redis.
 
 Members get emails about practices to answer and events they're put on the roster of (see Email).
 
-Not built yet: notifications about chat, or by web push, and file attachments (need object storage).
+Not built yet: notifications about chat or cars, or by web push, and file attachments (need object storage).
 
 ## Email
 
@@ -503,7 +525,7 @@ An address that doesn't exist, or whose owner marks an email as spam, goes on th
 |---|---|---|
 | `my_results` | A regatta you sailed is final | off |
 | `followed_results` | A regatta that sailors you follow sailed is final | off |
-| `practices` | A practice asks whether you're going, and once more the day before if you haven't answered | on |
+| `practices` | A practice asks whether you're going, once more the day before if you haven't answered, and when a manager reminds you | on |
 | `rosters` | You were put on the roster of an event or regatta for chosen people | on |
 | `claims` | Your sailor claim was decided or, for managers, one is waiting | on |
 
@@ -516,6 +538,7 @@ A job inside the site's server works them out every 5 minutes from what the data
 `server/notifications/rules.ts` has the rules:
 - **Old news is never sent.** Results count for 7 days after a regatta's last day, and anything else for 2 days. `notification_news` remembers when the job first saw a regatta final, so following someone or linking a sailor doesn't bring results from before, and neither does importing old regattas.
 - **Bundling.** News waits until no more has come for a while (an hour for followed sailors, 10 minutes for practices and rosters), so a weekend of finals or 20 repeated practices is one email.
+- **Practice reminders** aren't sent within 12 hours of the last email about that practice, whether that was the first one or a manager's reminder.
 - **Quiet hours.** Nothing goes out between 22:00 and 8:00 in `NUXT_TIMEZONE`, except claims.
 - **Failures** are tried 5 times over about 3 hours.
 - **Second copies** are rare but possible. SES can't tell that it's been given the same email before. So when its answer never comes, it has an error of its own, or this server stops before noting that an email went out, that email is tried again and may arrive twice.

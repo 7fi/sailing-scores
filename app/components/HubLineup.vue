@@ -10,7 +10,7 @@ import { rsvpAnswers } from '~/utils/labels'
  * into pairs, between them, and back out; everyone else sees the result as it changes.
  */
 const props = defineProps<{ event: HubEventDetails }>()
-const emit = defineEmits<{ pairs: [pairs: Pair<HubPerson>[]] }>()
+const emit = defineEmits<{ pairs: [pairs: Pair<HubPerson>[]]; refresh: [] }>()
 const { data: hub, team } = useHub()
 const me = useMe()
 
@@ -74,7 +74,8 @@ const rows = computed(() => [
   ...(canPair.value ? [{ id: NEW, number: null, pair: { id: 0, skipper: null, crew: null } }] : []),
 ])
 const OUT = 'out'
-const { held, dragging, over, at, press, pick, place, cancel, blockScroll } = usePersonDrag((person, where) => {
+const root = useTemplateRef<HTMLElement>('root')
+const { held, dragging, over, at, press, pick, place, cancel, blockScroll } = usePersonDrag(root, (person, where) => {
   if (where === OUT) {
     if (pairOf.value.has(person.key)) move(person, null)
     return
@@ -89,7 +90,7 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
 </script>
 
 <template>
-  <div class="grid items-start gap-x-6 gap-y-3" :class="{ 'sm:grid-cols-2': event.hasPairs }" @touchmove="blockScroll">
+  <div ref="root" class="grid items-start gap-x-6 gap-y-3" :class="{ 'sm:grid-cols-2': event.hasPairs }" @touchmove="blockScroll">
     <section v-if="event.hasPairs" class="min-w-0">
       <SectionHeading>
         Pairs <span v-if="pairs.length" class="font-normal normal-case">{{ pairs.length }}</span>
@@ -169,7 +170,7 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
       <div v-if="roster.length" class="rounded border border-slate-200 bg-surface px-2 py-1 text-[13px] leading-5" :class="{ 'bg-navy-50': over === OUT && held && pairOf.has(held.key) }">
         <div v-for="g in groups" :key="g.key" class="not-first:mt-1.5">
           <h3 v-if="g.label" class="font-semibold">
-            {{ g.label }} <span class="font-normal text-slate-500 tabular-nums">{{ g.people.length }}{{ g.key === 'none' && hub.manager && noAccount ? ` (${noAccount} with no account yet)` : '' }}</span>
+            {{ g.label }} <span class="font-normal text-slate-500 tabular-nums">{{ g.people.length }}{{ g.key === 'none' && hub.manager && noAccount && !event.reminder ? ` (${noAccount} with no account yet)` : '' }}</span>
           </h3>
           <ul class="columns-2 gap-x-4">
             <li v-for="p in g.people" :key="p.key" class="flex break-inside-avoid items-baseline gap-1">
@@ -191,6 +192,7 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
               }}</span>
             </li>
           </ul>
+          <HubRemind v-if="g.key === 'none' && event.reminder" :event="event" :reminder="event.reminder" class="mt-1 mb-1.5" @sent="emit('refresh')" />
         </div>
       </div>
       <p v-else class="text-[13px] text-slate-500"><slot name="nobody">Nobody yet.</slot></p>

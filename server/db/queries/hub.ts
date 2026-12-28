@@ -206,8 +206,10 @@ export const LIST_ROW_JOINS = `
     LEFT JOIN sailors s ON s.id = l.sailor_id
     LEFT JOIN \`user\` u ON u.id = l.user_id`
 
-export async function listedPeople(table: ListTable, ownerId: number, people: HubPerson[]): Promise<HubPerson[]> {
-  return matchPeople(await query<ListRow>(`SELECT ${LIST_ROW} FROM ${table} l ${LIST_ROW_JOINS} WHERE l.${LISTS[table]} = ?`, [ownerId]), people)
+/** Pass `conn` inside a transaction. */
+export async function listedPeople(table: ListTable, ownerId: number, people: HubPerson[], conn?: Conn): Promise<HubPerson[]> {
+  const sql = `SELECT ${LIST_ROW} FROM ${table} l ${LIST_ROW_JOINS} WHERE l.${LISTS[table]} = ?`
+  return matchPeople(await (conn ? connQuery<ListRow>(conn, sql, [ownerId]) : query<ListRow>(sql, [ownerId])), people)
 }
 
 /** The people these keys stand for. They must be on the team, or `already` on the list being edited. */

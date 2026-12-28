@@ -90,14 +90,19 @@ const eventsButton = (events: EventFact[], site: string, label: string): Letter[
 
 const span = (events: EventFact[]) => dateRange(events[0]!.startDate, events.at(-1)!.startDate)
 
-export function practicesLetter(events: EventFact[], site: string, clock: Clock): Letter {
+/** `nudged`: a manager sent for the answers, so these people have been asked before. */
+export function practicesLetter(events: EventFact[], site: string, clock: Clock, nudged = false): Letter {
   const [first] = events as [EventFact]
   const tomorrow = events.every((e) => isDayBefore(e.startDate, clock))
   const schools = [...new Set(events.map((e) => e.team.schoolName))]
   const what = events.length === 1 ? `${first.title}, ${eventDates(first)}` : tomorrow ? count(events.length, 'practice') : `${count(events.length, 'practice')}, ${span(events)}`
   return {
-    subject: `Are you going${tomorrow ? ' tomorrow' : ''}? ${what}`,
-    intro: [schools.length > 1 ? "Your teams want to know if you're going." : `${first.team.schoolName} wants to know if you're going.`],
+    subject: `${nudged ? 'Reminder: are' : 'Are'} you going${tomorrow ? ' tomorrow' : ''}? ${what}`,
+    intro: [
+      nudged
+        ? `${schools.length > 1 ? 'Your teams are' : `${first.team.schoolName} is`} still waiting to hear if you're going.`
+        : `${schools.length > 1 ? 'Your teams want' : `${first.team.schoolName} wants`} to know if you're going.`,
+    ],
     sections: byTeam(events, site, clock, 'practice'),
     button: eventsButton(events, site, events.length === 1 ? 'Answer' : 'Answer them'),
   }

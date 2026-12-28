@@ -19,7 +19,7 @@ import { letterEmail, type Letter } from '../email/letter'
 import { EmailError, type Email } from '../utils/email'
 import { claimsLetter, practicesLetter, resultsLetter, rostersLetter } from './letters'
 import {
-  hasStarted, isDayBefore, isResultNews, MAX_ATTEMPTS, newsSince, planEmail, practiceNews, resultsSince, RETRY_MINUTES, thingId, things, today,
+  hasStarted, isDayBefore, isNudge, isResultNews, MAX_ATTEMPTS, newsSince, planEmail, practiceNews, resultsSince, RETRY_MINUTES, thingId, things, today,
   type Clock, type Waiting,
 } from './rules'
 import { unsubscribeToken } from './unsubscribe'
@@ -165,8 +165,8 @@ async function write(kind: NotificationKind, person: Recipient, about: string[],
     case 'practices':
       return letterFor(
         (await eventFacts('practices', person.id, ids)).filter((e) => !hasStarted(e, clock)),
-        (f) => practicesLetter(f, site, clock),
-        (e) => [things.event(e.id), ...(isDayBefore(e.startDate, clock) ? [things.reminder(e.id)] : [])],
+        (f) => practicesLetter(f, site, clock, about.every(isNudge)),
+        (e) => [things.event(e.id), ...(isDayBefore(e.startDate, clock) ? [things.reminder(e.id)] : []), ...about.filter((t) => isNudge(t) && thingId(t) === e.id)],
       )
     case 'rosters':
       return letterFor(
