@@ -336,7 +336,11 @@ export interface SearchResults {
   teams: (TeamRef & { nickname: string })[]
   sailors: { name: string; slug: string; team: TeamRef | null; gradYear: number | null }[]
   venues: { name: string; slug: string; city: string | null }[]
+  /** How many there are of each, of which the lists have the first few. */
+  totals: Record<SearchKind, number>
 }
+
+export type SearchKind = 'regattas' | 'teams' | 'sailors' | 'venues'
 
 // ---------------------------------------------------------------- accounts and management (/api/me, /api/manage)
 

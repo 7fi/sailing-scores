@@ -1,5 +1,11 @@
-import type { SearchResults } from '../../../shared/types/api'
+import type { SearchKind, SearchResults } from '../../../shared/types/api'
+import { normalizeForMatch } from '../../../shared/utils/match'
+import { matchTeams } from '../../../shared/utils/teamNames'
 import { query } from '../../utils/db'
+
+/** How many of each kind to list, and how many when all of one kind are asked for. */
+const FEW = 10
+const MANY = 500
 
 /** InnoDB's default FULLTEXT stopwords. A required (+) stopword would match nothing, so drop them. */
 const STOPWORDS = new Set(
@@ -20,55 +26,94 @@ export function booleanQuery(q: string): string {
     .join(' ')
 }
 
-export async function search(q: string, limit = 10): Promise<SearchResults> {
+/** SQL for a name as words to match: no apostrophes, and hyphens as spaces, so "obrien" finds O'Brien and "smith" finds Lee-Smith. */
+const asWords = (name: string) =>
+  `CONCAT(' ', REPLACE(REPLACE(REPLACE(REPLACE(${name}, '''', ''), '\u2019', ''), '-', ' '), '.', ' '), ' ')`
+
+interface SailorHit {
+  first_name: string
+  last_name: string
+  slug: string
+  team_slug: string | null
+  school_name: string | null
+  grad_year: number | null
+  total: number
+}
+
+/**
+ * Sailors whose name has every word typed, each at the start of a word. Of two words or more, some can be
+ * from the team's name instead: "anderson tufts". Whole words come first, then whoever sailed most recently.
+ */
+async function searchSailors(q: string, limit: number): Promise<{ rows: SailorHit[]; total: number }> {
+  const typed = normalizeForMatch(q).split(' ').filter(Boolean)
+  const words = typed.length > 1 ? typed.filter((w) => !['and', 'of', 'the', 'at'].includes(w)) : typed
+  if (!words.some((w) => w.length > 1)) return { rows: [], total: 0 }
+  const several = words.length > 1
+  const each = (column: string, join: 'AND' | 'OR') => `(${words.map(() => `${column} LIKE ?`).join(` ${join} `)})`
+  const starts = words.map((w) => `% ${w}%`)
+  const whole = words.map((w) => `% ${w} %`)
+  const rows = await query<SailorHit>(
+    `SELECT s.*, COUNT(*) OVER () AS total
+       FROM (SELECT sa.id, sa.first_name, sa.last_name, sa.slug, t.slug AS team_slug, t.school_name, sa.grad_year,
+                    ${asWords("CONCAT(sa.first_name, ' ', sa.last_name)")} AS name, ${asWords("COALESCE(t.school_name, '')")} AS school
+               FROM sailors sa LEFT JOIN teams t ON t.id = sa.team_id) s
+      WHERE ${each('name', 'AND')} ${several ? `OR (${each('name', 'OR')} AND ${each('CONCAT(name, school)', 'AND')})` : ''}
+      ORDER BY ${each('name', 'AND')} DESC, ${each('name', 'AND')} DESC,
+               (SELECT MAX(se.start_date) FROM roster_entries ro JOIN seasons se ON se.id = ro.season_id WHERE ro.sailor_id = s.id) DESC,
+               last_name, first_name
+      LIMIT ?`,
+    [...starts, ...(several ? [...starts, ...starts] : []), ...starts, ...whole, limit],
+  )
+  return { rows, total: rows[0]?.total ?? 0 }
+}
+
+/**
+ * Regattas, teams, sailors and venues matching what someone typed: the first few of each, or nearly
+ * everything of the kind in `all`.
+ */
+export async function search(q: string, all?: SearchKind): Promise<SearchResults> {
+  const limit = (kind: SearchKind) => (kind === all ? MANY : FEW)
   const bq = booleanQuery(q)
-  if (!bq) return { regattas: [], teams: [], sailors: [], venues: [] }
   const [regattas, teams, sailors, venues] = await Promise.all([
-    query<{ name: string; season: string; slug: string; start_date: string }>(
-      `SELECT r.name, s.slug AS season, r.slug, r.start_date
-         FROM regattas r JOIN seasons s ON s.id = r.season_id
-        WHERE MATCH (r.name) AGAINST (? IN BOOLEAN MODE)
-        ORDER BY r.start_date DESC LIMIT ?`,
-      [bq, limit],
+    bq
+      ? query<{ name: string; season: string; slug: string; start_date: string; total: number }>(
+          `SELECT r.name, s.slug AS season, r.slug, r.start_date, COUNT(*) OVER () AS total
+             FROM regattas r JOIN seasons s ON s.id = r.season_id
+            WHERE MATCH (r.name) AGAINST (? IN BOOLEAN MODE)
+            ORDER BY r.start_date DESC LIMIT ?`,
+          [bq, limit('regattas')],
+        )
+      : [],
+    // Matched here rather than in SQL, by everything a team is known as. There are only a few hundred.
+    query<{ schoolName: string; nickname: string; slug: string }>(
+      'SELECT school_name AS schoolName, nickname, slug FROM teams ORDER BY school_name',
     ),
-    query<{ school_name: string; nickname: string; slug: string }>(
-      `SELECT t.school_name, t.nickname, t.slug FROM teams t
-        WHERE MATCH (school_name, nickname) AGAINST (? IN BOOLEAN MODE)
-        ORDER BY school_name LIMIT ?`,
-      [bq, limit],
-    ),
-    query<
-      {
-        first_name: string
-        last_name: string
-        slug: string
-        team_slug: string | null
-        school_name: string | null
-        grad_year: number | null
-      }
-    >(
-      `SELECT sa.first_name, sa.last_name, sa.slug, t.slug AS team_slug, t.school_name, sa.grad_year
-         FROM sailors sa LEFT JOIN teams t ON t.id = sa.team_id
-        WHERE MATCH (sa.first_name, sa.last_name) AGAINST (? IN BOOLEAN MODE)
-        ORDER BY sa.last_name, sa.first_name LIMIT ?`,
-      [bq, limit],
-    ),
-    query<{ name: string; slug: string; city: string | null }>(
-      `SELECT name, slug, city FROM venues
-        WHERE MATCH (name, city) AGAINST (? IN BOOLEAN MODE)
-        ORDER BY name LIMIT ?`,
-      [bq, limit],
-    ),
+    searchSailors(q, limit('sailors')),
+    bq
+      ? query<{ name: string; slug: string; city: string | null; total: number }>(
+          `SELECT name, slug, city, COUNT(*) OVER () AS total FROM venues
+            WHERE MATCH (name, city) AGAINST (? IN BOOLEAN MODE)
+            ORDER BY name LIMIT ?`,
+          [bq, limit('venues')],
+        )
+      : [],
   ])
+  const matching = normalizeForMatch(q).length > 1 ? matchTeams(teams, q) : []
   return {
     regattas: regattas.map((r) => ({ name: r.name, season: r.season, slug: r.slug, startDate: r.start_date })),
-    teams: teams.map((t) => ({ schoolName: t.school_name, nickname: t.nickname, slug: t.slug })),
-    sailors: sailors.map((s) => ({
+    teams: matching.slice(0, limit('teams')),
+    sailors: sailors.rows.map((s) => ({
       name: `${s.first_name} ${s.last_name}`,
       slug: s.slug,
       team: s.team_slug ? { slug: s.team_slug, schoolName: s.school_name! } : null,
       gradYear: s.grad_year,
     })),
-    venues,
+    venues: venues.map((v) => ({ name: v.name, slug: v.slug, city: v.city })),
+    totals: {
+      regattas: regattas[0]?.total ?? 0,
+      teams: matching.length,
+      sailors: sailors.total,
+      venues: venues[0]?.total ?? 0,
+    },
   }
 }

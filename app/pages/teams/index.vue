@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { matchTeams } from '~~/shared/utils/teamNames'
 import { useTeams } from '~/services/teams'
 
 const { data: teams } = await useTeams()
@@ -12,8 +13,9 @@ const recentOnly = computed({
 })
 
 const matching = computed(() => {
-  const t = term.value.trim().toLowerCase()
-  return (teams.value ?? []).filter((x) => !t || `${x.schoolName} ${x.nickname}`.toLowerCase().includes(t))
+  const all = teams.value ?? []
+  const matches = new Set(matchTeams(all, term.value))
+  return all.filter((t) => matches.has(t))
 })
 const shown = computed(() => (recentOnly.value ? matching.value.filter((t) => t.recent) : matching.value))
 const hiddenMatches = computed(() => matching.value.length - shown.value.length)
