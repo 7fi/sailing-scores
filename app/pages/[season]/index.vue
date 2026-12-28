@@ -32,7 +32,7 @@ const regattas = computed(() => (data.value?.regattas ?? []).filter((r) => !raci
       <h1 class="text-xl font-bold tracking-tight">
         {{ data.season.name }}
         <span class="ml-1 text-sm font-normal text-slate-500">
-          {{ regattas.length }} regattas · <NuxtLink :to="championshipPath(academicYear(data.season.slug))">National championships</NuxtLink>
+          {{ regattas.length }} regattas · <NuxtLink :to="championshipPath(academicYear(data.season.slug))" class="whitespace-nowrap">National championships</NuxtLink>
         </span>
       </h1>
       <SeasonPicker v-if="seasons" :seasons="seasons" :current="data.season.slug" />
