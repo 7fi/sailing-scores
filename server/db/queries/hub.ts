@@ -16,7 +16,7 @@ import { fail } from '../../utils/http'
 // ---------------------------------------------------------------- access rules, as SQL
 // The arguments are column names from our own queries, never user input.
 
-const LATEST_SEASON = '(SELECT MAX(start_date) FROM seasons WHERE start_date <= CURRENT_DATE())'
+export const LATEST_SEASON = '(SELECT MAX(start_date) FROM seasons WHERE start_date <= CURRENT_DATE())'
 const SEASON_BEFORE = `(SELECT MAX(start_date) FROM seasons WHERE start_date < ${LATEST_SEASON})`
 /** The class graduating at the end of this academic year. */
 const SENIORS = '(YEAR(CURRENT_DATE()) + (MONTH(CURRENT_DATE()) >= 8))'

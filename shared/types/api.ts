@@ -527,8 +527,44 @@ export interface ManageRoster {
   season: { slug: string; name: string }
   seasons: { slug: string; name: string }[]
   roster: { id: number; slug: string; name: string; gradYear: number | null; claimed: boolean; races: number }[]
-  /** The team's sailors who aren't on this season's roster. */
-  others: { id: number; slug: string; name: string; gradYear: number | null }[]
+  /** The team's sailors who aren't on this season's roster, those who sailed most recently first. */
+  others: RosterCandidate[]
+  /** The roster before this one, while this one is empty. */
+  previous: { season: { slug: string; name: string }; sailors: (RosterCandidate & { /** Their team now, if it isn't this one. */ movedTo: string | null })[] } | null
+}
+
+export interface RosterCandidate {
+  id: number
+  slug: string
+  name: string
+  gradYear: number | null
+  /** The latest season they were on a roster. */
+  lastSeason: string | null
+  /** Probably graduated by this season (shared/utils/roster.ts). */
+  left: boolean
+}
+
+/** A sailor someone typed in could be. */
+export interface RosterMatch {
+  id: number
+  name: string
+  gradYear: number | null
+  team: TeamRef | null
+  lastSeason: string | null
+  onRoster: boolean
+}
+
+/** Names looked up for a roster, in the order given. */
+export interface RosterReview {
+  people: {
+    firstName: string
+    lastName: string
+    gradYear: number | null
+    /** Likeliest first. */
+    matches: RosterMatch[]
+    /** Who it is, `new` for someone without a record, or null if a person has to say. */
+    pick: number | 'new' | null
+  }[]
 }
 
 // ---------------------------------------------------------------- venues

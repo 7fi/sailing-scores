@@ -7,7 +7,7 @@ import { ROTATION_STYLES } from '../scoring/rotation'
 import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate } from '../utils/calendar'
-import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
+import { HUB_EVENT_KINDS, MANAGER_ROLES, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES, ROSTER_MAX, RSVP_ANSWERS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS } from './constants'
 
 const id = z.number().int().positive()
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
@@ -180,16 +180,37 @@ export const emailInput = z.object({ email })
 export const managerInput = z.object({ email, role: z.enum(MANAGER_ROLES) })
 export type ManagerInput = z.infer<typeof managerInput>
 
-export const rosterAddInput = z.union([
-  z.object({ season: z.string(), sailorIds: z.array(id).min(1).max(100) }),
-  z.object({
+const typedPerson = {
+  firstName: z.string().trim().min(1, 'Give everyone a first name').max(64),
+  lastName: z.string().trim().min(1, 'Give everyone a last name').max(64),
+  gradYear: z.number().int().min(1950, 'Class year is 1950–2100').max(2100, 'Class year is 1950–2100').nullable(),
+}
+/** Names to look up before adding them to a season's roster. */
+export const rosterReviewInput = z.object({
+  season: z.string(),
+  people: z.array(z.object(typedPerson)).min(1, 'Give at least one name').max(ROSTER_MAX, `Add at most ${ROSTER_MAX} at a time`),
+  /** First and last names may be the wrong way round. */
+  eitherOrder: z.boolean(),
+})
+export type RosterReviewInput = z.infer<typeof rosterReviewInput>
+
+/** Sailors to put on a season's roster, and people who don't have a record yet. */
+export const rosterAddInput = z
+  .object({
     season: z.string(),
-    firstName: z.string().trim().min(1).max(64),
-    lastName: z.string().trim().min(1).max(64),
-    gradYear: z.number().int().min(1950).max(2100).nullable(),
-    gender: z.enum(['M', 'F', 'X']).nullable(),
-  }),
-])
+    sailorIds: z.array(id).max(500),
+    newSailors: z
+      .array(
+        z.object({
+          ...typedPerson,
+          gender: z.enum(['M', 'F', 'X']).nullable(),
+          /** Sailors they could have been, and aren't. */
+          not: z.array(id).max(50),
+        }),
+      )
+      .max(ROSTER_MAX),
+  })
+  .refine((r) => r.sailorIds.length + r.newSailors.length > 0, { message: 'Choose someone to add' })
 export type RosterAddInput = z.infer<typeof rosterAddInput>
 
 export const seasonInput = z

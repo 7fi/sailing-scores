@@ -1,14 +1,9 @@
 import { rosterAddInput } from '../../../../../../shared/validation/schemas'
-import { addToRoster, createSailor, findSeasonOrFail } from '../../../../../db/queries/manageTeams'
+import { addToRoster, findSeasonOrFail } from '../../../../../db/queries/rosters'
 
-/** Add existing team sailors to a season's roster ({ sailorIds }), or create a new sailor ({ firstName, … }). */
+/** Put sailors on a season's roster, with new records for the people who have none. */
 export default defineEventHandler(async (event) => {
   const { team } = await teamContext(event)
   const input = await readInput(event, rosterAddInput)
-  const season = await findSeasonOrFail(input.season)
-  if ('sailorIds' in input) {
-    await addToRoster(team.id, season.id, input.sailorIds)
-    return { ok: true }
-  }
-  return createSailor(team.id, season.id, input)
+  return addToRoster(team.id, await findSeasonOrFail(input.season), input)
 })

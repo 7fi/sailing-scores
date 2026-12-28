@@ -94,7 +94,7 @@ export interface SharedRace {
 export const sharedRaceMessage = (r: SharedRace) => `Both sailed race ${r.division}${r.number} of ${r.regatta}, so they're two people.`
 
 /** Put sailors on the team of their latest roster, or of two in that season, the one they raced for last. */
-async function updateTeams(conn: Conn, ids: number[]) {
+export async function updateTeams(conn: Conn, ids: number[]) {
   await conn.query(
     `UPDATE sailors s SET s.team_id = COALESCE((
        SELECT re.team_id FROM roster_entries re JOIN seasons se ON se.id = re.season_id

@@ -31,18 +31,16 @@ const season = computed(() => roster.value!.season.slug)
 // ---------------------------------------------------------------- roster
 const rosterAction = useAction()
 const picked = ref<number[]>([])
-async function addPicked() {
-  const body = { season: season.value, sailorIds: picked.value }
+/** Whoever was on the last roster is in the list above this one while that's offered. */
+const others = computed(() => {
+  const listed = new Set(roster.value?.previous?.sailors.map((s) => s.id))
+  return roster.value?.others.filter((s) => !listed.has(s.id)) ?? []
+})
+watch(season, () => (picked.value = []))
+async function add(sailorIds: number[]) {
+  const body = { season: season.value, sailorIds, newSailors: [] }
   if (await rosterAction.run(() => addToRoster(team.value, body))) {
     picked.value = []
-    await refreshRoster()
-  }
-}
-const sailor = reactive({ firstName: '', lastName: '', gradYear: null as number | null, gender: null as 'M' | 'F' | 'X' | null })
-async function createSailor() {
-  const body = { season: season.value, ...sailor, gradYear: sailor.gradYear || null }
-  if (await rosterAction.run(() => addToRoster(team.value, body))) {
-    Object.assign(sailor, { firstName: '', lastName: '', gradYear: null, gender: null })
     await refreshRoster()
   }
 }
@@ -128,44 +126,21 @@ async function removeManager(m: { userId: string; name: string }) {
         </div>
         <FormErrors :errors="rosterAction.errors.value" class="mt-1" />
 
-        <div class="mt-3 grid gap-4 md:grid-cols-2">
-          <form v-if="roster.others.length" @submit.prevent="addPicked">
+        <RosterCopy v-if="roster.previous" class="mt-3" :previous="roster.previous" :pending="rosterAction.pending.value" @add="add" />
+        <div class="mt-3 grid items-start gap-4 md:grid-cols-2">
+          <form v-if="others.length" @submit.prevent="add(picked)">
             <SectionHeading>Add team sailors <span class="font-normal normal-case">not on this roster</span></SectionHeading>
             <div class="max-h-64 overflow-y-auto rounded border border-slate-200 bg-surface text-[13px] leading-5">
-              <label v-for="s in roster.others" :key="s.id" class="flex items-center gap-1.5 px-2 py-0.5 hover:bg-slate-50">
+              <label v-for="s in others" :key="s.id" class="flex items-center gap-1.5 px-2 py-0.5 hover:bg-slate-50">
                 <input v-model="picked" type="checkbox" :value="s.id" />
                 {{ s.name }} <span class="text-xs text-slate-400">{{ s.gradYear }}</span>
               </label>
             </div>
             <button type="submit" class="btn mt-1.5" :disabled="!picked.length || rosterAction.pending.value">
-              Add {{ picked.length || '' }} to roster
+              Add {{ picked.length || '' }} to the roster
             </button>
           </form>
-
-          <form @submit.prevent="createSailor">
-            <SectionHeading>New sailor</SectionHeading>
-            <div class="flex flex-wrap gap-1.5">
-              <input v-model="sailor.firstName" required maxlength="64" placeholder="First name" aria-label="First name" class="input w-32" />
-              <input v-model="sailor.lastName" required maxlength="64" placeholder="Last name" aria-label="Last name" class="input w-32" />
-              <input
-                v-model.number="sailor.gradYear"
-                type="number"
-                min="1950"
-                max="2100"
-                placeholder="Class of"
-                aria-label="Graduation year"
-                class="input w-24 tabular-nums"
-              />
-              <select v-model="sailor.gender" class="input" aria-label="Gender">
-                <option :value="null">Gender</option>
-                <option value="F">F</option>
-                <option value="M">M</option>
-                <option value="X">X</option>
-              </select>
-            </div>
-            <button type="submit" class="btn mt-1.5" :disabled="rosterAction.pending.value">Create and add</button>
-            <p class="mt-1 text-xs text-slate-500">Search first: a sailor who transferred already has a profile.</p>
-          </form>
+          <RosterNames :key="season" :team="team" :season="roster.season" @changed="refreshRoster()" />
         </div>
       </section>
 

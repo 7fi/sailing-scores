@@ -1,6 +1,6 @@
 /** Teams, their regattas and rosters, and the team managers' roster and manager editing. */
-import type { ManageRoster, TeamManagers } from '~~/shared/types/api'
-import type { ManagerInput, RosterAddInput } from '~~/shared/validation/schemas'
+import type { ManageRoster, RosterReview, TeamManagers } from '~~/shared/types/api'
+import type { ManagerInput, RosterAddInput, RosterReviewInput } from '~~/shared/validation/schemas'
 
 /** `?season=` when one is chosen; otherwise the API uses the current season. */
 const seasonQuery = (season: MaybeRefOrGetter<string | undefined>) =>
@@ -39,8 +39,12 @@ export const useManagedRoster = (slug: MaybeRefOrGetter<string>, season: MaybeRe
 export const useTeamManagers = (slug: MaybeRefOrGetter<string>) =>
   useFetch<TeamManagers>(() => `${managePath(toValue(slug))}/managers`)
 
-/** Add existing sailors to a season's roster, or create a new sailor on it. */
-export const addToRoster = (team: string, body: RosterAddInput) => $fetch(`${managePath(team)}/roster`, { method: 'POST', body })
+/** Who a list of names could be. Saves nothing. */
+export const reviewRoster = (team: string, body: RosterReviewInput) => $fetch<RosterReview>(`${managePath(team)}/roster/review`, { method: 'POST', body })
+
+/** Add sailors to a season's roster, and people who don't have a record yet. */
+export const addToRoster = (team: string, body: RosterAddInput) =>
+  $fetch<{ added: number; created: number }>(`${managePath(team)}/roster`, { method: 'POST', body })
 
 export const removeFromRoster = (team: string, sailorId: number, season: string) =>
   $fetch(`${managePath(team)}/roster/${sailorId}`, { method: 'DELETE', query: { season } })

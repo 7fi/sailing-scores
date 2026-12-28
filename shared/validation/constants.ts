@@ -13,6 +13,8 @@ export const REGATTA_TYPES = [
   'showcase',
   'scrimmage',
 ] as const
+/** People looked up or made at once for a roster. */
+export const ROSTER_MAX = 150
 export const MANAGER_ROLES = ['coach', 'captain', 'manager'] as const
 export const TEAM_PENALTY_TYPES = ['MRP', 'PFD', 'LOP', 'GDQ', 'OTHER'] as const
 /** On a team's record in team racing. Discretionary is techscore's word for wins a protest committee takes off (RRS D3.3(a)). */

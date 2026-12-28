@@ -15,6 +15,7 @@ import { DIVISIONS } from '../../../shared/scoring'
 import type { Division } from '../../../shared/scoring'
 import type { Scoring } from '../../../shared/types/api'
 import { seasonName } from '../../../shared/utils/format'
+import { samePerson } from '../../../shared/utils/roster'
 import { nextSlug, slugify } from '../../../shared/utils/slug'
 import { resultStatements } from '../recompute'
 import { list, type Batch, type Statement } from '../statements'
@@ -179,6 +180,38 @@ const sailorKey = (key: string) => key.slice(0, 191)
 type SailorRow = { id: number; source_key: string }
 type MergedRow = { sailor_id: number; into_id: number; source_key: string }
 
+type HandMade = { id: number; team_id: number; first_name: string; last_name: string; grad_year: number | null }
+type Newcomer = { key: string; name: string; gradYear: number | null; teamId: number | undefined }
+
+/**
+ * Which newcomers are sailors a team's manager added by hand before they had raced (a freshman on the roster), by
+ * techscore key. The team, name and class year have to agree, and only one of each can fit.
+ */
+export function matchHandMade(newcomers: Newcomer[], handMade: HandMade[]): Map<string, number> {
+  const fits = (n: Newcomer, s: HandMade) => s.team_id === n.teamId && samePerson(n, { name: `${s.first_name} ${s.last_name}`, gradYear: s.grad_year })
+  const matches = new Map<string, number>()
+  for (const n of newcomers) {
+    const [one, other] = handMade.filter((s) => fits(n, s))
+    if (one && !other && newcomers.filter((x) => fits(x, one)).length === 1) matches.set(n.key, one.id)
+  }
+  return matches
+}
+
+/** Give sailors added by hand their techscore key, so they don't get a second record at their first regatta. */
+async function adoptHandMade(db: Batch, newcomers: Newcomer[]): Promise<Map<string, number>> {
+  const teams = [...new Set(newcomers.flatMap((n) => n.teamId ?? []))]
+  const [handMade] = (await db.run([
+    ['SELECT id, team_id, first_name, last_name, grad_year FROM sailors WHERE source_key IS NULL AND team_id IN (?)', [list(teams)]],
+  ])) as [HandMade[]]
+  const matches = matchHandMade(newcomers, handMade)
+  for (const n of newcomers) {
+    const id = matches.get(n.key)
+    // The rest is the team's, or their own if they've linked it to an account. Only a missing class year is filled in.
+    if (id) db.later(['UPDATE sailors SET source_key = ?, grad_year = COALESCE(grad_year, ?) WHERE id = ?', [sailorKey(n.key), n.gradYear, id]])
+  }
+  return matches
+}
+
 /**
  * Sailor ids by stored key, adding sailors this site doesn't have yet. A record merged into another gives
  * that one's id, and is in `mergedAs` with its own (see mergeSailors.ts).
@@ -190,7 +223,12 @@ async function sailorIds(db: Batch, found: SailorRow[], merged: MergedRow[], pag
     ids.set(s.source_key, s.into_id)
     mergedAs.set(s.source_key, s.sailor_id)
   }
-  const missing = keys.filter((k) => !ids.has(sailorKey(k)))
+  let missing = keys.filter((k) => !ids.has(sailorKey(k)))
+  if (missing.length) {
+    const adopted = await adoptHandMade(db, missing.map((key) => ({ key, name: pageSailors.get(key)?.name || key, gradYear: pageSailors.get(key)?.gradYear ?? null, teamId: teamOf.get(key) })))
+    for (const [key, id] of adopted) ids.set(sailorKey(key), id)
+    missing = missing.filter((k) => !adopted.has(k))
+  }
   if (missing.length) {
     const slugs = await freeSlugs(db, 'sailors', missing.map((key) => pageSailors.get(key)?.link ?? pageSailors.get(key)?.name ?? key))
     const values = missing.map((key, i) => {

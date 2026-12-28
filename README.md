@@ -65,7 +65,7 @@ The import takes about 75 seconds and needs about 8 GB of heap (the script sets 
 - `burgees.ts`: school codes and the burgee download
 
 How the source maps onto this schema:
-- **Sailors** get a slug from their techscore link, or from their name when there isn't one. Their original key is kept in `sailors.source_key`. A sailor's team is the last team they sailed for, and rosters come from the RP.
+- **Sailors** get a slug from their techscore link, or from their name when there isn't one. Their original key is kept in `sailors.source_key`. A sailor's team is the last team they sailed for, and rosters come from the RP. Someone new to techscore who a manager had already put on that team's roster (same name, class year at most one apart) isn't added again: the manager's record gets the techscore key.
 - **Teams** are keyed by techscore school link. A team's conference comes from `whr_sailors`. If it isn't there, the team gets the conference its opponents most often come from.
 - **Venues** stay separate from the teams that host there. Each techscore venue name maps to a best-guess body of water, town and coordinates in `venueLocations.ts`. Site admins can correct a venue's position from its page ("Edit location"). Re-running the import resets those corrections, so copy any lasting fixes into `venueLocations.ts`.
 - **Regatta types** add techscore's Fundamental, Regional, Cross Regional, Showcase and Scrimmage.
@@ -226,7 +226,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/[season]/[regatta]/manage`, `…/races`, `…/rotation`, `…/penalties`, `…/rp`, `…/sailors` | Scoring and RP. A singlehanded regatta has a Sailors tab in place of RP. The Manage tab shows for people who can use it. Races lists each boat by its sail in that race, in sail order, with a Finish button that gives it the next place (or type the sail and press Enter). Rotation sets the style (standard: up one sail; direct swap: even sails up one, odd sails down one; or none), how many races between moves, and each team's first sail, with a preview. A regatta copied from techscore can only have its rotation changed; the rest links there. |
 | `…/manage/rounds`, `…/team-races`, `…/team-penalties` | The same for a team racing regatta scored here, in place of Races, Rotation and Penalties: who races whom, results race by race, and wins taken off a record. |
 | `/hub/[team]` and under it | The team hub: private events, calendar and chat, for teams that turn it on (see Team hub). A 404 for everyone else. The team's name in the header opens it. |
-| `/hub/[team]/manage` | The hub's Manage tab: season roster, team managers, sailor claims to approve or reject, and the hub's switch and who gets in. Managers and site admins can open it whether or not the hub is on. `/teams/[team]/manage` redirects here. |
+| `/hub/[team]/manage` | The hub's Manage tab: season roster (copied from the last one, picked from the team's sailors or pasted), team managers, sailor claims to approve or reject, and the hub's switch and who gets in. Managers and site admins can open it whether or not the hub is on. `/teams/[team]/manage` redirects here. |
 
 The header's Regattas link opens the current season (the one in progress, else the latest that has started). Maps zoom with ⌘ or Ctrl + scroll, or a trackpad pinch; a plain scroll keeps scrolling the page.
 
@@ -304,7 +304,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 ### Data model notes
 - **Teams vs entries.** A team is the organization (usually a school). An `entry` is that team's boats in one regatta. A team can have several entries, e.g. "Huskies" and "Huskies 2".
 - **Singlehanded entries.** At a singlehanded regatta an entry is one sailor's boat, and `entries.sailor_id` says whose. It's null while nobody has said, and for every other regatta. `rp_entries` has them as the skipper of each race sailed, so everything that reads the RP works the same.
-- **Rosters.** `roster_entries` records which sailors were on which team each season. `sailors.team_id` is only the current team, so past rosters stay correct after transfers and graduation.
+- **Rosters.** `roster_entries` records which sailors were on which team each season. `sailors.team_id` is only the current team, so past rosters stay correct after transfers and graduation. How managers fill one in is under Rosters.
 - **Sailors and users.** Sailors are separate from login users. `sailors.user_id` is set once a user claims a sailor record, which keeps RP entry possible for sailors who never sign up.
 - **Profiles.** Every account gets a `profiles` row (created on first use) with its own slug and class year. It's private unless the account has claimed a sailor. Sailor slugs and profile slugs share one namespace under `/profile/`. Once an account has claimed a sailor, the sailor's slug, name and class year are the ones shown and edited.
 - **Follows.** A `follows` row is an account following a sailor (registered or not). Only sailors can be followed, and only the follower sees it. `/api/me` lists the slugs you follow, which every Follow button reads. A sailor may be sailing for the team whose roster they're on that season, or for their current team unless they've graduated (`MAY_SAIL_FOR` in `sailorRacing.ts`). The seed and the import delete all follows (sailors get new ids) and give any profile whose slug now belongs to a sailor a new one.
@@ -521,6 +521,17 @@ Techscore starts a new profile when a sailor transfers, and duplicate accounts m
 **Undoing** gives each record its own back. `rp_entries.recorded_as` says which record a race came in under, including races synced after the merge. RP saved by hand on this site after the merge stays with the kept sailor.
 
 `npm run db:merge` does the same from the command line for the pairs in `server/db/knownDuplicates.ts`; it can be run again and skips ones already merged or not in the database. `npm run db:import` makes the merges again after replacing the sailors.
+
+## Rosters
+Managers fill in a season's roster on the hub's Manage tab (`server/db/queries/rosters.ts`, `shared/utils/roster.ts`):
+
+- **Copy the last one.** A season with nobody on it offers the last roster there was. People who have graduated or sail for another team now are listed, and not ticked.
+- **Pick from the team's sailors.** Someone has left once their class year is over, unless they've been on a roster since (a fifth year), or, without a class year, once four academic years have gone by.
+- **Add by name**, one or a pasted list: a name a line, or cells from a spreadsheet with the columns in any order, with a header or without (`shared/utils/rosterPaste.ts`). The list is read in the browser, and only names and class years are sent. Emails are never stored or sent.
+
+Names are looked up before anything is saved, and the manager sees who each one is: a teammate of that name is chosen, anyone else it could be (a nickname, another class year, a namesake on another team) has to be, and the rest are new. A new person gets a sailor's record, on the site for everyone to see like any other. The lookup is done again under a lock when they're saved, so two managers with the same list don't make everyone twice, and the sync gives the record techscore's key when they first race (see Importing real results).
+
+A sailor from another team changes teams when they're put on a current or coming roster, unless their old team has them on one too: then their next race decides. Taking them off again sends them back.
 
 ## Accounts and permissions
 
