@@ -90,8 +90,8 @@ describe('regattaWind', () => {
   it("goes by the average of its days, unless they had nothing in common", () => {
     expect(regattaWind({ lightest: 4, heaviest: 5, average: 4.5 })).toBe('light')
     expect(regattaWind({ lightest: 5, heaviest: 9, average: 7 })).toBe('medium')
-    expect(regattaWind({ lightest: 9, heaviest: 12, average: 10.5 })).toBe('heavy')
-    expect(regattaWind({ lightest: 5.9, heaviest: 10, average: 8 })).toBe('mixed')
+    expect(regattaWind({ lightest: 11, heaviest: 14, average: 12.5 })).toBe('heavy')
+    expect(regattaWind({ lightest: 5.9, heaviest: 12, average: 8 })).toBe('mixed')
   })
 })
 

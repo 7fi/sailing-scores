@@ -1,6 +1,6 @@
 /** A team's private hub: chat, events, and the live updates while it's open. */
 import type {
-  Hub, HubAttendance, HubEarlierCars, HubEvent, HubEventDetails, HubMessage, HubMessagePage, HubPairs, HubPerson, HubRegattaOption, HubRides, HubStreamEvent, RsvpAnswer,
+  Hub, HubAttendance, HubEarlierCars, HubEvent, HubEventDetails, HubMessage, HubMessagePage, HubPerson, HubRegattaOption, HubRides, HubStreamEvent, RsvpAnswer,
 } from '~~/shared/types/hub'
 import type { Pair } from '~~/shared/utils/pairs'
 import type {
@@ -29,9 +29,6 @@ export const fetchHub = (team: string) => $fetch<Hub>(hubPath(team))
 /** Shut a sailor out of the hub, or let them back in. */
 export const setSailorRemoved = (team: string, sailorId: number, removed: boolean) =>
   $fetch(`${hubPath(team)}/people/${sailorId}/removed`, { method: 'PUT', body: { removed } })
-
-/** How the team's skippers and crews do together. Only for its managers. */
-export const useHubPairs = (team: MaybeRefOrGetter<string>) => useFetch<HubPairs>(() => `${hubPath(toValue(team))}/pairs`)
 
 /**
  * Listen for live updates until the returned function is called. The browser reconnects by itself

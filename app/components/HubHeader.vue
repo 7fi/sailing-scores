@@ -31,8 +31,6 @@ const tabs = computed(() => [
         },
         { path: `${base.value}/attendance`, label: 'Attendance', active: under(`${base.value}/attendance`) },
         { path: `${base.value}/chat`, label: props.unread ? `Chat (${props.unread})` : 'Chat', active: under(`${base.value}/chat`) },
-        // Only for the managers of this team: a site admin who isn't one can't see it either.
-        ...(me.value.teams.some((t) => t.slug === props.team.slug) ? [{ path: `${base.value}/pairs`, label: 'Pairs', active: under(`${base.value}/pairs`) }] : []),
       ]
     : []),
   ...(canManageTeam(me.value, props.team.slug)
