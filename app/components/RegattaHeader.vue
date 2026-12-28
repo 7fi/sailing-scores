@@ -42,7 +42,7 @@ const details = computed(() => {
     <div class="flex flex-wrap items-baseline gap-x-3">
       <h1 class="text-xl font-bold tracking-tight text-slate-900">{{ regatta.name }}</h1>
       <span class="text-sm">
-        <StatusLabel :status="regatta.status" />
+        <StatusLabel v-if="!regatta.hidden" :status="regatta.status" />
         <!-- NuxtTime puts the reader's own time in the server's HTML before it's drawn. -->
         <span v-if="updated && regatta.status === 'in_progress'" class="text-slate-500">
           · scores updated <NuxtTime :datetime="updated" locale="en-US" weekday="short" hour="numeric" minute="2-digit" />

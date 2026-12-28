@@ -7,6 +7,7 @@ const tabs = computed(() => {
     { to: '/admin/requests', label: waiting ? `Requests (${waiting})` : 'Requests' },
     { to: '/admin/sailors', label: 'Sailors' },
     { to: '/admin/seasons', label: 'Seasons' },
+    { to: '/admin/schedule', label: 'Schedule' },
   ]
 })
 </script>

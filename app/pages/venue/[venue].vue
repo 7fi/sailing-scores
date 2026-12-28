@@ -53,7 +53,7 @@ async function saveLocation() {
 /** Upcoming regattas here, on each of their days, for the forecast table. */
 const events = computed(() => {
   const out: Record<string, { name: string; to: string }[]> = {}
-  for (const r of data.value?.regattas ?? []) {
+  for (const r of [...(data.value?.regattas ?? []), ...(data.value?.coming ?? [])]) {
     if (r.status === 'final') continue
     for (let d = r.startDate; d <= r.endDate; d = addDays(d, 1)) (out[d] ??= []).push({ name: r.name, to: `/${r.season}/${r.slug}` })
   }
@@ -103,6 +103,10 @@ const events = computed(() => {
       </section>
     </div>
 
+    <template v-if="data.coming.length">
+      <SectionHeading>Coming up</SectionHeading>
+      <RegattaTable :regattas="data.coming" show-year coming group-by-week class="mb-4" />
+    </template>
     <SectionHeading>Regattas</SectionHeading>
     <RegattaTable :regattas="data.regattas" show-year show-status group-by-week />
   </div>

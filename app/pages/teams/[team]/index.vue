@@ -38,6 +38,7 @@ const scoreLabel = computed(() => (data.value?.regattas.some(isTeamRacing) ? 'Sc
   <div v-if="data">
     <TeamHeader :team="data.team" :season="data.season" :seasons="data.seasons" :ranks="data.ranks" />
 
+    <TeamComing v-if="data.coming.length" :coming="data.coming" class="mb-4" />
     <section>
       <SectionHeading>
         {{ data.season.name }}

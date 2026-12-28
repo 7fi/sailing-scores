@@ -4,7 +4,7 @@ import type { SeasonRow } from '../types'
 export function listSeasons() {
   return query<SeasonRow & { regatta_count: number }>(
     `SELECT s.id, s.slug, s.name, s.start_date, s.end_date, COUNT(r.id) AS regatta_count
-       FROM seasons s LEFT JOIN regattas r ON r.season_id = s.id
+       FROM seasons s LEFT JOIN regattas r ON r.season_id = s.id AND r.hidden_at IS NULL
       GROUP BY s.id
       ORDER BY s.start_date DESC`,
   )

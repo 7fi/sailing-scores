@@ -13,8 +13,10 @@ const props = withDefaults(
     comfortable?: boolean
     /** Header row above each Monday–Sunday week. */
     groupByWeek?: boolean
+    /** None of them have started, so there are no places to show. */
+    coming?: boolean
   }>(),
-  { showYear: false, showStatus: false, comfortable: false, groupByWeek: false },
+  { showYear: false, showStatus: false, comfortable: false, groupByWeek: false, coming: false },
 )
 
 const byWeek = {
@@ -26,18 +28,21 @@ const byWeek = {
   sorts: ['date'],
 }
 
+/** Those entered, or before that those scheduled; null when nobody is yet. */
+const teams = (r: RegattaSummary) => r.entryCount || r.scheduledCount || null
+
 const columns = computed<Column<RegattaSummary>[]>(() => [
   // Widths are hints so that stacked tables (home page, one per weekend) line up. A phone has no room for the
   // columns after the date: the name takes what the date leaves, and what they say goes on a line under both.
   { key: 'name', label: 'Regatta', sort: (r) => r.name, class: 'max-sm:w-full max-sm:max-w-0 max-sm:align-top sm:w-[34%]' },
   { key: 'host', label: 'Host', sort: (r) => r.hosts[0]?.schoolName ?? null, class: 'hidden w-[26%] md:table-cell' },
   { key: 'type', label: 'Type', sort: (r) => r.type, class: 'hidden 2xl:table-cell' },
-  { key: 'teams', label: 'Teams', sort: (r) => r.entryCount, firstDir: 'desc', align: 'right', class: 'hidden w-16 lg:table-cell' },
+  { key: 'teams', label: 'Teams', sort: teams, firstDir: 'desc', align: 'right', class: 'hidden w-16 lg:table-cell' },
   { key: 'date', label: 'Date', sort: (r) => r.startDate, class: 'whitespace-nowrap max-sm:min-w-23 max-sm:align-top sm:w-28' },
   ...(props.showStatus
     ? [{ key: 'status', label: 'Status', sort: (r: RegattaSummary) => r.status, class: 'hidden w-28 sm:table-cell' }]
     : []),
-  { key: 'leader', label: 'First', sort: (r) => r.leader?.schoolName ?? null, class: 'hidden w-14 sm:table-cell' },
+  ...(props.coming ? [] : [{ key: 'leader', label: 'First', sort: (r: RegattaSummary) => r.leader?.schoolName ?? null, class: 'hidden w-14 sm:table-cell' }]),
 ])
 </script>
 
@@ -67,7 +72,7 @@ const columns = computed<Column<RegattaSummary>[]>(() => [
       ><span class="whitespace-nowrap text-slate-600">{{ regattaTypeLabels[row.type] }}</span></template
     >
     <template #cell-teams="{ row }"
-      ><span class="text-slate-600 tabular-nums">{{ row.entryCount }}</span></template
+      ><span class="text-slate-600 tabular-nums">{{ teams(row) ?? '–' }}</span></template
     >
     <template #cell-date="{ row }"
       ><span class="whitespace-nowrap text-slate-600">{{ dateRange(row.startDate, row.endDate, showYear) }}</span>

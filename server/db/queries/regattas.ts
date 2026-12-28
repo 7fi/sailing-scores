@@ -20,7 +20,9 @@ interface SummaryRow {
   division_count: number
   singlehanded: 0 | 1
   entry_count: number
+  scheduled_count: number
   races_counted: number
+  hidden: 0 | 1
   venue_slug: string | null
   venue_latitude: number | null
   venue_longitude: number | null
@@ -30,10 +32,11 @@ interface SummaryRow {
   leader: RegattaLeader | string | null
 }
 
-/** Shared SELECT for regatta lists. Callers append a fixed WHERE/ORDER clause; values go in params. */
+/** Shared SELECT for regatta lists. Callers append a fixed WHERE/ORDER clause; values go in params. Lists leave out hidden ones. */
 const SUMMARY_SELECT = `
   SELECT r.id, r.slug, s.slug AS season_slug, r.name, r.start_date, r.end_date, r.status, r.type,
-         r.scoring, r.participant, r.division_count, r.singlehanded, r.entry_count, r.races_counted,
+         r.scoring, r.participant, r.division_count, r.singlehanded, r.entry_count, r.races_counted, r.hidden_at IS NOT NULL AS hidden,
+         IF(r.status = 'scheduled', (SELECT COUNT(*) FROM regatta_schedule_teams st WHERE st.regatta_id = r.id AND st.status = 'scheduled'), 0) AS scheduled_count,
          v.slug AS venue_slug, v.name AS venue_name, v.latitude AS venue_latitude, v.longitude AS venue_longitude, b.name AS boat_class,
          ${hostsJson('r')} AS hosts, ${leaderJson('r')} AS leader
     FROM regattas r
@@ -56,7 +59,9 @@ export function toSummary(row: SummaryRow): RegattaSummary {
     divisionCount: row.division_count,
     singlehanded: !!row.singlehanded,
     entryCount: row.entry_count,
+    scheduledCount: row.scheduled_count,
     racesCounted: row.races_counted,
+    hidden: !!row.hidden,
     venue: row.venue_slug
       ? { slug: row.venue_slug, name: row.venue_name!, latitude: row.venue_latitude, longitude: row.venue_longitude }
       : null,
@@ -76,7 +81,7 @@ const STATUS_ORDER = "FIELD(r.status, 'in_progress', 'final', 'scheduled')"
 export async function regattasInWeek(start: string, end: string, includeLive: boolean): Promise<RegattaSummary[]> {
   const rows = await query<SummaryRow>(
     `${SUMMARY_SELECT}
-      WHERE (r.start_date <= ? AND r.end_date >= ?) OR (? AND r.status = 'in_progress')
+      WHERE r.hidden_at IS NULL AND ((r.start_date <= ? AND r.end_date >= ?) OR (? AND r.status = 'in_progress'))
       ORDER BY ${STATUS_ORDER}, r.start_date, r.name`,
     [end, start, includeLive],
   )
@@ -86,34 +91,47 @@ export async function regattasInWeek(start: string, end: string, includeLive: bo
 /** Site-wide totals for the home page's description. */
 export async function siteTotals() {
   const row = await queryOne<{ regattas: number; teams: number; sailors: number; since: number | null }>(
-    `SELECT (SELECT COUNT(*) FROM regattas) AS regattas, (SELECT COUNT(*) FROM teams) AS teams,
+    `SELECT (SELECT COUNT(*) FROM regattas WHERE status <> 'scheduled') AS regattas, (SELECT COUNT(*) FROM teams) AS teams,
             (SELECT COUNT(*) FROM sailors) AS sailors, (SELECT YEAR(MIN(start_date)) FROM regattas) AS since`,
   )
   return row!
 }
 
-/** Start date of the latest regatta that starts before `date`, if any. */
+/** Start date of the latest regatta that has been sailed and started before `date`, if any. */
 export async function lastRegattaStartBefore(date: string): Promise<string | null> {
   const row = await queryOne<{ start: string | null }>(
-    "SELECT DATE_FORMAT(MAX(start_date), '%Y-%m-%d') AS start FROM regattas WHERE start_date < ?",
+    "SELECT DATE_FORMAT(MAX(start_date), '%Y-%m-%d') AS start FROM regattas WHERE start_date < ? AND status <> 'scheduled'",
+    [date],
+  )
+  return row?.start ?? null
+}
+
+/** Start date of the first regatta that starts after `date`, if any. */
+export async function nextRegattaStartAfter(date: string): Promise<string | null> {
+  const row = await queryOne<{ start: string | null }>(
+    "SELECT DATE_FORMAT(MIN(start_date), '%Y-%m-%d') AS start FROM regattas WHERE start_date > ? AND hidden_at IS NULL",
     [date],
   )
   return row?.start ?? null
 }
 
 export async function regattasInSeason(seasonId: number) {
-  const rows = await query<SummaryRow>(`${SUMMARY_SELECT} WHERE r.season_id = ? ORDER BY r.start_date DESC, r.name`, [
+  const rows = await query<SummaryRow>(`${SUMMARY_SELECT} WHERE r.season_id = ? AND r.hidden_at IS NULL ORDER BY r.start_date DESC, r.name`, [
     seasonId,
   ])
   return rows.map(toSummary)
 }
 
+/** The latest regattas at a venue, newest first, and the coming ones, soonest first. */
 export async function regattasAtVenue(venueId: number, limit = 50) {
-  const rows = await query<SummaryRow>(`${SUMMARY_SELECT} WHERE r.venue_id = ? ORDER BY r.start_date DESC LIMIT ?`, [
-    venueId,
-    limit,
+  const [past, coming] = await Promise.all([
+    query<SummaryRow>(`${SUMMARY_SELECT} WHERE r.venue_id = ? AND r.status <> 'scheduled' ORDER BY r.start_date DESC LIMIT ?`, [venueId, limit]),
+    query<SummaryRow>(
+      `${SUMMARY_SELECT} WHERE r.venue_id = ? AND r.status = 'scheduled' AND r.hidden_at IS NULL ORDER BY r.start_date, r.name LIMIT ?`,
+      [venueId, limit],
+    ),
   ])
-  return rows.map(toSummary)
+  return { regattas: past.map(toSummary), coming: coming.map(toSummary) }
 }
 
 export async function findRegatta(seasonSlug: string, slug: string) {
