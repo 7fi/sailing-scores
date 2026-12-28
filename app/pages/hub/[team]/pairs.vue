@@ -52,7 +52,7 @@ const sections = computed(() => {
       <NuxtLink v-if="sailor" :to="`/profile/${sailor.slug}/stats`" class="text-[13px]">Stats</NuxtLink>
     </div>
     <p class="mb-3 max-w-3xl text-[13px] text-slate-600">
-      “Together” is how many more boats in 100 a pair beats than you'd expect from how each of them sails with other people, allowing for the strength of the fleets. It stays near zero
+      “Together”<span class="sm:hidden"> (+/−)</span> is how many more boats in 100 a pair beats than you'd expect from how each of them sails with other people, allowing for the strength of the fleets. It stays near zero
       until there are enough races to be sure, and pairs hardly ever differ by more than about 2. So who's in the boat matters much more than who suits whom.
     </p>
 
