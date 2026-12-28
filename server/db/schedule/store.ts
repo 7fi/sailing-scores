@@ -71,6 +71,11 @@ function toStored(rows: RegattaRow[], teams: Team[]): StoredRegatta[] {
   }))
 }
 
+export async function loadTeams({ run }: Batch): Promise<StoredTeam[]> {
+  const [teams] = (await run([[TEAMS]])) as [StoredTeam[]]
+  return teams
+}
+
 export async function loadRegattas({ run }: Batch, since: string): Promise<{ regattas: StoredRegatta[]; teams: StoredTeam[] }> {
   const [teams, regattas] = (await run([[TEAMS], regattasFrom(since)])) as [StoredTeam[], RegattaRow[]]
   return { teams, regattas: toStored(regattas, teams) }

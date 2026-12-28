@@ -25,7 +25,7 @@ export async function listTeams(): Promise<TeamListItem[]> {
     }
   >(
     `WITH sailed AS (
-       SELECT season_id, MAX(start_date) AS last FROM regattas WHERE start_date <= CURRENT_DATE() GROUP BY season_id
+       SELECT season_id, MAX(start_date) AS last FROM regattas WHERE start_date <= CURRENT_DATE() AND status <> 'scheduled' GROUP BY season_id
      ),
      recent_seasons AS (SELECT season_id FROM sailed ORDER BY last DESC LIMIT 2),
      recent_teams AS (

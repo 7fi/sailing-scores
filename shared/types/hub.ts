@@ -2,6 +2,7 @@
 import type { Pair } from '../utils/pairs'
 import type { HUB_EVENT_KINDS, RSVP_ANSWERS } from '../validation/constants'
 import type { ManagerRole, RegattaSummary, TeamRef } from './api'
+import type { TeamStanding } from './schedule'
 
 /** Someone on the team: a sailor, with or without an account, or a manager who isn't one of its sailors. */
 export interface HubPerson {
@@ -84,6 +85,8 @@ export interface HubEvent {
   /** For a regatta, where to meet. */
   location: string | null
   regatta: RegattaSummary | null
+  /** The team's place on the season's schedule, for a regatta on it that isn't over. */
+  standing: TeamStanding | null
   /** The whole team is on the roster. */
   everyone: boolean
   /** How many people are on the roster, when it isn't everyone. */

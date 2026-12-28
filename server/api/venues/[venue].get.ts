@@ -14,5 +14,5 @@ export default defineEventHandler(async (event) => {
     latitude: row.latitude,
     longitude: row.longitude,
   }
-  return { venue, regattas: await regattasAtVenue(row.id) }
+  return { venue, ...(await regattasAtVenue(row.id)) }
 })

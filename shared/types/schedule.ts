@@ -47,8 +47,9 @@ export interface RegattaSchedule extends ReportTimes {
   source: ScheduleSource
   /** The sheet, for people to open. */
   url: string
+  /** "Dec 28, 10:05 am EST" */
   readAt: string
-  /** The last day to drop out without a penalty, and how the schedule puts it. */
+  /** The last day to drop out without a penalty, if it's still ahead, and how the schedule puts it. */
   dropDeadline: string | null
   dropDeadlineText: string | null
   format: string | null
@@ -61,19 +62,23 @@ export interface RegattaSchedule extends ReportTimes {
   conferences: ScheduleConference[]
 }
 
-/** A team's part in a regatta, from the schedule. */
+/** A team's part in a regatta that isn't over: from its entries once techscore has them, and the schedule before that. */
 export interface TeamStanding extends ReportTimes {
-  /** Its best: a team with one boat in and another waiting is scheduled. */
-  standing: ScheduleStanding
+  /** Its best: a team with one boat in and another waiting is scheduled. Null when it isn't on the schedule's list, as a host may not be. */
+  standing: ScheduleStanding | null
   /** Boats with a berth. */
   boats: number
+  /** Boats waiting for one. */
+  waiting: number
+  droppedOn: string | null
   dropDeadline: string | null
   cancelled: boolean
   gone: boolean
 }
 
-/** A regatta coming up for a team. */
+/** A regatta coming up that a team is in or an alternate for. */
 export interface TeamComing extends TeamStanding {
+  standing: 'scheduled' | 'alternate'
   regatta: RegattaSummary
 }
 
@@ -107,26 +112,39 @@ export interface ScheduleReport {
   requests: number
 }
 
-/** Two regattas that may be the same one. */
-export interface ScheduleDuplicate {
-  /** The one that's only here because of the schedule. */
-  scheduled: RegattaSummary
-  other: RegattaSummary
-  /** Whether the other is only here because of the schedule too. */
-  otherScheduled: boolean
+/** A regatta on /admin/schedule, and where this site has it from: "techscore", "ICSA", "SAISA", or "made here". */
+export interface ScheduleRegatta {
+  regatta: RegattaSummary
+  from: string
 }
 
-/** A regatta that already has results or an owner, with the events that were found to be it. */
-export interface ScheduleJoin {
-  regatta: RegattaSummary
-  events: (ReportEvent & { id: number })[]
+/** Two regattas that may be the same one. Joining them moves everything from `gone` to `keep`. */
+export interface ScheduleDuplicate {
+  keep: ScheduleRegatta
+  gone: ScheduleRegatta
+}
+
+export type StoredReportEvent = ReportEvent & { id: number }
+
+/** A regatta with the events that were found to be it, when it isn't just one event's. */
+export interface ScheduleJoin extends ScheduleRegatta {
+  events: StoredReportEvent[]
+}
+
+/** A coming event that no regatta was found or added for; its `note` says why. */
+export interface ScheduleUnmatched {
+  event: StoredReportEvent
+  like: RegattaSummary[]
 }
 
 export interface AdminSchedule {
-  /** The last reading; null before the first. */
-  startedAt: string | null
-  finishedAt: string | null
+  /** When the sheets were last read, "Dec 28, 10:05 am EST"; null before the first time. */
+  readAt: string | null
+  finished: boolean
   report: ScheduleReport | null
   duplicates: ScheduleDuplicate[]
+  unmatched: ScheduleUnmatched[]
   joins: ScheduleJoin[]
+  /** Coming regattas to choose from. `scheduled` ones are here only because of the schedule, and can go into another. */
+  regattas: { id: number; name: string; startDate: string; endDate: string; scheduled: boolean }[]
 }

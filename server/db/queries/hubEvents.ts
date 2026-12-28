@@ -1,7 +1,7 @@
 /**
- * The team hub's events. A team's regattas are events too: the ones it hosts or is entered in are
- * added by themselves (addTeamRegattas), and managers can add others it's going to, since
- * techscore doesn't list a regatta's teams until it has scores.
+ * The team hub's events. A team's regattas are events too: the ones it hosts, is entered in or is
+ * scheduled for are added by themselves (addTeamRegattas), and managers can add others it's going to.
+ * One the team drops out of, or that's called off, stays and says so.
  */
 import type { HubEvent, HubEventDetails, HubEventKind, HubPerson, HubRegattaOption, RsvpAnswer } from '../../../shared/types/hub'
 import { repeatDates } from '../../../shared/utils/calendar'
@@ -13,6 +13,7 @@ import { notFound } from '../../utils/params'
 import { isCoach, isManager, isOnRoster, listedPeople, peopleByKey, setPeople } from './hub'
 import { answerCounts, eventAnswers, eventPairs, keepInPairs } from './hubPractices'
 import { summariesByIds } from './regattas'
+import { teamStandings } from './schedule'
 
 /** A year of practices three times a week. */
 const MAX_REPEATS = 160
@@ -52,9 +53,11 @@ const EVENTS = `
     LEFT JOIN regattas r ON r.id = e.regatta_id
    WHERE e.removed_at IS NULL`
 
-async function toEvents(rows: EventRow[]): Promise<HubEvent[]> {
-  const [regattas, counts] = await Promise.all([
-    summariesByIds(rows.flatMap((r) => r.regatta_id ?? [])),
+async function toEvents(teamId: number, rows: EventRow[]): Promise<HubEvent[]> {
+  const regattaIds = rows.flatMap((r) => r.regatta_id ?? [])
+  const [regattas, standings, counts] = await Promise.all([
+    summariesByIds(regattaIds),
+    teamStandings(teamId, regattaIds),
     answerCounts(rows.filter((r) => r.asks_rsvp).map((r) => r.id)),
   ])
   return rows.map((e) => ({
@@ -67,6 +70,7 @@ async function toEvents(rows: EventRow[]): Promise<HubEvent[]> {
     endTime: e.end_time?.slice(0, 5) ?? null,
     location: e.location,
     regatta: (e.regatta_id && regattas.get(e.regatta_id)) || null,
+    standing: (e.regatta_id && standings.get(e.regatta_id)) || null,
     everyone: !!e.everyone,
     rosterCount: e.roster_count,
     onRoster: !!e.on_roster,
@@ -87,14 +91,14 @@ export async function hubEvents(teamId: number, userId: string, from: string | n
      ORDER BY start_date, e.start_time IS NOT NULL, e.start_time, title`,
     [userId, teamId, ...(from ? [from] : []), ...(to ? [to] : [])],
   )
-  return toEvents(rows)
+  return toEvents(teamId, rows)
 }
 
 export async function hubEvent(teamId: number, eventId: number, userId: string, people: HubPerson[]): Promise<HubEventDetails> {
   const row = await queryOne<EventRow>(`${EVENTS} AND e.team_id = ? AND e.id = ?`, [userId, teamId, eventId])
   if (!row) notFound('Event')
   const [[event], roster, answers, pairs] = await Promise.all([
-    toEvents([row]),
+    toEvents(teamId, [row]),
     row.everyone ? [] : listedPeople('hub_event_roster', row.id, people),
     row.asks_rsvp ? eventAnswers(row.id) : new Map<string, RsvpAnswer>(),
     row.has_pairs ? eventPairs(row.id, people) : [],
@@ -193,15 +197,17 @@ function insertRegattas(teamId: number, regattaIds: number[]) {
   })
 }
 
-/** Add the regattas the team hosts or is entered in, from the latest season on, that aren't events yet. */
+/** Add the regattas the team hosts, is entered in or is scheduled for, from the latest season on, that aren't events yet. */
 export async function addTeamRegattas(teamId: number) {
   const missing = await query<{ id: number }>(
     `SELECT r.id FROM regattas r
       WHERE r.end_date >= COALESCE((SELECT MAX(start_date) FROM seasons WHERE start_date <= CURRENT_DATE()), CURRENT_DATE())
         AND (EXISTS(SELECT 1 FROM regatta_hosts h WHERE h.regatta_id = r.id AND h.team_id = ?)
-             OR EXISTS(SELECT 1 FROM entries n WHERE n.regatta_id = r.id AND n.team_id = ?))
+             OR EXISTS(SELECT 1 FROM entries n WHERE n.regatta_id = r.id AND n.team_id = ?)
+             OR EXISTS(SELECT 1 FROM regatta_schedule_teams st WHERE st.regatta_id = r.id AND st.team_id = ? AND st.status = 'scheduled'))
+        AND r.hidden_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM hub_events e WHERE e.regatta_id = r.id AND e.team_id = ?)`,
-    [teamId, teamId, teamId],
+    [teamId, teamId, teamId, teamId],
   )
   if (missing.length) await insertRegattas(teamId, missing.map((r) => r.id))
 }
@@ -211,7 +217,7 @@ export function regattaOptions(teamId: number, today: string): Promise<HubRegatt
   return query<HubRegattaOption>(
     `SELECT r.id, r.name, r.start_date AS startDate, r.end_date AS endDate
        FROM regattas r
-      WHERE r.end_date >= ?
+      WHERE r.end_date >= ? AND r.hidden_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM hub_events e WHERE e.regatta_id = r.id AND e.team_id = ? AND e.removed_at IS NULL)
       ORDER BY r.start_date, r.name`,
     [today, teamId],

@@ -1,6 +1,7 @@
 /** The schedule's sheets by name and address, and how report times are said. */
-import type { ReportTimes, ScheduleSource } from '../types/schedule'
+import type { ReportTimes, ScheduleSource, TeamStanding } from '../types/schedule'
 import { timeLabel, weekday } from './calendar'
+import { dateRange } from './format'
 
 /** Each sheet's id on Google Sheets. PCCSC's isn't in ICSA's list as text: it's behind a link on the Schedule Info tab. */
 export const SCHEDULE_SHEETS: Record<ScheduleSource, { name: string; id: string }> = {
@@ -34,3 +35,24 @@ export function reportLabel(times: Pick<ReportTimes, 'reportTime' | 'reportTimeL
   // The days after the first are nearly always one, and share a time when there are more.
   return [first && `${timeLabel(first)} ${day(days.startDate)}`, later && `${timeLabel(later)} ${day(days.endDate)}`].filter(Boolean).join(', ')
 }
+
+/** When the sheets were read, where the app runs: "Dec 28, 10:05 am EST". Made on the server, so the browser needn't agree. */
+export function readLabel(at: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).formatToParts(at)
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${part('month')} ${part('day')}, ${part('hour')}:${part('minute')} ${part('dayPeriod').toLowerCase()} ${part('timeZoneName')}`
+}
+
+/** What to know about a team's place at a regatta when it isn't simply going with one boat: "Dropped Jan 5", "Alternate", "2 boats". */
+export function standingLabel(s: Pick<TeamStanding, 'standing' | 'boats' | 'droppedOn' | 'cancelled' | 'gone'>): string | null {
+  if (s.cancelled) return 'Called off'
+  if (s.gone) return 'Not on the schedule any more'
+  if (s.standing === 'dropped') return s.droppedOn ? `Dropped ${dateRange(s.droppedOn, s.droppedOn)}` : 'Dropped'
+  if (s.standing === 'removed') return 'Not scheduled any more'
+  if (s.standing === 'alternate') return 'Alternate'
+  return s.boats > 1 ? `${s.boats} boats` : null
+}
+
+/** The team isn't going, or the regatta isn't on. */
+export const isOff = (s: Pick<TeamStanding, 'standing' | 'cancelled' | 'gone'>) =>
+  s.cancelled || s.gone || s.standing === 'dropped' || s.standing === 'removed'

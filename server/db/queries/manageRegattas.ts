@@ -43,12 +43,20 @@ export async function regattaBySlug(season: string, slug: string) {
  * Lock the regatta row for the rest of the transaction, so concurrent edits to one regatta
  * run one after another, and refuse if it is final or copied from techscore: the sync would overwrite
  * the change the next time the regatta changes there. `allowTechscore` is for what the sync leaves alone.
+ * One from the season's schedule is this site's own from here on: the schedule stops setting its details.
  */
 export async function lockOpenRegatta(conn: Conn, regattaId: number, { allowFinal = false, allowTechscore = false } = {}) {
   const [row] = await connQuery<RegattaRow>(conn, 'SELECT * FROM regattas WHERE id = ? FOR UPDATE', [regattaId])
   if (!row) notFound('Regatta')
   if (row.source_key && !allowTechscore) fail(409, TECHSCORE_MESSAGE)
   if (row.status === 'final' && !allowFinal) fail(409, FINAL_MESSAGE)
+  if (!row.source_key) {
+    await connExec(
+      conn,
+      'UPDATE regatta_schedules s JOIN regattas r ON r.id = s.regatta_id SET s.owned = FALSE, r.hidden_at = NULL WHERE s.regatta_id = ? AND s.owned',
+      [regattaId],
+    )
+  }
   return row
 }
 
@@ -290,7 +298,10 @@ export function updateRegatta(regattaId: number, input: RegattaInput) {
 
 export function deleteRegatta(regattaId: number) {
   return withTransaction(async (conn) => {
-    await lockOpenRegatta(conn, regattaId)
+    const row = await lockOpenRegatta(conn, regattaId)
+    if (!row.created_by && (await connQuery(conn, 'SELECT 1 FROM regatta_schedules WHERE regatta_id = ? AND gone_at IS NULL', [regattaId])).length) {
+      fail(409, "This regatta is on the season's schedule, which would add it again. It goes when it's taken off there.")
+    }
     await connExec(conn, 'DELETE FROM regattas WHERE id = ?', [regattaId])
   })
 }

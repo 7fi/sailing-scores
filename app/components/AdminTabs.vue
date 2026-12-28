@@ -3,6 +3,7 @@ const tabs = [
   { to: '/admin/users', label: 'Users' },
   { to: '/admin/sailors', label: 'Sailors' },
   { to: '/admin/seasons', label: 'Seasons' },
+  { to: '/admin/schedule', label: 'Schedule' },
 ]
 </script>
 

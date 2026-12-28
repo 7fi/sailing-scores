@@ -61,7 +61,11 @@ export interface RegattaSummary {
   /** One division of boats with one sailor in each, so an entry is a person. A school can have several. */
   singlehanded: boolean
   entryCount: number
+  /** Boats with a berth on the season's schedule, before it has entries. */
+  scheduledCount: number
   racesCounted: number
+  /** Called off or gone from the schedule, so left out of lists. */
+  hidden: boolean
   /** Coordinates are null for venues whose location isn't set. */
   venue: { slug: string; name: string; latitude: number | null; longitude: number | null } | null
   boatClass: string | null

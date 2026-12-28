@@ -38,7 +38,7 @@ const details = computed(() => {
   <div class="mb-2">
     <div class="flex flex-wrap items-baseline gap-x-3">
       <h1 class="text-xl font-bold tracking-tight text-slate-900">{{ regatta.name }}</h1>
-      <StatusLabel :status="regatta.status" class="text-sm" />
+      <StatusLabel v-if="!regatta.hidden" :status="regatta.status" class="text-sm" />
     </div>
     <p class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-600">
       <NuxtLink :to="`/${regatta.season}`">{{ seasonName(regatta.season) }}</NuxtLink>

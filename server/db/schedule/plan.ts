@@ -152,7 +152,7 @@ export function makePlan(state: State, readings: Reading[], today: string, { for
     for (const p of places) {
       const at = placed.push(p) - 1
       if (p.regatta) continue
-      p.note = whyNotAdded(p.event, p.hosts, today) ?? (conferenceOf(source) && !(p.stored && [...state.apart].some((x) => x.startsWith(`${p.stored!.id}:`))) ? whyUnsure(p, pairs.possible, candidates) : null)
+      p.note = whyNotAdded(p.event, p.hosts, today) ?? (conferenceOf(source) && whyUnsure(p, pairs.possible, candidates)) ?? null
       if (p.note) {
         if (p.note !== OVER) report.unmatched.push(inReport(p.event, p.note))
         continue

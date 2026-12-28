@@ -19,13 +19,13 @@ export async function listVenues(): Promise<VenueListItem[]> {
     query<{ venue_id: number; season: string; slug: string; name: string; start_date: string; end_date: string; status: RegattaStatus }>(
       `SELECT r.venue_id, s.slug AS season, r.slug, r.name, r.start_date, r.end_date, r.status
          FROM regattas r JOIN seasons s ON s.id = r.season_id
-        WHERE r.venue_id IS NOT NULL
+        WHERE r.venue_id IS NOT NULL AND r.hidden_at IS NULL
         ORDER BY r.start_date, r.name`,
     ),
     query<{ venue_id: number; slug: string; school_name: string }>(
       `SELECT r.venue_id, t.slug, t.school_name, COUNT(*) AS n
          FROM regatta_hosts h JOIN regattas r ON r.id = h.regatta_id JOIN teams t ON t.id = h.team_id
-        WHERE r.venue_id IS NOT NULL
+        WHERE r.venue_id IS NOT NULL AND r.status <> 'scheduled'
         GROUP BY r.venue_id, t.id
         ORDER BY n DESC, t.school_name`,
     ),
@@ -41,7 +41,7 @@ export async function listVenues(): Promise<VenueListItem[]> {
   const stats = new Map<number, { count: number; last: VenueRegattaRef | null; next: VenueRegattaRef | null }>()
   for (const r of regattas) {
     const s = stats.get(r.venue_id) ?? { count: 0, last: null, next: null }
-    s.count++
+    if (r.status !== 'scheduled') s.count++
     if (r.status === 'final') s.last = ref(r)
     else s.next ??= ref(r)
     stats.set(r.venue_id, s)
