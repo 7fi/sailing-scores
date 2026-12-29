@@ -5,7 +5,7 @@ import type { TeamRef } from '~~/shared/types/api'
  * Who a profile is about, at the top of each of its pages, with the tabs between them for someone who sails. The
  * default slot goes on after the team and class year.
  */
-const props = defineProps<{ person: { slug: string; name: string; team: TeamRef | null; gradYear: number | null }; sails: boolean }>()
+const props = defineProps<{ person: { slug: string; name: string; team: TeamRef | null; gradYear: number | null; transferredFrom: TeamRef[] }; sails: boolean }>()
 defineSlots<{ default?: () => unknown; details?: () => unknown; actions?: () => unknown }>()
 
 const route = useRoute()
@@ -28,6 +28,10 @@ const tabs = computed(() => [
           <span v-if="person.team && person.gradYear"> · </span>
           <template v-if="person.gradYear">Class of {{ person.gradYear }}</template>
           <slot />
+        </p>
+        <p v-if="person.transferredFrom.length" class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-600">
+          Transferred from
+          <template v-for="(t, i) in person.transferredFrom" :key="t.slug"><span v-if="i">and</span><TeamLink :team="t" size="xs" /></template>
         </p>
         <slot name="details" />
       </div>

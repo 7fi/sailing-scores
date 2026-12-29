@@ -10,7 +10,6 @@ const race = (regattaId: number, r: Partial<StatRace> = {}): StatRace => ({
   season: 'f25',
   role: 'skipper',
   division: 'A',
-  boat: null,
   venue: null,
   wind: null,
   partners: [],
@@ -70,7 +69,8 @@ describe('sailorHighlights', () => {
   it('counts races after one in the back half, at the same regatta', () => {
     // Every other race is good, so all that follow a bad one are, but for the first of the second regatta.
     const { bounce } = sailorHighlights([...at(1, [9, 2, 9, 2, 9, 2, 9, 2, 9, 2, 9]), ...at(2, [2, 'DSQ', 3, 9, 'DNS', 8, 1, 9, 1, 9, 6])])
-    expect(bounce).toEqual({ races: 10, good: 9 })
+    // The last race of the first regatta was a bad one too, with none after it.
+    expect(bounce).toEqual({ bad: 11, next: 10, good: 9 })
   })
 
   it('compares the first and last third of a regatta', () => {
@@ -84,7 +84,7 @@ describe('sailorHighlights', () => {
     expect(h.best).toMatchObject({ regatta: { slug: 'r1' }, tally: { record: { wins: 4, losses: 1, ties: 0 } } })
     expect(h.wins).toMatchObject({ regatta: { slug: 'r2' }, won: 10, races: 18 })
     expect(h.run).toMatchObject({ races: 5, from: { slug: 'r1' }, to: { slug: 'r2' } })
-    expect(h.bounce).toEqual({ races: 12, good: 8 })
+    expect(h.bounce).toEqual({ bad: 13, next: 12, good: 8 })
     expect([h.usual, h.thirds]).toEqual([null, null])
     // The same regatta isn't named twice.
     expect(sailorHighlights([...team(1, 'WWLWW'), ...team(2, 'WLLL')]).wins).toBeNull()

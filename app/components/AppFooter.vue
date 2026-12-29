@@ -12,8 +12,8 @@ const advanced = useAdvancedMode()
       <NuxtLink to="/scoring" class="text-slate-600">How scoring works</NuxtLink>
       <NuxtLink to="/privacy" class="text-slate-600">Privacy policy</NuxtLink>
       <!-- With an account it's among the settings on your profile. -->
-      <label v-if="!me.user" class="flex items-center gap-1.5 sm:ml-auto" title="Shows extra graphs and details">
-        <input v-model="advanced" type="checkbox" class="accent-navy-700" /> Advanced mode
+      <label v-if="!me.user" class="flex items-center gap-1.5 sm:ml-auto" title="Shows extra graphs and tables">
+        <input v-model="advanced" type="checkbox" class="accent-navy-700" /> Advanced stats
       </label>
     </div>
   </footer>

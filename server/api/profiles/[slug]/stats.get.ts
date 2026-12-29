@@ -2,7 +2,7 @@ import type { SailorStats } from '../../../../shared/types/api'
 import { finishPlaces, sailorHighlights } from '../../../../shared/utils/sailorHighlights'
 import { pickRaces, sailorStats } from '../../../../shared/utils/sailorStats'
 import { sailorStatsQuery } from '../../../../shared/validation/schemas'
-import { findSailor } from '../../../db/queries/profiles'
+import { findSailor, transferredFrom } from '../../../db/queries/profiles'
 import { sailorRivals, statRaces } from '../../../db/queries/sailorStats'
 
 /**
@@ -15,7 +15,13 @@ export default defineEventHandler(async (event): Promise<SailorStats | { redirec
   if ('redirect' in found) return found
   const { id, ...sailor } = found.sailor
   const asked = sailorStatsQuery.parse(getQuery(event))
-  const races = await statRaces(id)
+  const [races, left] = await Promise.all([statRaces(id), transferredFrom(id)])
   const { mine, picked } = pickRaces(races, asked)
-  return { sailor, ...sailorStats(races, asked), highlights: sailorHighlights(mine, picked), finishes: finishPlaces(picked), rivals: await sailorRivals(id, picked) }
+  return {
+    sailor: { ...sailor, transferredFrom: left },
+    ...sailorStats(races, asked),
+    highlights: sailorHighlights(mine, picked),
+    finishes: finishPlaces(picked),
+    rivals: await sailorRivals(id, picked),
+  }
 })

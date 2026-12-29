@@ -1,5 +1,5 @@
 /**
- * Advanced mode: shows the graphs and numbers most people don't need. Off until the visitor turns it on, and
+ * Advanced mode ("Advanced stats" on the site): shows the graphs and numbers most people don't need. Off until the visitor turns it on, and
  * remembered for a year in the `advanced` cookie, so that the server renders the right page (like useTheme).
  */
 export function useAdvancedMode() {

@@ -1,5 +1,5 @@
 import { query } from '../../utils/db'
-import type { Rank, Rated, Ranked, RankingPage, RankingRecord, SailorRankings, SailorRole, TeamRankings, TeamRef } from '../../../shared/types/api'
+import type { Rank, Rated, Ranked, RankingPage, RankingRecord, RatingParts, SailorRankings, SailorRole, TeamRankings, TeamRef } from '../../../shared/types/api'
 import { isTeamList, roleOf, sailorListOf, type RankingList, type TeamList } from '../../../shared/utils/rankings'
 import { seasonSlugFor } from '../../../shared/utils/format'
 import { parseTeamRef, teamRefJson } from './teamRef'
@@ -211,8 +211,8 @@ export async function sailorRankings(slug: string): Promise<SailorRankings | und
       [sailor.id],
     ),
     query<{ role: Role; size: number }>('SELECT role, COUNT(position) AS size FROM sailor_rankings WHERE run_id = ? GROUP BY role', [latest.id]),
-    query<{ role: Role; races: number; team: TeamRef | string; own_part: number; team_part: number; skippers_part: number | null }>(
-      `SELECT r.role, r.races, ${teamRefJson('t')} AS team, r.own_part, r.team_part, r.skippers_part
+    query<{ role: Role; races: number; team: TeamRef | string }>(
+      `SELECT r.role, r.races, ${teamRefJson('t')} AS team
          FROM sailor_rankings r JOIN teams t ON t.id = r.team_id
         WHERE r.run_id = ? AND r.sailor_id = ?`,
       [latest.id, sailor.id],
@@ -245,7 +245,7 @@ export async function sailorRankings(slug: string): Promise<SailorRankings | und
       list: sailorListOf(role),
       now:
         rated && about
-          ? { ...rated, races: about.races, team: parseTeamRef(about.team)!, parts: { own: about.own_part, team: about.team_part, skippers: about.skippers_part } }
+          ? { ...rated, races: about.races, team: parseTeamRef(about.team)! }
           : null,
       of: sizes.find((s) => s.role === role)?.size ?? 0,
       previous,
@@ -266,6 +266,17 @@ export async function sailorRankings(slug: string): Promise<SailorRankings | und
 }
 
 const LATEST = '(SELECT id FROM ranking_runs ORDER BY day DESC LIMIT 1)'
+
+/** What a sailor's latest ratings are made of. For site admins only. */
+export async function ratingParts(slug: string): Promise<RatingParts[]> {
+  const rows = await query<{ role: Role; own: number; team: number; skippers: number | null }>(
+    `SELECT r.role, r.own_part AS own, r.team_part AS team, r.skippers_part AS skippers
+       FROM sailor_rankings r JOIN sailors s ON s.id = r.sailor_id
+      WHERE r.run_id = ${LATEST} AND s.slug = ?`,
+    [slug],
+  )
+  return rows.map(({ role, ...parts }) => ({ list: sailorListOf(role), ...parts }))
+}
 
 /** The team's positions now, for the top of its pages. */
 export async function teamRanks(teamId: number): Promise<Rank[]> {

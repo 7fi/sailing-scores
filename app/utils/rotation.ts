@@ -1,10 +1,19 @@
-import { postedRaces, type Rotation } from '~~/shared/scoring/rotation'
+import { postedRaces, type Rotation, type TwoFleets } from '~~/shared/scoring/rotation'
 
 const every = (n: number) => (n === 1 ? 'every race' : `every ${n} races`)
 
-/** One sentence on how teams move between boats. */
-export function rotationSummary(r: Pick<Rotation, 'style' | 'racesPerSet'>, teams: number): string {
-  if (r.style === 'none') return 'No rotation: teams keep the same boat all regatta.'
+/** How teams move between boats, in a sentence, and one more where there are two fleets. */
+export function rotationSummary(r: Pick<Rotation, 'style' | 'racesPerSet' | 'twoFleets'>, teams: number): string {
+  return [moves(r, teams), r.twoFleets && fleetsSummary(r.twoFleets)].filter(Boolean).join(' ')
+}
+
+function fleetsSummary({ names, every: races, after }: TwoFleets): string {
+  const when = races ? every(races) : after.length ? `after race ${after.join(' and ')}` : 'at the end of the day'
+  return `A starts in ${names[0]} and B in ${names[1]}, and they switch ${when}.`
+}
+
+function moves(r: Pick<Rotation, 'style' | 'racesPerSet' | 'twoFleets'>, teams: number): string {
+  if (r.style === 'none') return r.twoFleets ? 'No rotation within a fleet.' : 'No rotation: teams keep the same boat all regatta.'
   if (r.style === 'swap' && teams % 2 === 0) {
     return `Direct swap ${every(r.racesPerSet)}: teams in even sails move up one, teams in odd sails move down one.`
   }

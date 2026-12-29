@@ -71,7 +71,7 @@ async function racesOfBoth(a: number, b: number): Promise<(HeadRace & { sameSide
 const statsOf = (races: StatRace[]) =>
   sailorStats(races).kinds.map(({ kind }) => {
     const { total, by } = sailorStats(races, { racing: kind })
-    const { boat: _boat, venue: _venue, partner: _partner, opponent: _opponent, ...rest } = by
+    const { venue: _venue, partner: _partner, opponent: _opponent, ...rest } = by
     return { kind, total, by: rest }
   })
 

@@ -203,8 +203,8 @@ async function changePassword() {
         <label class="flex items-baseline gap-2 text-[13px]">
           <input v-model="advanced" type="checkbox" class="accent-navy-700" />
           <span>
-            Advanced mode
-            <span class="block text-xs text-slate-500">Shows extra graphs on regatta pages, and what a rating is made of on profiles. Only in this browser.</span>
+            Advanced stats
+            <span class="block text-xs text-slate-500">Shows every finish on regatta pages, and more on sailors' stats pages, such as how they do by wind. Only in this browser.</span>
           </span>
         </label>
       </section>

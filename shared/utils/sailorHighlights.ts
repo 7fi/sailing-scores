@@ -57,13 +57,14 @@ function usualPlaces(races: StatRace[]): SailorHighlights['usual'] {
   return { from: places[Math.floor(last / 4)]!, to: places[Math.ceil((last * 3) / 4)]! }
 }
 
-/** How often a race in the back half (or a loss) is followed by one in the front half (or a win) at the same regatta. */
+/** How many races ended in the back half (or were lost), and how often the next one at the same regatta was in the front half (or won). */
 function bounceBack(sailed: StatRace[], about: Set<StatRace>): SailorHighlights['bounce'] {
   const next = sailed.filter((r, i) => {
     const before = sailed[i - 1]
     return before?.regattaId === r.regattaId && about.has(before) && about.has(r) && !isGood(before)
   })
-  return next.length >= LEAST.bounce ? { races: next.length, good: next.filter(isGood).length } : null
+  const bad = sailed.filter((r) => about.has(r) && !isGood(r)).length
+  return next.length >= LEAST.bounce ? { bad, next: next.length, good: next.filter(isGood).length } : null
 }
 
 /** Average places in the first and in the last third of what they sailed at each regatta. */

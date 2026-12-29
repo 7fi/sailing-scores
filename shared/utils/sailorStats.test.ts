@@ -10,7 +10,6 @@ const race = (r: Partial<StatRace> = {}): StatRace => ({
   season: 'f25',
   role: 'skipper',
   division: 'A',
-  boat: { slug: 'fj', name: 'FJ' },
   venue: { slug: 'charles', name: 'Charles River' },
   wind: 'light',
   partners: [{ slug: 'ada', name: 'Ada' }],
@@ -111,11 +110,8 @@ describe('sailorStats', () => {
 
   it('starts with the kind of racing they do most, and keeps the kinds apart', () => {
     const s = sailorStats(races)
-    expect(s.kinds).toEqual([
-      { kind: 'fleet', races: 6 },
-      { kind: 'singlehanded', races: 1 },
-      { kind: 'team', races: 1 },
-    ])
+    expect(s.kinds.map((k) => [k.kind, k.total.races])).toEqual([['fleet', 6], ['singlehanded', 1], ['team', 1]])
+    expect(s.kinds[2]!.total.record).toEqual({ wins: 1, losses: 0, ties: 0 })
     expect(s.kind).toBe('fleet')
     expect(s.total!.races).toBe(6)
     expect(sailorStats(races, { racing: 'team' }).total).toMatchObject({ races: 1, record: { wins: 1 } })
@@ -131,7 +127,14 @@ describe('sailorStats', () => {
     expect(windKnown).toBe(5)
   })
 
-  it('has opponents in team racing and boats in the others, each with its own name', () => {
+  it('adds up every kind of racing, whatever is picked, without races not started', () => {
+    const { career } = sailorStats(races, { racing: 'team', season: 'f25' })
+    expect(career).toMatchObject({ races: 8, seasons: 2 })
+    expect(career).toEqual(sailorStats(races).career)
+    expect(sailorStats([race({ regattaId: 1 }), teamRace('win', { regattaId: 2 }), race({ regattaId: 1 })]).career).toMatchObject({ races: 3, regattas: 2 })
+  })
+
+  it('has opponents in team racing only, each with its own name', () => {
     // A college and a venue can have the same slug.
     const yale = { slug: 'yale', name: 'Yale University' }
     const venue = { slug: 'yale', name: 'Yale Corinthian' }
@@ -139,11 +142,8 @@ describe('sailorStats', () => {
     const { by } = sailorStats(some)
     expect(by.opponent!.map((g) => [g.key, g.name, g.races, g.share])).toEqual([['yale', 'Yale University', 2, 0.5], ['mit', 'MIT', 1, 1]])
     expect(by.venue!.map((g) => g.name)).toEqual(['Yale Corinthian'])
-    expect(by.boat).toBeUndefined()
     expect(sailorStats(some, { opponent: 'mit' }).total!.races).toBe(1)
-    const fleet = sailorStats([race(), race(), race({ boat: { slug: '420', name: '420' } }), race({ boat: null })]).by
-    expect(fleet.boat!.map((g) => [g.name, g.races])).toEqual([['FJ', 2], ['420', 1]])
-    expect(fleet.opponent).toBeUndefined()
+    expect(sailorStats([race()]).by.opponent).toBeUndefined()
   })
 
   it('filters everything but the breakdown the filter is in', () => {

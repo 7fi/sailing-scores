@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { raceSails, sailColor, sameInEveryDivision, type Rotation } from '~~/shared/scoring/rotation'
+import { fleetName, raceSails, sailColor, sameInEveryDivision, type Rotation } from '~~/shared/scoring/rotation'
 import type { Division } from '~~/shared/scoring/types'
 import type { RegattaRotation } from '~~/shared/types/api'
 
@@ -26,6 +26,8 @@ interface RaceSet {
   last: number
   sails: Map<number, string>
   next: boolean
+  /** Which boats, where there are two fleets. */
+  fleet: string | null
 }
 const tables = computed(() => {
   const byRace = Array.from({ length: props.races }, (_, i) => raceSails(props.rotation, i + 1))
@@ -36,9 +38,10 @@ const tables = computed(() => {
     byRace.forEach((r, i) => {
       const race = i + 1
       const sails = r.get(d.division) ?? new Map<number, string>()
+      const fleet = fleetName(props.rotation, d.division, race)
       const prev = sets.at(-1)
-      if (prev && prev.sails.size === sails.size && [...sails].every(([id, sail]) => prev.sails.get(id) === sail)) prev.last = race
-      else sets.push({ first: race, last: race, sails, next: false })
+      if (prev && prev.fleet === fleet && prev.sails.size === sails.size && [...sails].every(([id, sail]) => prev.sails.get(id) === sail)) prev.last = race
+      else sets.push({ first: race, last: race, sails, next: false, fleet })
     })
     for (const s of sets) s.next = covers.some((c) => (props.next?.[c] ?? 0) >= s.first && (props.next?.[c] ?? 0) <= s.last)
     const rows = d.sails.map(({ entryId }) => ({
@@ -73,7 +76,7 @@ const setLabel = (s: RaceSet, of: RaceSet[]) => (of.length === 1 ? 'All races' :
                 :class="s.next ? 'bg-navy-100 text-navy-900' : ''"
                 :title="d.sets.length === 1 ? undefined : `Race${s.first === s.last ? '' : 's'} ${setLabel(s, d.sets)}`"
               >
-                {{ setLabel(s, d.sets) }}
+                {{ setLabel(s, d.sets) }}<span v-if="s.fleet" class="block font-semibold">{{ s.fleet }}</span>
               </th>
             </tr>
           </thead>

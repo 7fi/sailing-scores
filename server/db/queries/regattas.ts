@@ -139,6 +139,11 @@ export async function findRegatta(seasonSlug: string, slug: string) {
   return row ? toSummary(row) : undefined
 }
 
+/** The season a regatta is in, by id. */
+export async function seasonIdOf(regattaId: number): Promise<number> {
+  return (await queryOne<{ season_id: number }>('SELECT season_id FROM regattas WHERE id = ?', [regattaId]))!.season_id
+}
+
 // ---------------------------------------------------------------- standings
 
 export async function standings(regattaId: number): Promise<StandingRow[]> {

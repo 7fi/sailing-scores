@@ -76,6 +76,20 @@ export interface RegattaSummary {
   hosts: TeamRef[]
   /** Who's in first place, once scores exist. */
   leader: RegattaLeader | null
+  /** The average rating of its skippers, in a season's list. */
+  strength?: number | null
+}
+
+/** How good the skippers at a regatta were (server/db/queries/strength.ts). */
+export interface RegattaStrength {
+  regattaId: number
+  /** The average of their ratings. */
+  rating: number
+  /** How many of the best were there (`STRENGTH_TOP`). */
+  top: number
+  /** Among the season's regattas that have a strength. */
+  position: number
+  of: number
 }
 
 /** `sailor` is who sailed at a singlehanded regatta, where that's known. `tied` counts the entries sharing first place. */
@@ -792,8 +806,6 @@ export interface SailorRole {
         /** In the last 12 months. */
         races: number
         team: TeamRef
-        /** These add up to the rating, counting from 0 for crews and 1500 for the others. */
-        parts: { own: number; team: number; skippers: number | null }
       })
     | null
   /** How many are ranked now. */
@@ -804,6 +816,14 @@ export interface SailorRole {
   history: (Rated & { day: string })[]
   /** Oldest first. Only regattas since the rankings began. */
   changes: RatingChange[]
+}
+
+/** What a rating is made of, for site admins. The parts add up to it, counting from 0 for crews and 1500 for the others. */
+export interface RatingParts {
+  list: SailorList
+  own: number
+  team: number
+  skippers: number | null
 }
 
 export interface SailorRankings {
@@ -860,8 +880,8 @@ export interface SailorHighlights {
   run: { races: number; from: RegattaMention; to: RegattaMention } | null
   /** The middle half of their places. */
   usual: { from: number; to: number } | null
-  /** Races right after one in the back half (or a loss), and how many of them were in the front half (or won). */
-  bounce: { races: number; good: number } | null
+  /** Races in the back half (or lost), those with another after them at the same regatta, and how many of the ones after were in the front half (or won). */
+  bounce: { bad: number; next: number; good: number } | null
   /** Average places in the first and the last third of their races at a regatta. */
   thirds: { regattas: number; first: number; last: number } | null
 }
@@ -883,9 +903,11 @@ export interface SailorRival {
 }
 
 export interface SailorStats {
-  sailor: ProfileRef & { gradYear: number | null }
-  /** The kinds of racing they've done, most races first. */
-  kinds: { kind: RacingKind; races: number }[]
+  sailor: ProfileRef & { gradYear: number | null; transferredFrom: TeamRef[] }
+  /** Everything they've sailed, whatever is picked: the only numbers that add up across kinds of racing. */
+  career: { races: number; regattas: number; seasons: number; venues: number }
+  /** The kinds of racing they've done, most races first, each with the numbers for all of it. */
+  kinds: { kind: RacingKind; total: SailorStatsTally }[]
   /** The one the rest is about. */
   kind: RacingKind
   /** The filters in use. */
@@ -942,8 +964,8 @@ export interface TogetherStats {
 }
 
 export interface ComparedSailor {
-  sailor: SailorStats['sailor']
-  /** One for each kind of racing they've done, without boats, venues, partners and opponents. */
+  sailor: Omit<SailorStats['sailor'], 'transferredFrom'>
+  /** One for each kind of racing they've done, without venues, partners and opponents. */
   stats: Pick<SailorStats, 'kind' | 'total' | 'by'>[]
 }
 
@@ -984,6 +1006,8 @@ export interface PublicProfile {
   name: string
   gradYear: number | null
   team: TeamRef | null
+  /** Colleges they raced for before the one they're at, oldest first. */
+  transferredFrom: TeamRef[]
   /** Sailor records only: someone has linked it to an account. */
   claimed: boolean
   admin: boolean

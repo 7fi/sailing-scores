@@ -119,7 +119,7 @@ const site = config.public.siteName
       <h2 class="mb-1 text-base font-semibold text-slate-900">Cookies and storage</h2>
       <p>
         There are three cookies: the session cookie, set when you log in and removed when you log out, one that remembers
-        whether you chose light or dark mode, and one that remembers that you turned on advanced mode. Those two are set
+        whether you chose light or dark mode, and one that remembers that you turned on advanced stats. Those two are set
         when you switch and kept for a year. There is no advertising and no
         analytics or tracking, and nothing is sold or shared for marketing.
       </p>

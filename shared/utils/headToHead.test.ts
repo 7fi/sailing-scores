@@ -81,7 +81,7 @@ describe('racesTogether', () => {
   it('has the races in one boat, by kind of racing', () => {
     const one = (more: Partial<StatRace>): StatRace => ({
       raceId: 1, regattaId: 1, regatta: { season: 'f25', slug: 'moody', name: 'Moody', startDate: '2025-10-04' },
-      kind: 'fleet', season: 'f25', role: 'skipper', division: 'A', boat: null, venue: null, wind: null, opponent: null,
+      kind: 'fleet', season: 'f25', role: 'skipper', division: 'A', venue: null, wind: null, opponent: null,
       partners: [{ slug: 'ben', name: 'Ben' }], fleet: 11, place: 6, code: null, points: 6, ...more,
     })
     const races = [one({}), one({ season: 's26' }), one({ partners: [] }), one({ kind: 'team', outcome: 'win', place: null, points: null })]
