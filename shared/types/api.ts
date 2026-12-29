@@ -270,7 +270,7 @@ export interface TeamRegatta {
 }
 
 export interface SailorResult {
-  regatta: { slug: string; season: string; name: string; startDate: string; status: RegattaStatus; entryCount: number; singlehanded: boolean }
+  regatta: { slug: string; season: string; name: string; venue: string | null; startDate: string; status: RegattaStatus; entryCount: number; singlehanded: boolean }
   entryName: string
   team: TeamRef
   /** Null where there's only one, and in team racing, where teams don't keep to one boat. */

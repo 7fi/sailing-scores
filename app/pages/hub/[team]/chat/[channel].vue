@@ -33,6 +33,7 @@ const canEdit = computed(() => hub.value.manager && !channel.value?.event && (!i
   <section v-else class="min-w-0">
     <div class="mb-1 flex flex-wrap items-baseline gap-x-3 text-[13px]">
       <h2 class="text-sm font-semibold">{{ channel.name }}</h2>
+      <span v-if="channel.sailorsOnly" class="text-slate-600">Sailors only: coaches can't read it</span>
       <template v-if="channel.event">
         <span class="text-slate-600">{{ eventDates(channel.event) }}</span>
         <NuxtLink :to="`${base}/events/${channel.event.id}`">Event details</NuxtLink>

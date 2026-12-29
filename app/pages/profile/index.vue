@@ -17,6 +17,7 @@ definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Your profile' })
 
 const me = useMe()
+const advanced = useAdvancedMode()
 const route = useRoute()
 // The season of "Regattas you score" lives in the URL (?season=f24); without one the server picks the latest.
 const season = computed(() => (typeof route.query.season === 'string' ? route.query.season : undefined))
@@ -197,6 +198,16 @@ async function changePassword() {
         <AddToCalendar />
       </section>
       <NotificationSettings v-if="me.canEmail" />
+      <section>
+        <SectionHeading>Display</SectionHeading>
+        <label class="flex items-baseline gap-2 text-[13px]">
+          <input v-model="advanced" type="checkbox" class="accent-navy-700" />
+          <span>
+            Advanced mode
+            <span class="block text-xs text-slate-500">Shows extra graphs on regatta pages, and what a rating is made of on profiles. Only in this browser.</span>
+          </span>
+        </label>
+      </section>
       <section>
         <SectionHeading>Change password</SectionHeading>
         <form class="space-y-1.5" @submit.prevent="changePassword">

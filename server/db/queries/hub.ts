@@ -177,6 +177,11 @@ export const isListed = (table: ListTable, owner: string, user: string) =>
 /** The user is on the event's roster. For an event for everyone, check isMember too unless it's known. */
 export const isOnRoster = (event: string, user: string) => `(NOT ${event}.planning AND (${event}.everyone OR ${isListed('hub_event_roster', `${event}.id`, user)}))`
 
+/** The user sails for the team, is on the event's roster and isn't a coach: who a regatta's sailors-only chat is for. */
+export const isSailorGoing = (event: string, user: string) =>
+  `(${isOnRoster(event, user)} AND NOT ${isCoach(`${event}.team_id`, user)}
+    AND EXISTS(SELECT 1 FROM sailors gs WHERE gs.user_id = ${user} AND gs.team_id = ${event}.team_id))`
+
 export interface ListRow {
   sailor_id: number | null
   /** The account on the row, or the one linked to its sailor. */

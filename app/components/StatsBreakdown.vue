@@ -45,12 +45,12 @@ const rows = computed(() =>
           <tr>
             <th scope="col" class="px-2 py-1 text-left"><span class="sr-only">{{ statHeadings[dimension] }}</span></th>
             <th scope="col" class="w-14 py-1 pr-2 text-right">Races</th>
-            <th scope="col" class="px-2 py-1 text-right" :class="team ? 'w-19' : 'w-18'"><template v-if="team">Record</template><Hint v-else text="Average place, and boats in the race">Place</Hint></th>
+            <th scope="col" class="px-2 py-1 text-right" :class="team ? 'w-19' : 'w-18'"><template v-if="team">Record</template><Hint v-else text="Average place, and boats in the race">Avg</Hint></th>
             <template v-if="!team">
-              <th scope="col" class="hidden w-13 px-2 py-1 text-right sm:table-cell">Won</th>
+              <th scope="col" class="hidden w-13 px-2 py-1 text-right whitespace-nowrap sm:table-cell">Win %</th>
               <th scope="col" class="hidden w-14 px-2 py-1 text-right whitespace-nowrap sm:table-cell"><Hint text="In the top three">Top 3</Hint></th>
             </template>
-            <th scope="col" class="py-1 pl-2 text-left" :class="team ? 'w-[17%] sm:w-[24%]' : 'w-[17%]'"><Hint :text="team ? 'The share of races won' : 'The share of the other boats they beat'">{{ team ? 'Won' : 'Beat' }}</Hint></th>
+            <th scope="col" class="py-1 pl-2 text-left whitespace-nowrap" :class="team ? 'w-[17%] sm:w-[24%]' : 'w-[17%]'"><Hint :text="team ? 'The share of races won' : 'The share of the other boats they beat'">{{ team ? 'Win %' : 'Boats beaten' }}</Hint></th>
             <th scope="col" class="w-12 py-1 pr-2 text-right"><span class="sr-only">Percent</span></th>
           </tr>
         </thead>

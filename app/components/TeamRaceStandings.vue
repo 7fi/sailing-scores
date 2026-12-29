@@ -40,7 +40,7 @@ const columns = computed<Column<StandingRow>[]>(() => [
   ...(ranked.value
     ? ([
         { key: 'record', label: 'Record', sort: (r) => r.record?.wins ?? null, firstDir: 'desc', align: 'right' },
-        { key: 'percent', label: 'Won', sort: (r) => (r.record ? winShare(r.record) : null), firstDir: 'desc', align: 'right' },
+        { key: 'percent', label: 'Win %', sort: (r) => (r.record ? winShare(r.record) : null), firstDir: 'desc', align: 'right' },
       ] satisfies Column<StandingRow>[])
     : []),
 ])

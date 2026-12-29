@@ -17,7 +17,7 @@ const team = computed(() => props.kind === 'team')
             <th scope="col" class="px-2 py-1 text-left">Sailor</th>
             <th scope="col" class="px-2 py-1 text-right">Races</th>
             <th scope="col" class="px-2 py-1 text-right">
-              <Hint :text="team ? 'Races won and lost against their team' : 'Races ahead of them and behind them'">{{ team ? 'Record' : 'Ahead' }}</Hint>
+              <Hint :text="team ? 'Races won and lost against their team' : 'Races ahead of them and behind them'">Record</Hint>
             </th>
           </tr>
         </thead>

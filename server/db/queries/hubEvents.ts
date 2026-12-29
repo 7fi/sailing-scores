@@ -12,7 +12,8 @@ import type { Clock } from '../../notifications/rules'
 import { connExec, connQuery, query, queryOne, withTransaction, type Conn } from '../../utils/db'
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
-import { isCoach, isManager, isOnRoster, listedPeople, peopleByKey, setPeople } from './hub'
+import { isCoach, isManager, isOnRoster, isSailorGoing, listedPeople, peopleByKey, setPeople } from './hub'
+import { sailorsChannel } from './hubChannels'
 import { eventMarks, hasBegun } from './hubAttendance'
 import { eventRides } from './hubCars'
 import { draftPeople, publishedLineup, publishedPeople, publishedPlaces } from './hubLineups'
@@ -49,6 +50,7 @@ interface EventRow {
   attendance_at: Date | null
   can_chat: 0 | 1
   channel_id: number
+  sailors_chat: 0 | 1
 }
 
 /** The viewer's own row of a table with a sailor_id and a user_id. `u` is the viewer. */
@@ -67,9 +69,10 @@ const EVENTS = `
            + IF(e.planning, (SELECT COUNT(*) FROM hub_lineup_seats d WHERE d.event_id = e.id AND NOT d.published
                                 AND NOT EXISTS(SELECT 1 FROM hub_event_roster n WHERE n.event_id = e.id AND n.sailor_id = d.sailor_id)), 0) AS roster_count,
          COALESCE((SELECT a.answer FROM hub_rsvps a WHERE a.event_id = e.id AND a.user_id = u.id), IF(${isCoach('e.team_id', 'u.id')}, 'going', NULL)) AS answer,
-         ${isOnRoster('e', 'u.id')} AS on_roster, ${isOnRoster('e', 'u.id')} OR ${isManager('e.team_id', 'u.id')} AS can_chat
+         ${isOnRoster('e', 'u.id')} AS on_roster, ${isOnRoster('e', 'u.id')} OR ${isManager('e.team_id', 'u.id')} AS can_chat,
+         e.regatta_id IS NOT NULL AND ${isSailorGoing('e', 'u.id')} AS sailors_chat
     FROM hub_events e
-    JOIN hub_channels c ON c.event_id = e.id
+    JOIN hub_channels c ON c.event_id = e.id AND NOT c.sailors_only
     JOIN \`user\` u ON u.id = ?
     LEFT JOIN regattas r ON r.id = e.regatta_id
    WHERE e.removed_at IS NULL`
@@ -171,13 +174,14 @@ export async function hubEvent(teamId: number, eventId: number, viewer: Viewer, 
   const roster = row.everyone ? people : [...listed, ...drafted]
   const answerOf = (p: HubPerson) => (p.userId && given.get(p.userId)) || (row.asks_rsvp && p.role === 'coach' ? 'going' : null)
   const answers = Object.fromEntries(roster.flatMap((p) => (answerOf(p) ? [[p.key, answerOf(p)!] as const] : [])))
-  const [rides, reminder] = await Promise.all([
+  const [rides, reminder, sailorsChannelId] = await Promise.all([
     row.cars === 'off' ? { cars: [], own: [] } : eventRides(row.id, people, roster.filter((p) => answers[p.key] !== 'not_going')),
     viewer.manager && row.asks_rsvp && !begun
       ? reminderState({ id: row.id, startDate: row.start_date, startTime: row.start_time }, roster.filter((p) => !answers[p.key]), viewer.clock)
       : null,
+    row.sailors_chat ? sailorsChannel(teamId, row.id) : null,
   ])
-  return { ...event!, notes: row.notes, roster: listed, drafted, answers, pairs, rides, lineup, rp: (row.regatta_id && rp?.get(row.regatta_id)) || null, marking, reminder, channelId: row.channel_id, canChat: !!row.can_chat }
+  return { ...event!, notes: row.notes, roster: listed, drafted, answers, pairs, rides, lineup, rp: (row.regatta_id && rp?.get(row.regatta_id)) || null, marking, reminder, channelId: row.channel_id, canChat: !!row.can_chat, sailorsChannelId }
 }
 
 /** The event's regatta (null for the team's own events), or 404. */
@@ -198,7 +202,7 @@ const addChannels = (conn: Conn, teamId: number) =>
     conn,
     `INSERT IGNORE INTO hub_channels (team_id, event_id)
      SELECT e.team_id, e.id FROM hub_events e
-      WHERE e.team_id = ? AND NOT EXISTS(SELECT 1 FROM hub_channels c WHERE c.event_id = e.id)`,
+      WHERE e.team_id = ? AND NOT EXISTS(SELECT 1 FROM hub_channels c WHERE c.event_id = e.id AND NOT c.sailors_only)`,
     [teamId],
   )
 
