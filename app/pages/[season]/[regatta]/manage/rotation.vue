@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ROTATION_STYLES, compareSails, type Rotation, type RotationStyle } from '~~/shared/scoring/rotation'
+import { ROTATION_STYLES, canHaveTwoFleets, compareSails, type Rotation, type RotationStyle, type TwoFleets } from '~~/shared/scoring/rotation'
 import type { Division } from '~~/shared/scoring/types'
 import { validateRotation } from '~~/shared/validation/rotation'
 import { saveRotation } from '~/services/scoring'
@@ -26,18 +26,31 @@ const styleLabels: Record<RotationStyle, string> = {
 interface Draft {
   style: RotationStyle
   racesPerSet: number
-  /** Divisions share one set of sails (not offered in combined scoring). */
-  shared: boolean
+  /** The divisions share one set of sails, have a first sail each, or a fleet of boats each that they switch between (not offered in combined scoring). */
+  boats: 'shared' | 'apart' | 'fleets'
+  fleets: { names: [string, string]; when: 'day' | 'races'; every: number | ''; after: string }
   /** sails[division][entryId] */
   sails: Record<string, Record<number, string>>
 }
-const draft = reactive<Draft>({ style: 'standard', racesPerSet: 2, shared: true, sails: {} })
+const draft = reactive<Draft>({ style: 'standard', racesPerSet: 2, boats: 'shared', fleets: { names: ['', ''], when: 'day', every: 2, after: '' }, sails: {} })
+/** "420/FJ" is what a regatta in two fleets has as its class of boat. */
+function fleetNames(): [string, string] {
+  const [a, b, ...rest] = (data.value.regatta.boatClass ?? '').split('/')
+  return a && b && !rest.length ? [a, b] : ['FJ', '420']
+}
 function load() {
   const r = data.value.rotation
   draft.style = r.style
   draft.racesPerSet = r.racesPerSet
   draft.sails = Object.fromEntries(r.divisions.map((d) => [d.division, Object.fromEntries(d.sails.map((s) => [s.entryId, s.sail]))]))
-  draft.shared = !combined.value && divisions.value.length > 1 && sameSails()
+  const { twoFleets: fleets } = r
+  draft.boats = fleets ? 'fleets' : !combined.value && divisions.value.length > 1 && sameSails() ? 'shared' : 'apart'
+  draft.fleets = {
+    names: fleets ? [...fleets.names] : fleetNames(),
+    when: fleets?.every ? 'races' : 'day',
+    every: fleets?.every ?? 2,
+    after: fleets?.after.join(', ') ?? '',
+  }
 }
 watch(data, load, { immediate: true })
 /** Techscore's rotation is shown as posted until the scorer changes something. */
@@ -48,21 +61,39 @@ function sameSails() {
   const [first, ...rest] = divisions.value
   return rest.every((d) => entries.value.every((e) => draft.sails[d]?.[e.id] === draft.sails[first!]?.[e.id]))
 }
-/** Unticking "same boats" starts every division from the shared sails. */
+/** Giving the divisions first sails of their own starts every one from the shared ones. */
 function splitDivisions() {
-  if (draft.shared) return
+  if (draft.boats === 'shared' || !sharedBefore.value) return
   const [first, ...rest] = divisions.value
   for (const d of rest) draft.sails[d] = { ...draft.sails[first!] }
 }
+/** Set before the menu changes: only leaving "shared" copies its sails over the others'. */
+const sharedBefore = ref(false)
+watch(() => draft.boats, (_, before) => (sharedBefore.value = before === 'shared'), { flush: 'sync' })
 /** Divisions with their own column in the editor. */
-const columns = computed<Division[]>(() => (draft.shared ? divisions.value.slice(0, 1) : divisions.value))
+const columns = computed<Division[]>(() => (draft.boats === 'shared' ? divisions.value.slice(0, 1) : divisions.value))
 
 /** Copy division A's sails to the others when they share. */
-const sailsFor = (d: Division) => (draft.shared ? draft.sails[divisions.value[0]!]! : draft.sails[d]!)
+const sailsFor = (d: Division) => (draft.boats === 'shared' ? draft.sails[divisions.value[0]!]! : draft.sails[d]!)
 
+/** The races typed in, "8, 14". Null if that's not what they are. */
+const after = computed(() => {
+  const typed = draft.fleets.after.split(/[\s,]+/).filter(Boolean)
+  return typed.every((t) => /^[1-9]\d?$/.test(t)) ? [...new Set(typed.map(Number))].sort((a, b) => a - b) : null
+})
+const twoFleets = computed<TwoFleets | null>(() => {
+  const { names, when, every } = draft.fleets
+  return draft.boats === 'fleets'
+    ? { names: [names[0].trim(), names[1].trim()], every: when === 'races' ? Number(every) || 0 : null, after: when === 'day' ? (after.value ?? []) : [] }
+    : null
+})
+function switchAfter(race: number) {
+  draft.fleets.after = [...(after.value ?? []), race].join(', ')
+}
 const input = computed(() => ({
   style: draft.style,
   racesPerSet: Number(draft.racesPerSet) || 0,
+  twoFleets: twoFleets.value,
   sails: divisions.value.flatMap((d) =>
     entries.value.map((e) => ({ entryId: e.id, division: d, sail: String(sailsFor(d)[e.id] ?? '').trim().toUpperCase() })),
   ),
@@ -75,6 +106,12 @@ const errors = computed(() => {
   const out: string[] = []
   const r = input.value.racesPerSet
   if (!Number.isInteger(r) || r < 1 || r > 20) out.push('Rotate every 1 to 20 races.')
+  if (twoFleets.value) {
+    const { names, every } = twoFleets.value
+    if (names.some((n) => !n)) out.push('Name both fleets.')
+    if (every != null && (!Number.isInteger(every) || every < 1 || every > 20)) out.push('Switch every 1 to 20 races.')
+    if (draft.fleets.when === 'day' && !after.value) out.push('Give the races they switch after as numbers, such as 8 or 8, 14.')
+  }
   if (input.value.sails.some((s) => !s.sail)) out.push('Give every team a sail.')
   else if (input.value.sails.some((s) => !/^[A-Z0-9-]{1,8}$/.test(s.sail))) out.push('Sails are up to 8 letters, numbers and dashes.')
   else out.push(...validateRotation(input.value, { entryIds: entries.value.map((e) => e.id), divisions: divisions.value, combined: combined.value }))
@@ -85,6 +122,7 @@ const errors = computed(() => {
 const preview = computed<Rotation>(() => ({
   style: input.value.style,
   racesPerSet: input.value.racesPerSet || 1,
+  twoFleets: twoFleets.value,
   source: 'saved',
   divisions: divisions.value.map((d) => ({
     division: d,
@@ -161,13 +199,53 @@ async function submit() {
             {{ data.rotation.posted?.description }} Saving a change here replaces techscore's rotation with this one.
           </p>
           <p v-if="!asPosted" class="max-w-md text-xs text-slate-500">{{ rotationSummary(input, entries.length) }}</p>
-          <label v-if="divisions.length > 1 && !combined" class="flex items-center gap-1.5 text-[13px]">
-            <input v-model="draft.shared" type="checkbox" @change="splitDivisions" />
-            Same boats in every division
-          </label>
+          <div v-if="divisions.length > 1 && !combined">
+            <label for="rot-boats" class="field-label">Boats</label>
+            <select id="rot-boats" v-model="draft.boats" class="input" @change="splitDivisions">
+              <option value="shared">Same boats in every division</option>
+              <option value="apart">Same boats, but divisions start in different ones</option>
+              <option v-if="canHaveTwoFleets(divisions.length, combined)" value="fleets">Two fleets, one for each division</option>
+            </select>
+          </div>
           <p v-else-if="combined" class="max-w-md text-xs text-slate-500">
             Divisions race together in combined scoring, so each needs its own sails.
           </p>
+
+          <div v-if="draft.boats === 'fleets'" class="max-w-md space-y-2 rounded border border-slate-200 bg-surface p-2">
+            <div class="flex flex-wrap gap-2">
+              <div v-for="(d, i) in divisions" :key="d">
+                <label :for="`rot-fleet-${d}`" class="field-label">{{ d }} starts in</label>
+                <input :id="`rot-fleet-${d}`" v-model="draft.fleets.names[i as 0 | 1]" maxlength="16" class="input w-28" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-end gap-2">
+              <div>
+                <label for="rot-switch" class="field-label">They switch</label>
+                <select id="rot-switch" v-model="draft.fleets.when" class="input">
+                  <option value="day">At the end of the day</option>
+                  <option value="races">Every few races</option>
+                </select>
+              </div>
+              <div v-if="draft.fleets.when === 'races'">
+                <label for="rot-switch-every" class="field-label">Every</label>
+                <span class="inline-flex items-center gap-1 text-[13px]">
+                  <input id="rot-switch-every" v-model.number="draft.fleets.every" type="number" min="1" max="20" class="input w-14 tabular-nums" />
+                  {{ draft.fleets.every === 1 ? 'race' : 'races' }}
+                </span>
+              </div>
+              <div v-else>
+                <label for="rot-switch-after" class="field-label">After race</label>
+                <span class="inline-flex items-center gap-2">
+                  <input id="rot-switch-after" v-model="draft.fleets.after" maxlength="40" placeholder="8" class="input w-20 tabular-nums" />
+                  <button v-if="lastRace && after && after.every((r) => r < lastRace)" type="button" class="btn-link text-[13px]" @click="switchAfter(lastRace)">After race {{ lastRace }}</button>
+                </span>
+              </div>
+            </div>
+            <p class="text-xs text-slate-500">
+              <template v-if="draft.fleets.when === 'day'">Fill in the day's last race once it's sailed, before scoring the next one, and leave it empty until then. </template>
+              After a switch a team goes on in the boat its other division would have moved to.
+            </p>
+          </div>
 
           <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
             <table class="text-[13px] leading-5">
@@ -175,7 +253,7 @@ async function submit() {
                 <tr>
                   <th scope="col" class="px-2 py-1 text-left">{{ data.details.singlehanded ? 'Sailor' : 'Team' }}</th>
                   <th v-for="d in columns" :key="d" scope="col" class="px-1.5 py-1 text-left">
-                    {{ columns.length > 1 ? `First sail ${d}` : 'First sail' }}
+                    {{ twoFleets ? `${d}: first ${twoFleets.names[divisions.indexOf(d) as 0 | 1]}` : columns.length > 1 ? `First sail ${d}` : 'First sail' }}
                   </th>
                 </tr>
               </thead>

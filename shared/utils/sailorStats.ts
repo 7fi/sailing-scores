@@ -22,14 +22,15 @@ export type FleetGroup = (typeof FLEET_GROUPS)[number]
 export const DIVISION_GROUPS = [...DIVISIONS, 'one'] as const
 
 /** Everything races can be grouped by, and filtered by at the same time. */
-export const STAT_DIMENSIONS = ['season', 'role', 'division', 'wind', 'fleet', 'boat', 'venue', 'partner', 'opponent'] as const
+export const STAT_DIMENSIONS = ['season', 'role', 'division', 'wind', 'fleet', 'venue', 'partner', 'opponent'] as const
 export type StatDimension = (typeof STAT_DIMENSIONS)[number]
 export type StatFilters = Partial<Record<StatDimension, string>>
 
+/** Not by class of boat: where a venue has two fleets, techscore says "420/FJ" for the regatta and not who sailed which. */
 const APPLIES: Record<RacingKind, readonly StatDimension[]> = {
-  fleet: ['season', 'role', 'division', 'wind', 'fleet', 'boat', 'venue', 'partner'],
-  singlehanded: ['season', 'wind', 'fleet', 'boat', 'venue'],
-  // A team's three boats aren't divisions, there are always six boats, and most regattas use two classes.
+  fleet: ['season', 'role', 'division', 'wind', 'fleet', 'venue', 'partner'],
+  singlehanded: ['season', 'wind', 'fleet', 'venue'],
+  // A team's three boats aren't divisions, and there are always six boats.
   team: ['season', 'role', 'wind', 'venue', 'partner', 'opponent'],
 }
 
@@ -43,8 +44,6 @@ export interface StatRace {
   role: 'skipper' | 'crew'
   /** Null where there's one division, and in team racing. */
   division: Division | null
-  /** The class of boat, or classes at a regatta with several. */
-  boat: SailorRef | null
   venue: SailorRef | null
   wind: WindGroup | null
   partners: SailorRef[]
@@ -76,10 +75,9 @@ export function regattaWind(days: { lightest: number; heaviest: number; average:
 export const FLEET_LIMITS = { small: 10, medium: 17 } as const
 const fleetOf = (boats: number): FleetGroup => (boats <= FLEET_LIMITS.small ? 'small' : boats <= FLEET_LIMITS.medium ? 'medium' : 'large')
 
-type Named = 'boat' | 'venue' | 'partner' | 'opponent'
+type Named = 'venue' | 'partner' | 'opponent'
 /** Groups that have a name and a page or record of their own, where the others are only a kind of race. */
 const NAMED: Record<Named, (r: StatRace) => SailorRef[]> = {
-  boat: (r) => (r.boat ? [r.boat] : []),
   venue: (r) => (r.venue ? [r.venue] : []),
   partner: (r) => r.partners,
   opponent: (r) => (r.opponent ? [r.opponent] : []),
@@ -213,9 +211,10 @@ export type StatChoices = { racing?: RacingKind } & StatFilters
 
 /** The races of one kind, the one asked for or else the one they've raced most, and those of them that pass the filters. */
 export function pickRaces(all: StatRace[], asked: StatChoices = {}) {
-  const kinds = RACING_KINDS.map((kind) => ({ kind, races: all.filter((r) => r.kind === kind && !leftOut(r)).length }))
-    .filter((k) => k.races)
-    .sort((a, b) => b.races - a.races)
+  const kinds = RACING_KINDS.flatMap((kind) => {
+    const total = tallyRaces(all.filter((r) => r.kind === kind))
+    return total ? [{ kind, total }] : []
+  }).sort((a, b) => b.total.races - a.total.races)
   const kind = kinds.find((k) => k.kind === asked.racing)?.kind ?? kinds[0]?.kind ?? 'fleet'
   const mine = all.filter((r) => r.kind === kind)
   const filters = filtersFor(kind, asked)
@@ -228,7 +227,10 @@ export function pickRaces(all: StatRace[], asked: StatChoices = {}) {
  */
 export function sailorStats(all: StatRace[], asked: StatChoices = {}): Omit<SailorStats, 'sailor' | 'highlights' | 'finishes' | 'rivals'> {
   const { kinds, kind, filters, mine, picked } = pickRaces(all, asked)
+  const sailed = all.filter((r) => !leftOut(r))
+  const different = (of: (r: StatRace) => string | number | undefined) => new Set(sailed.map(of).filter((x) => x != null)).size
   return {
+    career: { races: sailed.length, regattas: different((r) => r.regattaId), seasons: different((r) => r.season), venues: different((r) => r.venue?.slug) },
     kinds,
     kind,
     filters,

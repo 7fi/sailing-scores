@@ -1,4 +1,5 @@
 import type { RotationInput } from './schemas'
+import { canHaveTwoFleets } from '../scoring/rotation'
 import type { Division } from '../scoring/types'
 
 export interface RotationContext {
@@ -38,6 +39,11 @@ export function validateRotation(input: RotationInput, ctx: RotationContext): st
   }
   if (input.style === 'swap' && entries.size % 2) {
     errors.push(`Direct swap needs an even number of teams (there are ${entries.size}).`)
+  }
+  if (input.twoFleets) {
+    const [a, b] = input.twoFleets.names.map((n) => n.trim().toLowerCase())
+    if (!canHaveTwoFleets(ctx.divisions.length, ctx.combined)) errors.push('Two fleets need two divisions that race apart.')
+    if (a === b) errors.push('Give the two fleets different names.')
   }
   return [...new Set(errors)]
 }

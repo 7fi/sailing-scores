@@ -2,7 +2,7 @@
 import type { SailorResult, SailorRole } from '~~/shared/types/api'
 import { dateRange, ordinal } from '~~/shared/utils/format'
 import { likelyWords, listHeading, racesToBeRanked, rankingPath, ratingText, roleOf, signed } from '~~/shared/utils/rankings'
-import { useSailorRankings } from '~/services/rankings'
+import { useRatingParts, useSailorRankings } from '~/services/rankings'
 
 /**
  * A sailor's rankings and every regatta they've sailed, together: where they stand, how that has changed and
@@ -10,7 +10,8 @@ import { useSailorRankings } from '~/services/rankings'
  * chart, and a click on the chart opens the row.
  */
 const props = defineProps<{ slug: string; results: SailorResult[] }>()
-const { data } = await useSailorRankings(() => props.slug)
+const me = useMe()
+const [{ data }, { data: allParts }] = await Promise.all([useSailorRankings(() => props.slug), useRatingParts(() => props.slug, me.value.isAdmin)])
 
 const route = useRoute()
 const roles = computed(() => data.value?.roles ?? [])
@@ -26,15 +27,16 @@ const chartChoices = computed(() => [
 /** Someone who never had enough races for a rank only has a rating to draw. */
 const hasRank = computed(() => role.value?.history.some((h) => h.position != null))
 
-/** What the rating is made of. Only in advanced mode: a minus in front of someone's own sailing or their team is no fun to read. */
-const advanced = useAdvancedMode()
+/** What the rating is made of. For site admins only: a minus in front of someone's own sailing or their team is no fun to read. */
 const parts = computed(() => {
   const r = role.value
-  if (!r?.now) return []
+  const made = allParts.value.find((p) => p.list === r?.list)
+  if (!r?.now || !made) return null
   return [
     ...(r.list === 'crews' ? [] : [{ label: r.list === 'skippers' ? 'Average ranked skipper' : 'Average of those ranked', value: '1500' }]),
-    { label: 'Own sailing', value: signed(r.now.parts.own) },
-    ...(r.now.parts.skippers == null ? [] : [{ label: 'Usual skippers', value: signed(r.now.parts.skippers) }]),
+    { label: 'Own sailing', value: signed(made.own) },
+    ...(made.skippers == null ? [] : [{ label: 'Usual skippers', value: signed(made.skippers) }]),
+    { label: r.now.team.schoolName, value: signed(made.team) },
   ]
 })
 const lastRanked = (r: SailorRole) => r.history.findLast((h) => h.position != null)
@@ -66,16 +68,15 @@ const pointed = ref<string | null>(null)
             Not in the rankings now.
             <template v-if="lastRanked(role)">Last ranked {{ ordinal(lastRanked(role)!.position!) }}, {{ dateRange(lastRanked(role)!.day, lastRanked(role)!.day, true) }}.</template>
           </p>
-          <dl v-if="advanced && role.now" class="flex flex-wrap gap-x-3 text-xs text-slate-500" aria-label="What the rating is made of">
-            <div v-for="p in parts" :key="p.label" class="flex gap-1">
-              <dt>{{ p.label }}</dt>
-              <dd class="text-slate-700">{{ p.value }}</dd>
-            </div>
-            <div class="flex gap-1">
-              <dt><TeamLink :team="role.now.team" plain size="xs" /></dt>
-              <dd class="text-slate-700">{{ signed(role.now.parts.team) }}</dd>
-            </div>
-          </dl>
+          <div v-if="parts" class="flex flex-wrap gap-x-3 text-xs text-slate-500">
+            <span>Only admins see this:</span>
+            <dl class="contents" aria-label="What the rating is made of">
+              <div v-for="p in parts" :key="p.label" class="flex gap-1">
+                <dt>{{ p.label }}</dt>
+                <dd class="text-slate-700">{{ p.value }}</dd>
+              </div>
+            </dl>
+          </div>
         </div>
         <div class="flex gap-2">
           <ToggleLinks v-if="roles.length > 1" label="Place in the boat" :choices="roleChoices" />

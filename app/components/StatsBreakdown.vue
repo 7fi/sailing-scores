@@ -12,8 +12,6 @@ const props = defineProps<{
   groups: SailorStatsGroup[]
   /** Team racing has records where the others have places. */
   team: boolean
-  /** The number for everything on the page, marked in each row. */
-  average?: number
   /** More to say after a name, by its key. */
   notes?: Record<string, string>
 }>()
@@ -50,8 +48,9 @@ const rows = computed(() =>
               <th scope="col" class="hidden w-13 px-2 py-1 text-right whitespace-nowrap sm:table-cell">Win %</th>
               <th scope="col" class="hidden w-14 px-2 py-1 text-right whitespace-nowrap sm:table-cell"><Hint text="In the top three">Top 3</Hint></th>
             </template>
-            <th scope="col" class="py-1 pl-2 text-left whitespace-nowrap" :class="team ? 'w-[17%] sm:w-[24%]' : 'w-[17%]'"><Hint :text="team ? 'The share of races won' : 'The share of the other boats they beat'">{{ team ? 'Win %' : 'Boats beaten' }}</Hint></th>
-            <th scope="col" class="w-12 py-1 pr-2 text-right"><span class="sr-only">Percent</span></th>
+            <th scope="col" class="px-2 py-1 text-right whitespace-nowrap" :class="team ? 'w-16' : 'w-28'">
+              <template v-if="team">Win %</template><Hint v-else text="The share of the other boats they finished ahead of">Boats beaten</Hint>
+            </th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -70,8 +69,7 @@ const rows = computed(() =>
               <td class="hidden px-2 py-1 text-right text-slate-600 tabular-nums sm:table-cell">{{ finePercent(g.firsts, g.races) }}</td>
               <td class="hidden px-2 py-1 text-right text-slate-600 tabular-nums sm:table-cell">{{ percent(g.topThree / g.races) }}</td>
             </template>
-            <td class="py-1 pl-2"><ShareRange :share="g.share" :low="g.low" :high="g.high" :average="average" :few="g.few" /></td>
-            <td class="py-1 pr-2 text-right tabular-nums" :class="g.few ? 'text-slate-500' : team ? 'font-medium' : 'text-slate-600'">{{ percent(g.share) }}</td>
+            <td class="px-2 py-1 text-right tabular-nums" :class="g.few ? 'text-slate-500' : team ? 'font-medium' : 'text-slate-600'">{{ percent(g.share) }}</td>
           </tr>
         </tbody>
       </table>

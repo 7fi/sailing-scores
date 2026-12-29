@@ -47,8 +47,6 @@ export async function statRaces(sailorId: number): Promise<StatRace[]> {
       season: string
       role: 'skipper' | 'crew'
       division: Division | null
-      boat_slug: string | null
-      boat: string | null
       venue_slug: string | null
       venue: string | null
       opponent_slug: string | null
@@ -63,13 +61,12 @@ export async function statRaces(sailorId: number): Promise<StatRace[]> {
     }>(
       `SELECT rp.race_id, rp.entry_id, r.id AS regatta_id, r.slug AS regatta_slug, r.name AS regatta, r.start_date, ${RACING_KIND} AS kind, se.slug AS season, rp.role,
               IF(r.scoring = 'team' OR r.division_count = 1, NULL, ra.division) AS division,
-              bc.slug AS boat_slug, bc.name AS boat, v.slug AS venue_slug, v.name AS venue, ot.slug AS opponent_slug, ot.school_name AS opponent,
+              v.slug AS venue_slug, v.name AS venue, ot.slug AS opponent_slug, ot.school_name AS opponent,
               ${BOATS} AS fleet, ${placeOf('f')} AS place, f.code, f.points, tr.entry1_id, tr.entry2_id, tr.result
          FROM rp_entries rp
          JOIN races ra ON ra.id = rp.race_id
          JOIN regattas r ON r.id = ra.regatta_id
          JOIN seasons se ON se.id = r.season_id
-         LEFT JOIN boat_classes bc ON bc.id = r.boat_class_id
          LEFT JOIN venues v ON v.id = r.venue_id
          LEFT JOIN finishes f ON f.race_id = rp.race_id AND f.entry_id = rp.entry_id
          LEFT JOIN team_races tr ON tr.regatta_id = r.id AND tr.number = ra.number
@@ -99,7 +96,6 @@ export async function statRaces(sailorId: number): Promise<StatRace[]> {
     season: r.season,
     role: r.role,
     division: r.division,
-    boat: r.boat_slug ? { slug: r.boat_slug, name: r.boat! } : null,
     venue: r.venue_slug ? { slug: r.venue_slug, name: r.venue! } : null,
     wind: wind.get(r.regatta_id) ?? null,
     partners: aboard.get(`${r.race_id} ${r.entry_id}`) ?? [],

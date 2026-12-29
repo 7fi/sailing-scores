@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { compareSails, raceSails } from '~~/shared/scoring/rotation'
+import { compareSails, fleetName, raceSails } from '~~/shared/scoring/rotation'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES, isRedressCode, type Division, type FinishCode } from '~~/shared/scoring/types'
 import { pts } from '~~/shared/utils/format'
 import { isBlankFinish, raceFleetSize, validateRaceFinishes, type FinishInput } from '~~/shared/validation/finishes'
@@ -124,6 +124,9 @@ function load() {
   sailError.value = ''
 }
 watch([selected, data, drafts.ready], load, { immediate: true })
+
+/** The boats of this race, where the venue has two fleets. */
+const fleetOfBoats = computed(() => (selected.value.division ? fleetName(data.value.rotation, selected.value.division, selected.value.number) : null))
 
 const inputs = computed<FinishInput[]>(() =>
   rows.value.map((r) => ({
@@ -262,6 +265,10 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
         </p>
 
         <form class="sm:mt-3" @submit.prevent="saveRace">
+          <p v-if="fleetOfBoats" class="mb-1.5 text-[13px] text-slate-600">
+            {{ selected.division }} sails <span class="font-semibold text-slate-900">{{ fleetOfBoats }}</span> in race {{ selected.number }}.
+            <NuxtLink :to="`${base}/manage/rotation`">Change when they switch</NuxtLink>
+          </p>
           <RaceKeypad :rows="rows" :finishing="finishing" :fleet="fleet" :label="boatLabel" :combined="combined" :locked="locked" class="sm:hidden" />
           <SectionHeading class="max-sm:hidden">
             Race {{ raceName(selected) }}
@@ -290,7 +297,7 @@ const codes = [...PENALTY_CODES, ...REDRESS_CODES]
               <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
                   <th v-if="combined" scope="col" class="px-1 py-1 sm:px-1.5"><span class="sr-only">Division</span></th>
-                  <th scope="col" class="px-2 py-1 text-right">Sail</th>
+                  <th scope="col" class="px-2 py-1 text-right">{{ fleetOfBoats }} Sail</th>
                   <th scope="col" class="px-2 py-1 text-left">{{ data.details.singlehanded ? 'Sailor' : 'Team' }}</th>
                   <th v-if="!locked" scope="col" class="px-1 py-1"><span class="sr-only">Finish</span></th>
                   <th scope="col" class="px-1 py-1 sm:px-1.5 text-left">Place</th>

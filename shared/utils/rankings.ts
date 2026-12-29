@@ -13,6 +13,9 @@ const isIn = <T extends string>(lists: readonly T[], value: string): value is T 
 export const isRankingList = (value: string): value is RankingList => isIn(RANKING_LISTS, value)
 export const isTeamList = (list: RankingList): list is TeamList => isIn(TEAM_LISTS, list)
 
+/** A regatta's strength also says how many of this many best skippers were there. */
+export const STRENGTH_TOP = 50
+
 /** Races in the last 12 months that it takes to be ranked, as in ratings/settings.py. */
 export const racesToBeRanked = (list: RankingList) => (list === 'singlehanded' ? 10 : 15)
 

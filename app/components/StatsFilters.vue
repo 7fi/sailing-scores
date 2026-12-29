@@ -5,12 +5,13 @@ import { STAT_DIMENSIONS, type StatDimension } from '~~/shared/utils/sailorStats
 /** What part of a sailor's races the stats are about: a menu for everything they've done more than one of, kept in the URL. */
 const props = defineProps<{ stats: SailorStats }>()
 const route = useRoute()
+const advanced = useAdvancedMode()
 
 const menus = computed(() =>
   STAT_DIMENSIONS.flatMap((dimension) => {
     const groups = props.stats.by[dimension] ?? []
     const value = props.stats.filters[dimension] ?? ''
-    if (!value && groups.length < 2) return []
+    if (!value && (groups.length < 2 || (dimension === 'wind' && !advanced.value))) return []
     const options = (dimension === 'season' ? groups.toReversed() : groups).map((g) => ({ value: g.key, label: `${statGroupName(dimension, g).name} (${g.races})` }))
     // Picked, but with no races left once the other menus have had their say.
     if (value && !groups.some((g) => g.key === value)) options.push({ value, label: `${statGroupName(dimension, { key: value, name: null }).name} (0)` })

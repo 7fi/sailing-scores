@@ -39,10 +39,10 @@ const oneDivision = computed(() => props.rotation.divisions.length === 1)
         <p class="text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
           <template v-if="yours">Your next boat: </template>
           <template v-else-if="!oneDivision">{{ b.division }}: </template>
-          <SailNumber :sail="b.sail" :color="b.color" />
+          {{ b.fleet }} <SailNumber :sail="b.sail" :color="b.color" />
         </p>
         <p class="text-[13px] text-slate-600">
-          <template v-if="several">{{ b.entry.sailor?.name ?? b.entry.name }} · </template>Race {{ b.race }}{{ oneDivision ? '' : b.division }}<template v-if="b.then">, then {{ b.then.sail }} from race {{ b.then.race }}</template>
+          <template v-if="several">{{ b.entry.sailor?.name ?? b.entry.name }} · </template>Race {{ b.race }}{{ oneDivision ? '' : b.division }}<template v-if="b.then">, then {{ b.then.fleet }} {{ b.then.sail }} from race {{ b.then.race }}</template>
         </p>
       </div>
     </div>

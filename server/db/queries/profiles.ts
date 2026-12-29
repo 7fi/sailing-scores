@@ -119,7 +119,7 @@ export async function publicProfile(
   // People who aren't sailors have no public page.
   if (target.kind === 'account' && !self) return undefined
 
-  const [sailor, account, results, admin, manages, scored, ranks] = await Promise.all([
+  const [sailor, account, results, admin, manages, scored, ranks, left] = await Promise.all([
     sailorId
       ? queryOne<{ first_name: string; last_name: string; grad_year: number | null; team: TeamRef | string | null }>(
           `SELECT s.first_name, s.last_name, s.grad_year, IF(t.id IS NULL, NULL, ${teamRefJson('t')}) AS team
@@ -138,6 +138,7 @@ export async function publicProfile(
     userId ? managedTeams(userId) : Promise.resolve([]),
     userId ? scoring(userId) : Promise.resolve([]),
     sailorId ? sailorRanks(sailorId) : Promise.resolve([]),
+    sailorId ? transferredFrom(sailorId) : Promise.resolve([]),
   ])
   if (target.kind === 'sailor' && !sailor) return undefined
   if (target.kind === 'account' && !account) return undefined
@@ -149,6 +150,7 @@ export async function publicProfile(
       name: sailor ? `${sailor.first_name} ${sailor.last_name}` : account!.name,
       gradYear: sailor ? sailor.grad_year : (account?.grad_year ?? null),
       team: sailor ? parseTeamRef(sailor.team) : null,
+      transferredFrom: left,
       claimed: target.kind === 'sailor' && !!userId,
       admin,
       manages: manages.map(({ id: _id, ...t }) => t),
@@ -173,6 +175,29 @@ export async function findSailor(slug: string): Promise<{ sailor: FoundSailor } 
     [found.target.sailorId],
   )
   return row && { sailor: { id: row.id, slug: row.slug, name: row.name, gradYear: row.grad_year, team: parseTeamRef(row.team) } }
+}
+
+/**
+ * The colleges a sailor raced for before the one they're at, oldest first. Techscore starts a new record when someone
+ * transfers, so this is mostly about records merged at /admin/sailors. A college they also raced for later on isn't
+ * one they left: a few sailed a regatta or two for another in the middle.
+ */
+export async function transferredFrom(sailorId: number): Promise<TeamRef[]> {
+  const rows = await query<{ team: TeamRef | string; first: string; last: string; current: 0 | 1 }>(
+    `SELECT ${teamRefJson('t')} AS team, raced.first, raced.last, t.id = s.team_id AS current
+       FROM (SELECT e.team_id, MIN(r.start_date) AS first, MAX(r.start_date) AS last
+               FROM (SELECT DISTINCT entry_id FROM rp_entries WHERE sailor_id = ?) x
+               JOIN entries e ON e.id = x.entry_id
+               JOIN regattas r ON r.id = e.regatta_id
+              GROUP BY e.team_id) raced
+       JOIN teams t ON t.id = raced.team_id
+       JOIN sailors s ON s.id = ? AND s.team_id IS NOT NULL
+      ORDER BY raced.first`,
+    [sailorId, sailorId],
+  )
+  // Without a race for the new one yet, they've left every other.
+  const since = rows.find((r) => r.current)?.first
+  return rows.filter((r) => !r.current && (!since || r.last < since)).map((r) => parseTeamRef(r.team)!)
 }
 
 // ---------------------------------------------------------------- following

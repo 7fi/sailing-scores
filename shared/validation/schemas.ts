@@ -61,9 +61,19 @@ export const raceInput = z.object({
 })
 export type RaceInput = z.infer<typeof raceInput>
 
+const fleetNameInput = z.string().trim().min(1, 'Name both fleets').max(16, 'Fleet names are at most 16 characters')
+
 export const rotationInput = z.object({
   style: z.enum(ROTATION_STYLES),
   racesPerSet: z.number().int().min(1, 'Rotate at least every race').max(20, 'Rotate at least every 20 races'),
+  /** Two fleets of boats that the divisions switch between. Null when every division sails the same ones. */
+  twoFleets: z
+    .object({
+      names: z.tuple([fleetNameInput, fleetNameInput]),
+      every: z.number().int().min(1, 'Switch every race at most').max(20, 'Switch at least every 20 races').nullable(),
+      after: z.array(z.number().int().min(1).max(98)).max(20),
+    })
+    .nullish(),
   /** Each team's sail in the first race, per division. */
   sails: z
     .array(
@@ -494,7 +504,6 @@ export const sailorStatsQuery = z.object({
   division: z.enum(DIVISION_GROUPS).optional().catch(undefined),
   wind: z.enum(WIND_GROUPS).optional().catch(undefined),
   fleet: z.enum(FLEET_GROUPS).optional().catch(undefined),
-  boat: slug,
   venue: slug,
   partner: slug,
   opponent: slug,

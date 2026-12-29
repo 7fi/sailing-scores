@@ -19,28 +19,19 @@ useSeoMeta({ title: () => (stats.value ? `Stats · ${stats.value.sailor.name}` :
 useLinkPreview(() => stats.value && statsPreview(stats.value))
 
 const team = computed(() => stats.value?.kind === 'team')
-/** Changing the kind of racing keeps the season and drops the rest, which may mean nothing there. */
-const kindChoices = computed(() =>
-  (stats.value?.kinds ?? []).map((k, i) => ({
-    label: `${racingKinds[k.kind]} ${k.races}`,
-    query: { ...Object.fromEntries(STAT_DIMENSIONS.filter((d) => d !== 'season').map((d) => [d, undefined])), racing: i ? k.kind : undefined },
-    picked: k.kind === stats.value!.kind,
-  })),
-)
-const seasons = computed(() => stats.value?.by.season ?? [])
+/** The wind is a model's and a whole day's, which takes some explaining. */
+const advanced = useAdvancedMode()
 /** The short tables first, so that two next to each other are about as long. */
-const TABLES: StatDimension[] = ['role', 'division', 'wind', 'fleet', 'boat', 'season', 'venue', 'partner', 'opponent']
+const TABLES: StatDimension[] = ['role', 'division', 'wind', 'fleet', 'season', 'venue', 'partner', 'opponent']
 /** What there's more than one of: a sailor who has only been in A division has nothing to compare there. */
 const breakdowns = computed(() =>
-  TABLES.flatMap((dimension) => {
+  TABLES.filter((d) => d !== 'wind' || advanced.value).flatMap((dimension) => {
     const groups = stats.value?.by[dimension] ?? []
     return groups.length > 1 || (groups.length && stats.value!.filters[dimension]) ? [{ dimension, groups }] : []
   }),
 )
 /** Partners they're ranked with as a pair have that rank by their name. */
 const pairRanks = computed(() => Object.fromEntries((rankings.value?.pairs ?? []).map((p) => [p.partner.slug, `${ordinal(p.position)} as a pair`])))
-const pickSeason = (season: string) =>
-  navigateTo({ query: { ...route.query, season: route.query.season === season ? undefined : season } }, { replace: true })
 </script>
 
 <template>
@@ -48,9 +39,9 @@ const pickSeason = (season: string) =>
     <SailorHeader :person="stats.sailor" sails />
     <p v-if="!stats.kinds.length" class="text-[13px] text-slate-500">No races with results yet.</p>
     <template v-else>
+      <StatsKinds v-if="stats.kinds.length > 1" :stats="stats" />
       <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <ToggleLinks v-if="stats.kinds.length > 1" label="Kind of racing" :choices="kindChoices" />
-        <p v-else class="text-[13px] font-medium text-slate-700">{{ racingKinds[stats.kind] }}</p>
+        <p v-if="stats.kinds.length === 1" class="text-[13px] font-medium text-slate-700">{{ racingKinds[stats.kind] }}</p>
         <StatsFilters :stats="stats" />
       </div>
       <p v-if="!stats.total" class="text-[13px] text-slate-600">
@@ -68,18 +59,9 @@ const pickSeason = (season: string) =>
               <StatsFinishes :finishes="stats.finishes" />
             </div>
           </section>
-          <StatsHighlights v-else :highlights="stats.highlights" team />
-          <section v-if="seasons.length > 1">
-            <SectionHeading>{{ team ? 'Races won, by season' : 'Boats beaten, by season' }}</SectionHeading>
-            <div class="rounded border border-slate-200 bg-surface pt-1.5 pr-1 pb-1">
-              <StatsSeasonChart :seasons="seasons" :team="team" :average="stats.total.share" :picked="stats.filters.season" @pick="pickSeason" />
-            </div>
-          </section>
+          <StatsHighlights :highlights="stats.highlights" :team="team" />
         </div>
-        <div class="min-w-0 space-y-4">
-          <StatsHighlights v-if="stats.finishes" :highlights="stats.highlights" :team="false" />
-          <StatsRivals :slug="stats.sailor.slug" :rivals="stats.rivals" :kind="stats.kind" />
-        </div>
+        <StatsRivals :slug="stats.sailor.slug" :rivals="stats.rivals" :kind="stats.kind" />
       </div>
       <div v-if="breakdowns.length" class="mt-4 grid items-start gap-x-6 gap-y-4 lg:grid-cols-2">
         <StatsBreakdown
@@ -88,7 +70,6 @@ const pickSeason = (season: string) =>
           :dimension="b.dimension"
           :groups="b.groups"
           :team="team"
-          :average="stats.total?.share"
           :notes="b.dimension === 'partner' ? pairRanks : undefined"
         >
           <p v-if="b.dimension === 'wind'" class="mt-1 text-xs text-slate-500">

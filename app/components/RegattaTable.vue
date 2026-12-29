@@ -31,6 +31,10 @@ const byWeek = {
 /** Those entered, or before that those scheduled; null when nobody is yet. */
 const teams = (r: RegattaSummary) => r.entryCount || r.scheduledCount || null
 
+const route = useRoute()
+/** Only a season's list has these, and only since there are ratings. A phone has room for them only when they're what it's sorted by. */
+const rated = computed(() => props.regattas.some((r) => r.strength != null))
+
 const columns = computed<Column<RegattaSummary>[]>(() => [
   // Widths are hints so that stacked tables (home page, one per weekend) line up. A phone has no room for the
   // columns after the date: the name takes what the date leaves, and what they say goes on a line under both.
@@ -38,6 +42,9 @@ const columns = computed<Column<RegattaSummary>[]>(() => [
   { key: 'host', label: 'Host', sort: (r) => r.hosts[0]?.schoolName ?? null, class: 'hidden w-[26%] md:table-cell' },
   { key: 'type', label: 'Type', sort: (r) => r.type, class: 'hidden 2xl:table-cell' },
   { key: 'teams', label: 'Teams', sort: teams, firstDir: 'desc', align: 'right', class: 'hidden w-16 lg:table-cell' },
+  ...(rated.value
+    ? [{ key: 'strength', label: 'Strength', sort: (r: RegattaSummary) => r.strength ?? null, firstDir: 'desc' as const, align: 'right' as const, class: route.query.sort === 'strength' ? 'w-20 max-sm:align-top' : 'hidden w-20 sm:table-cell' }]
+    : []),
   { key: 'date', label: 'Date', sort: (r) => r.startDate, class: 'whitespace-nowrap max-sm:min-w-23 max-sm:align-top sm:w-28' },
   ...(props.showStatus
     ? [{ key: 'status', label: 'Status', sort: (r: RegattaSummary) => r.status, class: 'hidden w-28 sm:table-cell' }]
@@ -73,6 +80,9 @@ const columns = computed<Column<RegattaSummary>[]>(() => [
     >
     <template #cell-teams="{ row }"
       ><span class="text-slate-600 tabular-nums">{{ teams(row) ?? '–' }}</span></template
+    >
+    <template #cell-strength="{ row }"
+      ><span class="text-slate-600 tabular-nums" title="The average rating of its skippers">{{ row.strength ?? '–' }}</span></template
     >
     <template #cell-date="{ row }"
       ><span class="whitespace-nowrap text-slate-600">{{ dateRange(row.startDate, row.endDate, showYear) }}</span>

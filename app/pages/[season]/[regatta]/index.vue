@@ -25,6 +25,7 @@ const advanced = useAdvancedMode()
 <template>
   <div v-if="data">
     <RegattaHeader :regatta="data.regatta" :updated="data.scored.changedAt" />
+    <RegattaStrengthLine v-if="data.strength" :regatta="data.regatta" :strength="data.strength" />
     <RegattaSchedule v-if="data.schedule" :regatta="data.regatta" :schedule="data.schedule" />
     <LiveNote :live="live" :changes="changes" />
     <template v-if="!entered" />

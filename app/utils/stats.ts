@@ -12,7 +12,6 @@ export const statHeadings: Record<StatDimension, string> = {
   division: 'Division',
   wind: 'Wind',
   fleet: 'Boats in the race',
-  boat: 'Boat',
   venue: 'Venue',
   partner: 'Partner',
   opponent: 'Opponent',
@@ -24,7 +23,6 @@ export const statAnything: Record<StatDimension, string> = {
   division: 'All divisions',
   wind: 'Any wind',
   fleet: 'Any number of boats',
-  boat: 'All boats',
   venue: 'All venues',
   partner: 'All partners',
   opponent: 'All opponents',
@@ -46,7 +44,7 @@ const FLEETS: Record<FleetGroup, string> = {
 export function statGroupName(dimension: StatDimension, g: Pick<SailorStatsGroup, 'key' | 'name'>): { name: string; note?: string } {
   if (dimension === 'season') return { name: seasonName(g.key) }
   if (dimension === 'role') return { name: g.key === 'crew' ? 'Crew' : 'Skipper' }
-  if (dimension === 'division') return { name: g.key === 'one' ? 'Only one division' : `${g.key} division` }
+  if (dimension === 'division') return { name: g.key === 'one' ? 'Single division regatta' : `${g.key} division` }
   if (dimension === 'wind') return WINDS[g.key as WindGroup]
   if (dimension === 'fleet') return { name: FLEETS[g.key as FleetGroup] }
   return { name: g.name ?? g.key }
