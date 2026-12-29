@@ -26,6 +26,8 @@ export interface HubChannel {
   name: string
   /** Set for an event's chat. */
   event: { id: number; startDate: string; endDate: string } | null
+  /** A regatta's second chat, without the coaches. */
+  sailorsOnly: boolean
   /** Open to the whole team. */
   everyone: boolean
   archived: boolean
@@ -152,6 +154,8 @@ export interface HubEventDetails extends HubEvent {
   channelId: number
   /** On the roster, or a manager. */
   canChat: boolean
+  /** The regatta's chat without the coaches. Null for anyone it isn't for, and where there's no coach to leave out. */
+  sailorsChannelId: number | null
 }
 
 export interface HubCar extends CarPeople<HubPerson> {

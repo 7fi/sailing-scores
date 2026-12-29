@@ -92,6 +92,7 @@ const listSailors = computed({
   get: () => route.query.sailors === '1',
   set: (on) => navigateTo({ query: { ...route.query, sailors: on ? '1' : undefined } }, { replace: true }),
 })
+const sailorsListed = computed(() => canListSailors.value && listSailors.value)
 /** Races sailed in the division, so race ranges only show for sailors who missed some. */
 const raceCount = computed(() => Math.max(0, ...props.rp.filter((r) => shown.value.includes(r.division)).flatMap((r) => r.races)))
 /** A boat's sailors, skippers first, each in the order they sailed. */
@@ -158,8 +159,8 @@ const hoveredSailors = computed(() => {
                   <PlacesMoved v-if="live && !(multi && selected)" :position="team.position ?? null" :moved="changes?.moved[team.standing.entryId]" />{{ team.position ?? '–' }}
                 </td>
                 <td :rowspan="team.lines.length" :class="[td, { 'font-semibold': followedIds.has(team.standing.entryId) }]" class="sticky left-0 z-10 bg-inherit px-2 align-top max-sm:max-w-36 max-sm:leading-4 sm:pr-4 sm:whitespace-nowrap">
-                  <EntryLink :team="team.standing.team" :name="team.standing.entryName" :sailor="team.standing.sailor" stack />
-                  <ul v-if="canListSailors && listSailors" class="text-xs leading-4 font-normal">
+                  <EntryLink :team="team.standing.team" :name="team.standing.entryName" :sailor="team.standing.sailor" stack :class="{ 'font-semibold': sailorsListed }" />
+                  <ul v-if="sailorsListed" class="text-xs leading-4 font-normal">
                     <li v-for="p in boatSailors(team.standing.entryId, line.division)" :key="`${p.role}:${p.sailor.slug}`">
                       <NuxtLink :to="`/profile/${p.sailor.slug}`">{{ p.sailor.name }}</NuxtLink>
                       <span class="ml-1 text-slate-400">{{ year(p.sailor.gradYear) }}</span>

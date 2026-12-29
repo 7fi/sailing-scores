@@ -32,6 +32,7 @@ const current = computed(() => (typeof route.params.channel === 'string' ? link(
               active-class="!bg-navy-100 !text-navy-900"
             >
               <span class="min-w-0 flex-1 truncate" :title="c.name">{{ c.name }}</span>
+              <span v-if="c.sailorsOnly" class="shrink-0 text-xs font-normal text-slate-500">sailors only</span>
               <svg v-if="!c.event && !c.everyone" viewBox="0 0 20 20" class="size-3 shrink-0 text-slate-400" fill="currentColor" role="img" aria-label="Private">
                 <path d="M6 9V6.5a4 4 0 1 1 8 0V9h1a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h1Zm1.8 0h4.4V6.5a2.2 2.2 0 1 0-4.4 0V9Z" />
               </svg>
@@ -46,7 +47,7 @@ const current = computed(() => (typeof route.params.channel === 'string' ? link(
       <select :value="current" aria-label="Channel" class="input min-w-0 flex-1" @change="(e) => navigateTo((e.target as HTMLSelectElement).value)">
         <option v-if="!current" value="" disabled>Choose a channel</option>
         <optgroup v-for="g in groups" :key="g.label" :label="g.label">
-          <option v-for="c in g.channels" :key="c.id" :value="link(c)">{{ c.name }}{{ c.unread && !c.archived ? ` (${c.unread})` : '' }}</option>
+          <option v-for="c in g.channels" :key="c.id" :value="link(c)">{{ c.name }}{{ c.sailorsOnly ? ', sailors only' : '' }}{{ c.unread && !c.archived ? ` (${c.unread})` : '' }}</option>
         </optgroup>
       </select>
       <NuxtLink v-if="hub.manager" :to="`${base}/chat/new`" class="btn">New channel</NuxtLink>

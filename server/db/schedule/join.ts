@@ -24,7 +24,7 @@ export async function joinRegattas(db: Batch, keep: number, gone: number) {
     referencesTo('regattas'),
     referencesTo('hub_events'),
     [
-      `SELECT a.id AS stays, b.id AS goes, (SELECT id FROM hub_channels WHERE event_id = a.id) AS channel, (SELECT id FROM hub_channels WHERE event_id = b.id) AS other
+      `SELECT a.id AS stays, b.id AS goes
          FROM hub_events a JOIN hub_events b ON b.team_id = a.team_id AND b.regatta_id = ? WHERE a.regatta_id = ?`,
       [gone, keep],
     ],
@@ -37,11 +37,11 @@ export async function joinRegattas(db: Batch, keep: number, gone: number) {
   ])) as [
     Reference[],
     Reference[],
-    { stays: number; goes: number; channel: number | null; other: number | null }[],
+    { stays: number; goes: number }[],
     { id: number; season_id: number; slug: string; source_key: string | null; has_own: number | null }[],
   ]
 
-  for (const { stays, goes, channel, other } of both) {
+  for (const { stays, goes } of both) {
     db.later(
       [
         `UPDATE hub_events a JOIN hub_events b ON b.id = ?
@@ -55,11 +55,15 @@ export async function joinRegattas(db: Batch, keep: number, gone: number) {
       // Two lineups can't be made one: the staying event's is kept, unless nobody is in it.
       [`DELETE a FROM hub_lineups a JOIN hub_lineups b ON b.event_id = ? LEFT JOIN hub_lineup_seats s ON s.event_id = a.event_id WHERE a.event_id = ? AND s.event_id IS NULL`, [goes, stays]],
       ['DELETE b FROM hub_lineups b JOIN hub_lineups a ON a.event_id = ? WHERE b.event_id = ?', [stays, goes]],
-      ...toEvents.filter((x) => x.t !== 'hub_channels').map((x) => move(x, goes, stays)),
+      // An event's chat goes into the same one of the event that stays: the sailors' own never into the coaches'. One it doesn't have moves whole, below.
+      [
+        `UPDATE hub_messages m JOIN hub_channels b ON b.id = m.channel_id AND b.event_id = ?
+           JOIN hub_channels a ON a.event_id = ? AND a.sailors_only = b.sailors_only SET m.channel_id = a.id`,
+        [goes, stays],
+      ],
+      ...toEvents.map((x) => move(x, goes, stays)),
+      ['DELETE FROM hub_events WHERE id = ?', [goes]],
     )
-    if (other && channel) db.later(['UPDATE hub_messages SET channel_id = ? WHERE channel_id = ?', [channel, other]])
-    else if (other) db.later(['UPDATE hub_channels SET event_id = ? WHERE id = ?', [stays, other]])
-    db.later(['DELETE FROM hub_events WHERE id = ?', [goes]])
   }
   db.later(
     // Said to be different once, and now the same.

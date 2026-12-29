@@ -31,9 +31,9 @@ const accuracy = [
             1500 is the average ranked skipper, or on the singlehanded and team racing lists the average of those ranked there.
           </li>
           <li>
-            <strong>Likely between.</strong> Results can't settle the exact order. The dot is the place someone has, and the bar covers
-            the places they could really deserve, from the best to the worst: there's an 80% chance they belong somewhere on it. A short
-            bar means we're sure. When two bars overlap, those two could easily be the other way round.
+            <strong>Likely range.</strong> Results can't settle the exact order. The numbers are the best and the worst place someone
+            could really deserve: there's an 80% chance they belong somewhere in between. The bar is as long as the number of
+            places between them, so a short one means we're sure and a long one that we aren't. When two ranges overlap, those two could easily be the other way round.
           </li>
           <li>
             <strong>±</strong>, on team pages and profiles, says the same about the rating: 80% sure that the true one is that close.

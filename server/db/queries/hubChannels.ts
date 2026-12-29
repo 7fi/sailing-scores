@@ -4,7 +4,7 @@ import type { HubChannelInput } from '../../../shared/validation/schemas'
 import { connExec, exec, query, queryOne, withTransaction } from '../../utils/db'
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
-import { isListed, isManager, isMember, isOnRoster, listedPeople, peopleByKey, setPeople } from './hub'
+import { isListed, isManager, isMember, isOnRoster, isSailorGoing, listedPeople, peopleByKey, setPeople } from './hub'
 
 const PAGE = 50
 
@@ -17,10 +17,11 @@ const FROM = `hub_channels c
  * Whether `u`, someone on the team, can read `c`. The one place this is decided.
  * A channel: everyone, or only the people in it; a manager who isn't in it can't.
  * An event's chat: its roster and the team's managers, and only they while they're planning a regatta.
+ * A regatta's sailors-only chat: the sailors on its roster, but no coach.
  */
 const CAN_READ = `IF(c.event_id IS NULL,
   c.everyone OR ${isListed('hub_channel_members', 'c.id', 'u.id')},
-  e.removed_at IS NULL AND (${isManager('c.team_id', 'u.id')} OR ${isOnRoster('e', 'u.id')}))`
+  e.removed_at IS NULL AND IF(c.sailors_only, ${isSailorGoing('e', 'u.id')}, ${isManager('c.team_id', 'u.id')} OR ${isOnRoster('e', 'u.id')}))`
 
 /** An event's chat is listed once it has messages, until two weeks after the event. */
 const RECENT_DAYS = 14
@@ -29,6 +30,7 @@ interface ChannelRow {
   id: number
   name: string
   event_id: number | null
+  sailors_only: 0 | 1
   start_date: string | null
   end_date: string | null
   everyone: 0 | 1
@@ -37,7 +39,7 @@ interface ChannelRow {
   unread: number
 }
 
-const CHANNEL_COLUMNS = `c.id, COALESCE(c.name, e.title, r.name) AS name, c.event_id,
+const CHANNEL_COLUMNS = `c.id, COALESCE(c.name, e.title, r.name) AS name, c.event_id, c.sailors_only,
   COALESCE(e.start_date, r.start_date) AS start_date, COALESCE(e.end_date, r.end_date) AS end_date,
   IF(c.event_id IS NULL, c.everyone, e.everyone) AS everyone, c.archived_at IS NOT NULL AS archived, ${CAN_READ} AS can_read`
 
@@ -45,6 +47,7 @@ const toChannel = (c: ChannelRow): HubChannel => ({
   id: c.id,
   name: c.name,
   event: c.event_id ? { id: c.event_id, startDate: c.start_date!, endDate: c.end_date! } : null,
+  sailorsOnly: !!c.sailors_only,
   everyone: !!c.everyone,
   archived: !!c.archived,
   canRead: !!c.can_read,
@@ -63,7 +66,7 @@ export async function hubChannels(teamId: number, userId: string, manager: boole
        LEFT JOIN hub_reads rd ON rd.channel_id = c.id AND rd.user_id = u.id
       WHERE c.team_id = ?
      HAVING IF(event_id IS NULL, can_read OR ?, can_read AND last_id AND (unread OR end_date >= CURRENT_DATE() - INTERVAL ? DAY))
-      ORDER BY event_id IS NOT NULL, start_date, name`,
+      ORDER BY event_id IS NOT NULL, start_date, name, sailors_only`,
     [userId, teamId, manager, RECENT_DAYS],
   )
   return rows.map(toChannel)
@@ -96,6 +99,22 @@ export async function openChannel(teamSlug: string, channelId: number, userId: s
   )
   if (!row?.can_read) return null
   return { team: { id: row.team_id }, manager: !!row.manager, userSlug: row.user_slug, channel: toChannel(row) }
+}
+
+/**
+ * A regatta's sailors-only chat, made the first time one of them opens the event. Null for a team whose managers are all
+ * captains: there's no coach to leave out.
+ */
+export async function sailorsChannel(teamId: number, eventId: number): Promise<number | null> {
+  const find = () => queryOne<{ id: number }>('SELECT id FROM hub_channels WHERE event_id = ? AND sailors_only', [eventId])
+  const found = await find()
+  if (found) return found.id
+  await query(
+    `INSERT IGNORE INTO hub_channels (team_id, event_id, sailors_only)
+     SELECT ?, ?, TRUE FROM DUAL WHERE EXISTS(SELECT 1 FROM team_managers m WHERE m.team_id = ? AND m.role <> 'captain')`,
+    [teamId, eventId, teamId],
+  )
+  return (await find())?.id ?? null
 }
 
 /** Which of these users can read a channel right now: checked for every message sent live. */

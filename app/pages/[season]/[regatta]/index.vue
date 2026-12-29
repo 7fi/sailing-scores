@@ -19,6 +19,7 @@ useLinkPreview(() => data.value && regattaPreview(data.value.regatta, undefined,
 const entered = computed(() => !!data.value?.standings.length || !data.value?.schedule)
 /** The charts need a couple of races before there's a story to tell. */
 const charts = computed(() => (data.value && !data.value.teamRacing ? data.value.progression.steps.length > 1 : false))
+const advanced = useAdvancedMode()
 </script>
 
 <template>
@@ -38,9 +39,9 @@ const charts = computed(() => (data.value && !data.value.teamRacing ? data.value
         class="min-w-0 xl:max-w-5xl"
       />
     </div>
-    <div v-if="charts && !data.teamRacing" class="mt-5 grid items-start gap-x-6 gap-y-5 lg:grid-cols-2">
+    <div v-if="charts && !data.teamRacing && (advanced || data.regatta.divisionCount > 1)" class="mt-5 grid items-start gap-x-6 gap-y-5 lg:grid-cols-2">
       <PointsByDivisionChart v-if="data.regatta.divisionCount > 1" :regatta="data.regatta" :standings="data.standings" class="min-w-0" />
-      <ConsistencyChart :regatta="data.regatta" :standings="data.standings" :progression="data.progression" class="min-w-0" />
+      <ConsistencyChart v-if="advanced" :regatta="data.regatta" :standings="data.standings" :progression="data.progression" class="min-w-0" />
     </div>
   </div>
 </template>

@@ -18,6 +18,7 @@ export async function sailorResults(sailorId: number, limit?: number): Promise<S
     regatta_slug: string
     season_slug: string
     regatta_name: string
+    venue: string | null
     start_date: string
     status: RegattaStatus
     entry_count: number
@@ -34,6 +35,7 @@ export async function sailorResults(sailorId: number, limit?: number): Promise<S
     ties: number | null
   }>(
     `SELECT e.id AS entry_id, ANY_VALUE(r.slug) AS regatta_slug, ANY_VALUE(s.slug) AS season_slug, ANY_VALUE(r.name) AS regatta_name,
+            ANY_VALUE(v.name) AS venue,
             ANY_VALUE(r.start_date) AS start_date, ANY_VALUE(r.status) AS status, ANY_VALUE(r.entry_count) AS entry_count,
             ANY_VALUE(r.singlehanded) AS singlehanded,
             ANY_VALUE(e.name) AS entry_name, ANY_VALUE(${teamRefJson('t')}) AS team,
@@ -49,6 +51,7 @@ export async function sailorResults(sailorId: number, limit?: number): Promise<S
        JOIN teams t ON t.id = e.team_id
        JOIN regattas r ON r.id = e.regatta_id
        JOIN seasons s ON s.id = r.season_id
+       LEFT JOIN venues v ON v.id = r.venue_id
        LEFT JOIN entry_division_results edr ON edr.entry_id = e.id AND edr.division = ra.division
        LEFT JOIN entry_results er ON er.entry_id = e.id
        LEFT JOIN team_races tr ON tr.regatta_id = r.id AND tr.number = ra.number
@@ -65,6 +68,7 @@ export async function sailorResults(sailorId: number, limit?: number): Promise<S
       slug: r.regatta_slug,
       season: r.season_slug,
       name: r.regatta_name,
+      venue: r.venue,
       startDate: r.start_date,
       status: r.status,
       entryCount: r.entry_count,

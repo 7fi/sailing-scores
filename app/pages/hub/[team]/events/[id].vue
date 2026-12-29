@@ -43,6 +43,23 @@ const alsoGoing = computed(() => {
 const unpicked = computed(() => !!regatta.value && !over.value && !event.value.everyone && !event.value.rosterCount)
 /** Managers can start with the cars of a coming regatta right away. */
 const hasCars = computed(() => event.value.cars !== 'off' || choosing.value)
+/** The sailors going to a regatta have a second chat, which the coaches can't read (?chat=sailors). */
+const ownChat = computed(() => route.query.chat === 'sailors' && !!event.value.sailorsChannelId)
+const chatId = computed(() => (ownChat.value ? event.value.sailorsChannelId! : event.value.channelId))
+const chatChoices = computed(() => {
+  const label = (text: string, id: number | null) => {
+    const unread = id !== chatId.value && hub.value.channels.find((c) => c.id === id)?.unread
+    return unread ? `${text} (${unread})` : text
+  }
+  return [
+    { label: label('With coaches', event.value.channelId), query: { chat: undefined }, picked: !ownChat.value },
+    { label: label('Sailors only', event.value.sailorsChannelId), query: { chat: 'sailors' }, picked: ownChat.value },
+  ]
+})
+const chatFor = computed(() => {
+  if (event.value.planning) return 'only for managers until this is published'
+  return ownChat.value ? "for the sailors going; coaches can't read it" : 'for the roster and managers'
+})
 const editing = ref(false)
 async function saved() {
   editing.value = false
@@ -146,8 +163,9 @@ async function remove() {
         <HubCars v-if="hasCars" :event="event" @rides="(rides) => (event = { ...event, rides, cars: event.cars === 'off' ? 'assigned' : event.cars })" @refresh="refresh" />
       </div>
       <section class="min-w-0">
-        <SectionHeading>Chat <span class="font-normal normal-case">{{ event.planning ? 'only for managers until this is published' : 'for the roster and managers' }}</span></SectionHeading>
-        <HubChat v-if="event.canChat" :key="event.channelId" :channel-id="event.channelId" class="h-[min(32rem,70dvh)]" />
+        <SectionHeading>Chat <span class="font-normal normal-case">{{ chatFor }}</span></SectionHeading>
+        <ToggleLinks v-if="event.sailorsChannelId" class="mb-1.5" label="Which chat" :choices="chatChoices" />
+        <HubChat v-if="event.canChat" :key="chatId" :channel-id="chatId" class="h-[min(32rem,70dvh)]" />
         <p v-else class="text-[13px] text-slate-500">{{ unpicked ? 'It opens to the roster once that has been picked.' : "You're not on the roster, so you can't see this chat." }}</p>
       </section>
     </div>

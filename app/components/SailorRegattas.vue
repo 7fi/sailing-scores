@@ -26,6 +26,8 @@ const chartChoices = computed(() => [
 /** Someone who never had enough races for a rank only has a rating to draw. */
 const hasRank = computed(() => role.value?.history.some((h) => h.position != null))
 
+/** What the rating is made of. Only in advanced mode: a minus in front of someone's own sailing or their team is no fun to read. */
+const advanced = useAdvancedMode()
 const parts = computed(() => {
   const r = role.value
   if (!r?.now) return []
@@ -64,7 +66,7 @@ const pointed = ref<string | null>(null)
             Not in the rankings now.
             <template v-if="lastRanked(role)">Last ranked {{ ordinal(lastRanked(role)!.position!) }}, {{ dateRange(lastRanked(role)!.day, lastRanked(role)!.day, true) }}.</template>
           </p>
-          <dl v-if="role.now" class="flex flex-wrap gap-x-3 text-xs text-slate-500" aria-label="What the rating is made of">
+          <dl v-if="advanced && role.now" class="flex flex-wrap gap-x-3 text-xs text-slate-500" aria-label="What the rating is made of">
             <div v-for="p in parts" :key="p.label" class="flex gap-1">
               <dt>{{ p.label }}</dt>
               <dd class="text-slate-700">{{ p.value }}</dd>

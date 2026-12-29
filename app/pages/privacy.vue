@@ -85,7 +85,8 @@ const site = config.public.siteName
         A team can turn on private pages for its own chat and events. We store the messages, the events with their notes
         and rosters, whether you said you're going to a practice and who you're paired with there, and how far you have
         read in each channel. Only the team's managers and the sailors on its roster can open them, and a private channel
-        only the people in it; none of it appears on the public site. The site's admins have no page for reading it, but
+        only the people in it. A regatta's sailors-only chat is for the sailors on its roster, and the team's coaches can't
+        open it. None of it appears on the public site. The site's admins have no page for reading it, but
         it is not encrypted from the people who run the database. When you delete a message its text is erased.
       </p>
       <p class="mt-2">
@@ -117,8 +118,9 @@ const site = config.public.siteName
     <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Cookies and storage</h2>
       <p>
-        There are two cookies: the session cookie, set when you log in and removed when you log out, and one that remembers
-        whether you chose light or dark mode, set when you switch and kept for a year. There is no advertising and no
+        There are three cookies: the session cookie, set when you log in and removed when you log out, one that remembers
+        whether you chose light or dark mode, and one that remembers that you turned on advanced mode. Those two are set
+        when you switch and kept for a year. There is no advertising and no
         analytics or tracking, and nothing is sold or shared for marketing.
       </p>
       <p class="mt-2">Your browser also keeps these in its own storage for the site, where only someone using the same browser finds them:</p>

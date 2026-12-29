@@ -34,7 +34,7 @@ const sections = computed(() => {
         ? [{ key: 'record', label: 'Record', cells: both((t) => recordText(t.record!)) }]
         : [
             { key: 'place', label: 'Average place', cells: both((t) => `${t.place!.toFixed(1)} of ${t.fleet!.toFixed(1)}`) },
-            { key: 'firsts', label: 'Won', cells: both((t) => finePercent(t.firsts, t.races)) },
+            { key: 'firsts', label: 'Races won', cells: both((t) => finePercent(t.firsts, t.races)) },
             { key: 'top', label: 'In the top three', cells: both((t) => finePercent(t.topThree, t.races)) },
             { key: 'early', label: 'Over early', cells: both((t) => finePercent(t.startPenalties, t.races)) },
           ]),

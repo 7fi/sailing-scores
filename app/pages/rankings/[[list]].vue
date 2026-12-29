@@ -95,10 +95,10 @@ const shown = computed(() => (route.query.all === '1' || route.query.sort ? matc
         <template v-if="data.previousDay"> +/− is since {{ dateRange(data.previousDay, data.previousDay) }}.</template>
         <template v-if="example">
           Results can't settle the exact order: {{ nameOf(example) }} {{ example.sailors.length > 1 ? 'are' : 'is' }} ranked {{ ordinal(example.position) }}, with an
-          80% chance of belonging somewhere from {{ likelyWords(example) }}.
+          80% chance of belonging somewhere from {{ likelyWords(example) }}. <span class="hidden sm:inline">A longer bar means we're less sure.</span>
         </template>
       </p>
-      <RankingTable :list="list" :rows="shown" :conference="conference" :previous-day="data.previousDay" />
+      <RankingTable :list="list" :rows="shown" :all="data.rows" :conference="conference" :previous-day="data.previousDay" />
       <p v-if="matching.length > shown.length" class="mt-1.5 text-[13px] text-slate-600">
         The top {{ TOP }} of {{ matching.length }}.
         <NuxtLink :to="{ query: { ...route.query, all: '1' } }" replace>Show all</NuxtLink>
