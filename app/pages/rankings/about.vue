@@ -32,8 +32,14 @@ const accuracy = [
           </li>
           <li>
             <strong>Likely range.</strong> Results can't settle the exact order. The numbers are the best and the worst place someone
-            could really deserve: there's an 80% chance they belong somewhere in between. The bar is as long as the number of
-            places between them, so a short one means we're sure and a long one that we aren't. When two ranges overlap, those two could easily be the other way round.
+            could really deserve: there's an 80% chance they belong somewhere in between. The dot is where they're ranked, and
+            a longer line means we're less sure. When two ranges overlap, those two could easily be the other way round.
+          </li>
+          <li>
+            <strong>Why the dot isn't in the middle.</strong> A rating could be off by about as much either way, but places aren't
+            evenly spaced. On December 29, 2026 the 2nd skipper was rated 2076, give or take 65 points. Only one skipper was
+            rated within 65 points above, and 16 were within 65 below, so the likely range was 1st to 21st: hardly any places to
+            gain, and many to lose. The line reaches further to the side where more people are rated close by.
           </li>
           <li>
             <strong>±</strong>, on team pages and profiles, says the same about the rating: 80% sure that the true one is that close.

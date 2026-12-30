@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bySeason, likelyText, likelyWords, listHeading, positionMarks, rankingPath, ranksText, ratingMarks, ratingText, roleOf, SAILOR_LISTS, sailorListOf, signed } from './rankings'
+import { bySeason, likelyLines, likelyText, likelyWords, listHeading, positionMarks, rankingPath, ranksText, ratingMarks, ratingText, roleOf, SAILOR_LISTS, sailorListOf, signed } from './rankings'
 
 describe('ranking text', () => {
   it('names a position on each list', () => {
@@ -14,6 +14,28 @@ describe('ranking text', () => {
     expect(likelyText({ best: 1, worst: 1 })).toBe('1')
     expect(likelyWords({ best: 3, worst: 28 })).toBe('3rd to 28th')
     expect(likelyWords({ best: 1, worst: 1 })).toBe('1st')
+  })
+  it('draws likely ranges around one dot, longer whenever there are more places in them', () => {
+    const top = { position: 1, best: 1, worst: 4 }
+    const middle = { position: 79, best: 72, worst: 94 }
+    const bottom = { position: 150, best: 120, worst: 152 }
+    const sure = { position: 155, best: 155, worst: 155 }
+    const line = likelyLines([top, middle, bottom, sure])
+    const [t, m, b, s] = [line(top), line(middle), line(bottom), line(sure)]
+    expect(new Set([t, m, b, s].map((l) => l.dot)).size).toBe(1)
+    const length = (l: { from: number; to: number }) => l.to - l.from
+    expect(length(s)).toBe(0)
+    expect(length(t)).toBeGreaterThan(0)
+    expect(length(m)).toBeGreaterThan(length(t))
+    expect(length(b)).toBeGreaterThan(length(m))
+    // Nobody can be better than 1st, and each line reaches further to the side with more places.
+    expect(t.from).toBe(t.dot)
+    expect(m.to - m.dot).toBeGreaterThan(m.dot - m.from)
+    expect(b.dot - b.from).toBeGreaterThan(b.to - b.dot)
+    // Together they fill the width.
+    expect(Math.min(t.from, m.from, b.from)).toBe(0)
+    expect(Math.max(t.to, m.to, b.to)).toBe(100)
+    expect(likelyLines([sure])(sure)).toEqual({ from: 50, dot: 50, to: 50 })
   })
   it('gives only crew ratings a sign', () => {
     expect(ratingText(2107.6, 'skippers')).toBe('2108')

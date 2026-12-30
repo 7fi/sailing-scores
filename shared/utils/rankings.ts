@@ -48,6 +48,34 @@ export const likelyText = (r: { best: number; worst: number }) => (r.best === r.
 /** The same in words: "3rd to 28th", or "1st". */
 export const likelyWords = (r: { best: number; worst: number }) => (r.best === r.worst ? ordinal(r.best) : `${ordinal(r.best)} to ${ordinal(r.worst)}`)
 
+type Likely = { position: number; best: number; worst: number }
+
+/**
+ * How to draw everyone's likely range on a list: a line from their best to their worst place, around a dot at the
+ * place they have, which is at the same point for all of them. In % of the width, which the list's longest lines
+ * fill. More places between the two always makes a longer line, but twice as many only makes it 1.6 times as long:
+ * otherwise the short ones, at the top, would be too small to see.
+ */
+export function likelyLines(list: Likely[]): (r: Likely) => { from: number; dot: number; to: number } {
+  const widest = Math.max(1, ...list.map((r) => r.worst - r.best))
+  const sides = (r: Likely) => {
+    const places = r.worst - r.best
+    if (!places) return { up: 0, down: 0 }
+    const length = (places / widest) ** 0.7
+    const up = (length * (Math.min(Math.max(r.position, r.best), r.worst) - r.best)) / places
+    return { up, down: length - up }
+  }
+  const all = list.map(sides)
+  const up = Math.max(0, ...all.map((s) => s.up))
+  const width = up + Math.max(0, ...all.map((s) => s.down))
+  /** Rounded, since the server and the browser can differ in the last digit of a power. */
+  const at = (x: number) => (width ? Math.round((x / width) * 1000) / 10 : 50)
+  return (r) => {
+    const s = sides(r)
+    return { from: at(up - s.up), dot: at(up), to: at(up + s.down) }
+  }
+}
+
 /** "+36", "−12" or "0". */
 export function signed(points: number): string {
   const whole = Math.round(points)

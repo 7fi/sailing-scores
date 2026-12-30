@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RankingRow } from '~~/shared/types/api'
-import { isTeamList, ratingText, type RankingList } from '~~/shared/utils/rankings'
+import { isTeamList, likelyLines, ratingText, type RankingList } from '~~/shared/utils/rankings'
 import type { Column } from '~/types/table'
 
 /**
@@ -11,7 +11,7 @@ import type { Column } from '~/types/table'
 const props = defineProps<{
   list: RankingList
   rows: RankingRow[]
-  /** The whole list the rows are from, so that a bar is as long whatever else is shown. */
+  /** The whole list the rows are from, so that a line is as long whatever else is shown. */
   all: RankingRow[]
   /** The conference the rows are from, or '' for all of them. */
   conference: string
@@ -40,8 +40,7 @@ const columns = computed((): Column<RankingRow>[] => [
   { key: 'rating', label: 'Rating', sort: (r) => r.rating, firstDir: 'desc', align: 'right', class: 'w-px' },
 ])
 
-/** The scale of the bars. */
-const widest = computed(() => Math.max(0, ...props.all.map((r) => r.worst - r.best)))
+const line = computed(() => likelyLines(props.all))
 
 const teamPath = (r: RankingRow) => `/teams/${r.team.slug}/roster`
 const rowLink = computed(() =>
@@ -65,7 +64,7 @@ const rowLink = computed(() =>
     <template #cell-team="{ row }"><span class="sm:whitespace-nowrap"><TeamLink :team="row.team" :to="teamPath(row)" stack /></span></template>
     <template #cell-conference="{ row }"><span class="text-slate-600">{{ row.conference ?? '–' }}</span></template>
     <template #cell-rating="{ row }"><span class="tabular-nums">{{ ratingText(row.rating, list) }}</span></template>
-    <template #cell-likely="{ row }"><RankingRange :position="row.position" :best="row.best" :worst="row.worst" :widest="widest" /></template>
+    <template #cell-likely="{ row }"><RankingRange :position="row.position" :best="row.best" :worst="row.worst" :line="line(row)" /></template>
     <template #cell-races="{ row }"><span class="text-slate-600 tabular-nums">{{ row.races }}</span></template>
     <template #empty>Nobody matches.</template>
   </DataTable>

@@ -35,7 +35,7 @@ const about: Record<RankingList, string> = {
   pairs: `Skippers and crews with ${races} fleet races together in the last 12 months.`,
   singlehanded: `Sailors who have raced singlehanded this school year, with ${racesToBeRanked('singlehanded')} or more singlehanded races in the last 12 months. How they do as skippers counts here too, for less.`,
 }
-/** Someone near the top who could belong higher or lower, to explain the bars with. */
+/** Someone near the top who could belong higher or lower, to explain the likely ranges with. */
 const example = computed(() => data.value?.rows.find((r) => r.best < r.position && r.position < r.worst))
 const nameOf = (r: RankingRow) => r.sailors.map((s) => s.name).join(' and ') || r.team.schoolName
 
@@ -95,7 +95,7 @@ const shown = computed(() => (route.query.all === '1' || route.query.sort ? matc
         <template v-if="data.previousDay"> +/− is since {{ dateRange(data.previousDay, data.previousDay) }}.</template>
         <template v-if="example">
           Results can't settle the exact order: {{ nameOf(example) }} {{ example.sailors.length > 1 ? 'are' : 'is' }} ranked {{ ordinal(example.position) }}, with an
-          80% chance of belonging somewhere from {{ likelyWords(example) }}. <span class="hidden sm:inline">A longer bar means we're less sure.</span>
+          80% chance of belonging somewhere from {{ likelyWords(example) }}. <span class="hidden sm:inline">The dot is where they're ranked. A longer line means we're less sure, and it reaches further to the side where more {{ tab === 'teams' || tab === 'pairs' ? tab : 'sailors' }} are rated close by.</span>
         </template>
       </p>
       <RankingTable :list="list" :rows="shown" :all="data.rows" :conference="conference" :previous-day="data.previousDay" />
