@@ -23,6 +23,8 @@ const tabs = computed(() => [
   ...(props.regatta.singlehanded ? [] : [{ to: `${base.value}/sailors`, label: 'Sailors', exact: true }]),
   { to: `${base.value}/rotation`, label: 'Rotation', exact: true },
   { to: `${base.value}/notices`, label: 'Notice board', exact: true },
+  ...(props.regatta.pages?.stats ? [{ to: `${base.value}/stats`, label: 'Stats', exact: true }] : []),
+  ...(props.regatta.pages?.history ? [{ to: `${base.value}/history`, label: 'History', exact: true }] : []),
   ...(props.manage || access.value?.manage ? [{ to: `${base.value}/manage`, label: 'Manage', exact: false }] : []),
 ])
 /** Where it says who's in the national championship this is, or leads to. */
@@ -32,6 +34,9 @@ const championship = computed(() => {
   const leadsTo = part.stage === 'conference' || part.stage === 'cup'
   return { to: championshipPath(academicYear(props.regatta.season), part.key), label: leadsTo ? 'Places at nationals' : 'Who qualified' }
 })
+/** Phones can't fit every tab, so bring the open one into view. */
+const nav = ref<HTMLElement>()
+onMounted(() => nav.value?.querySelector('[class*="!border-navy-700"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
 /** Only what the page doesn't already show (team and race counts are visible in the tables). */
 const details = computed(() => {
   const r = props.regatta
@@ -81,7 +86,7 @@ const details = computed(() => {
       </template>
     </p>
     <RegattaConditions :regatta="regatta" />
-    <nav class="mt-2 flex gap-0.5 overflow-x-auto border-b border-slate-200 whitespace-nowrap" aria-label="Regatta pages">
+    <nav ref="nav" class="mt-2 flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-slate-200 whitespace-nowrap" aria-label="Regatta pages">
       <NuxtLink
         v-for="t in tabs"
         :key="t.to"

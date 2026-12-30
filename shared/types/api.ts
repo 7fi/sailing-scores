@@ -78,6 +78,8 @@ export interface RegattaSummary {
   leader: RegattaLeader | null
   /** The average rating of its skippers, in a season's list. */
   strength?: number | null
+  /** On the regatta's own pages: which of those that not every regatta has it does. */
+  pages?: { history: boolean; stats: boolean }
 }
 
 /** How good the skippers at a regatta were (server/db/queries/strength.ts). */
@@ -90,6 +92,87 @@ export interface RegattaStrength {
   /** Among the season's regattas that have a strength. */
   position: number
   of: number
+}
+
+/** The public History page: the same event in every year it's here, newest first, this one included once it has results. */
+export interface RegattaHistory {
+  regatta: RegattaSummary
+  /** Whether it was told by its name, not by being a championship. */
+  named: boolean
+  editions: RegattaEdition[]
+}
+
+export interface RegattaEdition {
+  season: string
+  slug: string
+  name: string
+  startDate: string
+  venue: string | null
+  divisionCount: number
+  /** The average rating of its skippers, for the years with rankings. */
+  strength: number | null
+  /** In order of finish. */
+  results: EditionResult[]
+}
+
+export interface EditionResult {
+  team: TeamRef
+  /** The entry's: "Bears 2". */
+  name: string
+  /** Singlehanded only. */
+  sailor?: EntrySailor | null
+  position: number
+  /** Places in each division, when there are several. */
+  divisions?: Partial<Record<Division, number>>
+  /** Team racing only. */
+  record?: TeamRecord
+}
+
+/** The public Stats page of a championship or the ACCs. */
+export interface RegattaStatsPage {
+  regatta: RegattaSummary
+  /** Who the stats are about, by entry. */
+  entries: RegattaStatsEntry[]
+  stats: RegattaStats
+}
+
+export interface RegattaStatsEntry {
+  id: number
+  name: string
+  team: TeamRef
+  sailor?: EntrySailor | null
+  position: number
+  /** Where the ratings from before it had them finishing. Null when too few of those who sailed were rated. */
+  expected: number | null
+}
+
+/** What stood out at a regatta (shared/utils/regattaStats.ts). Null, or empty, for whatever there's nothing to say about. */
+export interface RegattaStats {
+  /** The day of the rankings the expected places come from. */
+  ratedOn: string | null
+  /** Who finished furthest above where they were expected, and who furthest below. Never the second for someone sailing alone. */
+  upset: number | null
+  letdown: number | null
+  /** Who was expected to win. */
+  favorite: number | null
+  /** The least expected winner of a race: "5B", expected `expected` of `of`. */
+  race: { entryId: number; race: string; sailors: EntrySailor[]; expected: number; of: number } | null
+  /** The least expected winner of a team race, and what the chance of it was, from 0 to 1. */
+  match: { winner: number; loser: number; chance: number; round: string } | null
+  /** How the lead went. `from` is the race since which the winner had it, and `changes` how often it changed. */
+  lead: { margin: number; from: number; races: number; changes: number } | null
+  /** Who came from furthest back: their place after a race, a quarter of the way in or later. */
+  comeback: { entryId: number; place: number; after: number } | null
+  /** The boats that won the most races. */
+  wins: { entryId: number; division: Division | null; won: number; races: number; sailors: EntrySailor[] }[]
+  /** The first season of this event that's here. What's said of the years before goes no further back. */
+  since: string | null
+  /** How often the winner has won before. `last` is when they last did, and `row` how many it makes in a row. */
+  title: { times: number; last: string | null; row: number } | null
+  /** Teams that did better than in any of those years. */
+  bests: { entryId: number; before: number; season: string }[]
+  /** How each conference's teams did, best first, when there are several. */
+  conferences: { name: string; teams: number; average: number; expected: number | null }[]
 }
 
 /** `sailor` is who sailed at a singlehanded regatta, where that's known. `tied` counts the entries sharing first place. */
