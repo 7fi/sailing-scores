@@ -51,13 +51,13 @@ const isThis = (e: RegattaEdition) => e.season === regatta.value.season && e.slu
 
 /** Whether it's ever anywhere else. */
 const travels = computed(() => new Set(editions.value.map((e) => e.venue)).size > 1)
-/** A picked team's places take the room of second and third. */
+/** A picked team's places take the room of second and third. There's none for the venue where the two tables have just come side by side. */
 const columns = computed((): Column<RegattaEdition>[] => [
   { key: 'season', label: 'Season', sort: (e) => e.startDate, firstDir: 'desc' },
   ...(picked.value ? [{ key: 'picked', label: picked.value.team.schoolName, sort: (e: RegattaEdition) => resultsOf(e, picked.value!.team.slug)[0]?.position ?? null }] : []),
   { key: 'first', label: 'Winner', sort: (e) => e.results[0]?.sailor?.name ?? e.results[0]?.team.schoolName ?? null, class: single.value && picked.value ? 'hidden sm:table-cell' : '' },
   ...(picked.value ? [] : [{ key: 'second', label: '2nd', class: 'hidden md:table-cell' }, { key: 'third', label: '3rd', class: 'hidden md:table-cell' }]),
-  ...(!travels.value || (single.value && !picked.value) ? [] : [{ key: 'venue', label: 'Venue', sort: (e: RegattaEdition) => e.venue, class: 'hidden lg:table-cell' }]),
+  ...(!travels.value || (single.value && !picked.value) ? [] : [{ key: 'venue', label: 'Venue', sort: (e: RegattaEdition) => e.venue, class: 'hidden lg:max-xl:table-cell min-[1400px]:table-cell' }]),
   { key: 'teams', label: single.value ? 'Sailors' : 'Teams', sort: (e) => e.results.length, firstDir: 'desc', align: 'right', class: 'hidden sm:table-cell' },
   ...(editions.value.some((e) => e.strength != null) ? [{ key: 'strength', label: 'Strength', sort: (e: RegattaEdition) => e.strength, firstDir: 'desc' as const, align: 'right' as const, class: 'hidden sm:table-cell' }] : []),
 ])
@@ -82,7 +82,7 @@ const togglePath = (t: TeamHistory) => router.resolve(pick(t === picked.value ? 
         {{ editions.length === 1 ? `Results from ${season(editions[0]!.season)}` : `Sailed ${editions.length} times since ${season(editions.at(-1)!.season)}` }}<template v-if="names.length">, also as {{ listed.format(names) }}</template>.
       </p>
     </div>
-    <div class="grid items-start gap-x-5 gap-y-5 xl:grid-cols-[minmax(0,1fr)_26rem]">
+    <div class="grid items-start gap-x-5 gap-y-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <section class="min-w-0">
         <SectionHeading>Results</SectionHeading>
         <DataTable :columns="columns" :rows="editions" :row-key="(e) => e.season" :row-link="(e) => `/${e.season}/${e.slug}`" :row-class="(e) => (isThis(e) ? 'bg-navy-50' : '')">
