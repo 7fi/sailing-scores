@@ -1,9 +1,8 @@
-import { findRegatta, fullScores, regattaRp, scoredSoFar, standings } from '../../../../db/queries/regattas'
+import { fullScores, regattaRp, scoredSoFar, standings } from '../../../../db/queries/regattas'
 import { teamRacing } from '../../../../db/queries/teamRacing'
 
 export default defineEventHandler(async (event) => {
-  const regatta = await findRegatta(requireParam(event, 'season'), requireParam(event, 'slug'))
-  if (!regatta) notFound('Regatta')
+  const regatta = await regattaPage(event)
   if (regatta.scoring === 'team') {
     const [rows, racing, rp] = await Promise.all([standings(regatta.id), teamRacing(regatta.id), regattaRp(regatta.id)])
     return { regatta, scored: await scoredSoFar(regatta, racing), standings: rows, teamRacing: racing, rp }

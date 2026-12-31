@@ -1,13 +1,12 @@
 import { DIVISIONS, type Division } from '../../../../../shared/scoring/types'
 import { raceProgression } from '../../../../../shared/scoring/progression'
 import { todayIn } from '../../../../../shared/utils/weekend'
-import { findRegatta, fullScores, scoredSoFar, seasonIdOf, standings } from '../../../../db/queries/regattas'
+import { fullScores, scoredSoFar, seasonIdOf, standings } from '../../../../db/queries/regattas'
 import { regattaSchedule } from '../../../../db/queries/schedule'
 import { teamRacing } from '../../../../db/queries/teamRacing'
 
 export default defineEventHandler(async (event) => {
-  const regatta = await findRegatta(requireParam(event, 'season'), requireParam(event, 'slug'))
-  if (!regatta) notFound('Regatta')
+  const regatta = await regattaPage(event)
   const { timezone } = useRuntimeConfig()
   // Once it's over, when to report is of no use.
   const planned = regatta.status === 'final' ? null : regattaSchedule(regatta.id, { today: todayIn(timezone), timeZone: timezone })

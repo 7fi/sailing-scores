@@ -29,6 +29,12 @@ export const useRegattaRotation = (r: MaybeRefOrGetter<RegattaKey>) => useFetch(
 /** The documents the host has posted, as links to techscore. */
 export const useRegattaNotices = (r: MaybeRefOrGetter<RegattaKey>) => useFetch(() => `${path(r)}/notices` as const, keepWhatsThere(() => `${path(r)}/notices`))
 
+/** How the same event went in other years. */
+export const useRegattaHistory = (r: MaybeRefOrGetter<RegattaKey>) => useFetch(() => `${path(r)}/history` as const, keepWhatsThere(() => `${path(r)}/history`))
+
+/** What stood out at a championship. */
+export const useRegattaStats = (r: MaybeRefOrGetter<RegattaKey>) => useFetch(() => `${path(r)}/stats` as const, keepWhatsThere(() => `${path(r)}/stats`))
+
 /** The signed-in sailor's boats at a regatta. Only asked for `when` someone who sails is signed in. */
 export const useMyBoats = (r: MaybeRefOrGetter<RegattaKey>, when: boolean) =>
   useFetch<MyBoat[]>(() => `/api/me/regattas/${toValue(r).season}/${toValue(r).slug}/boats`, { immediate: when, default: () => [] })

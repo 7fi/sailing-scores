@@ -1,4 +1,4 @@
-import { query } from '../../utils/db'
+import { query, queryOne } from '../../utils/db'
 import type { Rank, Rated, Ranked, RankingPage, RankingRecord, RatingParts, SailorRankings, SailorRole, TeamRankings, TeamRef } from '../../../shared/types/api'
 import { isTeamList, roleOf, sailorListOf, type RankingList, type TeamList } from '../../../shared/utils/rankings'
 import { seasonSlugFor } from '../../../shared/utils/format'
@@ -16,6 +16,9 @@ interface Run {
 
 /** Every run, oldest first. */
 const runs = () => query<Run>('SELECT id, day FROM ranking_runs ORDER BY day')
+
+/** The day of the first run. */
+export const firstRankings = async () => (await queryOne<{ day: string | null }>('SELECT MIN(day) AS day FROM ranking_runs'))?.day ?? null
 
 /** Which run was the latest on `day`, or is now: its place in `all`. A day before the first gives the first. */
 const runOn = (all: Run[], day?: string) => (day ? Math.max(0, all.findLastIndex((r) => r.day <= day)) : all.length - 1)

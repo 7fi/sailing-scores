@@ -68,14 +68,14 @@ const SIDES: Record<string, string> = {
   championship: 'kind:c', tournament: 'kind:t', maisa: 'whose:maisa', mcsa: 'whose:mcsa', neisa: 'whose:neisa', pccsc: 'whose:pccsc', saisa: 'whose:saisa', seisa: 'whose:seisa',
 }
 
-interface Name {
+export interface Name {
   words: Map<string, number>
   sides: Set<string>
   /** How much of the name tells it from others. */
   weight: number
 }
 
-function read(name: string, hosts: Subject['hosts']): Name {
+export function read(name: string, hosts: Subject['hosts']): Name {
   const sides = new Set<string>()
   let text = ` ${normalizeForMatch(name.replace(/'\d\d\s*$/, ' ').replace(/\b([a-z])\.(?=[a-z]\b)/gi, '$1')).replace(/\bmen ?s?\b/g, ' open ')} `
     .replace(/\b(?:19|20)\d\d\b/g, ' ')
@@ -100,7 +100,7 @@ function read(name: string, hosts: Subject['hosts']): Name {
 }
 
 /** The same word, give or take a typo or an ending: "Truxtun" and "Truxton", "Mos" and "Mosbacher". */
-function alike(a: string, b: string): boolean {
+export function alike(a: string, b: string): boolean {
   if (a === b) return true
   // SAISA isn't a typo for SEISA, and a host is a host.
   if (a.startsWith('@') || b.startsWith('@') || COMMON.has(a) || COMMON.has(b)) return false
