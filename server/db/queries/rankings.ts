@@ -1,6 +1,7 @@
 import { query, queryOne } from '../../utils/db'
-import type { Rank, Rated, Ranked, RankingPage, RankingRecord, RatingParts, SailorRankings, SailorRole, TeamRankings, TeamRef } from '../../../shared/types/api'
+import type { Rank, Rated, Ranked, RankingGraph, RankingPage, RankingRecord, RatingParts, SailorRankings, SailorRef, SailorRole, TeamRankings, TeamRef } from '../../../shared/types/api'
 import { isTeamList, roleOf, sailorListOf, type RankingList, type TeamList } from '../../../shared/utils/rankings'
+import { GRAPH_AROUND, graphDays, placesByDay, type GraphYears } from '../../../shared/utils/rankingGraph'
 import { seasonSlugFor } from '../../../shared/utils/format'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
@@ -111,6 +112,85 @@ export async function rankingPage(list: RankingList, day?: string): Promise<Rank
       ],
       races: r.races,
     })),
+  }
+}
+
+/** Where a list's rows are, and which columns say who's in them. */
+function rowsOf(list: RankingList): { table: string; ids: ('team_id' | 'sailor_id' | 'skipper_id' | 'crew_id')[]; where: string; params: string[] } {
+  if (isTeamList(list)) return { table: 'team_rankings', ids: ['team_id'], where: 'r.list = ?', params: [TEAM_LIST_NAMES[list]] }
+  if (list === 'pairs') return { table: 'pair_rankings', ids: ['skipper_id', 'crew_id'], where: 'TRUE', params: [] }
+  return { table: 'sailor_rankings', ids: ['sailor_id'], where: 'r.role = ? AND r.position IS NOT NULL', params: [roleOf(list)] }
+}
+
+/**
+ * A list over the years up to `day`, or now (graphDays): everyone who was in the top `top` at any time or, with
+ * `find` (rankingKey), those just above and below that one on the last day. With a conference, places are in it.
+ */
+export async function rankingGraph(
+  list: RankingList,
+  { day, years, top, conference, find }: { day?: string; years: GraphYears; top: number; conference?: string; find?: string },
+): Promise<RankingGraph> {
+  const all = await runs()
+  const last = all[runOn(all, day)]?.day
+  if (!last) return { days: [], of: 0, from: 1, to: 1, lines: [], found: false }
+  const days = graphDays(all.map((r) => r.day), last, years)
+
+  const { table, ids, where, params } = rowsOf(list)
+  /** Who had which place on each day. Positions have no ties, so a conference's places are counted from them. */
+  const places = `WITH places AS (
+      SELECT n.day, r.team_id AS team, ${ids.map((id, i) => `r.${id} AS id${i}`).join(', ')},
+             ${conference ? 'ROW_NUMBER() OVER (PARTITION BY r.run_id ORDER BY r.position)' : 'r.position'} AS place
+        FROM ranking_runs n JOIN ${table} r ON r.run_id = n.id
+             ${conference ? 'JOIN teams t ON t.id = r.team_id JOIN conferences c ON c.id = t.conference_id AND c.abbreviation = ?' : ''}
+       WHERE n.day IN (?) AND ${where})`
+  const placesParams = [...(conference ? [conference] : []), days, ...params]
+  const slugs = find?.split('/') ?? []
+  const whose = isTeamList(list) ? 'teams' : 'sailors'
+  type Place = { day: string; place: number }
+  const [size, found] = await Promise.all([
+    queryOne<{ of: number }>(`${places} SELECT COUNT(*) AS \`of\` FROM places WHERE day = ?`, [...placesParams, last]),
+    slugs.length === ids.length
+      ? query<Place>(`${places} SELECT day, place FROM places WHERE ${ids.map((_, i) => `id${i} = (SELECT id FROM ${whose} WHERE slug = ?)`).join(' AND ')}`, [
+          ...placesParams,
+          ...slugs,
+        ])
+      : [],
+  ])
+  /** Where the one looked for ended up. */
+  const at = found.find((f) => f.day === last)?.place
+
+  type Row = Place & { team: number; id0: number; id1?: number }
+  const who = ids.map((_, i) => `id${i}`).join(', ')
+  const rows = await query<Row>(
+    `${places} SELECT p.* FROM places p JOIN (SELECT DISTINCT ${who} FROM places WHERE ${at ? 'day = ? AND place BETWEEN ? AND ?' : 'place <= ?'}) s USING (${who}) ORDER BY p.day`,
+    [...placesParams, ...(at ? [last, at - GRAPH_AROUND, at + GRAPH_AROUND] : [top])],
+  )
+
+  const groups = [...Map.groupBy(rows, (r) => `${r.id0}/${r.id1 ?? ''}`).values()]
+  const sailorIds = isTeamList(list) ? [] : [...new Set(rows.flatMap((r) => [r.id0, ...(r.id1 ? [r.id1] : [])]))]
+  const [teams, sailors] = await Promise.all([
+    rows.length ? query<{ id: number } & TeamRef>('SELECT id, slug, school_name AS schoolName FROM teams WHERE id IN (?)', [[...new Set(rows.map((r) => r.team))]]) : [],
+    sailorIds.length ? query<{ id: number } & SailorRef>(`SELECT id, slug, ${sailorName('s')} AS name FROM sailors s WHERE id IN (?)`, [sailorIds]) : [],
+  ])
+  const teamById = new Map(teams.map(({ id, ...t }) => [id, t]))
+  const sailorById = new Map(sailors.map(({ id, ...s }) => [id, s]))
+
+  const lowest = Math.max(1, ...rows.map((r) => r.place))
+  const lastPlace = (g: Row[]) => (g.at(-1)!.day === last ? g.at(-1)!.place : Infinity)
+  return {
+    days,
+    of: size?.of ?? 0,
+    // Around someone, there's room for wherever they've been.
+    from: at ? Math.max(1, Math.min(at - GRAPH_AROUND, ...found.map((f) => f.place))) : 1,
+    to: at ? Math.min(lowest, Math.max(at + GRAPH_AROUND, ...found.map((f) => f.place))) : Math.min(top, lowest),
+    lines: groups
+      .sort((a, b) => lastPlace(a) - lastPlace(b) || b.at(-1)!.day.localeCompare(a.at(-1)!.day) || a.at(-1)!.place - b.at(-1)!.place)
+      .map((g) => ({
+        team: teamById.get(g.at(-1)!.team)!,
+        sailors: isTeamList(list) ? [] : [g[0]!.id0, g[0]!.id1].flatMap((id) => sailorById.get(id!) ?? []),
+        ...placesByDay(days, g),
+      })),
+    found: at != null,
   }
 }
 

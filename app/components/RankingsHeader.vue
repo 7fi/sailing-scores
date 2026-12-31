@@ -11,8 +11,11 @@ const tabs = [
   { path: '/rankings/singlehanded', label: 'Singlehanded' },
   { path: '/rankings/about', label: 'How it works' },
 ]
-/** The day and the choices above the table stay when you go to another ranking. */
-const query = computed(() => ({ day: route.query.day, racing: route.query.racing, women: route.query.women, conference: route.query.conference }))
+/** The day and the choices above the table or graph stay when you go to another ranking. */
+const query = computed(() => {
+  const { day, racing, women, conference, view, years } = route.query
+  return { day, racing, women, conference, view, years }
+})
 
 /** Phones can't fit every tab, so bring the open one into view. */
 const nav = ref<HTMLElement>()
