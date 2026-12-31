@@ -305,7 +305,7 @@ Open-Meteo's free API is for non-commercial use, and its data is CC BY 4.0, so p
 
 **What stood out** at a championship is in `shared/utils/regattaStats.ts`. Each part is left out when there's too little to go by, or nothing much happened (`LEAST`).
 - **Expected places** come from the last rankings before the first race. In fleet racing, each skipper's rating says how likely they are to beat each of the others in the races they sailed. That gives an average place in every race, and the teams are put in order of those added up, so it knows who was skipper in each. In team racing it's the order of the teams' own ratings. Over the fleet racing championships and ACCs from fall 2022 to 2026, the winner was among the first three of that order at 96 of 110.
-- They need a rating for two thirds of the boats, so there are none before the first rankings (September 2022), or in most conferences' singlehanded championships and the smaller ones' women's team racing. The parts that need no ratings are still there.
+- They need a rating for two thirds of the boats, so there are none before the first rankings (March 2010), or in most conferences' singlehanded championships and the smaller ones' women's team racing. The parts that need no ratings are still there.
 - **Nobody sailing alone is singled out for doing worse than expected,** and singlehanded regattas have no list of expected places.
 
 ### Sailors' stats
@@ -392,7 +392,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 - **Teams vs entries.** A team is the organization (usually a school). An `entry` is that team's boats in one regatta. A team can have several entries, e.g. "Huskies" and "Huskies 2".
 - **Singlehanded entries.** At a singlehanded regatta an entry is one sailor's boat, and `entries.sailor_id` says whose. It's null while nobody has said, and for every other regatta. `rp_entries` has them as the skipper of each race sailed, so everything that reads the RP works the same.
 - **Transfers.** A profile says "Transferred from" with the colleges a sailor raced for before their current one (`transferredFrom` in `profiles.ts`), worked out from their races, so merging two records is all it takes. A college they raced for again later isn't listed.
-- **Regatta strength.** The average rating of the skippers who raced, weighted by races, with its place among the season's regattas and how many of the top 50 skippers were there (`strength.ts`). It uses the first rankings after the regatta, the first that have everyone who sailed it, or the latest ones while it's being sailed. It's on the regatta's page and in the season's list (`?sort=strength`), and kept for ten minutes (`server/utils/strength.ts`). Regattas from before the rankings began (September 2022), keelboats, match races and regattas where fewer than two thirds of the boats have a rated skipper have none.
+- **Regatta strength.** The average rating of the skippers who raced, weighted by races, with its place among the season's regattas and how many of the top 50 skippers were there (`strength.ts`). It uses the first rankings after the regatta, the first that have everyone who sailed it, or the latest ones while it's being sailed. It's on the regatta's page and in the season's list (`?sort=strength`), and kept for ten minutes (`server/utils/strength.ts`). Regattas from before the rankings began (March 2010), keelboats, match races and regattas where fewer than two thirds of the boats have a rated skipper have none.
 - **Rosters.** `roster_entries` records which sailors were on which team each season. `sailors.team_id` is only the current team, so past rosters stay correct after transfers and graduation. How managers fill one in is under Rosters.
 - **Sailors and users.** Sailors are separate from login users. `sailors.user_id` is set once a user claims a sailor record, which keeps RP entry possible for sailors who never sign up.
 - **Profiles.** Every account gets a `profiles` row (created on first use) with its own slug and class year. It's private unless the account has claimed a sailor. Sailor slugs and profile slugs share one namespace under `/profile/`. Once an account has claimed a sailor, the sailor's slug, name and class year are the ones shown and edited.
@@ -654,7 +654,7 @@ Everything user-written is escaped in one place, `server/email/letter.ts`. Nothi
 
 1. Apply `020_rankings.sql`, `021_rating_changes.sql` and `022_singlehanded.sql` (`npm run db:migrate`) **before** deploying the site's code: team pages and profiles read their tables, and fail without them.
 2. `npm run rankings`. Until then the rankings pages say there are none yet, and profiles leave them out.
-3. `npm run rankings -- --since 2022-08-01`, once, to fill in past weeks for the history charts and what past regattas did to each sailor's rating.
+3. `npm run rankings -- --since 2010-03-16`, once, to fill in past weeks for the history charts and what past regattas did to each sailor's rating. That's five weeks after the first results: before it, no more than 4 skippers had the races to be ranked, and ratings are measured from the average of those.
 4. Turn on the weekly timer.
 
 Merge duplicate sailors first (below): two profiles for one person split their results.

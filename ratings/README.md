@@ -10,7 +10,7 @@ npm run db:migrate                     # adds the ranking tables (020_rankings.s
 npm run rankings                       # rankings as of today
 npm run rankings -- --day 2026-06-01   # as of another day, from only what had happened by then
 npm run rankings -- --dry-run          # print the top of each list, save nothing
-npm run rankings -- --since 2022-08-01 # every past week since then, for the history charts: about 3 minutes
+npm run rankings -- --since 2010-03-16 # every past week since then, for the history charts: about 10 minutes
 ```
 
 It connects like the `db:*` scripts do, and prints which database that is first. A run takes about 6 seconds and 1 GB of memory. The first one after installing, or after a change to `loops.py`, takes about 10 seconds more, to turn that file into machine code. After pulling a change to `requirements.txt`, run the `pip install` line again.
@@ -88,7 +88,7 @@ The rest is the solving, in `solve.py` and `loops.py`:
 - **Compiled loops.** The loops that go over every pair of boats are compiled by Numba, and work on eight sets of numbers at a time.
 - **Every processor.** The 200 other sets of numbers (see 6) are worked out on all of them at once, as is what each regatta did. They come out the same however many there are. The best numbers have to be found one step after another, so that part runs on one. To use fewer, set `RATINGS_PROCESSORS`.
 
-Past weeks (`--since`) are worked out several at a time, with two processors for each. All of them since 2022 take about 3 minutes and 4 GB of memory on 16 processors.
+Past weeks (`--since`) are worked out several at a time, with two processors for each. All of them since 2010 take about 10 minutes and 6 GB of memory on 16 processors. To do only some, give the last day too (`--since 2010-03-16 --day 2022-09-12`); the others stay as they are.
 
 ## Is it right?
 
