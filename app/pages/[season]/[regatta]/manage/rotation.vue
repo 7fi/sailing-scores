@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ROTATION_STYLES, canHaveTwoFleets, compareSails, type Rotation, type RotationStyle, type TwoFleets } from '~~/shared/scoring/rotation'
+import { ROTATION_STYLES, canHaveTwoFleets, compareSails, postedColors, type Rotation, type RotationStyle, type SailColors, type TwoFleets } from '~~/shared/scoring/rotation'
 import type { Division } from '~~/shared/scoring/types'
+import { nextSails, sailRanges, sailsByColor, typedSails } from '~~/shared/utils/sailColors'
 import { validateRotation } from '~~/shared/validation/rotation'
 import { saveRotation } from '~/services/scoring'
 
@@ -31,8 +32,11 @@ interface Draft {
   fleets: { names: [string, string]; when: 'day' | 'races'; every: number | ''; after: string }
   /** sails[division][entryId] */
   sails: Record<string, Record<number, string>>
+  /** Sails of one color, as typed ("1-3"). Which fleet they're in only counts with two. */
+  colors: { key: number; fleet: 0 | 1; sails: string; color: string }[]
 }
-const draft = reactive<Draft>({ style: 'standard', racesPerSet: 2, boats: 'shared', fleets: { names: ['', ''], when: 'day', every: 2, after: '' }, sails: {} })
+const draft = reactive<Draft>({ style: 'standard', racesPerSet: 2, boats: 'shared', fleets: { names: ['', ''], when: 'day', every: 2, after: '' }, sails: {}, colors: [] })
+let nextKey = 0
 /** "420/FJ" is what a regatta in two fleets has as its class of boat. */
 function fleetNames(): [string, string] {
   const [a, b, ...rest] = (data.value.regatta.boatClass ?? '').split('/')
@@ -51,6 +55,8 @@ function load() {
     every: fleets?.every ?? 2,
     after: fleets?.after.join(', ') ?? '',
   }
+  const colors = r.posted ? [postedColors(r.posted)] : (r.colors ?? [])
+  draft.colors = colors.flatMap((c, i) => sailsByColor(c).map((same) => ({ key: nextKey++, fleet: i as 0 | 1, ...same })))
 }
 watch(data, load, { immediate: true })
 /** Techscore's rotation is shown as posted until the scorer changes something. */
@@ -90,10 +96,47 @@ const twoFleets = computed<TwoFleets | null>(() => {
 function switchAfter(race: number) {
   draft.fleets.after = [...(after.value ?? []), race].join(', ')
 }
+
+// ---------------------------------------------------------------- colors
+/** The sails there are in each fleet, or in the only one. */
+const fleetSails = computed(() => {
+  const of = (ds: Division[]) => [...new Set(ds.flatMap((d) => entries.value.map((e) => String(sailsFor(d)[e.id] ?? '').trim().toUpperCase())))].filter(Boolean)
+  return draft.boats === 'fleets' ? divisions.value.map((d) => of([d])) : [of(divisions.value)]
+})
+const fleetOf = (c: Draft['colors'][number]) => (draft.boats === 'fleets' ? c.fleet : 0)
+const colors = computed(() => {
+  const errors: string[] = []
+  const lists: SailColors[] = fleetSails.value.map(() => ({}))
+  const twice = new Set<string>()
+  for (const c of draft.colors) {
+    if (!c.color) continue
+    const list = lists[fleetOf(c)]!
+    const sails = typedSails(c.sails, fleetSails.value[fleetOf(c)]!)
+    if (!sails) errors.push(`The colors have “${c.sails.trim()}”, and no boat has a sail like that. Use numbers and ranges, like 1-3, 7.`)
+    for (const s of sails ?? []) {
+      if (list[s] && list[s] !== c.color) twice.add(s)
+      list[s] = c.color
+    }
+  }
+  if (twice.size) errors.push(`${twice.size > 1 ? 'Sails' : 'Sail'} ${sailRanges([...twice])} ${twice.size > 1 ? 'have' : 'has'} two colors.`)
+  return { errors, lists: lists.some((l) => Object.keys(l).length) ? lists : null }
+})
+/** The sails after the last ones, as many again, for one more color. Null once every sail is in the list. */
+const moreColors = computed(() => {
+  const last = draft.colors.at(-1)
+  const taken = (fleet: 0 | 1) => new Set(draft.colors.filter((c) => fleetOf(c) === fleet).flatMap((c) => typedSails(c.sails, fleetSails.value[fleet]!) ?? []))
+  const count = last ? (typedSails(last.sails, fleetSails.value[fleetOf(last)]!)?.length ?? 0) : 0
+  const left = fleetSails.value.map((sails, i) => nextSails(sails, taken(i as 0 | 1), count))
+  const from = last ? fleetOf(last) : 0
+  const fleet = (left[from] ? from : 1 - from) as 0 | 1
+  return left[fleet] ? { fleet, sails: left[fleet] } : null
+})
+
 const input = computed(() => ({
   style: draft.style,
   racesPerSet: Number(draft.racesPerSet) || 0,
   twoFleets: twoFleets.value,
+  colors: colors.value.lists,
   sails: divisions.value.flatMap((d) =>
     entries.value.map((e) => ({ entryId: e.id, division: d, sail: String(sailsFor(d)[e.id] ?? '').trim().toUpperCase() })),
   ),
@@ -115,6 +158,7 @@ const errors = computed(() => {
   if (input.value.sails.some((s) => !s.sail)) out.push('Give every team a sail.')
   else if (input.value.sails.some((s) => !/^[A-Z0-9-]{1,8}$/.test(s.sail))) out.push('Sails are up to 8 letters, numbers and dashes.')
   else out.push(...validateRotation(input.value, { entryIds: entries.value.map((e) => e.id), divisions: divisions.value, combined: combined.value }))
+  out.push(...new Set(colors.value.errors))
   return out
 })
 
@@ -123,6 +167,7 @@ const preview = computed<Rotation>(() => ({
   style: input.value.style,
   racesPerSet: input.value.racesPerSet || 1,
   twoFleets: twoFleets.value,
+  colors: colors.value.lists,
   source: 'saved',
   divisions: divisions.value.map((d) => ({
     division: d,
@@ -271,6 +316,23 @@ async function submit() {
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="!final || draft.colors.length">
+            <p class="field-label">Sail colors</p>
+            <ul v-if="draft.colors.length" class="mb-1 space-y-1">
+              <li v-for="c in draft.colors" :key="c.key" class="flex items-center gap-1.5">
+                <select v-if="twoFleets" v-model="c.fleet" class="input" aria-label="Fleet">
+                  <option v-for="(name, i) in twoFleets.names" :key="i" :value="i">{{ name || `${divisions[i]}’s first` }}</option>
+                </select>
+                <input v-model="c.sails" maxlength="80" placeholder="All" class="input w-20 tabular-nums" aria-label="Sails" />
+                <SailColorSelect v-model="c.color" :label="`Color of sails ${c.sails || 'all'}`" />
+                <button type="button" class="px-1 text-slate-400 hover:text-red-700" :aria-label="`Remove the color of sails ${c.sails || 'all'}`" @click="draft.colors = draft.colors.filter((o) => o.key !== c.key)">×</button>
+              </li>
+            </ul>
+            <button v-if="moreColors && !final" type="button" class="btn-link text-[13px]" @click="draft.colors.push({ key: nextKey++, color: '', ...moreColors })">Add a color</button>
+            <p class="max-w-md text-xs text-slate-500">
+              {{ draft.colors.length ? 'Sails are numbers and ranges, like 1-3, 7. Leave them empty for every sail.' : 'If the sails have different colors, sailors see theirs beside each number.' }}
+            </p>
           </div>
           <FormErrors :errors="[...(asPosted ? [] : errors), ...save.errors.value]" />
           <div v-if="!final" class="flex flex-wrap items-center gap-2">

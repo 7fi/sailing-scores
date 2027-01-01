@@ -66,7 +66,7 @@ watch(entryId, () => (saved.value = false))
 const allRaces = (d: Division) => rp.value?.races[d] ?? []
 const hasCrew = computed(() => rp.value?.crewCount !== 0)
 function addLine(d: Division, role: 'skipper' | 'crew') {
-  ;(lines.value[d] ??= []).push({ key: nextKey++, sailorId: null, role, races: raceRanges(allRaces(d)) })
+  ;(lines.value[d] ??= []).push({ key: nextKey++, sailorId: null, role, races: '' })
 }
 const roleLines = (d: Division, role: 'skipper' | 'crew') => (lines.value[d] ?? []).filter((l) => l.role === role)
 function removeLine(d: Division, key: number) {
@@ -119,8 +119,8 @@ const parsed = computed(() => {
     const out: RpLineInput[] = []
     for (const l of lines.value[d] ?? []) {
       if (l.sailorId == null) continue
-      const races = parseRaceList(l.races)
-      if (!races) errors.push(`${divisions.value.length > 1 ? `${d}: ` : ''}“${l.races}” isn't a race list. Use numbers and ranges, like 1-4, 7.`)
+      const races = parseRaceList(l.races, allRaces(d))
+      if (!races) errors.push(`${divisions.value.length > 1 ? `${d}: ` : ''}“${l.races}” isn't a race list. Use numbers and ranges, like 1-4, 7, or leave it empty for every race.`)
       else out.push({ sailorId: l.sailorId, role: l.role, races })
     }
     body[d] = out
@@ -223,7 +223,7 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
               </div>
               <div v-for="l in roleLines(d, role)" :key="l.key" class="mb-1 flex items-center gap-1">
                 <SearchSelect v-model="l.sailorId" :items="choices" :label="divisions.length > 1 ? `${d} ${role}` : role" placeholder="Type a name…" class="min-w-0 flex-1" />
-                <input v-model="l.races" class="input tabular-nums max-sm:h-9 max-sm:text-base" :class="teamRacing ? 'w-28 sm:w-32' : 'w-20'" placeholder="1-4" :aria-label="`${d} ${role} races`" />
+                <input v-model="l.races" class="input tabular-nums max-sm:h-9 max-sm:text-base" :class="teamRacing ? 'w-28 sm:w-32' : 'w-20'" placeholder="All" :aria-label="`${d} ${role} races`" @change="l.races.trim() === '*' && (l.races = '')" />
                 <button
                   type="button"
                   class="px-1 text-slate-400 hover:text-red-700"
@@ -238,7 +238,7 @@ const pickEntry = (id: number) => router.replace({ query: { ...route.query, entr
           </section>
         </fieldset>
         <p class="mt-1 text-xs text-slate-500">
-          Races are numbers and ranges (1-4, 7). Change sailors partway through with a second line for the other races.
+          Leave races empty for every race sailed so far, or give numbers and ranges (1-4, 7). Change sailors partway through with a second line for the other races.
           <template v-if="teamRacing"> Boats A, B and C are the team's three, in any order: a pair that sails together stays in one.</template>
           <template v-if="rp.crewCount != null"> The boat takes {{ rp.crewCount === 0 ? 'no crew' : `${rp.crewCount} crew` }}.</template>
         </p>

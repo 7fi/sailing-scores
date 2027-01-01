@@ -94,6 +94,13 @@ describe('validateRp', () => {
     ).toEqual(['Race 1 has 2 crews; the boat takes 1.'])
   })
 
+  it('says it once when two people are down for the same races', () => {
+    const both = [10, 11].map((sailorId) => ({ sailorId, role: 'skipper' as const, races: [...ctx.raceNumbers] }))
+    const races = ctx.raceNumbers
+    expect(validateRp(both, ctx)).toEqual([`Races ${races[0]}–${races.at(-1)} have 2 skippers: Ann Lee, Bo Diaz. Say who sailed which.`])
+    expect(validateRp([both[0]!, { ...both[0]!, role: 'crew' }], ctx)).toEqual([`Ann Lee is both skipper and crew in races ${races[0]}–${races.at(-1)}.`])
+  })
+
   it('rejects sailors off the roster, unsailed races and doubled roles', () => {
     expect(validateRp([{ sailorId: 99, role: 'skipper', races: [1] }], ctx)).toEqual([
       "Sailor 99 is not on the team's roster this season.",
@@ -182,7 +189,14 @@ describe('parseRaceList', () => {
   it('reads numbers and ranges', () => {
     expect(parseRaceList('1-4, 7')).toEqual([1, 2, 3, 4, 7])
     expect(parseRaceList('3 1 2 2')).toEqual([1, 2, 3])
-    expect(parseRaceList('')).toEqual([])
+  })
+
+  it('takes an empty box or a star for every race', () => {
+    expect(parseRaceList('', [1, 2, 3])).toEqual([1, 2, 3])
+    expect(parseRaceList(' * ', [4, 2])).toEqual([2, 4])
+    expect(parseRaceList('2', [1, 2, 3])).toEqual([2])
+    expect(parseRaceList('', [])).toEqual([])
+    expect(parseRaceList('1, *', [1, 2])).toBeNull()
   })
 
   it('rejects anything else', () => {

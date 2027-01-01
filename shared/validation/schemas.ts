@@ -61,6 +61,7 @@ export const raceInput = z.object({
 })
 export type RaceInput = z.infer<typeof raceInput>
 
+const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i, 'Choose a color')
 const fleetNameInput = z.string().trim().min(1, 'Name both fleets').max(16, 'Fleet names are at most 16 characters')
 
 export const rotationInput = z.object({
@@ -90,6 +91,16 @@ export const rotationInput = z.object({
       }),
     )
     .max(800),
+  /** The sails' colors, with two fleets one list for each. */
+  colors: z
+    .array(
+      z
+        .record(z.string().regex(/^[A-Z0-9-]{1,8}$/, 'Sails are up to 8 letters, numbers and dashes'), hexColor)
+        .refine((c) => Object.keys(c).length <= 200, 'That is a lot of sails'),
+    )
+    .min(1)
+    .max(2)
+    .nullish(),
 })
 export type RotationInput = z.infer<typeof rotationInput>
 
@@ -112,7 +123,7 @@ export const keptFollowsInput = z.object({ sailors: z.array(z.string().min(1).ma
 /** Three boats a team sails together: their sails, and a color to tell them from the others. */
 const boatSet = z.object({
   sails: z.array(z.string().trim().max(8, 'Sails are at most 8 characters')).length(TEAM_RACE_BOATS / 2),
-  color: z.string().regex(/^#[0-9a-f]{6}$/i, 'Choose a color').nullable(),
+  color: hexColor.nullable(),
 })
 
 export const teamRoundInput = z
