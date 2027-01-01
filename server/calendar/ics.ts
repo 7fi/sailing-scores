@@ -93,7 +93,7 @@ export function icsCalendar({ name, about, entries }: Calendar): string {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Sailing Scores//Calendar//EN',
+    'PRODID:-//CrowsNest//Calendar//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `NAME:${text(name)}`,

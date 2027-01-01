@@ -98,7 +98,7 @@ export async function calendarOf(userId: string, { clock, site }: Feed): Promise
       ? NOTHING
       : without.length
         ? `Only regattas for ${without.join(' and ')}: practices and other events need the team's private pages, which are off.`
-        : 'Practices, events and regattas from Sailing Scores.',
+        : 'Practices, events and regattas from CrowsNest.',
     entries: entries.flat(),
   }
 }

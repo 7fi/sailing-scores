@@ -1,7 +1,7 @@
 {
   "id": "/hub",
-  "name": "Team Hub",
-  "short_name": "Team Hub",
+  "name": "CrowsNest",
+  "short_name": "CrowsNest",
   "description": "Your sailing team's chat, practices, lineups and calendar.",
   "start_url": "/hub",
   "scope": "/",
@@ -9,8 +9,8 @@
   "background_color": "#0f2140",
   "theme_color": "#0f2140",
   "icons": [
-    { "src": "/hub-icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/hub-icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/hub-icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icons/app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/app-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

@@ -7,7 +7,7 @@ import { SCHEDULE_SHEETS } from '../../../shared/utils/schedule'
 import { parseCsv } from './csv'
 import type { Tab } from './sources'
 
-const USER_AGENT = process.env.SYNC_USER_AGENT || 'sailing-scores-sync/1.0'
+const USER_AGENT = process.env.SYNC_USER_AGENT || 'crowsnest-sync/1.0'
 const BASE = 'https://docs.google.com/spreadsheets/d/'
 /** Between requests. */
 const PAUSE_MS = 300

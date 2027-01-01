@@ -75,9 +75,7 @@ async function logOut() {
         <span class="truncate">{{ hubTeam.schoolName }}</span>
       </NuxtLink>
       <NuxtLink to="/" class="flex items-center gap-1.5 text-sm font-semibold text-white hover:no-underline" :class="{ 'max-md:hidden': hubTeam }">
-        <svg viewBox="0 0 24 24" class="size-5" fill="currentColor" aria-hidden="true">
-          <path d="M11 2 4 16h7V2Zm2 3v11h6L13 5ZM3 18c2 2.5 16 2.5 18 0l-1.5 3h-15L3 18Z" />
-        </svg>
+        <SiteLogo class="size-7" />
         {{ config.public.siteName }}
       </NuxtLink>
       <nav class="hidden items-center md:flex" aria-label="Main">

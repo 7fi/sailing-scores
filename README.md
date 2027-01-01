@@ -1,4 +1,4 @@
-# Sailing Scores
+# CrowsNest
 
 A Nuxt 4 app for college (ICSA) sailing results: it scores fleet racing and team racing regattas, and shows techscore's. It's meant as a modern replacement for techscore.
 
@@ -117,7 +117,7 @@ What it changes and what it leaves:
 - **Notice boards.** The title, description and link of each document on a regatta's techscore notice board (sailing instructions, course diagrams, protest notices) are stored in `regatta_notices`. The files aren't copied: links open techscore's. Techscore still lists every file posted before October 29, 2026 but no longer has any of them, so the sync looks each file up when its board changes, and again while any is missing. One it can't find is shown without a link. To fill in the boards of a season's regattas already stored, or to check all their files again, run `npm run db:sync -- --all` (with `--season` for another season).
 - `techscore_sync` holds what the sync last saw of each regatta: the season page status, the ETags, when it was checked, and why it was skipped if it was.
 
-Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. It makes up to 32 requests to techscore at a time (`PARALLEL` in `techscore.ts`) and stores regattas one at a time, in the order listed. The User-Agent is `sailing-scores-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
+Only one sync runs at a time per database (a MySQL lock), so a slow run and the next one can't overlap. It makes up to 32 requests to techscore at a time (`PARALLEL` in `techscore.ts`) and stores regattas one at a time, in the order listed. The User-Agent is `crowsnest-sync/1.0`. Set `SYNC_USER_AGENT` to change it, for example to add a contact address.
 
 ### The season's schedule
 
@@ -434,6 +434,7 @@ Reads are `useX()` functions that wrap `useFetch`, so pages still render on the 
 - **Calendars.** `calendar_feeds` has the key in each person's private calendar address, for those who asked for one (see Team hub).
 - **Follows.** A `follows` row is an account following a sailor (registered or not). Only sailors can be followed, and only the follower sees it. For following without an account, see below. `/api/me` lists the slugs you follow, which every Follow button reads. A sailor may be sailing for the team whose roster they're on that season, or for their current team unless they've graduated (`MAY_SAIL_FOR` in `sailorRacing.ts`). The seed and the import delete all follows (sailors get new ids) and give any profile whose slug now belongs to a sailor a new one.
 - **Follows without an account.** They're a list of sailor slugs in the browser's local storage (`shared/utils/keptFollows.ts`, `useFollows`), up to 100, shared by its tabs. Pages send it to `/api/following/**` in the body of a request without cookies. That returns public data only, stores nothing, and says which slugs now belong to another record (a merge or a rename) or to nobody, and the browser corrects its list. Logging in or registering adds the list to the account's follows and removes it from the browser; logging out leaves nothing behind. The server can't know the list when it renders a page, so a script in the head marks `<html data-follows>` before the page is drawn, and the `follows:` variant in `main.css` keeps room for what's coming.
+- **Name and logo.** The name is `siteName` in `nuxt.config.ts`; `public/hub.webmanifest`, `public/hub-sw.js` and the calendar feed have it written out. The logo is `SiteLogo.vue`, `public/favicon.svg` and `.ico`, and `public/icons` for home screens and notifications. Give a changed icon a new file name, or browsers may keep the old one on apps already installed. The repo, the database and the ids of calendar entries keep the old name, sailing scores.
 - **Dark mode.** The navbar's sun/moon button switches it and `useTheme()` keeps the choice in a `theme` cookie, so the server renders the right theme with no flash. `main.css` turns the slate and navy scales round under `html.dark`, so most components need nothing extra. Use `bg-surface` (not `bg-white`) for tables and cards, and `bg-brand` (not `bg-navy-700`) behind white text.
 - **Advanced mode.** `useAdvancedMode()` works the same way, with an `advanced` cookie, off to begin with. The site calls it "Advanced stats". It shows what most people don't need: the "Every finish" graph on a regatta's page, and on a sailor's stats the wind table and how they do early and late in a regatta. What a rating is made of isn't part of it: only site admins get that, from `/api/manage/sailors/[slug]/rating-parts`. The switch is on `/profile`, or in the footer when logged out. To hide something else behind it, use `v-if="advanced"`.
 - **Burgees.** Each team has one PNG burgee in the `burgees` table (one row per team, holding the image). It's served at `/burgees/{team-slug}`, with a plain grey pennant for teams that don't have one yet, and is shown next to the team name almost everywhere. The import downloads techscore's (see Importing real results). The seed adds none, so seeded teams show the pennant.
@@ -620,7 +621,7 @@ What sailors someone follows are doing isn't in it: before a regatta only their 
 
 **On phones,** where most people open it (below Tailwind's `md`, 48rem), the hub looks like an app. The site's header becomes the team's, and its menu starts with the hub's own links. The tabs are at the bottom of the screen, and a chat fills the screen. Text and buttons are larger there: `text-ui` and the `.hub` block in `main.css`. Use `text-ui` rather than `text-[13px]` in anything the hub shows. Enter makes a new line on a touch screen and sends with a keyboard. A half-written message is kept while someone looks elsewhere in the hub.
 
-**As an app.** The hub's pages have a web app manifest (`public/hub.webmanifest`, `useHubApp`), so it can be put on a phone's home screen or installed on a computer, with its own name and icon. It starts at `/hub`, which goes on to your team. The whole site is in its scope, so logging in and links to regattas and profiles stay inside the app. Chrome and Edge get an "Install the app" link in the hub's header; on iPhones it's Share, then Add to Home Screen. The number of new messages is on its icon, where the phone shows that. It needs a connection: nothing is cached.
+**As an app.** The hub's pages have a web app manifest (`public/hub.webmanifest`, `useHubApp`), so it can be put on a phone's home screen or installed on a computer, as CrowsNest. It starts at `/hub`, which goes on to your team. The whole site is in its scope, so logging in and links to regattas and profiles stay inside the app. Chrome and Edge get an "Install the app" link in the hub's header; on iPhones it's Share, then Add to Home Screen. The number of new messages is on its icon, where the phone shows that. It needs a connection: nothing is cached.
 
 Not built yet: notifications about cars, and file attachments (need object storage).
 
@@ -677,7 +678,7 @@ The site sends email through [Amazon SES](https://aws.amazon.com/ses/), over its
 |---|---|
 | `NUXT_EMAIL_ACCESS_KEY_ID`, `NUXT_EMAIL_SECRET_ACCESS_KEY` | An access key of an AWS user that may only send email (below). |
 | `NUXT_EMAIL_REGION` | The AWS region where the domain is verified. `us-east-1` if it isn't set. |
-| `NUXT_EMAIL_FROM` | Who emails are from, e.g. `Sailing Scores <notifications@mail.example.com>`. The domain must be verified in SES. |
+| `NUXT_EMAIL_FROM` | Who emails are from, e.g. `CrowsNest <notifications@mail.example.com>`. The domain must be verified in SES. |
 | `BETTER_AUTH_URL` | The site's own address. Every link in an email starts with it, never with the request's `Host`, which anyone can make up. |
 | `NUXT_BETTER_AUTH_SECRET` | Also signs unsubscribe links and calendar addresses, so changing it breaks the ones already given out. |
 | `NUXT_EMAIL_NOTIFICATIONS` | `true` or `false`: whether this server sends notifications. Empty means yes in production and no in development, since a development server may be connected to the real database. |
