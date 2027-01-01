@@ -17,6 +17,7 @@
     "db:wind": "tsx server/db/wind/index.ts",
     "db:merge": "tsx server/db/merge.ts",
     "db:user": "tsx server/db/user.ts",
+    "expected-finish:check": "tsx server/expectedFinish/check.ts",
     "rankings": "ratings/.venv/bin/python -m ratings",
     "db:reset": "tsx server/db/migrate.ts --reset && tsx server/db/seed.ts"
   },

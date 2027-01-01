@@ -23,7 +23,8 @@ export type Edition = Pick<RegattaSummary, 'id' | 'season' | 'slug' | 'name' | '
 const WEEKS_APART = 6
 
 const isWomens = (r: Edition) => r.participant === 'women' || inWomensName(r.name) === true
-const isKeelboats = (r: Edition) => r.keelboats === true || /\bior\b|offshore|\bj ?[-/]? ?(?:22|70|80|105)\b|keelboat|\bphrf\b|\bsloops?\b|sportboat|battle of lake erie/i.test(r.name) || (r.keelboats == null ? null : false)
+/** Boats with more than one crew, by the boat or else the name. */
+export const isKeelboats = (r: Pick<Edition, 'name' | 'keelboats'>) => r.keelboats === true || /\bior\b|offshore|\bj ?[-/]? ?(?:22|70|80|105)\b|keelboat|\bphrf\b|\bsloops?\b|sportboat|battle of lake erie/i.test(r.name) || (r.keelboats == null ? null : false)
 
 /** "ACCs", "Atlantic Coast Dinghies", "Atlantic Coast Tournament", and the rounds they've had since 2021. */
 function atlanticCoast(r: Edition): string | null {

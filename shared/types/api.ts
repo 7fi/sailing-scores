@@ -94,6 +94,28 @@ export interface RegattaStrength {
   of: number
 }
 
+/** Where everyone going to a coming regatta is likely to finish (server/expectedFinish/model.ts). */
+export interface ExpectedFinish {
+  /** The day of the rankings it's worked out from. */
+  day: string
+  /** Berths on the schedule that nobody has taken yet, so the places are only among those who have. */
+  open: number
+  /** The most likely winner first. */
+  boats: ExpectedBoat[]
+}
+
+export interface ExpectedBoat {
+  team: TeamRef
+  /** Which of the team's boats it is: the entry's name once it's entered, and "2" for a second one before that. */
+  name: string | null
+  place: number
+  /** They finish somewhere from `best` to `worst` 8 times in 10. */
+  best: number
+  worst: number
+  /** The chance of being in the first three, from 0 to 1. */
+  topThree: number
+}
+
 /** The public History page: the same event in every year it's here, newest first, this one included once it has results. */
 export interface RegattaHistory {
   regatta: RegattaSummary
