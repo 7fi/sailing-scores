@@ -48,7 +48,7 @@ const tables = computed(() => {
       entryId,
       entry: entryById.value.get(entryId),
       mine: covers.some((c) => props.mine?.(entryId, c)),
-      cells: sets.map((s) => ({ sail: s.sails.get(entryId), color: sailColor(props.rotation, d.division, entryId, s.first) })),
+      cells: sets.map((s) => ({ sail: s.sails.get(entryId), color: sailColor(props.rotation, d.division, entryId, s.first, s.sails.get(entryId)) })),
     }))
     return { division: d.division, sets, rows }
   })

@@ -38,21 +38,21 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
   <div>
     <p v-if="!rp.length" class="text-slate-500">No record of participation entered yet.</p>
     <template v-else>
-      <ul class="columns-1 gap-2 md:columns-2 2xl:columns-3">
-        <li v-for="t in teams" :key="t.standing.entryId" class="mb-2 break-inside-avoid overflow-x-auto rounded border border-slate-200 bg-surface text-[13px] leading-5">
+      <ul class="max-w-2xl space-y-2">
+        <li v-for="t in teams" :key="t.standing.entryId" class="overflow-x-auto rounded border border-slate-200 bg-surface text-[13px] leading-5">
           <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-2 py-1">
             <span class="w-5 text-right font-semibold tabular-nums">{{ t.standing.position ?? '–' }}</span>
             <TeamLink :team="t.standing.team" :suffix="t.standing.entryName" />
             <span v-if="t.standing.record" class="ml-auto font-semibold whitespace-nowrap tabular-nums">{{ recordText(t.standing.record) }}</span>
           </div>
           <p v-if="!t.skippers.length" class="px-2 py-1 text-slate-500">No sailors entered.</p>
-          <table v-else class="w-full">
+          <table v-else class="w-full table-fixed">
             <thead class="text-[11px] text-slate-500">
               <tr>
                 <th scope="col" class="px-2 pt-1 text-left font-medium">Skipper</th>
                 <th scope="col" class="px-2 pt-1 text-left font-medium">Crew</th>
-                <th scope="col" class="px-2 pt-1 text-right font-medium">Races</th>
-                <th scope="col" class="px-2 pt-1 text-right font-medium">Record</th>
+                <th scope="col" class="w-14 px-2 pt-1 text-right font-medium">Races</th>
+                <th scope="col" class="w-17 px-2 pt-1 text-right font-medium">Record</th>
               </tr>
             </thead>
             <tbody v-for="(pairs, i) in t.skippers" :key="i" class="border-t border-slate-100 first-of-type:border-t-0">

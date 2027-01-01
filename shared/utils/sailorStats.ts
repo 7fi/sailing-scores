@@ -21,10 +21,13 @@ export type FleetGroup = (typeof FLEET_GROUPS)[number]
 /** 'one' is a regatta with a single division. */
 export const DIVISION_GROUPS = [...DIVISIONS, 'one'] as const
 
-/** Everything races can be grouped by, and filtered by at the same time. */
+/** Everything races can be grouped by. */
 export const STAT_DIMENSIONS = ['season', 'role', 'division', 'wind', 'fleet', 'venue', 'partner', 'opponent'] as const
 export type StatDimension = (typeof STAT_DIMENSIONS)[number]
-export type StatFilters = Partial<Record<StatDimension, string>>
+/** What a sailor's stats page has a table and a menu for. How many boats there were is only for comparing two sailors. */
+export const STAT_FILTERS = STAT_DIMENSIONS.filter((d) => d !== 'fleet')
+export type StatFilter = (typeof STAT_FILTERS)[number]
+export type StatFilters = Partial<Record<StatFilter, string>>
 
 /** Not by class of boat: where a venue has two fleets, techscore says "420/FJ" for the regatta and not who sailed which. */
 const APPLIES: Record<RacingKind, readonly StatDimension[]> = {
@@ -175,7 +178,7 @@ const codes = (races: StatRace[]) =>
     .sort((a, b) => b.races - a.races || a.code.localeCompare(b.code))
 
 const passes = (r: StatRace, filters: StatFilters, except?: StatDimension) =>
-  STAT_DIMENSIONS.every((d) => d === except || filters[d] == null || groupKeys(d, r).includes(filters[d]!))
+  STAT_FILTERS.every((d) => d === except || filters[d] == null || groupKeys(d, r).includes(filters[d]!))
 
 /** The races in each group, in the order they're read. */
 function groupsOf(dimension: StatDimension, races: StatRace[]): SailorStatsGroup[] {
@@ -205,7 +208,7 @@ function groupsOf(dimension: StatDimension, races: StatRace[]): SailorStatsGroup
 
 /** The filters that mean something for this kind of racing. */
 export const filtersFor = (kind: RacingKind, filters: StatFilters): StatFilters =>
-  Object.fromEntries(APPLIES[kind].flatMap((d) => (filters[d] == null ? [] : [[d, filters[d]]])))
+  Object.fromEntries(STAT_FILTERS.flatMap((d) => (filters[d] == null || !APPLIES[kind].includes(d) ? [] : [[d, filters[d]]])))
 
 export type StatChoices = { racing?: RacingKind } & StatFilters
 

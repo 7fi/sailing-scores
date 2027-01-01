@@ -98,6 +98,6 @@ const LEVELS: Record<ChannelLevel, string> = { all: 'Every message', pings: 'Onl
 
     <p v-if="!channel" class="p-3 text-ui text-slate-600 md:px-0">{{ checked ? "This channel isn't there, or you're not in it." : 'Loading…' }}</p>
     <p v-else-if="!channel.canRead" class="p-3 text-ui text-slate-600 md:px-0">You're not in this private channel, so you can't read it.</p>
-    <HubChat v-else :channel-id="channel.id" :readonly="channel.archived" class="max-md:min-h-0 max-md:flex-1 max-md:rounded-none max-md:border-0 md:h-[calc(100dvh-14rem-var(--offer))]" />
+    <HubChat v-else :channel-id="channel.id" :readonly="channel.archived" class="max-md:min-h-0 max-md:flex-1 max-md:rounded-none max-md:border-0 md:h-[calc(100dvh-10.75rem-var(--offer))] lg:h-[calc(100dvh-8rem-var(--offer))]" />
   </section>
 </template>

@@ -7,6 +7,7 @@ import type { RegattaSchedule, ScheduleConference, ScheduledBoat, ScheduleSource
 import { readLabel, scheduleUrl } from '../../../shared/utils/schedule'
 import { addDays } from '../../../shared/utils/weekend'
 import { query, queryOne } from '../../utils/db'
+import { withoutEntryFee } from '../schedule/text'
 import { summariesByIds } from './regattas'
 
 /** TIMEs come as "10:30:00". */
@@ -82,7 +83,7 @@ export async function regattaSchedule(regattaId: number, { today, timeZone }: { 
     format: theirs ? null : row.format,
     boats: theirs ? null : row.boats,
     place: theirs ? null : row.place,
-    notes: row.notes,
+    notes: withoutEntryFee(row.notes),
     cancelled: !!row.cancelled,
     gone: !!row.gone_at,
     conferences,

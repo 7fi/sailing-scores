@@ -5,6 +5,7 @@ const tabs = computed(() => {
   return [
     { to: '/admin/users', label: 'Users' },
     { to: '/admin/requests', label: waiting ? `Requests (${waiting})` : 'Requests' },
+    { to: '/admin/feedback', label: me.value.feedbackWaiting ? `Feedback (${me.value.feedbackWaiting})` : 'Feedback' },
     { to: '/admin/sailors', label: 'Sailors' },
     { to: '/admin/seasons', label: 'Seasons' },
     { to: '/admin/schedule', label: 'Schedule' },
@@ -15,7 +16,7 @@ const tabs = computed(() => {
 <template>
   <div class="mb-3">
     <h1 class="text-xl font-bold tracking-tight">Admin</h1>
-    <nav class="mt-2 flex gap-0.5 border-b border-slate-200" aria-label="Admin pages">
+    <nav class="mt-2 flex gap-0.5 overflow-x-auto overflow-y-hidden border-b border-slate-200 whitespace-nowrap" aria-label="Admin pages">
       <NuxtLink
         v-for="t in tabs"
         :key="t.to"

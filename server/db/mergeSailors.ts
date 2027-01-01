@@ -48,8 +48,6 @@ interface Moved {
   /** Rows of each list by their columns; `both` when the kept record had that row too. */
   lists: Record<string, ListRow[]>
   claims: number[]
-  /** Coaches' notes. Missing from merges made before there were any. */
-  notes?: number[]
   /** The account that came with the merged record. */
   account: string | null
   /** Records merged into this one before. */
@@ -157,8 +155,6 @@ export async function mergeSailors(conn: Conn, { keep: keepId, merge: mergeId, b
   }
   const claims = (await rows<{ id: number }>(conn, 'SELECT id FROM sailor_claims WHERE sailor_id = ?', [mergeId])).map((c) => c.id)
   if (claims.length) await conn.query('UPDATE sailor_claims SET sailor_id = ? WHERE id IN (?)', [keepId, claims])
-  const notes = (await rows<{ id: number }>(conn, 'SELECT id FROM coach_notes WHERE sailor_id = ?', [mergeId])).map((n) => n.id)
-  if (notes.length) await conn.query('UPDATE coach_notes SET sailor_id = ?, updated_at = updated_at WHERE id IN (?)', [keepId, notes])
   const merges = (await rows<{ id: number }>(conn, 'SELECT sailor_id AS id FROM sailor_merges WHERE into_id = ?', [mergeId])).map((m) => m.id)
   if (merges.length) await conn.query('UPDATE sailor_merges SET into_id = ? WHERE sailor_id IN (?)', [keepId, merges])
   // Someone who isn't the merged sailor isn't this one either.
@@ -173,7 +169,7 @@ export async function mergeSailors(conn: Conn, { keep: keepId, merge: mergeId, b
   // ---------------------------------------------------------- the record itself
   const details = ({ first_name, last_name, grad_year, gender }: Details): Details => ({ first_name, last_name, grad_year, gender })
   const after = mergedDetails(keep, merge)
-  const moved: Moved = { into: keepId, lists, claims, notes, account: merge.user_id, merges, before: details(keep), after }
+  const moved: Moved = { into: keepId, lists, claims, account: merge.user_id, merges, before: details(keep), after }
   await conn.query('DELETE FROM sailors WHERE id = ?', [mergeId])
   await conn.query('INSERT INTO sailor_merges SET ?', [
     {
@@ -256,8 +252,6 @@ export async function undoMerge(conn: Conn, mergedId: number) {
     }
   }
   if (moved.claims.length) await conn.query('UPDATE sailor_claims SET sailor_id = ? WHERE sailor_id = ? AND id IN (?)', [mergedId, keepId, moved.claims])
-  // Notes written since the merge stay with the sailor kept.
-  if (moved.notes?.length) await conn.query('UPDATE coach_notes SET sailor_id = ?, updated_at = updated_at WHERE sailor_id = ? AND id IN (?)', [mergedId, keepId, moved.notes])
 
   // Races synced since the merge: each record is on the rosters of the teams it raced for, and the kept
   // one leaves those it was only put on for the other's races.

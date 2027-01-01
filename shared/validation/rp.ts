@@ -1,4 +1,5 @@
 import type { Division } from '../scoring/types'
+import { raceRanges } from '../utils/format'
 
 /** One line of an entry's record of participation in one division: who sailed which races, in which role. */
 export interface RpLineInput {
@@ -28,6 +29,7 @@ export function validateRp(lines: RpLineInput[], ctx: RpContext): string[] {
   const skippers = new Map<number, number[]>()
   const crews = new Map<number, number[]>()
   const inRace = new Map<string, string>()
+  const doubled = new Map<string, number[]>()
 
   for (const line of lines) {
     if (!ctx.roster.has(line.sailorId)) {
@@ -47,11 +49,8 @@ export function validateRp(lines: RpLineInput[], ctx: RpContext): string[] {
       const key = `${n}:${line.sailorId}`
       const prior = inRace.get(key)
       if (prior) {
-        errors.push(
-          prior === line.role
-            ? `${name(line.sailorId)} is listed twice as ${line.role} in race ${n}.`
-            : `${name(line.sailorId)} is both skipper and crew in race ${n}.`,
-        )
+        const what = `${name(line.sailorId)} is ${prior === line.role ? `listed twice as ${line.role}` : 'both skipper and crew'}`
+        doubled.set(what, [...(doubled.get(what) ?? []), n])
         continue
       }
       inRace.set(key, line.role)
@@ -60,14 +59,17 @@ export function validateRp(lines: RpLineInput[], ctx: RpContext): string[] {
     }
   }
 
-  for (const [n, ids] of [...skippers].sort((a, b) => a[0] - b[0])) {
-    if (ids.length > 1) errors.push(`Race ${n} has ${ids.length} skippers: ${ids.map(name).join(', ')}.`)
-  }
-  for (const [n, ids] of [...crews].sort((a, b) => a[0] - b[0])) {
-    if (ids.length > ctx.crewCount) {
-      errors.push(`Race ${n} has ${ids.length} crews; the boat takes ${ctx.crewCount}.`)
+  for (const [what, races] of doubled) errors.push(`${what} in ${races.length > 1 ? 'races' : 'race'} ${raceRanges(races)}.`)
+
+  const tooMany = (byRace: Map<number, number[]>, most: number, say: (ids: number[]) => string) => {
+    const over = [...byRace].filter(([, ids]) => ids.length > most).sort((a, b) => a[0] - b[0])
+    for (const [, same] of Map.groupBy(over, ([, ids]) => [...ids].sort((a, b) => a - b).join())) {
+      const races = same.map(([n]) => n)
+      errors.push(`${races.length > 1 ? 'Races' : 'Race'} ${raceRanges(races)} ${races.length > 1 ? 'have' : 'has'} ${say(same[0]![1])}${races.length > 1 ? ' Say who sailed which.' : ''}`)
     }
   }
+  tooMany(skippers, 1, (ids) => `${ids.length} skippers: ${ids.map(name).join(', ')}.`)
+  tooMany(crews, ctx.crewCount, (ids) => `${ids.length} crews; the boat takes ${ctx.crewCount}.`)
   return errors
 }
 
@@ -157,10 +159,11 @@ export function lineupWarnings(divisions: Partial<Record<Division, RpLineInput[]
 }
 
 /**
- * Parse a race list as a scorer types it: "1-4, 7, 9-10". Returns sorted unique numbers,
- * or null if the text isn't a race list.
+ * Parse a race list as a scorer types it: "1-4, 7, 9-10", or nothing or "*" for every race in `all`.
+ * Returns sorted unique numbers, or null if the text isn't a race list.
  */
-export function parseRaceList(text: string): number[] | null {
+export function parseRaceList(text: string, all: number[] = []): number[] | null {
+  if (!text.trim() || text.trim() === '*') return [...all].sort((x, y) => x - y)
   const out = new Set<number>()
   const parts = text.split(/[\s,]+/).filter(Boolean)
   for (const part of parts) {

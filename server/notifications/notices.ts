@@ -1,10 +1,11 @@
 /** What each kind of notification says on a phone: the letters (letters.ts) in a line or two. Each takes everything of its kind there is to tell. */
 import type { PushNotice } from '../../shared/types/push'
 import { eventDates, timeLabel, timeRange } from '../../shared/utils/calendar'
+import { FEEDBACK_SHORT } from '../../shared/utils/feedback'
 import { ordinal } from '../../shared/utils/format'
-import type { ClaimFact, EventFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
+import type { ClaimFact, EventFact, FeedbackFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
 import { oneLine } from '../email/letter'
-import { asRole, count, names } from './letters'
+import { asRole, count, names, sender } from './letters'
 import { clockOf, isDayBefore, type Clock } from './rules'
 
 /** Phones show about four lines. */
@@ -77,6 +78,18 @@ export function claimsNotice(claims: ClaimFact[], requests: RequestFact[], clock
   const [first] = all as [(typeof all)[0]]
   const one = all.length === 1 ? first : { title: `${all.length} claims and requests`, body: lines(all.map((a) => `${a.title}: ${a.body}`)), url: '/profile#claims' }
   return { ...one, tag: 'claims', order: at(clock) }
+}
+
+export function feedbackNotice(messages: FeedbackFact[], clock: Clock): PushNotice {
+  const [first] = messages as [FeedbackFact]
+  const one = messages.length === 1
+  return {
+    title: one ? `${FEEDBACK_SHORT[first.kind]} from ${sender(first)}` : `${messages.length} messages from the contact page`,
+    body: one ? oneLine(first.message, 200) : lines(messages.map((f) => `${FEEDBACK_SHORT[f.kind]}: ${oneLine(f.message, 80)}`)),
+    url: '/admin/feedback',
+    tag: 'feedback',
+    order: at(clock),
+  }
 }
 
 const place = (r: ResultFact) => (r.position ? `${ordinal(r.position)} of ${r.of}` : 'final')

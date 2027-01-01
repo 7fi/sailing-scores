@@ -5,11 +5,13 @@
  * Everything is looked up twice: once to find it, and again when its email is about to go out, which can be
  * the next morning. Only what still holds, for someone who may still see it, is in it.
  */
-import type { ManagerRole, NotificationKind, NotificationSettings, PushKind, TeamRecord, TeamRef, Via } from '../../../shared/types/api'
+import type { Feedback, ManagerRole, NotificationKind, NotificationSettings, PushKind, TeamRecord, TeamRef, Via } from '../../../shared/types/api'
 import { isEmailKind, notificationChoices } from '../../../shared/utils/notifications'
 import type { PracticeNews, ResultNews, Waiting } from '../../notifications/rules'
 import { connQuery, exec, getPool, query, queryOne, withTransaction } from '../../utils/db'
 import { list } from '../statements'
+import { isSiteAdmin } from './access'
+import { listFeedback } from './feedback'
 import { isCoach, isMember, isOnRoster } from './hub'
 import { publishedPlaces } from './hubLineups'
 import { mayDecide } from './teamRequests'
@@ -499,4 +501,19 @@ export async function claimFacts(userId: string, claimIds: number[]): Promise<Cl
     sailor: { slug: c.slug, name: c.sailor, gradYear: c.grad_year, school: c.school_name },
     by: { name: c.name, email: c.email },
   }))
+}
+
+/** Messages from the contact page that are waiting, for every site admin. */
+export const feedbackNews = (newsSince: Date) =>
+  query<{ userId: string; feedbackId: number }>(
+    'SELECT a.user_id AS userId, f.id AS feedbackId FROM feedback f JOIN site_admins a WHERE f.done_at IS NULL AND f.created_at >= ?',
+    [newsSince],
+  )
+
+export type FeedbackFact = Pick<Feedback, 'id' | 'kind' | 'message' | 'email' | 'page' | 'from'>
+
+/** Of these messages, the ones still waiting, for someone who is a site admin. */
+export async function feedbackFacts(userId: string, ids: number[]): Promise<FeedbackFact[]> {
+  if (!(await isSiteAdmin(userId))) return []
+  return (await listFeedback(false)).filter((f) => ids.includes(f.id))
 }

@@ -9,6 +9,7 @@ export const NOTIFICATION_LABELS: Record<PushKind, { name: string; when: string 
   changes: { name: 'Changes and cancellations', when: "A practice or event you're on is moved or called off." },
   rosters: { name: 'Lineups and rosters', when: "You're put in a lineup or on the roster of a team event, or your place changes." },
   claims: { name: 'Claims and requests', when: 'Your sailor claim or request to manage a team is answered, or one is waiting for you to decide.' },
+  feedback: { name: 'Messages to the site', when: 'Someone writes from the contact page. Only site admins get these.' },
   my_results: { name: 'Your results', when: 'A regatta you sailed is final. Needs your sailor profile linked to your account.' },
   followed_results: { name: 'Sailors you follow', when: 'A regatta they sailed is final.' },
 }

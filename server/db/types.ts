@@ -58,6 +58,8 @@ export interface RegattaRow {
   entry_count: number
   races_counted: number
   created_by: string | null
+  /** Made on this site, even if whoever made it has deleted their account. */
+  made_here: 0 | 1
   finalized_at: string | null
   /** Team racing scored here: how many teams go on from it, and the orders and places set by hand. */
   qualifying_places: number | null

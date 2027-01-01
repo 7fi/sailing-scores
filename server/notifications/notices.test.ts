@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ClaimFact, EventFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
-import { calledOffNotice, changeNotice, claimsNotice, practicesNotice, resultsNotice, rostersNotice, type EventTimes } from './notices'
+import type { ClaimFact, EventFact, FeedbackFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
+import { calledOffNotice, changeNotice, claimsNotice, feedbackNotice, practicesNotice, resultsNotice, rostersNotice, type EventTimes } from './notices'
 
 /** Monday December 7, 10:00 in New York. */
 const clock = { now: new Date('2026-12-07T15:00:00Z'), timeZone: 'America/New_York' }
@@ -50,6 +50,12 @@ describe('claims and requests', () => {
     expect(claimsNotice([], [request('approved')], clock)).toMatchObject({ title: 'You manage Northeastern now', url: '/hub/neu/manage' })
     expect(claimsNotice([claim(null)], [request(null)], clock).title).toBe('2 claims and requests')
   })
+})
+
+it('gives messages from the contact page', () => {
+  const message = (over: Partial<FeedbackFact> = {}): FeedbackFact => ({ id: 1, kind: 'question', message: 'Who won?', email: null, page: null, from: { name: 'Jo', email: 'jo@x.org' }, ...over })
+  expect(feedbackNotice([message()], clock)).toMatchObject({ title: 'Question from Jo', body: 'Who won?', url: '/admin/feedback' })
+  expect(feedbackNotice([message(), message({ kind: 'bug', message: 'Broken' })], clock)).toMatchObject({ title: '2 messages from the contact page', body: 'Question: Who won?\nBug: Broken' })
 })
 
 it('gives results', () => {

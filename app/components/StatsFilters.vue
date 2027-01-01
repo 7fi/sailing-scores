@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SailorStats } from '~~/shared/types/api'
-import { STAT_DIMENSIONS, type StatDimension } from '~~/shared/utils/sailorStats'
+import { STAT_FILTERS, type StatFilter } from '~~/shared/utils/sailorStats'
 
 /** What part of a sailor's races the stats are about: a menu for everything they've done more than one of, kept in the URL. */
 const props = defineProps<{ stats: SailorStats }>()
@@ -8,7 +8,7 @@ const route = useRoute()
 const advanced = useAdvancedMode()
 
 const menus = computed(() =>
-  STAT_DIMENSIONS.flatMap((dimension) => {
+  STAT_FILTERS.flatMap((dimension) => {
     const groups = props.stats.by[dimension] ?? []
     const value = props.stats.filters[dimension] ?? ''
     if (!value && (groups.length < 2 || (dimension === 'wind' && !advanced.value))) return []
@@ -18,8 +18,8 @@ const menus = computed(() =>
     return [{ dimension, value, options }]
   }),
 )
-const cleared = computed(() => Object.fromEntries(STAT_DIMENSIONS.map((d) => [d, undefined])))
-const pick = (dimension: StatDimension, e: Event) =>
+const cleared = computed(() => Object.fromEntries(STAT_FILTERS.map((d) => [d, undefined])))
+const pick = (dimension: StatFilter, e: Event) =>
   navigateTo({ query: { ...route.query, [dimension]: (e.target as HTMLSelectElement).value || undefined } }, { replace: true })
 </script>
 

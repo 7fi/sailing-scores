@@ -6,8 +6,9 @@ import { moveInPairs } from '~/services/hub'
 import { rsvpAnswers } from '~/utils/labels'
 
 /**
- * A practice's roster by answer, and its skipper/crew pairs. Managers drag people from the roster
- * into pairs, between them, and back out; everyone else sees the result as it changes.
+ * A practice's roster by answer, and its skipper/crew pairs. Managers type names into pairs, or drag people from the
+ * roster into them, between them, and back out; everyone else sees the result as it changes. It doesn't
+ * talk of seats, since those are what the cars on the same page have.
  */
 const props = defineProps<{ event: HubEventDetails }>()
 const emit = defineEmits<{ pairs: [pairs: Pair<HubPerson>[]]; refresh: [] }>()
@@ -86,6 +87,32 @@ const { held, dragging, over, at, press, pick, place, cancel, blockScroll } = us
 })
 /** Not someone who said they're not going, though they can still be taken out of a pair. */
 const canMove = (p: HubPerson) => canPair.value && ['going', 'maybe', 'none'].includes(status(p))
+
+// ---------------------------------------------------------------- typing a name
+/** Whoever is going and has no pair yet comes first, and coaches and people who'd leave another pair last. */
+const choices = computed(() => {
+  const rank = (p: HubPerson) => (pairOf.value.has(p.key) ? 3 : p.role === 'coach' ? 2 : status(p) === 'going' ? 0 : 1)
+  return roster.value
+    .filter(canMove)
+    .sort((a, b) => rank(a) - rank(b))
+    .map((p) => {
+      const pair = pairOf.value.get(p.key)
+      return { value: p.key, label: p.name, detail: [p.role ?? p.gradYear, STATUS[status(p)].note, pair && `pair ${pair} now`].filter(Boolean).join(' · ') }
+    })
+})
+/** Someone typed into a pair. The cursor goes on to who sails with them, and from a full last pair to a new one while people are left. */
+async function typeIn(id: string, seat: PairSeat, key: string) {
+  const person = roster.value.find((p) => p.key === key)
+  if (!person) return
+  move(person, { pair: id === NEW ? null : Number(id), seat })
+  await nextTick()
+  const pair = pairs.value.find((p) => p[seat]?.key === key)
+  const other = seat === 'skipper' ? 'crew' : 'skipper'
+  const left = roster.value.some((p) => canMove(p) && p.role !== 'coach' && !pairOf.value.has(p.key))
+  const next = pair && !pair[other] ? `${pair.id}:${other}` : pair === pairs.value.at(-1) && left ? `${NEW}:skipper` : null
+  if (next) root.value?.querySelector<HTMLElement>(`[data-place="${next}"] input`)?.focus()
+}
+const boxLabel = (number: number | null, seat: PairSeat) => `${number ? `Pair ${number}` : 'New pair'}: ${seat}`
 const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-touch-callout:none] hover:underline'
 </script>
 
@@ -106,15 +133,15 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
         </thead>
         <tbody>
           <tr v-for="row in rows" :key="row.id" class="border-t border-slate-200">
-            <td class="px-1.5 text-right text-xs text-slate-500 tabular-nums">{{ row.number }}</td>
+            <td class="px-1.5 text-right text-xs text-slate-500 tabular-nums">{{ row.number ?? '+' }}</td>
             <td
               v-for="seat in SEATS"
               :key="seat"
               :data-place="canPair ? `${row.id}:${seat}` : undefined"
-              class="border-l border-slate-200 px-2 py-0.5"
-              :class="{ 'bg-navy-100': over === `${row.id}:${seat}`, 'bg-navy-50': held && over !== `${row.id}:${seat}` }"
+              class="border-l border-slate-200 py-0.5"
+              :class="{ 'px-2': !canPair, 'px-1': canPair, 'bg-navy-100': over === `${row.id}:${seat}`, 'bg-navy-50': held && over !== `${row.id}:${seat}` }"
             >
-              <div v-if="row.pair[seat]" class="flex items-baseline gap-1">
+              <div v-if="row.pair[seat]" class="flex items-baseline gap-1" :class="{ 'min-h-7 items-center pl-1.5 max-md:min-h-10': canPair }">
                 <template v-for="p in [row.pair[seat]!]" :key="p.key">
                   <!-- The note goes under the name when there's no room beside it. -->
                   <div class="flex min-w-0 flex-wrap items-baseline gap-x-1">
@@ -143,23 +170,33 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
                   </button>
                 </template>
               </div>
+              <!-- With someone picked up, a box is where they can go rather than something to type in. -->
               <button
-                v-else-if="canPair"
+                v-else-if="canPair && held"
                 type="button"
-                class="block w-full text-left text-slate-400 disabled:cursor-default"
-                :disabled="!held"
-                :aria-label="`${row.number ? `Pair ${row.number}` : 'New pair'}: ${seat}`"
+                class="block h-7 w-full rounded border border-dashed border-navy-500 px-1.5 text-left text-navy-700 max-md:h-10"
+                :aria-label="boxLabel(row.number, seat)"
                 @click="place(`${row.id}:${seat}`)"
               >
-                {{ row.id === NEW ? 'New pair' : 'Empty' }}
+                {{ seat === 'skipper' ? 'Skipper' : 'Crew' }}
               </button>
+              <SearchSelect
+                v-else-if="canPair"
+                :items="choices"
+                reset-on-pick
+                :label="boxLabel(row.number, seat)"
+                :placeholder="seat === 'skipper' ? 'Skipper…' : 'Crew…'"
+                @pick="(c) => typeIn(row.id, seat, c.value)"
+              />
               <span v-else class="text-slate-400">–</span>
             </td>
           </tr>
         </tbody>
       </table>
       <p v-else class="text-ui text-slate-500">No pairs yet.</p>
-      <p v-if="canPair" class="mt-1 text-xs text-slate-500"><span class="pointer-coarse:hidden">Drag people in from the roster, or click</span><span class="hidden pointer-coarse:inline">Tap</span> a name and then a seat. The team sees changes right away.</p>
+      <p v-if="canPair" class="mt-1 text-xs text-slate-500">
+        Type a name in a box<span class="pointer-coarse:hidden">, drag people in from the roster, or click</span><span class="hidden pointer-coarse:inline">, or tap</span> a name and then a box. The team sees changes right away.
+      </p>
       <FormErrors :errors="action.errors.value" class="mt-1" />
     </section>
 
@@ -208,7 +245,7 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
       {{ held.name }}
     </div>
     <p v-else-if="held" role="status" class="fixed inset-x-0 bottom-0 z-[1200] flex min-h-[var(--tabs)] flex-wrap items-center justify-center border-t border-brand-strong bg-brand px-3 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-center text-ui text-white">
-      Choose a seat for {{ held.name }}. <button type="button" class="ml-2 underline" @click="cancel">Cancel</button>
+      Choose a skipper or crew box for {{ held.name }}. <button type="button" class="ml-2 underline" @click="cancel">Cancel</button>
     </p>
   </div>
 </template>

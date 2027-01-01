@@ -18,19 +18,22 @@ const regattasTo = computed(() => {
   const season = seasons.value?.find((s) => s.current) ?? seasons.value?.[0]
   return season ? `/${season.slug}` : '/'
 })
-const links = computed(() => [
+const messages = computed(() => me.value.feedbackWaiting)
+const messagesTitle = computed(() => `${messages.value} ${messages.value === 1 ? 'message' : 'messages'} from the contact page`)
+const links = computed<{ to: string; label: string; active: boolean; count?: number }[]>(() => [
   // Lit on any season or regatta page, not only the current season's.
   { to: regattasTo.value, label: 'Regattas', active: !!route.params.season },
   { to: '/rankings', label: 'Rankings', active: route.path.startsWith('/rankings') },
   { to: '/teams', label: 'Teams', active: false },
   { to: '/venues', label: 'Venues', active: false },
   { to: '/following', label: 'Following', active: false },
-  // Site admins only.
-  ...(me.value.isAdmin ? [{ to: '/admin/users', label: 'Admin', active: route.path.startsWith('/admin') }] : []),
+  // Site admins only. With messages from the contact page waiting, it opens those.
+  ...(me.value.isAdmin ? [{ to: messages.value ? '/admin/feedback' : '/admin/users', label: 'Admin', active: route.path.startsWith('/admin'), count: messages.value }] : []),
 ])
 
 // The way into your own team's private pages. With several teams it's the one you have open, else the first.
 const onHub = computed(() => route.path.startsWith('/hub/'))
+const inHubPages = computed(() => onHub.value || route.path === '/hub')
 const team = computed(() => {
   const teams = myTeams(me.value)
   return (onHub.value && teams.find((t) => t.slug === route.params.team)) || teams[0]
@@ -86,7 +89,7 @@ async function logOut() {
           class="rounded px-1.5 py-1 text-sm text-white/85 hover:bg-white/10 hover:text-white hover:no-underline lg:px-2.5"
           :class="{ 'bg-white/10 text-white': l.active }"
           active-class="bg-white/10 text-white"
-          >{{ l.label }}</NuxtLink
+          >{{ l.label }}<span v-if="l.count" class="ml-1.5 rounded-full bg-amber-500 px-1.5 text-[11px] leading-4 font-semibold text-black" :title="messagesTitle">{{ l.count }}<span class="sr-only"> {{ messagesTitle }}</span></span></NuxtLink
         >
       </nav>
       <div class="ml-auto hidden w-64 min-w-14 md:block">
@@ -103,7 +106,7 @@ async function logOut() {
         <TeamBurgee :slug="team.slug" size="sm" class="drop-shadow-[0_0_0.5px_white]" />
         <span class="truncate max-lg:sr-only">{{ team.schoolName }}</span>
       </NuxtLink>
-      <!-- Your name opens your profile; hovering it (or tabbing to it) shows Log out. Touch screens have Log out on the profile page. -->
+      <!-- Your name opens your profile; hovering it (or tabbing to it) shows Settings and Log out. Touch screens have those on the profile page. -->
       <div class="group/user relative hidden md:block">
         <NuxtLink
           :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
@@ -125,6 +128,7 @@ async function logOut() {
           class="absolute top-full right-0 z-30 hidden min-w-full pt-1 group-hover/user:block group-has-[:focus-visible]/user:block"
         >
           <div class="rounded border border-slate-200 bg-surface py-1 shadow-lg">
+            <NuxtLink to="/settings" class="block px-3 py-1 text-[13px] text-slate-700 hover:bg-navy-50 hover:no-underline">Settings</NuxtLink>
             <button type="button" class="block w-full px-3 py-1 text-left text-[13px] text-slate-700 hover:bg-navy-50" @click="logOut">
               Log out
             </button>
@@ -156,7 +160,7 @@ async function logOut() {
         @click="open = !open"
       >
         <span class="sr-only">Menu</span>
-        <span v-if="toReview" class="absolute top-1 right-1 size-2 rounded-full bg-amber-500" :title="reviewTitle" />
+        <span v-if="toReview || messages" class="absolute top-1 right-1 size-2 rounded-full bg-amber-500" :title="toReview ? reviewTitle : messagesTitle" />
         <svg viewBox="0 0 20 20" class="size-5" fill="currentColor" aria-hidden="true">
           <path d="M3 5h14v1.5H3V5Zm0 4.25h14v1.5H3v-1.5Zm0 4.25h14V15H3v-1.5Z" />
         </svg>
@@ -168,13 +172,16 @@ async function logOut() {
         <button v-if="install" type="button" :class="menuLink" @click="installHub">Install the app</button>
       </div>
       <SearchBox class="mb-1.5" />
-      <NuxtLink v-for="l in links" :key="l.to" :to="l.to" :class="menuLink">{{ l.label }}</NuxtLink>
+      <NuxtLink v-for="l in links" :key="l.to" :to="l.to" :class="menuLink">{{ l.label }}<span v-if="l.count" class="ml-1.5 text-amber-500">{{ messagesTitle }}</span></NuxtLink>
       <NuxtLink v-if="team && !hubTeam" :to="team.to" :class="menuLink">Your team ({{ team.schoolName }})</NuxtLink>
       <NuxtLink
         :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
         :class="menuLink"
         >{{ me.user ? `Your profile (${me.user.name})` : 'Log in' }}<span v-if="toReview" class="ml-1.5 text-amber-500">{{ reviewTitle }}</span></NuxtLink
       >
+      <NuxtLink v-if="me.user" to="/settings" :class="menuLink">Settings</NuxtLink>
+      <!-- Everywhere else it's in the footer, which the hub doesn't have on phones. -->
+      <NuxtLink v-if="inHubPages" to="/contact" :class="menuLink">Contact</NuxtLink>
       <button v-if="me.user" type="button" :class="menuLink" @click="logOut">Log out</button>
     </div>
   </header>

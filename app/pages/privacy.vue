@@ -22,7 +22,7 @@ const site = config.public.siteName
         Regatta results are public records. For each sailor the site shows their name, team, class year and the races they
         sailed, as published by the regattas' scorers. From those the site works out rankings, stats and how two sailors did
         against each other, which are public too. If a record is yours, you can link it to your account and correct your
-        name and class year from your profile. For the national championships, the people who run the site can add how a team
+        name and class year in your settings. For the national championships, the people who run the site can add how a team
         or sailor got in or that they aren't going, which is public too.
       </p>
     </section>
@@ -66,8 +66,8 @@ const site = config.public.siteName
       <p>
         We write to your email address to confirm that it's yours, to let you set a new password when someone asks for one,
         and, once you've confirmed it, to tell you about practices, rosters, sailor claims and requests to manage a
-        team, and about results if you ask for them. You choose which of those notifications you get on your
-        <NuxtLink to="/profile#notifications">profile</NuxtLink>, and the link at the end of each one stops them. We keep a
+        team, and about results if you ask for them. You choose which of those notifications you get in your
+        <NuxtLink to="/settings#notifications">settings</NuxtLink>, and the link at the end of each one stops them. We keep a
         list of which ones you were sent and when, so that you don't get any twice. The same goes for notifications on your
         phone or other devices, if you turn those on. We don't send advertising, and we don't
         track whether you open an email or what you click in it.
@@ -115,13 +115,19 @@ const site = config.public.siteName
         them off or logging out deletes the address. They go on if your login only runs out because you haven't
         visited for a while.
       </p>
-      <p class="mt-2">
-        A team's coaches, captains and managers can write private notes about its sailors, whether or not the team has
-        those pages turned on. We store the note, its date, who wrote it and who it's about. Only its author can read it,
-        or the team's coaches too if the author shares it with them. The sailor isn't told about it, and neither they nor
-        the site's admins have a page that shows it, but like the chat it is not encrypted from the people who run the
-        database. A note is erased when its author deletes it, or when the author's account or the sailor's record is deleted.
+    </section>
+
+    <section id="contact" class="scroll-mt-16">
+      <h2 class="mb-1 text-base font-semibold text-slate-900">When you write to us</h2>
+      <p>
+        If you send something from the <NuxtLink to="/contact">Contact</NuxtLink> page, we keep what you wrote, whether it's a
+        problem, a question or an idea, and when. We also keep your email address if you give one, the page you came from unless
+        you untick it, and which account is yours if you're logged in. The site's admins read it, and it's in the email that tells
+        them about it. It stays until an admin deletes it, also if you delete your account, which then isn't connected to it any
+        more. Write to us if you want it gone sooner. So that nobody can send too many, the server counts them by IP address in
+        its memory, and doesn't store that.
       </p>
+      <p class="mt-2">What you write in our Discord server goes to <a href="https://discord.com/privacy" rel="noopener">Discord</a>, not through this site.</p>
     </section>
 
     <section id="visits" class="scroll-mt-16">
@@ -191,11 +197,22 @@ const site = config.public.siteName
     <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Your choices</h2>
       <p>
-        You can change your name and class year at any time from your <NuxtLink to="/profile">profile</NuxtLink>, and stop
-        following sailors from your <NuxtLink to="/following">Following</NuxtLink> page, with an account or without. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows, calendar address, notification settings, sessions, requests to manage a team and private notes about sailors; regatta results stay, as part of the public record, and so do messages
-        you wrote to your team, without your name. Delete those first if you want them gone.
+        You can change your name and class year at any time in your <NuxtLink to="/settings">settings</NuxtLink>, and stop
+        following sailors from your <NuxtLink to="/following">Following</NuxtLink> page, with an account or without.
       </p>
+      <p id="delete" class="mt-2 scroll-mt-16">
+        You can delete your account yourself, at the end of your <NuxtLink to="/settings#delete">settings</NuxtLink>. It asks
+        for your password, and it can't be undone. It removes your name, email address and password, your sessions, who you
+        follow, your calendar address, your notification settings and devices, the list of what we sent you, your requests to
+        manage a team, your roles in managing teams and scoring regattas, and whether you said you're going to practices.
+      </p>
+      <p class="mt-2">What others rely on stays, as if you never had an account:</p>
+      <ul class="list-disc space-y-1 pl-5">
+        <li>Regatta results, as part of the public record. If you linked a sailor, the sailor's page stays with the name and class year it has, and can be linked again.</li>
+        <li>That sailor's place on the team's private pages: rosters, lineups, pairs, cars, who came to practice, and the weekends you said you can't make, with the reasons. Take those back first if you want them gone.</li>
+        <li>Messages you wrote to your team, without your name. Delete those first if you want them gone.</li>
+        <li>Regattas, practices and lineups you made, without saying that it was you.</li>
+      </ul>
       <p class="mt-2">You can stop your visits from being counted under <a href="#visits">Counting visits</a>.</p>
     </section>
   </article>

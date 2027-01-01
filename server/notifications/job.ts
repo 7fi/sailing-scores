@@ -13,13 +13,13 @@ import type { NotificationKind, Via } from '../../shared/types/api'
 import type { PushNotice } from '../../shared/types/push'
 import { NOTIFICATION_LABELS } from '../../shared/utils/notifications'
 import {
-  claimFacts, claimNews, eventFacts, finish, followedResults, forget, hasStartedBefore, noteError, noteNews, ownResults, placeFacts, recipients, requestFacts, requestNews, resultFacts, rosterPlaces,
+  claimFacts, claimNews, eventFacts, feedbackFacts, feedbackNews, finish, followedResults, forget, hasStartedBefore, noteError, noteNews, ownResults, placeFacts, recipients, requestFacts, requestNews, resultFacts, rosterPlaces,
   saveFindings, startTry, teamOfEach, unansweredPractices, untry, waitingNotifications, wants, withNotificationLock, type ClaimFact, type Finding, type Recipient, type RequestFact,
 } from '../db/queries/notifications'
 import { letterEmail, type Letter } from '../email/letter'
 import { EmailError, type Email } from '../utils/email'
-import { claimsLetter, practicesLetter, resultsLetter, rostersLetter } from './letters'
-import { claimsNotice, practicesNotice, resultsNotice, rostersNotice } from './notices'
+import { claimsLetter, feedbackLetter, practicesLetter, resultsLetter, rostersLetter } from './letters'
+import { claimsNotice, feedbackNotice, practicesNotice, resultsNotice, rostersNotice } from './notices'
 import {
   clockOf, daysAround, hasStarted, isAboutRequest, isDayBefore, isLineup, isNudge, isResultNews, MAX_ATTEMPTS, newsSince, planNext, practiceNews, resultsSince, RETRY_MINUTES, thingId, things, today,
   type Clock, type Waiting,
@@ -66,8 +66,8 @@ async function findNews({ clock, send, push }: JobOptions) {
   const [ended, since] = [resultsSince(clock), newsSince(clock)]
   await noteNews({ endedSince: ended, practicesFrom: from, now: clock.now, silent: first })
 
-  const [own, followed, practices, places, claims, requests] = await Promise.all([
-    ownResults(ended), followedResults(ended), unansweredPractices(from, to, since), rosterPlaces(from, since), claimNews(since), requestNews(since),
+  const [own, followed, practices, places, claims, requests, feedback] = await Promise.all([
+    ownResults(ended), followedResults(ended), unansweredPractices(from, to, since), rosterPlaces(from, since), claimNews(since), requestNews(since), feedbackNews(since),
   ])
   const found: { userId: string; kind: NotificationKind; thing: string }[] = [
     ...own.filter((r) => isResultNews(r, clock)).map((r) => ({ userId: r.userId, kind: 'my_results' as const, thing: things.result(r.regattaId) })),
@@ -79,6 +79,7 @@ async function findNews({ clock, send, push }: JobOptions) {
     ...places.filter((p) => p.endDate >= today(clockOf(p.team, clock))).map((p) => ({ userId: p.userId, kind: 'rosters' as const, thing: things.event(p.eventId) })),
     ...claims.map((c) => ({ userId: c.userId, kind: 'claims' as const, thing: c.toReview ? things.toReview(c.claimId) : things.decided(c.claimId) })),
     ...requests.map((r) => ({ userId: r.userId, kind: 'claims' as const, thing: r.toReview ? things.requestToReview(r.requestId) : things.requestDecided(r.requestId) })),
+    ...feedback.map((f) => ({ userId: f.userId, kind: 'feedback' as const, thing: things.feedback(f.feedbackId) })),
   ]
   if (!found.length && !first) return
 
@@ -224,6 +225,8 @@ async function write(kind: NotificationKind, person: Recipient, about: string[],
         (f) => rostersNotice(f, clock),
         (e) => [...(e.listed ? [things.event(e.id)] : []), ...about.filter((t) => isLineup(t) && thingId(t) === e.id)],
       )
+    case 'feedback':
+      return say(await feedbackFacts(person.id, ids), (f) => feedbackLetter(f, site), (f) => feedbackNotice(f, clock), (f) => [things.feedback(f.id)])
     case 'claims': {
       const [requestThings, claimThings] = [about.filter(isAboutRequest), about.filter((t) => !isAboutRequest(t))]
       const [claims, requests] = await Promise.all([claimFacts(person.id, claimThings.map(thingId)), requestFacts(person.id, requestThings.map(thingId))])
@@ -249,7 +252,7 @@ export function addressed(letter: Letter, person: Pick<Recipient, 'id' | 'email'
         ...letter,
         footer: {
           text: `You get this because “${NOTIFICATION_LABELS[kind].name}” emails are on for your account.`,
-          links: [{ label: 'Stop these emails', url: stop }, { label: 'Choose what you get', url: `${site}/profile#notifications` }],
+          links: [{ label: 'Stop these emails', url: stop }, { label: 'Choose what you get', url: `${site}/settings#notifications` }],
         },
       },
       siteName,

@@ -81,8 +81,6 @@ async function claimProfile() {
       </template>
     </SailorHeader>
 
-    <slot name="top" />
-
     <div class="grid items-start gap-x-6 gap-y-4" :class="{ 'lg:grid-cols-[minmax(0,1fr)_20rem]': hasAside }">
       <div class="min-w-0 space-y-4">
         <SailorRacing v-if="profile.kind === 'sailor'" :slug="profile.slug" :name="profile.name" />

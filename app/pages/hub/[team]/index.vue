@@ -36,12 +36,7 @@ const events = computed(() => {
 })
 const inMonth = computed(() => events.value.filter((e) => e.startDate.slice(0, 7) <= month.value && e.endDate.slice(0, 7) >= month.value))
 
-const views = computed(() => [
-  { label: 'Upcoming', to: base.value, on: !calendar.value && !past.value && !planning.value },
-  { label: 'Past', to: `${base.value}?show=past`, on: !calendar.value && past.value },
-  { label: 'Calendar', to: `${base.value}?view=calendar`, on: calendar.value },
-  ...(hub.value.manager ? [{ label: 'Plan', to: `${base.value}?view=season`, on: planning.value }] : []),
-])
+const views = computed(() => hubViews(base.value, hub.value.manager, route.query))
 /** Whether this user sails for the team, and so can say which weekends they can't. */
 const sails = computed(() => hub.value.people.some((p) => p.sailorId && p.userId === me.value.user?.id))
 const monthLink = (m: string) => `${base.value}?view=calendar&month=${m}`
@@ -66,8 +61,9 @@ const arrow = 'inline-flex size-10 md:size-6 items-center justify-center rounded
 <template>
   <div>
     <PushOffer v-if="!calendar && !past && !planning" class="mb-3 md:hidden" @on="refreshHub" />
-    <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 md:mb-2 md:gap-y-1.5">
-      <nav class="inline-flex overflow-hidden rounded border border-slate-300 text-ui max-md:w-full" aria-label="Events view">
+    <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 md:mb-2 md:gap-y-1.5" :class="{ 'lg:hidden': planning }">
+      <!-- On wider screens these are in the sidebar (HubHeader). -->
+      <nav class="inline-flex overflow-hidden rounded border border-slate-300 text-ui max-md:w-full lg:hidden" aria-label="Events view">
         <NuxtLink
           v-for="v in views"
           :key="v.label"

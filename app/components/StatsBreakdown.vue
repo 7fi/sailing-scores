@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SailorStatsGroup } from '~~/shared/types/api'
-import type { StatDimension } from '~~/shared/utils/sailorStats'
+import type { StatFilter } from '~~/shared/utils/sailorStats'
 import { recordText } from '~~/shared/utils/teamRacing'
 
 /**
@@ -8,7 +8,7 @@ import { recordText } from '~~/shared/utils/teamRacing'
  * down to those races, and another click undoes it. Long ones start cut short.
  */
 const props = defineProps<{
-  dimension: StatDimension
+  dimension: StatFilter
   groups: SailorStatsGroup[]
   /** Team racing has records where the others have places. */
   team: boolean

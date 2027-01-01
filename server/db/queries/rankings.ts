@@ -1,8 +1,8 @@
 import { query, queryOne } from '../../utils/db'
 import type { Rank, Rated, Ranked, RankingGraph, RankingPage, RankingRecord, RatingParts, SailorRankings, SailorRef, SailorRole, TeamRankings, TeamRef } from '../../../shared/types/api'
-import { isTeamList, roleOf, sailorListOf, type RankingList, type TeamList } from '../../../shared/utils/rankings'
+import { isTeamList, LONGEST_ON_TEAM, roleOf, sailorListOf, teamRankingYears, type RankingList, type TeamList } from '../../../shared/utils/rankings'
 import { GRAPH_AROUND, graphDays, placesByDay, type GraphYears } from '../../../shared/utils/rankingGraph'
-import { seasonSlugFor } from '../../../shared/utils/format'
+import { academicYear, seasonSlugFor } from '../../../shared/utils/format'
 import { parseTeamRef, teamRefJson } from './teamRef'
 
 /*
@@ -196,12 +196,17 @@ export async function rankingGraph(
 
 type HistoryRow = Ranked & { run_id: number; list: RankingList }
 
-/** Every ranking a team or sailor has been in, as a record for each list. `at` is which run counts as now. */
-function records(all: Run[], at: number, history: HistoryRow[], sizes: Map<RankingList, number>): RankingRecord[] {
+/**
+ * A record for each list a team was on in some years, from its every ranking (`history`, which says who is back on a
+ * list after longer than that). `at` is which run counts as now.
+ */
+function records(all: Run[], at: number, history: HistoryRow[], sizes: Map<RankingList, number>, years: { from: string; to: string }): RankingRecord[] {
   const dayOf = new Map(all.map((r) => [r.id, r.day]))
   const lists = [...new Set(history.map((h) => h.list))]
-  return lists.map((list) => {
+  return lists.flatMap((list) => {
     const mine = history.filter((h) => h.list === list)
+    const shown = mine.map((h) => ({ day: dayOf.get(h.run_id)!, ...ranked(h) })).filter((h) => h.day >= years.from && h.day <= years.to)
+    if (!shown.length) return []
     const now = mine.find((h) => h.run_id === all[at]?.id)
     const previous = mine.find((h) => h.run_id === all[at - 1]?.id)
     return {
@@ -210,9 +215,21 @@ function records(all: Run[], at: number, history: HistoryRow[], sizes: Map<Ranki
       previous: previous?.position ?? null,
       back: !previous && dayOf.get(mine[0]!.run_id)! < all[at]!.day,
       of: sizes.get(list) ?? 0,
-      history: mine.map((h) => ({ day: dayOf.get(h.run_id)!, ...ranked(h) })),
+      history: shown,
     }
   })
+}
+
+/** The start of the first season on a team, of those on its roster in the school year of `day`. Null without any. */
+async function firstSeason(teamId: number, day: string): Promise<string | null> {
+  const fall = academicYear(seasonSlugFor(day))
+  const row = await queryOne<{ day: string | null }>(
+    `SELECT MIN(s.start_date) AS day FROM roster_entries e JOIN seasons s ON s.id = e.season_id
+      WHERE e.team_id = ? AND s.start_date >= ? AND e.sailor_id IN (
+        SELECT x.sailor_id FROM roster_entries x JOIN seasons n ON n.id = x.season_id WHERE x.team_id = e.team_id AND n.start_date BETWEEN ? AND ?)`,
+    [teamId, `${fall - LONGEST_ON_TEAM + 1}-08-01`, `${fall}-08-01`, `${fall + 1}-07-31`],
+  )
+  return row?.day ?? null
 }
 
 /** The last rankings of a season, or undefined if it's from before there were any. */
@@ -220,13 +237,14 @@ export async function lastDayIn(season: string): Promise<string | undefined> {
   return (await runs()).findLast((r) => seasonSlugFor(r.day) === season)?.day
 }
 
-/** A team on every list it has been on, and its pairs, as of `day` or now. Null if there are no rankings yet. */
+/** A team on every list it has been on in the last years (teamRankingYears), and its pairs, as of `day` or now. Null if there are no rankings yet. */
 export async function teamRankings(teamId: number, day?: string): Promise<TeamRankings | null> {
   const all = await runs()
   const at = runOn(all, day)
   const run = all[at]
   if (!run) return null
-  const [history, sizes, pairs] = await Promise.all([
+  const [years, history, sizes, pairs] = await Promise.all([
+    teamRankingYears(all.at(-1)!.day, run.day, (to) => firstSeason(teamId, to)),
     query<Ranked & { run_id: number; list: string }>(
       `SELECT r.run_id, r.list, ${RANKING} FROM team_rankings r JOIN ranking_runs n ON n.id = r.run_id
         WHERE r.team_id = ? ORDER BY r.list, n.day`,
@@ -250,6 +268,7 @@ export async function teamRankings(teamId: number, day?: string): Promise<TeamRa
       at,
       history.map((h) => ({ ...h, list: teamListOf(h.list) })),
       new Map(sizes.map((s) => [teamListOf(s.list), s.size])),
+      years,
     ),
     pairs: pairs.map((p) => ({
       skipper: { slug: p.skipper_slug, name: p.skipper },

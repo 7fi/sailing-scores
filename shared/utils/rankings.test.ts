@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bySeason, likelyLines, likelyText, likelyWords, listHeading, positionMarks, rankingPath, ranksText, ratingMarks, ratingText, roleOf, SAILOR_LISTS, sailorListOf, signed } from './rankings'
+import { bySeason, likelyLines, likelyText, likelyWords, listHeading, positionMarks, rankingPath, ranksText, ratingMarks, ratingText, roleOf, SAILOR_LISTS, sailorListOf, signed, teamRankingYears } from './rankings'
 
 describe('ranking text', () => {
   it('names a position on each list', () => {
@@ -83,5 +83,22 @@ describe('bySeason', () => {
       { season: 'f26', name: 'Fall 2026', days: ['2026-11-17', '2026-09-08'] },
       { season: 's26', name: 'Spring 2026', days: ['2026-06-02'] },
     ])
+  })
+})
+
+describe('teamRankingYears', () => {
+  const joined = (day: string | null) => async () => day
+  it('is the last 4 years, or longer for someone who has been on the team longer', async () => {
+    expect(await teamRankingYears('2026-12-29', '2026-12-29', joined('2023-08-01'))).toEqual({ from: '2022-12-29', to: '2026-12-29' })
+    expect(await teamRankingYears('2026-12-29', '2026-12-29', joined('2022-08-01'))).toEqual({ from: '2022-08-01', to: '2026-12-29' })
+    expect(await teamRankingYears('2026-12-29', '2026-12-29', joined(null))).toEqual({ from: '2022-12-29', to: '2026-12-29' })
+  })
+  it('stays the same for every day in it, and for an older one ends with its school year', async () => {
+    expect(await teamRankingYears('2026-12-29', '2024-03-12', joined(null))).toEqual({ from: '2022-12-29', to: '2026-12-29' })
+    const asked: string[] = []
+    const older = await teamRankingYears('2026-12-29', '2015-10-13', async (day) => (asked.push(day), day.startsWith('2016') ? '2011-08-01' : null))
+    expect(older).toEqual({ from: '2011-08-01', to: '2016-07-31' })
+    expect(asked).toEqual(['2026-12-29', '2016-07-31'])
+    expect(await teamRankingYears('2026-12-29', '2016-04-05', joined(null))).toEqual({ from: '2012-07-31', to: '2016-07-31' })
   })
 })

@@ -31,11 +31,11 @@ async function stop(all: boolean) {
         <button type="button" class="btn" :disabled="pending" @click="stop(true)">Stop all notifications</button>
       </div>
       <FormErrors :errors="errors" class="mt-1" />
-      <p class="mt-3">You can turn them on again, one kind at a time, on <NuxtLink to="/profile#notifications">your profile</NuxtLink>.</p>
+      <p class="mt-3">You can turn them on again, one kind at a time, in <NuxtLink to="/settings#notifications">your settings</NuxtLink>.</p>
     </template>
     <template v-else>
       <h1 class="mb-1 text-xl font-bold tracking-tight text-slate-900">That link didn't work</h1>
-      <p>It's incomplete or too old. <NuxtLink to="/profile#notifications">Log in</NuxtLink> to choose which emails you get.</p>
+      <p>It's incomplete or too old. <NuxtLink to="/settings#notifications">Log in</NuxtLink> to choose which emails you get.</p>
     </template>
   </div>
 </template>

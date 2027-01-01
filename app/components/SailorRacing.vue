@@ -3,8 +3,8 @@ import { useSailorRacing } from '~/services/profiles'
 
 /**
  * The top of a sailor's profile, for the people following them: whether they're racing this
- * weekend (or are about to, or just did), and their latest regattas race by race. Refreshes
- * every minute while one of their regattas is being scored.
+ * weekend (or are about to, or just did), and their latest regatta race by race. The rest are in the
+ * list below it. Refreshes every minute while one of their regattas is being scored.
  */
 const props = defineProps<{ slug: string; name: string }>()
 
@@ -30,11 +30,9 @@ const nothingOn = computed(() => {
       </div>
       <p v-else class="rounded border border-slate-200 bg-surface px-2.5 py-1.5 text-[13px] text-slate-600">{{ nothingOn }}</p>
     </section>
-    <section v-if="data.recent.length">
-      <SectionHeading>Recent races</SectionHeading>
-      <div class="grid grid-cols-1 gap-2 xl:grid-cols-2">
-        <SailorRegattaCard v-for="r in data.recent" :key="r.regatta.id" :item="r" :sailor="name" compact />
-      </div>
+    <section v-if="data.latest">
+      <SectionHeading>Latest regatta</SectionHeading>
+      <SailorRegattaCard :item="data.latest" :sailor="name" compact />
     </section>
   </template>
 </template>

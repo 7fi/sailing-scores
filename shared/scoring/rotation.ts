@@ -31,6 +31,9 @@ export interface SailAssignment {
   sail: string
 }
 
+/** Colors of sails, by sail: {"1": "#dc2626"}. Sails nobody gave a color aren't in it. */
+export type SailColors = Record<string, string>
+
 export interface TwoFleets {
   /** What A division starts in, and what B does: ["FJ", "420"]. */
   names: [string, string]
@@ -48,6 +51,8 @@ export interface Rotation {
   divisions: { division: Division; sails: SailAssignment[] }[]
   /** Null when every division sails the same boats. Only with two divisions that race apart. */
   twoFleets?: TwoFleets | null
+  /** What the scorer said the sails look like: one for all the boats or, with two fleets, one for each in the order of their names. */
+  colors?: SailColors[] | null
   /** `default`: nobody has set one, so it's alphabetical order, standard, every two races. */
   source: 'default' | 'saved' | 'techscore'
   /** Techscore's rotation, race by race. When it's here, style, racesPerSet and first sails don't decide anything. */
@@ -167,6 +172,7 @@ export interface StoredRotation {
   style: RotationStyle
   racesPerSet: number
   twoFleets?: TwoFleets | null
+  colors?: SailColors[] | null
   sails: { entryId: number; division: Division; sail: string }[]
 }
 
@@ -208,6 +214,7 @@ export function effectiveRotation(
     racesPerSet: stored?.racesPerSet ?? DEFAULT_ROTATION.racesPerSet,
     // The regatta may have been given other divisions since.
     twoFleets: canHaveTwoFleets(divisionCount, combined) ? (stored?.twoFleets ?? null) : null,
+    colors: stored?.colors ?? null,
     divisions: result,
     source: stored ? 'saved' : 'default',
   }
@@ -232,9 +239,18 @@ export function postedRotation(posted: PostedRotation, entryIds: number[], divis
 /** How many races a posted rotation covers. */
 export const postedRaces = (posted: PostedRotation) => Math.max(0, ...posted.boats.map((b) => b.sails.length))
 
-/** The color of a team's sail in a race, where techscore gives one. */
-export const sailColor = (rotation: Rotation, division: Division, entryId: number, race: number): string | null =>
-  rotation.posted?.boats.find((b) => b.division === division && b.entryId === entryId)?.colors?.[race - 1] ?? null
+/** The color of the sail a team has in a race, if the host (on techscore) or the scorer (here) gave it one. */
+export function sailColor(rotation: Rotation, division: Division, entryId: number, race: number, sail: string | undefined): string | null {
+  if (rotation.posted) return rotation.posted.boats.find((b) => b.division === division && b.entryId === entryId)?.colors?.[race - 1] ?? null
+  const fleet = rotation.twoFleets ? fleetIn(division, race, rotation.twoFleets) : 0
+  return (sail && rotation.colors?.[fleet]?.[sail]) || null
+}
+
+/** The sails' colors on techscore's rotation, for a scorer who changes that one here. */
+export function postedColors(posted: PostedRotation): SailColors {
+  const long = (color: string) => (color.length === 4 ? `#${[...color.slice(1)].map((c) => c + c).join('')}` : color)
+  return Object.fromEntries(posted.boats.flatMap((b) => b.sails.flatMap((sail, i) => (sail && b.colors?.[i] ? [[sail, long(b.colors[i])]] : []))))
+}
 
 export interface BoatAhead {
   race: number
@@ -263,5 +279,5 @@ export function boatAhead(rotation: Rotation, division: Division, entryId: numbe
     const theirs = fleetName(rotation, division, n)
     if (next && (next !== sail || theirs !== fleet)) then = { race: n, sail: next, fleet: theirs }
   }
-  return { race, sail, color: sailColor(rotation, division, entryId, race), fleet, then }
+  return { race, sail, color: sailColor(rotation, division, entryId, race, sail), fleet, then }
 }

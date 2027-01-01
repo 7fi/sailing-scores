@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** A sail number, with a swatch of the sail's color where techscore gives one. */
+/** A sail number, with a swatch of the sail's color where the host or the scorer gave one. */
 defineProps<{ sail: string | null | undefined; color?: string | null }>()
 </script>
 

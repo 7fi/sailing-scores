@@ -1,6 +1,6 @@
 /**
  * Requests to manage a team. Site admins decide them, and so do the team's managers, except that only a coach (or an
- * admin) can make someone a coach: coaches see the notes other coaches share, which captains and managers don't.
+ * admin) can make someone a coach: a captain or manager can't vouch for one.
  */
 import { REQUEST_LIMITS } from '../../../shared/validation/constants'
 import type { ManagerRole, TeamRef, TeamRequest } from '../../../shared/types/api'

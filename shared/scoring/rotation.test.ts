@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boatAhead, compareSails, effectiveRotation, fleetName, movesBefore, postedRotation, raceSails, rotatedIndex, sailsForRace, sameInEveryDivision, setIndex, type RotationStyle, type TwoFleets } from './rotation'
+import { boatAhead, compareSails, effectiveRotation, fleetName, movesBefore, postedColors, postedRotation, raceSails, sailColor, rotatedIndex, sailsForRace, sameInEveryDivision, setIndex, type RotationStyle, type TwoFleets } from './rotation'
 import { validateRotation } from '../validation/rotation'
 import { rotationInput } from '../validation/schemas'
 
@@ -241,5 +241,29 @@ describe('two fleets', () => {
     expect(at({ names, every: 2, after: [] }, 'standard', 2, true).twoFleets).toBeNull()
     const input = { style: 'none' as const, racesPerSet: 2, twoFleets: { names: ['FJ', 'fj'] as [string, string], every: 2, after: [] }, sails: [{ entryId: 1, division: 'A' as const, sail: '1' }] }
     expect(validateRotation(input, { entryIds: [1], divisions: ['A'], combined: false })).toEqual(['Two fleets need two divisions that race apart.', 'Give the two fleets different names.'])
+  })
+})
+
+describe('sail colors', () => {
+  const stored = { style: 'standard' as const, racesPerSet: 1, sails: ['1', '2', '3'].map((sail, i) => ({ entryId: i + 1, division: 'A' as const, sail })) }
+  const color = (r: ReturnType<typeof effectiveRotation>, division: 'A' | 'B', race: number, entryId = 1) => sailColor(r, division, entryId, race, raceSails(r, race).get(division)?.get(entryId))
+
+  it('go with the sail, whoever has it', () => {
+    const r = effectiveRotation({ ...stored, colors: [{ 1: '#dc2626', 2: '#2563eb' }] }, [1, 2, 3], 2, false)
+    expect([1, 2, 3, 4].map((race) => color(r, 'A', race))).toEqual(['#dc2626', '#2563eb', null, '#dc2626'])
+    expect(color(r, 'B', 2)).toBe('#2563eb')
+    expect(boatAhead(r, 'A', 1, 2)).toMatchObject({ sail: '2', color: '#2563eb' })
+  })
+
+  it('tell the same number apart in two fleets', () => {
+    const sails = (['A', 'B'] as const).flatMap((division) => ['1', '2'].map((sail, i) => ({ entryId: i + 1, division, sail })))
+    const twoFleets: TwoFleets = { names: ['FJ', '420'], every: 1, after: [] }
+    const r = effectiveRotation({ style: 'none', racesPerSet: 2, twoFleets, sails, colors: [{ 1: '#dc2626' }, { 1: '#16a34a' }] }, [1, 2], 2, false)
+    expect([1, 2].map((race) => [color(r, 'A', race), color(r, 'B', race)])).toEqual([['#dc2626', '#16a34a'], ['#16a34a', '#dc2626']])
+  })
+
+  it('come along when a scorer changes a rotation from techscore', () => {
+    const boats = [{ entryId: 1, division: 'A' as const, sails: ['1', null, '2'], colors: ['#f00', null, '#add8e6'] }, { entryId: 2, division: 'A' as const, sails: ['3'], colors: null }]
+    expect(postedColors({ description: null, boats })).toEqual({ 1: '#ff0000', 2: '#add8e6' })
   })
 })

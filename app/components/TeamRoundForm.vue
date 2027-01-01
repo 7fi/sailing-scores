@@ -54,7 +54,6 @@ interface BoatSet {
   sails: string
   color: string
 }
-const COLORS = { Red: '#dc2626', Blue: '#2563eb', Green: '#16a34a', Yellow: '#facc15', Orange: '#f97316', Purple: '#7c3aed', Pink: '#ec4899', White: '#ffffff', Black: '#111827' }
 /** The boats of an earlier round, which are most likely the ones there are. */
 const earlierSets = computed<BoatSet[]>(() => {
   const sets = racing.value.races.flatMap((r) => r.boats ?? []).map((b: TeamRaceBoat[]) => ({ sails: b.map((x) => x.sail ?? '').join(' ').trim(), color: b[0]?.color ?? '' }))
@@ -155,12 +154,7 @@ async function add() {
         <li v-for="(set, i) in sets" :key="i" class="flex items-center gap-1.5">
           <span class="w-10 text-xs text-slate-500">Set {{ i + 1 }}</span>
           <input v-model="set.sails" maxlength="26" placeholder="Sails" class="input w-24 tabular-nums" :aria-label="`Sails of set ${i + 1}`" />
-          <select v-model="set.color" class="input" :aria-label="`Color of set ${i + 1}`">
-            <option value="">No color</option>
-            <option v-for="(hex, label) in COLORS" :key="hex" :value="hex">{{ label }}</option>
-            <option v-if="set.color && !Object.values(COLORS).includes(set.color)" :value="set.color">Other</option>
-          </select>
-          <span v-if="set.color" class="size-3 rounded-xs border border-slate-400/50" :style="{ background: set.color }" aria-hidden="true" />
+          <SailColorSelect v-model="set.color" :label="`Color of set ${i + 1}`" />
         </li>
       </ul>
     </div>

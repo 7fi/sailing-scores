@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import type { SailorStats } from '~~/shared/types/api'
 import { statsPreview } from '~~/shared/utils/linkPreview'
-import { STAT_DIMENSIONS, type StatDimension } from '~~/shared/utils/sailorStats'
+import { STAT_FILTERS, type StatFilter } from '~~/shared/utils/sailorStats'
 import { ordinal } from '~~/shared/utils/format'
 import { useSailorStats } from '~/services/profiles'
 import { useSailorRankings } from '~/services/rankings'
 
 /** How a sailor finishes: over a career, or in any part of it picked with the menus and tables (?season=f25&wind=heavy). */
 const route = useRoute()
-const query = computed(() => Object.fromEntries(['racing', ...STAT_DIMENSIONS].map((k) => [k, route.query[k]])))
+const query = computed(() => Object.fromEntries(['racing', ...STAT_FILTERS].map((k) => [k, route.query[k]])))
 const slug = () => String(route.params.slug)
 const [{ data, error }, { data: rankings }] = await Promise.all([useSailorStats(slug, query), useSailorRankings(slug)])
 if (error.value) throw createError({ statusCode: error.value.statusCode ?? 404, statusMessage: 'Profile not found', fatal: true })
@@ -22,7 +22,7 @@ const team = computed(() => stats.value?.kind === 'team')
 /** The wind is a model's and a whole day's, which takes some explaining. */
 const advanced = useAdvancedMode()
 /** The short tables first, so that two next to each other are about as long. */
-const TABLES: StatDimension[] = ['role', 'division', 'wind', 'fleet', 'season', 'venue', 'partner', 'opponent']
+const TABLES: StatFilter[] = ['role', 'division', 'wind', 'season', 'venue', 'partner', 'opponent']
 /** What there's more than one of: a sailor who has only been in A division has nothing to compare there. */
 const breakdowns = computed(() =>
   TABLES.filter((d) => d !== 'wind' || advanced.value).flatMap((dimension) => {

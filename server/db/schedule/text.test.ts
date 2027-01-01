@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseCsv } from './csv'
-import { atWeekend, cleanNotes, parseDates, parseDeadline, parseReport, parseStartTime, seasonOf, unshout } from './text'
+import { atWeekend, cleanNotes, parseDates, parseDeadline, parseReport, parseStartTime, seasonOf, unshout, withoutEntryFee } from './text'
 
 describe('parseCsv', () => {
   it('reads quoted cells with commas, quotes and line breaks', () => {
@@ -108,6 +108,22 @@ describe('cleanNotes', () => {
     expect(cleanNotes(' ', null, 'pat@example.edu')).toBeNull()
     expect(cleanNotes('420s', '420s')).toBe('420s')
   })
+})
+
+it.each([
+  ['2 divisions. FJs. Boats/sails provided / no entry fee', '2 divisions. FJs. Boats/sails provided'],
+  ['FJs. Boats/sails provided / no entry fee / Housing may be provided', 'FJs. Boats/sails provided / Housing may be provided'],
+  ['BYOB - FJ. 2 Div. Entry Fee - Limited boats available for charter', 'BYOB - FJ. 2 Div. Limited boats available for charter'],
+  ['18 max berths for Fleet Race Pay Entry Fee', '18 max berths for Fleet Race'],
+  ['BYO ILCA Radial. $35 entry Fee. Charters available', 'BYO ILCA Radial. Charters available'],
+  ['J/22. $300 entry includes charter boat, entry, and dinner', 'J/22.'],
+  ['Max 18 sign ups, see NOR for entry fee, venue, and housing details.', 'Max 18 sign ups, see NOR for venue, and housing details.'],
+  ['FJs\nNo entry fee', 'FJs'],
+  ['Entry fee', null],
+  ['ENTRY BY INVITATION ONLY, 6 Teams - 3 boats per team', 'ENTRY BY INVITATION ONLY, 6 Teams - 3 boats per team'],
+  [null, null],
+])('withoutEntryFee leaves it out of %j', (notes, left) => {
+  expect(withoutEntryFee(notes)).toBe(left)
 })
 
 describe('unshout', () => {

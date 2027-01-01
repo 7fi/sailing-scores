@@ -6,7 +6,7 @@ import { sendConfirmation, setNotification, useNotificationSettings } from '~/se
 
 /**
  * Everything the site can tell someone, and whether it does: on their phone or other devices, and by email. Each switch is
- * saved as you change it. On the profile, and in the team hub for people who are in one.
+ * saved as you change it. In the settings, and in the team hub for people who are in one.
  */
 const me = useMe()
 const { data: settings } = await useNotificationSettings()
@@ -15,7 +15,7 @@ const { data: settings } = await useNotificationSettings()
 const inAHub = computed(() => me.value.hubs.length > 0)
 const ways = computed<Via[]>(() => [...(inAHub.value && me.value.pushKey ? ['push' as const] : []), ...(me.value.canEmail ? ['email' as const] : [])])
 const WAYS: Record<Via, string> = { push: 'Phone', email: 'Email' }
-const kinds = computed(() => PUSH_KINDS.filter((k) => isEmailKind(k) || ways.value.includes('push')))
+const kinds = computed(() => PUSH_KINDS.filter((k) => (isEmailKind(k) || ways.value.includes('push')) && (k !== 'feedback' || me.value.isAdmin)))
 const can = (via: Via, kind: PushKind) => via === 'push' || isEmailKind(kind)
 const isOn = (via: Via, kind: PushKind) => (via === 'push' ? settings.value!.choices.push.kinds[kind] : settings.value!.choices.email.kinds[kind as NotificationKind])
 
