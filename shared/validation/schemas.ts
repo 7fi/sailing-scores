@@ -9,7 +9,7 @@ import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate, weekday } from '../utils/calendar'
 import { MAX_CREWS, MAX_TEAMS, PLACE_PATTERN } from '../utils/lineup'
-import { DIVISION_GROUPS, FLEET_GROUPS, RACING_KINDS, WIND_GROUPS } from '../utils/sailorStats'
+import { DIVISION_GROUPS, RACING_KINDS, WIND_GROUPS } from '../utils/sailorStats'
 import {
   ATTENDANCE_MARKS, CHANNEL_LEVELS, COACH_NOTE_MAX, HUB_CAR_MODES, HUB_EVENT_KINDS, KEPT_FOLLOWS_MAX, MANAGER_ROLES, MAX_CAR_SEATS, MAX_DAYS_EARLY, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, PUSH_KINDS, REGATTA_TYPES,
   REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, STARTED_AS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS,
@@ -517,7 +517,6 @@ export const sailorStatsQuery = z.object({
   role: z.enum(PAIR_SEATS).optional().catch(undefined),
   division: z.enum(DIVISION_GROUPS).optional().catch(undefined),
   wind: z.enum(WIND_GROUPS).optional().catch(undefined),
-  fleet: z.enum(FLEET_GROUPS).optional().catch(undefined),
   venue: slug,
   partner: slug,
   opponent: slug,

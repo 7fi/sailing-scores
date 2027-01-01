@@ -14,12 +14,12 @@ export const MAY_SAIL_FOR = `(
   OR EXISTS(SELECT 1 FROM roster_entries re WHERE re.sailor_id = s.id AND re.team_id = e.team_id AND re.season_id = r.season_id))`
 
 /**
- * A sailor's current and recent regattas for their profile. Current is the home page's two
+ * A sailor's current regattas and the latest before them, for their profile. Current is the home page's two
  * weeks (last or this weekend, and the next): regattas they're in the RP for, and ones their
  * team is entered in without having posted sailors yet, which is how most regattas look
  * before racing. Undefined when the slug isn't a sailor.
  */
-export async function sailorRacing(slug: string, today: string, recentCount = 4): Promise<SailorRacing | undefined> {
+export async function sailorRacing(slug: string, today: string): Promise<SailorRacing | undefined> {
   const sailor = await queryOne<{ id: number }>('SELECT id FROM sailors WHERE slug = ?', [slug])
   if (!sailor) return undefined
   const [first, second] = homeWeeks(today)
@@ -41,18 +41,17 @@ export async function sailorRacing(slug: string, today: string, recentCount = 4)
     ),
   ])
   const current = [...new Set([...sailed, ...entered].map((r) => r.id))]
-  const recent = await query<{ id: number }>(
+  const latest = await queryOne<{ id: number }>(
     `SELECT e.regatta_id AS id FROM rp_entries rp
        JOIN entries e ON e.id = rp.entry_id JOIN regattas r ON r.id = e.regatta_id
       WHERE rp.sailor_id = ? AND r.start_date <= ? ${current.length ? 'AND e.regatta_id NOT IN (?)' : ''}
       GROUP BY e.regatta_id
       ORDER BY MAX(r.start_date) DESC
-      LIMIT ?`,
-    current.length ? [sailor.id, today, current, recentCount] : [sailor.id, today, recentCount],
+      LIMIT 1`,
+    current.length ? [sailor.id, today, current] : [sailor.id, today],
   )
 
-  const ids = [...current, ...recent.map((r) => r.id)]
-  const summaries = await summariesByIds(ids)
+  const summaries = await summariesByIds(latest ? [...current, latest.id] : current)
   const teamSlugs = (id: number) => entered.filter((r) => r.id === id).map((r) => r.team_slug)
   const build = async (id: number, isCurrent: boolean) => {
     const summary = summaries.get(id)!
@@ -63,16 +62,15 @@ export async function sailorRacing(slug: string, today: string, recentCount = 4)
       when: isCurrent ? regattaWhen(summary, [first, second]) : null,
     })
   }
-  const [cur, rec] = await Promise.all([
-    Promise.all(current.map((id) => build(id, true))),
-    Promise.all(recent.map((r) => build(r.id, false))),
-  ])
+  // One in those weeks that's over already is the latest they sailed.
+  const over = current.some((id) => summaries.get(id)!.status === 'final')
+  const [cur, before] = await Promise.all([Promise.all(current.map((id) => build(id, true))), latest && !over ? build(latest.id, false) : null])
   const order = (w: string | null) => (w === 'Racing now' ? 0 : 1)
   return {
     weeks: [first.label, second.label],
     current: cur
       .filter((r) => r != null)
       .sort((a, b) => order(a.when) - order(b.when) || a.regatta.startDate.localeCompare(b.regatta.startDate)),
-    recent: rec.filter((r) => r != null),
+    latest: before ?? null,
   }
 }

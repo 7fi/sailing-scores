@@ -41,17 +41,17 @@ const year = (y: number | null) => (y ? `'${String(y).slice(2)}` : '')
 <template>
   <div>
     <p v-if="!rp.length" class="text-slate-500">No record of participation entered yet.</p>
-    <!-- Narrow screens: a card per team, one line per division. -->
-    <ul v-if="rp.length" class="grid gap-2 md:grid-cols-2 xl:hidden">
+    <!-- Narrow screens: a card per team, one line per division, all with names in the same places so that they read down the page. -->
+    <ul v-if="rp.length" class="max-w-2xl space-y-2 xl:hidden">
       <li v-for="row in rows" :key="row.standing.entryId" class="min-w-0 rounded border border-slate-200 bg-surface text-[13px] leading-5">
         <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-2 py-1">
           <span class="w-5 text-right font-semibold tabular-nums">{{ row.standing.position ?? '–' }}</span>
           <EntryLink :team="row.standing.team" :name="row.standing.entryName" :sailor="row.standing.sailor" />
         </div>
-        <table class="w-full">
+        <table class="w-full table-fixed">
           <thead class="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
             <tr>
-              <th v-if="multi" scope="col" class="w-8 px-2 pt-1 text-left"><span class="sr-only">Division</span></th>
+              <th v-if="multi" scope="col" class="w-9 px-2 pt-1 text-left"><span class="sr-only">Division</span></th>
               <th scope="col" class="px-2 pt-1 text-left font-medium normal-case">Skipper</th>
               <th v-if="hasCrew" scope="col" class="px-2 pt-1 text-left font-medium normal-case">Crew</th>
             </tr>

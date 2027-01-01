@@ -488,8 +488,8 @@ export interface SailorRacing {
   weeks: [string, string]
   /** Regattas in those weeks: racing now first, then by date. */
   current: SailorRegatta[]
-  /** The latest regattas sailed before those. */
-  recent: SailorRegatta[]
+  /** The one sailed before those, unless one of them is over. */
+  latest: SailorRegatta | null
 }
 
 export interface SearchResults {
@@ -901,7 +901,7 @@ export interface RankingGraph {
   found: boolean
 }
 
-/** Where a team or sailor stands on one list, now (or on a past day asked for) and in every ranking they've been in. */
+/** Where a team stands on one list, now (or on a past day asked for) and in the years before. */
 export interface RankingRecord {
   list: RankingList
   /** Null when they weren't ranked then. */

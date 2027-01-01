@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SailorStats } from '~~/shared/types/api'
-import { STAT_DIMENSIONS } from '~~/shared/utils/sailorStats'
+import { STAT_FILTERS } from '~~/shared/utils/sailorStats'
 import { recordText } from '~~/shared/utils/teamRacing'
 
 /**
@@ -11,7 +11,7 @@ const props = defineProps<{ stats: SailorStats }>()
 const route = useRoute()
 
 /** Changing the kind of racing keeps the season and drops the rest, which may mean nothing there. */
-const others = Object.fromEntries(STAT_DIMENSIONS.filter((d) => d !== 'season').map((d) => [d, undefined]))
+const others = Object.fromEntries(STAT_FILTERS.filter((d) => d !== 'season').map((d) => [d, undefined]))
 const tabs = computed(() =>
   props.stats.kinds.map(({ kind, total }, i) => ({
     kind,

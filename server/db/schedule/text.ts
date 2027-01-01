@@ -44,6 +44,24 @@ export function cleanNotes(...parts: (string | null | undefined)[]): string | nu
   return [...new Set(lines)].join('\n').slice(0, 2000) || null
 }
 
+/** "$35 entry fee", "No entry fee", "Pay Entry Fee", or "$300 entry includes dinner" with what it includes. */
+const ENTRY_FEE = /(?:\b(?:no|pay)\s+)?(?:\$\d+\s+)?\bentry fees?\b|\$\d+ entry\b[^.\n]*/gi
+
+/** Notes without what it costs to enter, which is for whoever pays and not for a regatta's page. Null if nothing's left. */
+export function withoutEntryFee(notes: string | null): string | null {
+  const lines = (notes ?? '').split('\n').map((line) => {
+    if (line.search(ENTRY_FEE) < 0) return line
+    // What's left of a list, "NOR for entry fee, venue and housing", and of points between slashes, dashes or periods.
+    return line
+      .replace(ENTRY_FEE, '\0')
+      .replace(/\0,\s*/g, '')
+      .replace(/\s*[/–-]\s*\0(?=\s*(?:[/–.-]|$))|(?<=^|\.\s)\0\s*[/–.-]\s*/g, '')
+      .replace(/\s*\0\s*/g, ' ')
+      .replace(/^[\s,;:.–-]+|[\s,;:–-]+$/g, '')
+  })
+  return lines.filter((line) => /[a-z0-9]/i.test(line)).join('\n') || null
+}
+
 // ---------------------------------------------------------------- dates
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']

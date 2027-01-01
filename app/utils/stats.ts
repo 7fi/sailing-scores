@@ -1,28 +1,26 @@
 import type { SailorStatsGroup } from '~~/shared/types/api'
 import { seasonName } from '~~/shared/utils/format'
-import { FLEET_LIMITS, WIND_LIMITS, type FleetGroup, type RacingKind, type StatDimension, type WindGroup } from '~~/shared/utils/sailorStats'
+import { FLEET_LIMITS, WIND_LIMITS, type FleetGroup, type RacingKind, type StatDimension, type StatFilter, type WindGroup } from '~~/shared/utils/sailorStats'
 
 /** What the stats pages call things. */
 
 export const racingKinds: Record<RacingKind, string> = { fleet: 'Fleet racing', singlehanded: 'Singlehanded', team: 'Team racing' }
 
-export const statHeadings: Record<StatDimension, string> = {
+export const statHeadings: Record<StatFilter, string> = {
   season: 'Season',
   role: 'Role',
   division: 'Division',
   wind: 'Wind',
-  fleet: 'Boats in the race',
   venue: 'Venue',
   partner: 'Partner',
   opponent: 'Opponent',
 }
 /** The choice of not choosing, in a menu. */
-export const statAnything: Record<StatDimension, string> = {
+export const statAnything: Record<StatFilter, string> = {
   season: 'All seasons',
   role: 'Skipper and crew',
   division: 'All divisions',
   wind: 'Any wind',
-  fleet: 'Any number of boats',
   venue: 'All venues',
   partner: 'All partners',
   opponent: 'All opponents',

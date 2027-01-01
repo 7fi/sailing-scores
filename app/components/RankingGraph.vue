@@ -11,7 +11,10 @@ import { useRankingGraph } from '~/services/rankings'
 /**
  * A ranking over time: a line for everyone from week to week, 1st at the top, with their names where the lines end,
  * on the day shown. It has the top 50, or more with `top`. With `find` (rankingKey) it has them and the 10 above and
- * below. Going back further than a year, it has fewer of the rankings (graphDays). The regatta page's race by race chart (RaceProgressChart) works the same way.
+ * below. Going back further than a year, it has fewer of the rankings (graphDays).
+ *
+ * All the lines at once can't be followed, so one stands out and the rest are barely there: the first at the end, until
+ * another is pointed at. A click keeps one, as does looking for it, and then another can be pointed at next to it.
  */
 const props = defineProps<{
   list: RankingList
@@ -47,7 +50,7 @@ const yearsChoices = computed(() => [
 ])
 const EVERY: Record<GraphYears, string> = { 1: 'Every week.', 4: 'The last rankings of each month.', all: 'The last rankings of each season. Hardly anyone raced in fall 2020.' }
 const days = computed(() => graph.value?.days ?? [])
-const last = computed(() => days.value.length - 1)
+const end = computed(() => days.value.length - 1)
 const from = computed(() => graph.value?.from ?? 1)
 const to = computed(() => graph.value?.to ?? 1)
 const shows = (place: number | null): place is number => place != null && place >= from.value && place <= to.value
@@ -97,15 +100,15 @@ const months = computed(() => {
 
 const lines = computed(() =>
   (graph.value?.lines ?? []).map((line) => {
-    const end = placeOn(line, last.value)
+    const at = placeOn(line, end.value)
     return {
       line,
       key: rankingKey(line),
       name: nameOf(line),
-      end,
+      end: at,
       /** By where they end up, so that whoever ends up next to each other never looks alike. Gray if that's not on the graph. */
-      color: shows(end) ? teamColor(end - 1) : 'var(--color-slate-400)',
-      named: shows(end),
+      color: shows(at) ? teamColor(at - 1) : 'var(--color-slate-500)',
+      named: shows(at),
       // One ranking on its own is a line to itself, which draws a dot.
       path: stretches(line)
         .map((s) => `M${[...s, ...(s.length === 1 ? s : [])].map((p) => `${x(p.i)},${y(p.place)}`).join('L')}`)
@@ -127,23 +130,28 @@ const labels = computed(() =>
 // ---------------------------------------------------------------- interaction
 const hover = shallowRef<{ key: string; i: number } | null>(null)
 const labelHover = ref<string | null>(null)
-const pinned = ref<string | null>(null)
+const pointed = computed(() => hover.value?.key ?? labelHover.value)
+/** The one that was pointed at last stays up. Without a name at its end there'd be no telling who it is. */
+const last = ref<string | null>(null)
+watch(pointed, (key) => key && byKey.value.get(key)?.named && (last.value = key))
+const lookedFor = () => (graph.value?.found ? props.find : null)
+const kept = ref(lookedFor())
+let found = props.find
 watch(graph, () => {
   hover.value = null
-  if (pinned.value && !byKey.value.has(pinned.value)) pinned.value = null
+  if (found !== props.find || (kept.value && !byKey.value.has(kept.value))) kept.value = lookedFor()
+  found = props.find
 })
-watch(() => props.find, () => (pinned.value = null))
-const pointed = computed(() => hover.value?.key ?? labelHover.value)
-/** Drawn over the others: the one looked for or clicked, and the one pointed at. */
-const front = computed(() => [...new Set([pinned.value ?? (graph.value?.found ? props.find : null), pointed.value])].flatMap((key) => byKey.value.get(key ?? '') ?? []))
-/** The others fade while one is picked out, and less so around the one looked for. */
-const faded = computed(() => !!(pointed.value || pinned.value))
-const rest = computed(() => (faded.value ? 0.13 : front.value.length ? 0.5 : 1))
+/** Drawn over the others: the one kept and the one pointed at, or else just one. */
+const front = computed(() => {
+  const keys = kept.value ? [kept.value, pointed.value] : [pointed.value ?? (byKey.value.has(last.value ?? '') ? last.value : labels.value[0]?.key)]
+  return [...new Set(keys)].flatMap((key) => byKey.value.get(key ?? '') ?? [])
+})
 const isFront = (l: { key: string }) => front.value.some((f) => f.key === l.key)
 
 function onPoint(e: PointerEvent) {
   const box = (e.currentTarget as SVGElement).ownerSVGElement!.getBoundingClientRect()
-  const i = Math.min(last.value, Math.max(0, Math.round((e.clientX - box.left - m.left) / step.value)))
+  const i = Math.min(end.value, Math.max(0, Math.round((e.clientX - box.left - m.left) / step.value)))
   const py = e.clientY - box.top
   let best: { key: string; away: number } | null = null
   for (const l of lines.value) {
@@ -156,9 +164,27 @@ function onPoint(e: PointerEvent) {
 }
 /** Lifting a finger counts as leaving too, but what it tapped should stay up. */
 const onLeave = (e: PointerEvent) => e.pointerType === 'mouse' && (hover.value = null)
-const pin = (key?: string) => (pinned.value = !key || pinned.value === key ? null : key)
+/** A finger can't point without tapping, so its first tap on someone only points at them, and another keeps them. */
+let firstTap = false
+function onTap(e: PointerEvent) {
+  const before = front.value
+  onPoint(e)
+  firstTap = e.pointerType !== 'mouse' && !before.some((l) => l.key === hover.value?.key)
+}
+function onTapName(e: PointerEvent, key: string) {
+  firstTap = e.pointerType !== 'mouse' && !front.value.some((l) => l.key === key)
+  hover.value = null
+  labelHover.value = key
+}
+function onEnterName(e: PointerEvent, key: string | null) {
+  if (e.pointerType === 'mouse') labelHover.value = key
+}
+function keep(key?: string) {
+  if (key && !firstTap) kept.value = kept.value === key ? null : key
+  firstTap = false
+}
 function onDocPointerDown(e: PointerEvent) {
-  if (!root.value?.contains(e.target as Node)) hover.value = null
+  if (!root.value?.contains(e.target as Node)) hover.value = labelHover.value = null
 }
 onMounted(() => document.addEventListener('pointerdown', onDocPointerDown))
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointerDown))
@@ -187,7 +213,6 @@ const tip = computed(() => {
     },
   }
 })
-const gray = computed(() => lines.value.some((l) => !l.named))
 const summary = computed(() => {
   const top = labels.value.slice(0, 3).map((l) => `${ordinal(l.end!)} ${fullName(l.line)}`)
   return days.value.length ? `Places from ${dateRange(days.value[0]!, days.value[0]!, true)} to ${dateRange(days.value.at(-1)!, days.value.at(-1)!, true)}. At the end: ${top.join(', ')}.` : ''
@@ -203,8 +228,7 @@ const dots = (l: Line) => l.line.places.flatMap((place, k) => (place != null && 
       <div class="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
         <ToggleLinks label="How far back" :choices="yearsChoices" />
         <p class="min-w-60 flex-1 text-[13px] text-slate-600">
-          {{ EVERY[years] }} Point at a line to see whose it is, or click it to keep it in front.
-          <template v-if="gray">Gray lines {{ graph.of > to ? `left the top ${to}${inList}` : 'are no longer ranked' }}.</template>
+          {{ EVERY[years] }} Point at a line or a name to see how they did. Click it to keep it, and compare others with it.
         </p>
       </div>
       <div ref="root" class="relative overflow-hidden rounded border border-slate-200 bg-surface" :style="{ height: `${height}px` }">
@@ -225,12 +249,9 @@ const dots = (l: Line) => l.line.places.flatMap((place, k) => (place != null && 
           </template>
 
           <g fill="none" stroke-linejoin="round" stroke-linecap="round" :clip-path="`url(#${clip})`">
-            <!-- Gray ones first, under the rest. -->
-            <g :opacity="rest">
-              <template v-for="named in [false, true]" :key="`${named}`">
-                <template v-for="l in lines" :key="l.key">
-                  <path v-if="l.named === named && !isFront(l)" :d="l.path" :stroke="l.color" :stroke-width="named ? 2 : 1.25" :opacity="named ? 1 : 0.6" />
-                </template>
+            <g stroke-width="1.5" opacity="0.15">
+              <template v-for="l in lines" :key="l.key">
+                <path v-if="!isFront(l)" :d="l.path" :stroke="l.color" />
               </template>
             </g>
             <g v-for="l in front" :key="l.key" :stroke="l.color">
@@ -254,7 +275,7 @@ const dots = (l: Line) => l.line.places.flatMap((place, k) => (place != null && 
             :d="`M${right + 3},${l.target}L${right + 13},${l.at}`"
             fill="none"
             :stroke="l.color"
-            :opacity="isFront(l) ? 0.8 : 0.6 * rest"
+            :opacity="isFront(l) ? 0.8 : 0.15"
           />
 
           <!-- A little wider than the lines, so that the first and last days are easy to reach. -->
@@ -267,9 +288,9 @@ const dots = (l: Line) => l.line.places.flatMap((place, k) => (place != null && 
             class="cursor-pointer"
             style="touch-action: pan-y"
             @pointermove="onPoint"
-            @pointerdown="onPoint"
+            @pointerdown="onTap"
             @pointerleave="onLeave"
-            @click="pin(hover?.key)"
+            @click="keep(hover?.key)"
           />
         </svg>
 
@@ -279,17 +300,18 @@ const dots = (l: Line) => l.line.places.flatMap((place, k) => (place != null && 
           :key="l.key"
           type="button"
           class="absolute flex items-center gap-1 rounded-sm pr-1 text-left text-xs whitespace-nowrap"
-          :class="[faded && !isFront(l) ? 'text-slate-400' : 'text-slate-800', { 'bg-slate-100': isFront(l), 'font-semibold': l.key === (pinned ?? find) }]"
+          :class="[isFront(l) ? 'bg-slate-100 text-slate-900' : 'text-slate-600', { 'font-semibold': l.key === kept }]"
           :style="{ left: `${right + 14}px`, top: `${l.at - ROW / 2}px`, width: `${labelW}px`, height: `${ROW}px` }"
-          :aria-pressed="l.key === pinned"
+          :aria-pressed="l.key === kept"
           :title="fullName(l.line) + (l.line.sailors.length ? `, ${l.line.team.schoolName}` : '')"
-          @pointerenter="labelHover = l.key"
-          @pointerleave="labelHover = null"
+          @pointerenter="onEnterName($event, l.key)"
+          @pointerleave="onEnterName($event, null)"
+          @pointerdown="onTapName($event, l.key)"
           @focus="labelHover = l.key"
           @blur="labelHover = null"
-          @click="pin(l.key)"
+          @click="keep(l.key)"
         >
-          <span class="h-3 w-1 shrink-0 rounded-full" :style="{ background: l.color, opacity: faded && !isFront(l) ? 0.3 : 1 }" />
+          <span class="h-3 w-1 shrink-0 rounded-full" :style="{ background: l.color, opacity: isFront(l) ? 1 : 0.35 }" />
           <span class="shrink-0 text-right font-semibold tabular-nums" :class="to > 99 ? 'w-6' : 'w-4'">{{ l.end }}</span>
           <TeamBurgee :slug="l.line.team.slug" size="xs" />
           <span class="min-w-0 truncate">{{ l.name }}</span>

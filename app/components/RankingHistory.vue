@@ -4,7 +4,7 @@ import { dateRange, ordinal } from '~~/shared/utils/format'
 import { likelyWords, positionMarks, ratingText, type RankingList } from '~~/shared/utils/rankings'
 
 /**
- * A team's position in every ranking so far, 1st at the top, with the likely places shaded. The line breaks
+ * A team's position in the rankings of the last years, 1st at the top, with the likely places shaded. The line breaks
  * where they weren't ranked. Given the `day` the page is showing, it's marked, and a click picks another.
  * (A sailor's is SailorRatingChart.)
  */

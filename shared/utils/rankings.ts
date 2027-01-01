@@ -48,6 +48,31 @@ export const likelyText = (r: { best: number; worst: number }) => (r.best === r.
 /** The same in words: "3rd to 28th", or "1st". */
 export const likelyWords = (r: { best: number; worst: number }) => (r.best === r.worst ? ordinal(r.best) : `${ordinal(r.best)} to ${ordinal(r.worst)}`)
 
+/** How many years a team's page goes back in its rankings, which is about how long anyone sails for it. */
+const TEAM_YEARS = 4
+/** Nobody has been on a team for longer than this. Someone who seems to have been has a stray result of a namesake's. */
+export const LONGEST_ON_TEAM = 6
+
+const yearsBefore = (day: string, years: number) => `${Number(day.slice(0, 4)) - years}${day.slice(4)}`
+
+/**
+ * The days from which to which a team's page shows its rankings: the last 4 years, or since the one who has been on the
+ * team the longest joined it, if that's earlier. A page about a day before then has those of the years up to the end of
+ * that day's school year, so that it stays the same for every day picked in it. `joined` gives that first day on the
+ * team, of everyone on it in the school year of a day.
+ */
+export async function teamRankingYears(latest: string, shown: string, joined: (day: string) => Promise<string | null>): Promise<{ from: string; to: string }> {
+  const upTo = async (to: string) => {
+    const years = yearsBefore(to, TEAM_YEARS)
+    const first = await joined(to)
+    return { from: first && first < years ? first : years, to }
+  }
+  const now = await upTo(latest)
+  if (shown >= now.from) return now
+  const fall = Number(shown.slice(5, 7)) >= 8
+  return upTo(`${Number(shown.slice(0, 4)) + Number(fall)}-07-31`)
+}
+
 type Likely = { position: number; best: number; worst: number }
 
 /**
