@@ -18,7 +18,7 @@ self.addEventListener('push', (event) => {
  * to show something: Safari turns notifications off for sites that don't.
  */
 async function show(notice) {
-  if (!notice) return self.registration.showNotification('Team Hub', { body: 'Something new in your team hub.', data: { url: '/hub' } })
+  if (!notice) return self.registration.showNotification('CrowsNest', { body: 'Something new in your team hub.', data: { url: '/hub' } })
   const shown = await self.registration.getNotifications({ tag: notice.tag })
   const lines = new Map(notice.stack ? shown.flatMap((n) => n.data?.lines ?? []) : [])
   lines.set(notice.order, notice.body)
@@ -28,8 +28,8 @@ async function show(notice) {
     body: last.map(([, body]) => body).join('\n'),
     tag: notice.tag,
     renotify: true,
-    icon: '/hub-icons/icon-192.png',
-    badge: '/hub-icons/badge-96.png',
+    icon: '/icons/app-192.png',
+    badge: '/icons/badge-96.png',
     data: { url: notice.url, lines: last },
   })
   // On the app's icon, until the hub is open and puts the unread messages there ([team].vue).

@@ -25,7 +25,7 @@ export default defineNuxtConfig({
       accessKeyId: '', // NUXT_EMAIL_ACCESS_KEY_ID
       secretAccessKey: '', // NUXT_EMAIL_SECRET_ACCESS_KEY
       region: 'us-east-1', // NUXT_EMAIL_REGION, where the domain is verified in SES
-      from: '', // NUXT_EMAIL_FROM, e.g. Sailing Scores <notifications@example.com>
+      from: '', // NUXT_EMAIL_FROM, e.g. CrowsNest <notifications@example.com>
       apiUrl: '', // NUXT_EMAIL_API_URL, only to test against a stand-in; empty means SES in that region
       // NUXT_EMAIL_NOTIFICATIONS: 'true', 'false', or empty for automatic (on in production, off in development,
       // which may be connected to the real database and would answer for the real site).
@@ -39,7 +39,7 @@ export default defineNuxtConfig({
     // Decides what "today" and "this weekend" mean on the home page (NUXT_TIMEZONE).
     timezone: 'America/New_York',
     public: {
-      siteName: 'Sailing Scores',
+      siteName: 'CrowsNest',
     },
   },
   routeRules: {

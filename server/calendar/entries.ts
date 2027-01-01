@@ -7,7 +7,7 @@ import { isOff, reportLabel, standingLabel } from '../../shared/utils/schedule'
 import { momentIn } from '../../shared/utils/teamZone'
 import type { CalendarEntry, CalendarTime } from './ics'
 
-/** Never changes, not even when the site moves: programs know an event again by it. */
+/** Never changes, not even when the site moves or has another name: programs know an event again by it. */
 const uid = (kind: string, id: number) => `${kind}-${id}@sailing-scores`
 
 interface Context {

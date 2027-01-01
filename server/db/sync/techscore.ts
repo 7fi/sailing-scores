@@ -9,7 +9,7 @@ import { parse } from 'node-html-parser'
 import { TECHSCORE } from '../../../shared/utils/techscore'
 import { limiter } from './parallel'
 
-const USER_AGENT = process.env.SYNC_USER_AGENT || 'sailing-scores-sync/1.0'
+const USER_AGENT = process.env.SYNC_USER_AGENT || 'crowsnest-sync/1.0'
 
 export interface Validators {
   etag?: string

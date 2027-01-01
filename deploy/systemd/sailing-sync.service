@@ -2,7 +2,7 @@
 # A user unit: install in ~/.config/systemd/user/ (see "Keeping up with techscore" in the README).
 # Expects this repo at ~/sailing-scores, with a .env that has DATABASE_URL.
 [Unit]
-Description=Sync regattas from techscore into the sailing-scores database
+Description=Sync regattas from techscore into the CrowsNest database
 
 [Service]
 Type=oneshot
