@@ -875,6 +875,32 @@ export interface RankingPage {
   rows: RankingRow[]
 }
 
+/** One team, sailor or pair in a graph of the rankings. */
+export interface RankingLine {
+  team: TeamRef
+  /** As in RankingRow. */
+  sailors: SailorRef[]
+  /** Which of the graph's days `places` starts on. */
+  start: number
+  /** Their place on each day from then until the last they were ranked. Null where they weren't. */
+  places: (number | null)[]
+}
+
+/** Everyone's places on a ranking over time. With a conference, places in it. */
+export interface RankingGraph {
+  /** Oldest first. */
+  days: string[]
+  /** How many were ranked on the last day. */
+  of: number
+  /** The places to draw, from the top down. */
+  from: number
+  to: number
+  /** Best first on the last day, then those who weren't ranked by then. */
+  lines: RankingLine[]
+  /** Whether it's around the one looked for. False when they aren't on the list, and then it has the top. */
+  found: boolean
+}
+
 /** Where a team or sailor stands on one list, now (or on a past day asked for) and in every ranking they've been in. */
 export interface RankingRecord {
   list: RankingList

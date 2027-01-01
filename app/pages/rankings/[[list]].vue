@@ -3,6 +3,8 @@ import type { RankingRow } from '~~/shared/types/api'
 import { likelyWords, racesToBeRanked, type RankingList } from '~~/shared/utils/rankings'
 import { dateRange, ordinal } from '~~/shared/utils/format'
 import { rankingPreview } from '~~/shared/utils/linkPreview'
+import type { PickItem } from '~~/shared/utils/match'
+import { GRAPH_MOST, GRAPH_TOP, graphYears, rankingKey } from '~~/shared/utils/rankingGraph'
 import { useRanking } from '~/services/rankings'
 
 const TITLES: Record<string, string> = { teams: 'Team', skippers: 'Skipper', crews: 'Crew', pairs: 'Pair', singlehanded: 'Singlehanded' }
@@ -71,6 +73,25 @@ const matching = computed(() => {
 /** Long lists start with the top 100. `?all=1` shows the rest, and so does sorting, which could put anyone first. */
 const TOP = 100
 const shown = computed(() => (route.query.all === '1' || route.query.sort ? matching.value : matching.value.slice(0, TOP)))
+
+// ---------------------------------------------------------------- the graph (?view=graph)
+const graphed = computed(() => route.query.view === 'graph')
+const viewChoices = computed(() => [
+  { label: 'Table', query: { view: undefined }, picked: !graphed.value },
+  { label: 'Graph', query: { view: 'graph' }, picked: graphed.value },
+])
+const top = computed(() => Math.min(GRAPH_MOST, Math.max(GRAPH_TOP, Math.trunc(Number(route.query.top)) || 0)))
+/** Who the graph is around. */
+const find = computed({
+  get: () => (typeof route.query.find === 'string' ? route.query.find : null),
+  set: (key) => navigateTo({ query: { ...route.query, find: key || undefined } }, { replace: true }),
+})
+const findItems = computed((): PickItem<string>[] => {
+  const rows = (data.value?.rows ?? []).filter((r) => !conference.value || r.conference === conference.value)
+  const place = (r: RankingRow) => ordinal(conference.value ? r.conferencePosition : r.position)
+  if (tab.value === 'teams') return teamPickItems(rows.map((r) => ({ ...r.team, conference: place(r) })), (t) => t.slug)
+  return rows.map((r) => ({ value: rankingKey(r), label: nameOf(r), detail: place(r), keywords: r.team.schoolName, burgee: r.team.slug }))
+})
 </script>
 
 <template>
@@ -84,22 +105,33 @@ const shown = computed(() => (route.query.all === '1' || route.query.sort ? matc
           <ToggleLinks label="Open or women's" :choices="womenChoices" />
         </template>
         <ToggleLinks class="max-sm:order-last" label="Conference" :choices="conferenceChoices" />
-        <label class="min-w-32 flex-1 sm:max-w-56">
+        <SearchSelect
+          v-if="graphed"
+          v-model="find"
+          class="min-w-32 flex-1 sm:max-w-56"
+          :items="findItems"
+          :label="tab === 'teams' ? 'Find a team' : 'Find a sailor'"
+          :placeholder="tab === 'teams' ? 'Find a team…' : 'Find a sailor…'"
+          clearable
+        />
+        <label v-else class="min-w-32 flex-1 sm:max-w-56">
           <span class="sr-only">Filter</span>
           <input v-model="filter" type="search" :placeholder="tab === 'teams' ? 'Filter teams…' : 'Filter sailors or teams…'" class="input w-full" />
         </label>
+        <ToggleLinks class="sm:ml-auto" label="Table or graph" :choices="viewChoices" />
       </div>
       <p class="mb-1.5 text-[13px] text-slate-600">
         {{ about[list] }}
-        <template v-if="list !== 'crews'">100 points ahead means winning about 64% of the time.</template>
-        <template v-if="data.previousDay"> +/− is since {{ dateRange(data.previousDay, data.previousDay) }}.</template>
-        <template v-if="example">
+        <template v-if="list !== 'crews' && !graphed">100 points ahead means winning about 64% of the time.</template>
+        <template v-if="data.previousDay && !graphed"> +/− is since {{ dateRange(data.previousDay, data.previousDay) }}.</template>
+        <template v-if="example && !graphed">
           Results can't settle the exact order: {{ nameOf(example) }} {{ example.sailors.length > 1 ? 'are' : 'is' }} ranked {{ ordinal(example.position) }}, with an
           80% chance of belonging somewhere from {{ likelyWords(example) }}. <span class="hidden sm:inline">The dot is where they're ranked. A longer line means we're less sure, and it reaches further to the side where more {{ tab === 'teams' || tab === 'pairs' ? tab : 'sailors' }} are rated close by.</span>
         </template>
       </p>
-      <RankingTable :list="list" :rows="shown" :all="data.rows" :conference="conference" :previous-day="data.previousDay" />
-      <p v-if="matching.length > shown.length" class="mt-1.5 text-[13px] text-slate-600">
+      <RankingGraph v-if="graphed" :list="list" :day="asked" :first-day="data.days[0]!" :years="graphYears(list, route.query.years)" :conference="conference" :find="find" :top="top" />
+      <RankingTable v-else :list="list" :rows="shown" :all="data.rows" :conference="conference" :previous-day="data.previousDay" />
+      <p v-if="!graphed && matching.length > shown.length" class="mt-1.5 text-[13px] text-slate-600">
         The top {{ TOP }} of {{ matching.length }}.
         <NuxtLink :to="{ query: { ...route.query, all: '1' } }" replace>Show all</NuxtLink>
       </p>
