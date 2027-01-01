@@ -725,6 +725,23 @@ A job inside the site's server works them out every 5 minutes from what the data
 
 A MySQL lock keeps two servers from running the job at once.
 
+## Visits
+
+Visits are counted with [PostHog](https://posthog.com), without saying who came. What may be counted is a promise on `/privacy` ("Counting visits") and in the one-line notice, so change those first if you change this.
+
+| Variable | |
+|---|---|
+| `NUXT_PUBLIC_POSTHOG_KEY` | The project's token (Settings > Project). It's public. Without it nothing is counted and no cookie is set. |
+| `NUXT_PUBLIC_POSTHOG_HOST` | `https://us.i.posthog.com`, or `https://eu.i.posthog.com` for a project in the EU. |
+
+In the project's settings, set **IP data capture** to discard, because the privacy page says the address isn't kept. The city and country are still worked out.
+
+- **Who.** The server gives each browser a random number in the `visitor` cookie (`server/middleware/visitor.ts`). It's set by the server because Safari deletes cookies that scripts set after a week. It lasts a year and is never connected to an account.
+- **What's sent** is a list in `shared/utils/visits.ts`, and everything else PostHog's script collects is taken out before it leaves the browser. Addresses go without what follows the `?`. In the hub, under `/manage` and in `/admin` only the kind of page is sent (`/hub/:team/chat/:channel`), so a new private page somewhere else has to be added to `isPrivate`.
+- **In PostHog** pages are `$pageview` with the address in `$pathname` and the kind of page in `page_kind`, which is the one to group by to see what people use. `countUse` counts what has no page of its own. Autocapture, recordings and person profiles are off in the code, whatever the project's settings say.
+- **Who isn't counted:** site admins while they're logged in, browsers that send Global Privacy Control or Do Not Track, and those where someone switched it off on `/privacy` (the cookie then says `off`). Many ad blockers block PostHog, so the real numbers are higher.
+- **The old crowsnest** at crowsnest.club knows who people are and sets PostHog's own cookie for the whole domain. This site never reads it, even with the same project: see `persistence` in `useVisits.ts`. In a shared project, filter by `$host`.
+
 ## Rankings
 
 `npm run rankings` ranks teams, skippers, crews, skipper-crew pairs and singlehanded sailors by strength from the last 4.5 years of results, with separate team racing lists. It's written in Python and explained in [ratings/README.md](ratings/README.md): how it works, how accurate it is, how to set it up and how to read the code. The site shows whatever has been saved. To start:

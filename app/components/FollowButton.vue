@@ -46,6 +46,7 @@ async function toggle() {
     if (refused === 'full') return fail(`Without an account you can follow ${KEPT_FOLLOWS_MAX} sailors.`, true)
     if (refused) return fail("Your browser won't let this site keep a list, so following needs an account.", true)
   }
+  if (on) countUse('followed a sailor')
   emit('changed')
 }
 </script>
