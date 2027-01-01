@@ -40,8 +40,8 @@ export interface HubLineupDraft extends HubLineup {
   earlier: { regattaId: number; title: string; startDate: string; endDate: string }[]
   /** The regatta is over, so its lineup stays as it was. */
   over: boolean
-  /** Whether the site sends emails, so that publishing tells people. */
-  emails: boolean
+  /** Whether the site sends notifications, so that publishing tells people. */
+  tells: boolean
 }
 export type LineupSize = 'teams' | 'divisions' | 'crews'
 

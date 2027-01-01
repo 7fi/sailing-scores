@@ -1,6 +1,6 @@
 /** A team's private hub: chat, events, and the live updates while it's open. */
 import type {
-  Hub, HubAttendance, HubEarlierCars, HubEvent, HubEventDetails, HubMessage, HubMessagePage, HubPerson, HubRegattaOption, HubRides, HubStreamEvent, RsvpAnswer,
+  ChannelLevel, Hub, HubAttendance, HubChannel, HubEarlierCars, HubEvent, HubEventDetails, HubMessage, HubMessagePage, HubPerson, HubRegattaOption, HubRides, HubStreamEvent, RsvpAnswer,
 } from '~~/shared/types/hub'
 import type { HubLineupDraft, HubSeason, HubTodo, HubWeekends } from '~~/shared/types/lineup'
 import type { Pair } from '~~/shared/utils/pairs'
@@ -82,7 +82,10 @@ export const updateChannel = (team: string, id: number, body: HubChannelInput) =
 export const setChannelArchived = (team: string, id: number, archived: boolean) =>
   $fetch(`${channelPath(team, id)}/archived`, { method: 'PUT', body: { archived } })
 
-/** Who is in a private channel. */
+/** One channel, for an event's chat that isn't listed yet. */
+export const fetchChannel = (team: string, id: number) => $fetch<HubChannel>(channelPath(team, id))
+
+/** Who can read a channel. */
 export const fetchChannelPeople = (team: string, id: number) => $fetch<{ people: HubPerson[] }>(`${channelPath(team, id)}/people`)
 
 /** The latest messages, or the ones before a message. */
@@ -207,6 +210,6 @@ export const fetchEarlierCars = (team: string, id: number) => $fetch<{ events: H
 export const copyCars = (team: string, id: number, from: number, people: boolean) =>
   $fetch<{ rides: HubRides; added: number; left: string[] }>(`${eventPath(team, id)}/cars/copy`, { method: 'POST', body: { from, people } })
 
-/** Whether this user's devices stay quiet about a channel. */
-export const setChannelMuted = (team: string, id: number, muted: boolean) =>
-  $fetch(`${channelPath(team, id)}/muted`, { method: 'PUT', body: { muted } })
+/** What this user's devices say about a channel. */
+export const setChannelLevel = (team: string, id: number, level: ChannelLevel) =>
+  $fetch(`${channelPath(team, id)}/level`, { method: 'PUT', body: { level } })

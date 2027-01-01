@@ -3,12 +3,13 @@ import { EVERY_MINUTES } from '../notifications/rules'
 
 const EVERY_MS = EVERY_MINUTES * 60_000
 
-/** Runs the notification job inside the site's server, every 5 minutes, on servers that send notifications. */
+/** Runs the notification job inside the site's server, every 5 minutes, on servers that send notifications by email or to devices. */
 export default defineNitroPlugin((nitro) => {
   const config = useRuntimeConfig()
   const missing = missingEmailSettings()
   if (missing.length) console.warn(`Email is off. Only some of its settings are there; missing: ${missing.join(', ')}.`)
-  if (!notificationsOn()) return
+  const [emails, devices] = [notificationsOn(), !!pushKey()]
+  if (!emails && !devices) return
 
   let running = false
   async function run() {
@@ -20,7 +21,8 @@ export default defineNitroPlugin((nitro) => {
         site: siteUrl(),
         siteName: config.public.siteName,
         secret: config.betterAuthSecret,
-        send: sendEmail,
+        send: emails ? sendEmail : null,
+        push: devices ? pushTo : null,
       })
       if (sent || failed) console.log(`Notifications: ${sent} sent${failed ? `, ${failed} failed` : ''}`)
     } catch (err) {

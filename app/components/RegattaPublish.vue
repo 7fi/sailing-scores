@@ -25,7 +25,7 @@ const waits = computed(() => props.event.planning || props.plan.changed)
 const news = computed(() => {
   const roster = props.event.planning ? props.event.roster : []
   const people = [...new Map([...Object.values(props.plan.changes).flat(), ...roster].map((p) => [p.key, p])).values()].filter((p) => p.userId !== me.value.user?.id)
-  return { emailed: people.filter((p) => p.userId), others: people.filter((p) => !p.userId) }
+  return { told: people.filter((p) => p.userId), others: people.filter((p) => !p.userId) }
 })
 /** Names while there are few enough to read. */
 const who = (people: HubPerson[]) => (people.length > 6 ? `${people.length} people` : nameList(people.map((p) => p.name)))
@@ -41,7 +41,7 @@ async function publish() {
 </script>
 
 <template>
-  <section v-if="plan.draft && waits" class="rounded border border-slate-300 bg-surface px-2 py-1.5 text-[13px] leading-5" aria-label="Publishing">
+  <section v-if="plan.draft && waits" class="rounded border border-slate-300 bg-surface px-2 py-1.5 text-ui leading-5" aria-label="Publishing">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       <p class="min-w-60 flex-1">
         <template v-if="event.planning">
@@ -52,8 +52,8 @@ async function publish() {
       </p>
       <button type="button" class="btn btn-primary max-sm:h-9" :disabled="!ready || plan.publishing || plan.saving" @click="publish">{{ label }}</button>
     </div>
-    <p v-if="ready && (news.emailed.length || news.others.length)" class="text-xs text-slate-600">
-      <template v-if="plan.draft.emails && news.emailed.length">Publishing emails {{ who(news.emailed) }}, unless they've turned that off.{{ ' ' }}</template>
+    <p v-if="ready && (news.told.length || news.others.length)" class="text-xs text-slate-600">
+      <template v-if="plan.draft.tells && news.told.length">Publishing tells {{ who(news.told) }}, unless they've turned that off.{{ ' ' }}</template>
       <template v-if="news.others.length">{{ who(news.others) }} {{ news.others.length === 1 ? 'has' : 'have' }} no account here, so tell them yourself.</template>
     </p>
     <FormErrors :errors="plan.publishErrors" class="mt-1" />

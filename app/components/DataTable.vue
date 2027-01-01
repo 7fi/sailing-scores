@@ -89,7 +89,7 @@ const alignClass = (col: Column<T>) =>
 
 <template>
   <div class="max-w-full overflow-x-auto rounded border border-slate-200 bg-surface" :class="{ 'inline-block': fit }">
-    <table class="leading-5" :class="[fit ? 'w-auto' : 'min-w-full', comfortable ? 'text-sm' : 'text-[13px]']">
+    <table class="leading-5" :class="[fit ? 'w-auto' : 'min-w-full', comfortable ? 'text-sm' : 'text-ui']">
       <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
         <tr>
           <th

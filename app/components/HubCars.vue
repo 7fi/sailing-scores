@@ -138,7 +138,7 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
       <span v-if="rides.cars.length" class="font-normal normal-case">{{ free }} {{ free === 1 ? 'seat' : 'seats' }} left<template v-if="waiting.length">, {{ waiting.length }} still {{ waiting.length === 1 ? 'needs' : 'need' }} one</template></span>
     </SectionHeading>
 
-    <div v-if="myself && !over && !off" class="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-[13px]">
+    <div v-if="myself && !over && !off" class="mb-1.5 flex flex-wrap items-baseline gap-x-2 text-ui">
       <template v-if="myCar">
         <p>
           You {{ drivesMine ? 'drive' : 'ride in' }} <span class="font-semibold">{{ drivesMine && myCar.owner?.key === myself.key ? 'your car' : carTitle(myCar) }}</span
@@ -157,7 +157,7 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
 
     <div class="grid items-start gap-x-6 gap-y-3" :class="{ 'sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]': !off }">
       <div class="min-w-0">
-        <ul v-if="rides.cars.length || editing === 'new'" class="divide-y divide-slate-200 rounded border border-slate-200 bg-surface text-[13px] leading-5">
+        <ul v-if="rides.cars.length || editing === 'new'" class="divide-y divide-slate-200 rounded border border-slate-200 bg-surface text-ui leading-5">
           <li
             v-for="car in rides.cars"
             :key="car.id"
@@ -236,13 +236,13 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
           </li>
           <li v-if="editing === 'new'"><HubCarForm :event="event" :roster="roster" :coming="coming" @saved="saved" @cancel="editing = null" /></li>
         </ul>
-        <p v-else class="text-[13px] text-slate-500">No cars yet.</p>
+        <p v-else class="text-ui text-slate-500">No cars yet.</p>
 
         <div v-if="!over && editing !== 'new'" class="mt-1.5 flex flex-wrap items-center gap-1.5">
           <button v-if="hub.manager || (myself && !ownsCar)" type="button" class="btn" @click="editing = 'new'">{{ hub.manager ? 'Add a car' : 'Add my car' }}</button>
           <button v-if="hub.manager && !earlier" type="button" class="btn" :disabled="action.pending.value" @click="startCopying">Copy from an earlier event</button>
         </div>
-        <form v-if="earlier" class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]" @submit.prevent="copy">
+        <form v-if="earlier" class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-ui" @submit.prevent="copy">
           <template v-if="earlier.length">
             <select v-model="copying.from" class="input max-w-full" aria-label="Event to copy the cars of">
               <option v-for="e in earlier" :key="e.id" :value="e.id">{{ e.title }}, {{ eventDates(e) }} ({{ e.cars }} {{ e.cars === 1 ? 'car' : 'cars' }})</option>
@@ -255,15 +255,15 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
             <button type="button" class="btn" @click="earlier = null">Cancel</button>
           </span>
         </form>
-        <p v-if="copied" role="status" class="mt-1 text-[13px]">{{ copied }}</p>
+        <p v-if="copied" role="status" class="mt-1 text-ui">{{ copied }}</p>
         <FormErrors :errors="action.errors.value" class="mt-1" />
         <p v-if="!off" class="mt-1 text-xs text-slate-500">
           {{ picks ? 'Everyone picks their own seat.' : "The team's managers decide who rides where." }}
-          <template v-if="canMove">Drag people between the cars and the lists, or click a name and then a place.</template>
+          <template v-if="canMove"><span class="pointer-coarse:hidden">Drag people between the cars and the lists, or click</span><span class="hidden pointer-coarse:inline">Tap</span> a name and then a place.</template>
         </p>
       </div>
 
-      <div v-if="!off" class="min-w-0 space-y-1.5 text-[13px] leading-5">
+      <div v-if="!off" class="min-w-0 space-y-1.5 text-ui leading-5">
         <div
           v-for="g in [
             { key: 'none', label: 'No seat yet', people: waiting },
@@ -303,12 +303,12 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
     <!-- The name under the pointer while dragging. -->
     <div
       v-if="held && dragging"
-      class="pointer-events-none fixed z-[1200] rounded border border-navy-500 bg-surface px-2 py-0.5 text-[13px] shadow-md"
+      class="pointer-events-none fixed z-[1200] rounded border border-navy-500 bg-surface px-2 py-0.5 text-ui shadow-md"
       :style="{ left: `${at.x + 10}px`, top: `${at.y - 12}px` }"
     >
       {{ held.name }}
     </div>
-    <p v-else-if="held" role="status" class="fixed inset-x-0 bottom-0 z-[1200] border-t border-brand-strong bg-brand px-3 py-1.5 text-center text-[13px] text-white">
+    <p v-else-if="held" role="status" class="fixed inset-x-0 bottom-0 z-[1200] flex min-h-[var(--tabs)] flex-wrap items-center justify-center border-t border-brand-strong bg-brand px-3 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-center text-ui text-white">
       Choose a car for {{ held.name }}. <button type="button" class="ml-2 underline" @click="cancel">Cancel</button>
     </p>
   </section>

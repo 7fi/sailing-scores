@@ -57,13 +57,13 @@ const unanswered = computed(() => weekends.value.filter((w) => !w.answer).length
 <template>
   <div class="max-w-2xl">
     <h2 class="text-lg font-bold tracking-tight">{{ title }}</h2>
-    <p class="mb-2 text-[13px] text-slate-600">
+    <p class="mb-2 text-ui text-slate-600">
       Tick the ones {{ own ? "you" : 'they' }} can't sail, and save. The rest count as free.
       The team's coaches, captains and managers see this and the reasons. {{ own ? 'Your teammates' : 'Teammates' }} don't.
     </p>
-    <p v-if="!weekends.length" class="text-[13px] text-slate-500">The team has no regattas coming up.</p>
+    <p v-if="!weekends.length" class="text-ui text-slate-500">The team has no regattas coming up.</p>
     <form v-else @submit.prevent="save">
-      <ul class="divide-y divide-slate-200 rounded border border-slate-200 bg-surface text-[13px] leading-5">
+      <ul class="divide-y divide-slate-200 rounded border border-slate-200 bg-surface text-ui leading-5">
         <li v-for="w in weekends" :key="w.saturday" class="px-2 py-1.5">
           <label class="flex gap-2">
             <input v-model="form[w.saturday]!.cant" type="checkbox" class="mt-1" />
@@ -78,7 +78,7 @@ const unanswered = computed(() => weekends.value.filter((w) => !w.answer).length
         </li>
       </ul>
       <FormErrors :errors="action.errors.value" class="mt-1" />
-      <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+      <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-ui">
         <button type="submit" class="btn btn-primary max-sm:h-9" :disabled="action.pending.value || !changes.length">Save</button>
         <span v-if="saved" class="text-slate-600" role="status">Saved. Change it here whenever something comes up.</span>
         <span v-else-if="unanswered && !touched" class="text-slate-600">{{ unanswered }} {{ unanswered === 1 ? 'weekend has' : 'weekends have' }} no answer yet.</span>

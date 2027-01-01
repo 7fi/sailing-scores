@@ -47,7 +47,7 @@ async function removeNote(n: CoachNotes['notes'][number]) {
           Notes on {{ page.sailor.name }}
           <span v-if="page.sailor.gradYear" class="font-normal text-slate-500">class of {{ page.sailor.gradYear }}</span>
         </h2>
-        <p class="text-[13px] text-slate-600">
+        <p class="text-ui text-slate-600">
           Only you can read a note, unless you share it with the team's coaches. Nobody else sees it or that it's here, including the sailor.
           <NuxtLink :to="`/profile/${page.sailor.slug}`">Public profile</NuxtLink>
         </p>
@@ -56,7 +56,7 @@ async function removeNote(n: CoachNotes['notes'][number]) {
       <CoachNoteForm :team="team" :page="page" @saved="saved()" />
 
       <FormErrors :errors="remove.errors.value" />
-      <ul v-if="page.notes.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
+      <ul v-if="page.notes.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-ui leading-5">
         <li v-for="n in page.notes" :key="n.id" class="px-2 py-1.5">
           <CoachNoteForm v-if="editing === n.id" :team="team" :page="page" :note="n" @saved="saved()" @cancel="editing = null" />
           <template v-else>
@@ -72,7 +72,7 @@ async function removeNote(n: CoachNotes['notes'][number]) {
           </template>
         </li>
       </ul>
-      <p v-else class="text-[13px] text-slate-500">No notes yet.</p>
+      <p v-else class="text-ui text-slate-500">No notes yet.</p>
     </div>
   </div>
 </template>

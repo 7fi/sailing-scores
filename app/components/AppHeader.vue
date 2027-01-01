@@ -35,6 +35,22 @@ const team = computed(() => {
   const teams = myTeams(me.value)
   return (onHub.value && teams.find((t) => t.slug === route.params.team)) || teams[0]
 })
+/**
+ * In the hub on phones, this bar and its menu are the hub's own: the team in place of the site's name, and first in the
+ * menu what the hub has no tab for. Null for a site admin looking after someone else's team.
+ */
+const hubTeam = computed(() => (onHub.value && team.value?.slug === route.params.team ? team.value : null))
+const install = useInstallPrompt()
+const hubLinks = computed(() => {
+  if (!hubTeam.value) return []
+  const { slug } = hubTeam.value
+  return [
+    ...(inHub(me.value, slug) ? [{ to: `/hub/${slug}/notifications`, label: 'Notifications' }] : []),
+    { to: `/teams/${slug}`, label: 'Public team page' },
+    ...myTeams(me.value).filter((t) => t.slug !== slug).map((t) => ({ to: t.to, label: `${t.schoolName} team hub` })),
+  ]
+})
+const menuLink = 'block py-1.5 text-sm text-white/85 hover:text-white'
 
 /** Sailor claims and requests to manage a team waiting for the user, which their profile page lists. */
 const toReview = computed(() => claimsWaiting(me.value) + requestsWaiting(me.value))
@@ -54,7 +70,11 @@ async function logOut() {
 <template>
   <header class="sticky top-0 z-20 bg-banner text-white">
     <div class="mx-auto flex h-11 max-w-7xl items-center gap-3 px-3 whitespace-nowrap md:gap-1.5 lg:gap-3">
-      <NuxtLink to="/" class="flex items-center gap-1.5 text-sm font-semibold text-white hover:no-underline">
+      <NuxtLink v-if="hubTeam" :to="hubTeam.to" class="flex min-w-0 items-center gap-2 text-base font-semibold text-white hover:no-underline md:hidden">
+        <TeamBurgee :slug="hubTeam.slug" size="sm" class="shrink-0 drop-shadow-[0_0_0.5px_white]" />
+        <span class="truncate">{{ hubTeam.schoolName }}</span>
+      </NuxtLink>
+      <NuxtLink to="/" class="flex items-center gap-1.5 text-sm font-semibold text-white hover:no-underline" :class="{ 'max-md:hidden': hubTeam }">
         <svg viewBox="0 0 24 24" class="size-5" fill="currentColor" aria-hidden="true">
           <path d="M11 2 4 16h7V2Zm2 3v11h6L13 5ZM3 18c2 2.5 16 2.5 18 0l-1.5 3h-15L3 18Z" />
         </svg>
@@ -115,7 +135,7 @@ async function logOut() {
       </div>
       <button
         type="button"
-        class="ml-auto rounded p-1.5 text-white/85 hover:bg-white/10 hover:text-white md:ml-0"
+        class="ml-auto rounded p-2 text-white/85 hover:bg-white/10 hover:text-white md:ml-0"
         :aria-pressed="dark"
         aria-label="Dark mode"
         :title="dark ? 'Switch to light mode' : 'Switch to dark mode'"
@@ -132,30 +152,32 @@ async function logOut() {
       </button>
       <button
         type="button"
-        class="relative rounded p-1 hover:bg-white/10 md:hidden"
+        class="relative -mr-1.5 rounded p-2 hover:bg-white/10 md:hidden"
         :aria-expanded="open"
         aria-controls="mobile-nav"
         @click="open = !open"
       >
         <span class="sr-only">Menu</span>
-        <span v-if="toReview" class="absolute top-0 right-0 size-2 rounded-full bg-amber-500" :title="reviewTitle" />
+        <span v-if="toReview" class="absolute top-1 right-1 size-2 rounded-full bg-amber-500" :title="reviewTitle" />
         <svg viewBox="0 0 20 20" class="size-5" fill="currentColor" aria-hidden="true">
           <path d="M3 5h14v1.5H3V5Zm0 4.25h14v1.5H3v-1.5Zm0 4.25h14V15H3v-1.5Z" />
         </svg>
       </button>
     </div>
-    <div v-if="open" id="mobile-nav" class="space-y-1.5 border-t border-white/10 px-3 py-2 md:hidden">
-      <SearchBox />
-      <NuxtLink v-for="l in links" :key="l.to" :to="l.to" class="block py-0.5 text-sm text-white/85 hover:text-white">{{
-        l.label
-      }}</NuxtLink>
-      <NuxtLink v-if="team" :to="team.to" class="block py-0.5 text-sm text-white/85 hover:text-white">Your team ({{ team.schoolName }})</NuxtLink>
+    <div v-if="open" id="mobile-nav" class="max-h-[calc(100dvh-2.75rem)] overflow-y-auto overscroll-contain border-t border-white/10 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
+      <div v-if="hubTeam" class="mb-2 border-b border-white/10 pb-2">
+        <NuxtLink v-for="l in hubLinks" :key="l.to" :to="l.to" :class="menuLink">{{ l.label }}</NuxtLink>
+        <button v-if="install" type="button" :class="menuLink" @click="installHub">Install the app</button>
+      </div>
+      <SearchBox class="mb-1.5" />
+      <NuxtLink v-for="l in links" :key="l.to" :to="l.to" :class="menuLink">{{ l.label }}</NuxtLink>
+      <NuxtLink v-if="team && !hubTeam" :to="team.to" :class="menuLink">Your team ({{ team.schoolName }})</NuxtLink>
       <NuxtLink
         :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
-        class="block py-0.5 text-sm text-white/85 hover:text-white"
+        :class="menuLink"
         >{{ me.user ? `Your profile (${me.user.name})` : 'Log in' }}<span v-if="toReview" class="ml-1.5 text-amber-500">{{ reviewTitle }}</span></NuxtLink
       >
-      <button v-if="me.user" type="button" class="block py-0.5 text-sm text-white/85 hover:text-white" @click="logOut">Log out</button>
+      <button v-if="me.user" type="button" :class="menuLink" @click="logOut">Log out</button>
     </div>
   </header>
 </template>

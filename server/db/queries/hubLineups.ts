@@ -18,6 +18,7 @@ import type { HubLineupCopyInput, HubLineupMoveInput, HubLineupShapeInput } from
 import { localTime, today, type Clock } from '../../notifications/rules'
 import { connExec, connQuery, query, withTransaction, type Conn } from '../../utils/db'
 import { notificationsOn } from '../../utils/email'
+import { pushKey } from '../../utils/push'
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
 import { SCHEDULE_ONLY } from '../schedule/store'
@@ -234,7 +235,7 @@ export async function lineupDraft(teamId: number, eventId: number, people: HubPe
     },
     earlier,
     over: row.end_date < today(clock),
-    emails: notificationsOn(),
+    tells: notificationsOn() || !!pushKey(),
   }
 }
 

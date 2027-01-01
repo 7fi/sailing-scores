@@ -1,7 +1,7 @@
 /** Shapes for the team hub (/api/hub): a team's private chat and events. */
 import type { CarPeople, Rides } from '../utils/cars'
 import type { Pair } from '../utils/pairs'
-import type { ATTENDANCE_MARKS, HUB_CAR_MODES, HUB_EVENT_KINDS, RSVP_ANSWERS } from '../validation/constants'
+import type { ATTENDANCE_MARKS, CHANNEL_LEVELS, HUB_CAR_MODES, HUB_EVENT_KINDS, RSVP_ANSWERS } from '../validation/constants'
 import type { ManagerRole, RegattaSummary, TeamRef } from './api'
 import type { HubLineup, HubRp } from './lineup'
 import type { TeamStanding } from './schedule'
@@ -34,9 +34,14 @@ export interface HubChannel {
   /** False for a private channel a manager looks after but isn't in: they can edit it, not read it. */
   canRead: boolean
   unread: number
-  /** This user's devices stay quiet about it. */
-  muted: boolean
+  /** How many of those ping this user. */
+  pinged: number
+  /** What this user's devices say about it. */
+  level: ChannelLevel
+  /** The latest message that hasn't been deleted, for the list. Long ones are cut off. */
+  last: { id: number; author: HubMessage['author']; body: string; at: string } | null
 }
+export type ChannelLevel = (typeof CHANNEL_LEVELS)[number]
 
 /** /api/hub/{team}: what every hub page needs. */
 export interface Hub {
@@ -49,15 +54,21 @@ export interface Hub {
   manager: boolean
   /** Today where the team is, so the server and the browser agree on it. */
   today: string
-  /** Channels by name, then event chats by date: those with messages, unread or from recent and coming events. */
+  /** Those with the latest messages first. Event chats are only here with messages, unread or from recent and coming events. */
   channels: HubChannel[]
   people: HubPerson[]
   /** Practices in the next week that this user hasn't answered. */
   toAnswer: number
-  /** This user gets notifications about messages, on this device or another. */
+  /** This user gets notifications on this device or another. */
   notified: boolean
   /** Sailors a manager has shut out. Only sent to managers. */
   removed: { sailorId: number; name: string; slug: string }[]
+}
+
+/** Who a message pings. `name` is what stands after the @ in its text. */
+export interface HubPings {
+  everyone: boolean
+  people: { userId: string; name: string }[]
 }
 
 export interface HubMessage {
@@ -67,6 +78,7 @@ export interface HubMessage {
   author: { userId: string; name: string; slug: string | null } | null
   /** Empty when the message has been deleted. */
   body: string
+  pings: HubPings
   createdAt: string
   editedAt: string | null
   deleted: boolean
@@ -199,16 +211,16 @@ export interface HubMarking {
 export interface HubReminder {
   /** How many haven't answered. */
   waiting: number
-  /** How many of them would get an email now. */
+  /** How many of them would be told now, on a phone or by email. */
   reachable: number
-  /** The others, by name: no account, no emails from the site (turned off, or an address that isn't confirmed), emailed about it a moment ago. */
+  /** The others, by name: no account, no way to tell them (turned off, or no phone and an address that isn't confirmed), told about it a moment ago. */
   noAccount: string[]
-  noEmail: string[]
-  justEmailed: string[]
+  noWay: string[]
+  justTold: string[]
   last: (LocalTime & { by: string | null; people: number }) | null
-  /** When an email asked for now would go out, and whether that's held up by the night. */
+  /** When a reminder asked for now would go out, and whether that's held up by the night. */
   goesOut: LocalTime & { morning: boolean }
-  /** Why it can't be done now, if so: the site sends no email, it starts before one would arrive, it has been done as often as it may, or too recently. */
+  /** Why it can't be done now, if so: the site sends none, it starts before one would arrive, it has been done as often as it may, or too recently. */
   blocked: 'off' | 'late' | 'often' | 'recent' | null
   /** With `recent`: when it can be done again. */
   again: LocalTime | null

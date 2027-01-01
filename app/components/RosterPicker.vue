@@ -25,7 +25,7 @@ const shown = computed(() =>
 <template>
   <div>
     <input v-if="sailors.length > 12" v-model="filter" type="search" placeholder="Filter by name or class…" aria-label="Filter the team's sailors" class="input mb-1.5 w-full" />
-    <div class="max-h-64 overflow-y-auto rounded border border-slate-200 bg-surface text-[13px] leading-5">
+    <div class="max-h-64 overflow-y-auto rounded border border-slate-200 bg-surface text-ui leading-5">
       <label v-for="s in shown" :key="s.id" class="flex items-center gap-1.5 px-2 py-1 hover:bg-slate-50 sm:py-0.5">
         <input v-model="picked" type="checkbox" :value="s.id" />
         <span class="min-w-0">{{ s.name }} <span class="text-xs text-slate-500">{{ s.gradYear }}</span></span>

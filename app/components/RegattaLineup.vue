@@ -26,7 +26,7 @@ const isMe = (p: HubPerson) => !!p.userId && p.userId === me.value.user?.id
 <template>
   <section>
     <SectionHeading>Lineup</SectionHeading>
-    <div class="divide-y divide-slate-200 rounded border border-slate-200 bg-surface text-[13px] leading-5">
+    <div class="divide-y divide-slate-200 rounded border border-slate-200 bg-surface text-ui leading-5">
       <template v-for="t in teams" :key="t.team">
         <h3 v-if="shape.teams > 1 && t.team" class="bg-slate-50 px-2 text-xs font-semibold text-slate-600">Team {{ t.team }}</h3>
         <div v-for="b in t.boats" :key="`${b.team}${b.division}`" class="flex items-baseline gap-2 px-2 py-1">

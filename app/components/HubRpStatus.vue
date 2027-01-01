@@ -22,7 +22,7 @@ const enter = (entryId: number) =>
 </script>
 
 <template>
-  <section id="rp" class="scroll-mt-14 text-[13px]">
+  <section id="rp" class="scroll-mt-14 text-ui">
     <SectionHeading>RP</SectionHeading>
     <template v-if="rp.missing.length">
       <ul>

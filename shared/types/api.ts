@@ -11,7 +11,7 @@ import type { TeamRaceInput } from '../scoring/teamRace'
 import type { RegattaMinimum, SetPlace, TeamTie } from '../scoring/teamRanking'
 import type { RankingList, SailorList } from '../utils/rankings'
 import type { RacingKind, StatDimension, StatFilters } from '../utils/sailorStats'
-import type { NOTIFICATION_KINDS, STARTED_AS } from '../validation/constants'
+import type { NOTIFICATION_KINDS, PUSH_KINDS, STARTED_AS } from '../validation/constants'
 import type { AlsoSailing } from '../validation/rp'
 
 export type RegattaStatus = 'scheduled' | 'in_progress' | 'final'
@@ -558,15 +558,24 @@ export interface TeamRequest {
 }
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
+export type PushKind = (typeof PUSH_KINDS)[number]
+/** How someone is told: an email, or a notification on their devices. */
+export type Via = 'email' | 'push'
 
 /** The signed-in user's choices about notifications. */
 export interface NotificationSettings {
   email: string
   /** They've followed a link we sent to `email`. Until then nothing but account emails goes there. */
   confirmed: boolean
-  /** False once they've turned everything off, which leaves `kinds` as they were. */
-  on: boolean
-  kinds: Record<NotificationKind, boolean>
+  /** A phone or browser of theirs gets notifications. What it gets isn't emailed too, unless they ask for both. */
+  device: boolean
+  choices: NotificationChoices
+}
+
+/** `on` is false once they've turned everything off, which leaves `kinds` as they were. */
+export interface NotificationChoices {
+  email: { on: boolean; kinds: Record<NotificationKind, boolean> }
+  push: { on: boolean; kinds: Record<PushKind, boolean> }
 }
 
 /** A team whose events or regattas are in someone's calendar feed. Without its hub there are only the regattas. */

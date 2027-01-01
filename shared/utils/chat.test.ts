@@ -7,6 +7,7 @@ const message = (id: number, over: Partial<HubMessage> = {}): HubMessage => ({
   channelId: 1,
   author: { userId: 'a', name: 'Ann', slug: 'ann' },
   body: `m${id}`,
+  pings: { everyone: false, people: [] },
   createdAt: new Date(Date.UTC(2026, 11, 24, 12, id)).toISOString(),
   editedAt: null,
   deleted: false,

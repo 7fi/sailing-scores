@@ -43,7 +43,7 @@ const arrow = 'inline-flex size-6 items-center justify-center rounded border bor
 </script>
 
 <template>
-  <div class="inline-flex items-center gap-1 text-[13px]">
+  <div class="inline-flex items-center gap-1 text-ui">
     <NuxtLink v-if="prev" :to="link(prev.slug)" :class="arrow" :title="prev.name" :aria-label="`Previous season: ${prev.name}`">‹</NuxtLink>
     <span v-else :class="[arrow, 'pointer-events-none opacity-40']" aria-hidden="true">‹</span>
 
@@ -57,7 +57,7 @@ const arrow = 'inline-flex size-6 items-center justify-center rounded border bor
         </svg>
       </summary>
       <div class="absolute right-0 z-30 mt-1 max-h-80 w-52 overflow-y-auto rounded border border-slate-200 bg-surface py-1 shadow-lg">
-        <table class="w-full text-[13px]">
+        <table class="w-full text-ui">
           <tbody>
             <tr v-for="y in years" :key="y.label">
               <th scope="row" class="px-2 py-0.5 text-left font-normal whitespace-nowrap text-slate-500 tabular-nums">{{ y.label }}</th>

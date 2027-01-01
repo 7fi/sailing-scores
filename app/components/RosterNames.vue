@@ -117,7 +117,7 @@ function caution(r: Row): string | null {
         class="input block w-full"
       />
       <button type="submit" class="btn mt-1.5" :disabled="!text.trim() || action.pending.value">{{ action.pending.value ? 'Looking them up…' : 'Look them up' }}</button>
-      <span v-if="done" class="ml-2 text-[13px] text-slate-600" role="status">{{ done }}</span>
+      <span v-if="done" class="ml-2 text-ui text-slate-600" role="status">{{ done }}</span>
       <p class="mt-1 text-xs text-slate-500">
         One person a line, or paste from a spreadsheet. Only names and class years are used; anything else, such as emails,
         stays on your device. You see who everyone is before they're added.
@@ -127,7 +127,7 @@ function caution(r: Row): string | null {
 
     <form v-else @submit.prevent="save">
       <SectionHeading>Check who they are <span class="font-normal normal-case">{{ rows.length }} {{ rows.length === 1 ? 'name' : 'names' }}</span></SectionHeading>
-      <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
+      <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-ui leading-5">
         <li v-for="r in rows" :key="r.key" class="px-2 py-1 sm:flex sm:gap-3" :class="{ 'bg-amber-50': r.pick === null }">
           <span class="block sm:w-44 sm:shrink-0 sm:py-0.5">{{ r.typed }} <span class="text-xs text-slate-500">{{ r.gradYear }}</span></span>
           <div class="flex min-w-0 flex-1 flex-wrap items-start gap-1">
@@ -152,15 +152,15 @@ function caution(r: Row): string | null {
           </div>
         </li>
       </ul>
-      <p v-if="unread.length" class="mt-1 text-[13px] text-amber-800">
+      <p v-if="unread.length" class="mt-1 text-ui text-amber-800">
         Left out, because {{ unread.length === 1 ? "it isn't" : "they aren't" }} a first and last name: {{ unread.slice(0, 5).join(', ') }}{{ unread.length > 5 ? ` and ${unread.length - 5} more` : '' }}.
       </p>
       <FormErrors :errors="action.errors.value" class="mt-1" />
       <div class="mt-1.5 flex flex-wrap items-center gap-2">
         <button type="submit" class="btn btn-primary" :disabled="!count || !!undecided || action.pending.value">Add {{ count || '' }} to the roster</button>
         <button type="button" class="btn" :disabled="action.pending.value" @click="back">Back</button>
-        <span v-if="undecided" class="text-[13px] text-slate-600">Choose who {{ undecided === 1 ? 'one' : undecided }} of them {{ undecided === 1 ? 'is' : 'are' }}.</span>
-        <span v-else-if="fresh.length" class="text-[13px] text-slate-600">{{ fresh.length }} new {{ fresh.length === 1 ? 'sailor' : 'sailors' }}, whose name and class year everyone can see.</span>
+        <span v-if="undecided" class="text-ui text-slate-600">Choose who {{ undecided === 1 ? 'one' : undecided }} of them {{ undecided === 1 ? 'is' : 'are' }}.</span>
+        <span v-else-if="fresh.length" class="text-ui text-slate-600">{{ fresh.length }} new {{ fresh.length === 1 ? 'sailor' : 'sailors' }}, whose name and class year everyone can see.</span>
       </div>
     </form>
   </div>

@@ -106,11 +106,11 @@ onMounted(() => watch([plan, () => route.hash], async () => {
 </script>
 
 <template>
-  <p v-if="error" class="text-[13px] text-red-700">Could not load the season. Reload the page to try again.</p>
+  <p v-if="error" class="text-ui text-red-700">Could not load the season. Reload the page to try again.</p>
   <div v-else-if="plan">
     <SeasonPicker v-if="plan.season && plan.seasons.length > 1" class="mb-2" :seasons="plan.seasons" :current="plan.season" :to="(s) => `${base}?view=season&season=${s}`" />
-    <p v-if="!plan.weekends.length" class="rounded border border-slate-200 bg-surface px-2 py-3 text-center text-[13px] text-slate-500">No regattas coming up.</p>
-    <div v-else class="space-y-3 text-[13px] leading-5">
+    <p v-if="!plan.weekends.length" class="rounded border border-slate-200 bg-surface px-2 py-3 text-center text-ui text-slate-500">No regattas coming up.</p>
+    <div v-else class="space-y-3 text-ui leading-5">
       <section v-for="w in plan.weekends" :id="w.saturday" :key="w.saturday" class="scroll-mt-14 rounded border border-slate-200 bg-surface">
         <div class="flex flex-wrap items-baseline gap-x-3 rounded-t bg-slate-50 px-2 py-1">
           <h3 class="font-semibold">{{ dates(w) }}</h3>

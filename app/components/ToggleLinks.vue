@@ -16,7 +16,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <nav ref="row" class="relative inline-flex max-w-full overflow-x-auto rounded border border-slate-300 text-[13px] whitespace-nowrap [scrollbar-width:none]" :aria-label="label">
+  <nav ref="row" class="relative inline-flex max-w-full overflow-x-auto rounded border border-slate-300 text-ui whitespace-nowrap [scrollbar-width:none]" :aria-label="label">
     <NuxtLink
       v-for="c in choices"
       :key="c.label"

@@ -16,7 +16,7 @@ watch(() => props.previous, () => (picked.value = start()))
     <SectionHeading>
       Copy the {{ previous.season.name }} roster <span class="font-normal normal-case">untick anyone who isn't coming back</span>
     </SectionHeading>
-    <ul class="gap-x-4 rounded border border-slate-200 bg-surface py-0.5 text-[13px] leading-5 sm:columns-2 xl:columns-3">
+    <ul class="gap-x-4 rounded border border-slate-200 bg-surface py-0.5 text-ui leading-5 sm:columns-2 xl:columns-3">
       <li v-for="s in previous.sailors" :key="s.id" class="break-inside-avoid">
         <label class="flex items-center gap-1.5 px-2 py-1 hover:bg-slate-50 sm:py-0.5" :class="{ 'text-slate-500': !picked.includes(s.id) }">
           <input v-model="picked" type="checkbox" :value="s.id" />

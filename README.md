@@ -256,7 +256,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/login`, `/register` | Accounts. The old `/sign-in`, `/sign-up` and `/account` links redirect. |
 | `/welcome` | Where registering leads (see After registering). `?as=sailor`, `coach` or `spectator` opens one answer, and `?next=` is where it goes afterwards. |
 | `/forgot-password`, `/reset-password` | Ask for a link to set a new password, and the page that link opens (see Email). |
-| `/email-confirmed`, `/unsubscribe` | Where the links in emails lead: your address is confirmed (or the link was too old), and stopping one kind of notification or all of them, without logging in. |
+| `/email-confirmed`, `/unsubscribe` | Where the links in emails lead: your address is confirmed (or the link was too old), and stopping one kind of email or all of them, without logging in. |
 | `/admin/users`, `/admin/requests`, `/admin/sailors`, `/admin/seasons`, `/admin/schedule` | Site admins only: every account (filter with `?q=`), with buttons to make or remove site admins and to add or remove team roles; requests to manage a team; sailors with more than one record, to merge (`?keep=slug&merge=slug` compares two); the seasons; and the last reading of the season's schedule, with what it changed and what it wasn't sure of (see The season's schedule). |
 | `/scoring` | How scoring works, in plain words for people new to it: how a regatta works, points, how to read each page, every code, ties, team racing and the conferences. Each term and code has an id to link to (`/scoring#ocs`). The footer links to it, and so do the notes under score tables. What the codes mean comes from `shared/scoring/codes.ts`, which the hints on codes use too; the rest repeats the scoring rules below, so change both together. |
 | `/privacy` | The privacy policy. A one-line notice links to it on the first visit (dismissed in local storage), and the footer links to it on every page. |
@@ -392,8 +392,8 @@ server/history/      Which regattas are the same event in other years (see Regat
 server/expectedFinish/  Where everyone is likely to finish at a coming regatta, and how well that does (see Expected finishes)
 server/calendar/     Writing a calendar others can subscribe to, and its private address (see Team hub)
 server/email/        How an email is laid out, and the ones about accounts
-server/notifications/  The job that sends email notifications: its rules, its wording and unsubscribe links (see Email)
-server/push/         What a notification on a device says, and where they may be sent (see Notifications on devices)
+server/notifications/  The job that sends notifications: its rules, its wording and unsubscribe links (see Notifications)
+server/push/         What a notification on a device says, and where they may be sent (see Notifications)
 server/plugins/      Starts that job with the server
 ratings/             Works out the rankings, in Python (npm run rankings); has its own README
 deploy/systemd/      Timers for the sync and the rankings
@@ -419,7 +419,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `sailorMerges.ts` | Possible duplicate sailors, merging them and undoing it |
 | `hub.ts` | The team hub: channels, messages, events, lineups, weekends, the season's plan, what's left to do, and the live updates |
 | `notes.ts` | Private notes on a team's sailors |
-| `notifications.ts` | Which emails you get, confirming your address, unsubscribe links, notifications on this device |
+| `notifications.ts` | What you're told about and how, confirming your address, unsubscribe links, notifications on this device |
 
 Reads are `useX()` functions that wrap `useFetch`, so pages still render on the server with the visitor's cookies. Writes are plain functions that return the `$fetch` promise.
 
@@ -555,7 +555,9 @@ A team's private side: chat, events and a calendar. A team manager (or a site ad
 
 **Who gets in.** The team's managers, plus sailors whose record is linked to an account and who are on the team's roster for the latest season (or one set up for a coming season), or were on the one before and haven't graduated. This is worked out on every request from `team_managers`, `roster_entries` and `sailors`, not stored, so access ends when someone leaves the team. A manager can also remove a sailor from the hub on the Manage tab (`hub_removed_sailors`). Site admins don't get in unless they're on the team. Everyone else gets the same 404 whether the team has a hub or not.
 
-**Chat.** Managers create, rename and archive channels. A channel is for everyone or for chosen people. A manager who isn't in a private channel sees its name and members and can edit it, but can't read it. People edit and delete their own messages; managers can delete anyone's in channels they can read. Archived channels stay readable.
+**Chat.** Managers create, rename and archive channels. A channel is for everyone or for chosen people. A manager who isn't in a private channel sees its name and members and can edit it, but can't read it. People edit and delete their own messages; managers can delete anyone's in channels they can read. Archived channels stay readable. The list has the channels with the latest messages first, with what was last said and how much is new.
+
+*Pings.* `@` and someone's name pings them, and `@everyone` all who can read the channel. The server finds them in the text (`shared/utils/pings.ts`): a full name, or a first name only one reader has. Two people with the same full name are both pinged. Someone who can't read the channel isn't, and the name stays plain text. `hub_message_pings` and `hub_messages.pings_everyone` have them. Editing a message changes who it points out, and notifies nobody again.
 
 A regatta has two chats: one for its roster and the team's managers, like any event's, and one for only the sailors going (`hub_channels.sailors_only`). A coach can't read that one, even on the roster, and neither can a manager who isn't one of the sailors going. A captain who sails there can. `isSailorGoing` in `hub.ts` decides it. It's made when one of them first opens the event, unless the team's managers are all captains, and starts once the regatta is published.
 
@@ -572,7 +574,7 @@ A regatta has two chats: one for its roster and the team's managers, like any ev
 - `hub_events.attendance_version` goes up with every save. When two managers save at once, the second is told, and keeps their own taps over the other's marks.
 - Managers see everyone's. Sailors get only their own from the server, on the practice and on the Attendance tab.
 
-**Reminders.** On a practice that asks for an RSVP, a manager can email everyone on the roster who hasn't answered. The page says who that won't reach: people without an account, and people who don't get these emails (it doesn't say whether they turned them off or never confirmed their address). It only puts rows in `notifications`, so quiet hours, opt-outs and the last check before sending all apply, and someone who answers before it goes out doesn't get it (see Email). `hub_reminders` remembers each one: at most 3 per practice, 24 hours apart.
+**Reminders.** On a practice that asks for an RSVP, a manager can remind everyone on the roster who hasn't answered, on their devices and by email, as each of them chose. The page says who that won't reach: people without an account, and people who get these neither way (it doesn't say whether they turned them off or never confirmed their address). It only puts rows in `notifications`, so quiet hours, what people turned off and the last check before sending all apply, and someone who answers before it goes out doesn't get it (see Notifications). `hub_reminders` remembers each one: at most 3 per practice, 24 hours apart.
 
 **Cars.** Any event can have them (`hub_events.cars`), off to begin with. Either everyone picks their own seat, or the managers fill the seats; managers can move people either way. Anyone on the roster can add one car of their own and change or remove it. Managers can do that for anyone, or for a rental that's nobody's and may not have a driver yet. The seats are for passengers, and the driver has their own.
 - A person has one place per event (`hub_car_people`): a car, or "getting there another way". Everyone else on the roster is listed as without a seat, unless they said they're not going.
@@ -591,7 +593,7 @@ A regatta has two chats: one for its roster and the team's managers, like any ev
 - *Lineups* (`hub_lineups`, `hub_lineup_seats`, `server/db/queries/hubLineups.ts`): who skippers and crews in each division for each boat the team has a berth for, and the reserves. How many seats there are comes from the regatta, its boat and the schedule. Where those don't say, a manager can. "Same people as" copies the RP or lineup of an earlier regatta.
 - *Prepare everything, then publish it once* (`hub_events.planning`, `hubPublish.ts`). Until a regatta is published, its lineup, roster, cars, notes, chat and meeting time and place are for the managers alone. Sailors see that the regatta is on the calendar with what's public about it, and "Roster not picked yet". `visibleEvents` in `hubEvents.ts` takes the rest out for them, and `isOnRoster` in `hub.ts` counts nobody as on the roster yet. The team's other kinds of events are seen as soon as they're made.
 - *After that* the roster, cars, notes and meeting place show right away when they're changed, and only the lineup has a draft: what the team sees is a copy. No sailor's page, calendar or email says anything about changes to it. Publishing puts everyone in the lineup on the roster and takes those it drops off. Publishing an empty lineup takes it down. A regatta can be published without a lineup, with only a roster.
-- *Who's told* is whoever has a new place, another place or none any more, and nobody else, not even the rest of the boat. The first time, that includes the people on the roster who aren't in the lineup. It goes with the emails about rosters. Someone moved twice before the email goes gets one, about where they ended up. Someone taken out before then gets none.
+- *Who's told* is whoever has a new place, another place or none any more, and nobody else, not even the rest of the boat. The first time, that includes the people on the roster who aren't in the lineup. It goes with the notifications about rosters. Someone moved twice before it goes out gets one, about where they ended up. Someone taken out before then gets none.
 - *Two managers at once.* Every choice is saved by itself under a lock and says what it replaces, so it's refused if someone else changed that seat meanwhile. Publishing, copying and changing the size say which version they saw (`hub_lineups.version`).
 - *Two copies of a regatta* that are joined keep both's messages, each in the same kind of chat, and one whole lineup: that of the event that stays, unless nobody is in it (`server/db/schedule/join.ts`).
 - *Weekends* (`hub_availability`): sailors tick the weekends they can't make at `/hub/{team}/weekends`, with a reason if they like. Managers can answer for anyone, with an account or not. Only the managers and the sailor get to see answers and reasons. A weekend is a Monday to Sunday week, by its Saturday. Someone who hasn't answered is counted as "no answer", never as free.
@@ -605,7 +607,7 @@ A regatta has two chats: one for its roster and the team's managers, like any ev
 
 The list of open connections is in the server's memory, so **run one instance of the site**. With more, messages would only arrive live for people on the instance that took them (others would see them on their next reconnect). To scale out, pass the events between instances in `sendToHub`, e.g. with Redis.
 
-Members get emails about practices to answer, events they're put on the roster of and their place in a lineup (see Email), and notifications on their devices about chat messages (see Notifications on devices).
+Members are told about practices to answer, events that are moved or called off, events they're put on the roster of, their place in a lineup, and chat messages (see Notifications).
 
 **In people's own calendars.** "Add to calendar", on a hub's Events page and on the profile, gives everyone a private address for Google, Apple, Outlook or any other calendar to subscribe to: `/calendar/{token}.ics` (`server/routes/calendar/`, `server/calendar/`, `server/db/queries/calendar.ts`).
 - *What's in it* is worked out on every request from what its owner may see at that moment, so leaving the team empties it. Managers get everything the team has. Sailors get what they're on the roster or in the published lineup for, with their seat, and regattas nobody has been picked for yet. A team with its hub off, or that never turned it on, has only its regattas, from the public schedule. A calendar with nothing in it says why in its description, and so does the page.
@@ -616,13 +618,35 @@ Members get emails about practices to answer, events they're put on the roster o
 
 What sailors someone follows are doing isn't in it: before a regatta only their teams are known, and a team may be at four in one weekend.
 
-**As an app.** The hub's pages have a web app manifest (`public/hub.webmanifest`, `useHubApp`), so it can be put on a phone's home screen or installed on a computer, with its own name and icon. It starts at `/hub`, which goes on to your team. The whole site is in its scope, so logging in and links to regattas and profiles stay inside the app. Chrome and Edge get an "Install the app" link in the hub's header; on iPhones it's Share, then Add to Home Screen. It needs a connection: nothing is cached.
+**On phones,** where most people open it (below Tailwind's `md`, 48rem), the hub looks like an app. The site's header becomes the team's, and its menu starts with the hub's own links. The tabs are at the bottom of the screen, and a chat fills the screen. Text and buttons are larger there: `text-ui` and the `.hub` block in `main.css`. Use `text-ui` rather than `text-[13px]` in anything the hub shows. Enter makes a new line on a touch screen and sends with a keyboard. A half-written message is kept while someone looks elsewhere in the hub.
 
-Not built yet: notifications about cars, @mentions, and file attachments (need object storage).
+**As an app.** The hub's pages have a web app manifest (`public/hub.webmanifest`, `useHubApp`), so it can be put on a phone's home screen or installed on a computer, with its own name and icon. It starts at `/hub`, which goes on to your team. The whole site is in its scope, so logging in and links to regattas and profiles stay inside the app. Chrome and Edge get an "Install the app" link in the hub's header; on iPhones it's Share, then Add to Home Screen. The number of new messages is on its icon, where the phone shows that. It needs a connection: nothing is cached.
 
-## Notifications on devices
+Not built yet: notifications about cars, and file attachments (need object storage).
 
-New chat messages show up as notifications on the devices people turn them on for, with the site closed too, through web push. They're off until someone turns them on, above the chat or on `/profile`. It costs nothing and needs no account anywhere, only a pair of keys:
+## Notifications
+
+People are told things on their phone or other devices (push), and by email. Each can be turned off for each way, or a way altogether, at `/hub/{team}/notifications` and on `/profile` (`NotificationSettings.vue`).
+
+| Kind | Says | Push at first | Email at first |
+|---|---|---|---|
+| `pings` | Someone pinged you, or everyone | on | – |
+| `messages` | Any other message in a channel you can read | on | – |
+| `practices` | A practice asks whether you're going, once more the day before if you haven't answered, and when a manager reminds you | on | on |
+| `changes` | An event you're on is moved, has another place or is called off | on | – |
+| `rosters` | You were put on the roster of an event or regatta for chosen people, or your place in a published lineup changed | on | on |
+| `claims` | Your sailor claim or request to manage a team was decided, or one is waiting for you: claims for the team's managers, requests for them and site admins | on | on |
+| `my_results` | A regatta you sailed is final | off | off |
+| `followed_results` | A regatta that sailors you follow sailed is final | off | off |
+
+- **Not twice.** What someone's device tells them isn't emailed too, unless they tick Email for it themselves. Once they have no device any more, the emails come again. `notificationChoices` in `shared/utils/notifications.ts` decides, from what they chose (`notification_opt_outs`, one row per person, way and kind) and whether they have a device.
+- **One channel** can be made quieter than that under its Details: only pings, or nothing (`hub_channel_mutes`). It can't be made louder.
+- **Right away:** chat and `changes`, from the request that made them (`server/utils/push.ts`, `server/utils/eventNews.ts`), at any hour. A change goes to those on the event who didn't say they're not going, except the manager who made it. Only another day, start or place counts, and not while a regatta is being planned or once the event has started.
+- **Everything else** is found by a job, for both ways together (see The job).
+
+### On devices
+
+It's web push, which works with the site closed too. It's off on a device until someone turns it on there, in the hub or on `/profile`. It costs nothing and needs no account anywhere, only a pair of keys:
 
 ```sh
 npx web-push generate-vapid-keys     # once
@@ -633,18 +657,19 @@ npx web-push generate-vapid-keys     # once
 | `NUXT_PUSH_PUBLIC_KEY`, `NUXT_PUSH_PRIVATE_KEY` | The pair. Without both, the site offers no notifications. Keep them: with other keys, everyone has to turn them on again. |
 | `BETTER_AUTH_URL` | The site's own address, which tells the push services who is sending. Apple wants an https one. |
 
-To set it up, run `npm run db:migrate` (`041_push.sql`; the version of the site from before works with it), deploy, then set the keys. Browsers only allow notifications on https pages and on `localhost`.
+To set it up, run `npm run db:migrate` (`041_push.sql` and `042_pings_and_push.sql`; the version of the site from before works with them), deploy, then set the keys. Browsers only allow notifications on https pages and on `localhost`.
 
-- **Who gets one** (`server/utils/push.ts`, `server/db/queries/push.ts`): everyone who can read the channel at that moment, by the same rule as the live updates, except the author and people who muted the channel. Mutes are per person, for all their devices.
+- **Who gets a message** (`server/utils/push.ts`, `server/db/queries/push.ts`): everyone who can read the channel at that moment, by the same rule as the live updates, except the author and people who turned it off. That's per person, for all their devices.
 - **Reading it somewhere else.** Whoever has the hub open gets 5 seconds to read the message there first. If they do, their phone stays quiet. That means a chat left open and visible on a computer counts as reading.
-- **No quiet hours,** unlike emails. Phones have their own.
-- **One notification for each channel,** with its last four messages (`public/hub-sw.js`). A phone that was off gets the last message of each channel, if it's on again within two days.
+- **No quiet hours** for chat and changes. Phones have their own.
+- **One notification for each channel,** with its last four messages, and one for each event, with the latest about it (`public/hub-sw.js`). A phone that was off gets the last of each, if it's on again within two days.
+- **Tapping one** opens its page in a hub window that's on a list or a chat, or in a new one. A window that may have something half filled in is left alone.
 - **A device belongs to its login** (`push_devices.session_id`), so logging out, a new password and deleting the account end its notifications. A login that only runs out doesn't, or someone who hasn't opened the hub for a week would stop hearing from their team. The browser says where it is again each time the site opens (`usePush().keep`), since its address can change.
 - **iPhones and iPads** need iOS 16.4 and the hub on the home screen. People have to log in again there.
 - **Where they're sent** comes from the browser, so only the browser makers' push services are accepted (`server/push/services.ts`). A new browser with its own service has to be added there.
-- **Failures** are tried twice more, 2 and 15 seconds later. A device that's still "gone" then is forgotten. Google's service can say that about a browser that turned them on seconds ago, which is why once isn't enough. Others are in the server's log. What's on its way when the server restarts is lost; the message itself is in the chat.
+- **Failures** are tried twice more, 2 and 15 seconds later. A device that's still "gone" then is forgotten. Google's service can say that about a browser that turned them on seconds ago, which is why once isn't enough. Others are in the server's log. A message on its way when the server restarts is lost; it's still in the chat. What the job sends is tried again like an email.
 
-## Email
+### Email
 
 The site sends email through [Amazon SES](https://aws.amazon.com/ses/), over its HTTPS API because many hosts block SMTP. Everything calls `sendEmail` in `server/utils/email.ts`; `server/email/ses.ts` has what's particular to SES: the request, its signature (with `aws4fetch`) and what the errors mean.
 
@@ -658,7 +683,7 @@ The site sends email through [Amazon SES](https://aws.amazon.com/ses/), over its
 | `NUXT_EMAIL_NOTIFICATIONS` | `true` or `false`: whether this server sends notifications. Empty means yes in production and no in development, since a development server may be connected to the real database. |
 | `NUXT_EMAIL_API_URL` | Only for testing against a stand-in for SES. |
 
-**Without a key** the site works as it did before there was email. Production has no "Forgot your password?" link and no notification settings, and `/forgot-password` says that the site can't send email yet. Development prints each email to the console, links included.
+**Without a key** the site works as it did before there was email. Production has no "Forgot your password?" link and no settings for emails, and `/forgot-password` says that the site can't send email yet. Development prints each email to the console, links included.
 
 **Setting it up:**
 1. In the [SES console](https://console.aws.amazon.com/ses/), pick the region at the top, then make an identity for a domain, preferably a subdomain such as `mail.example.com`. Add the 3 CNAME records it shows (DKIM) to the domain's DNS and wait until it says Verified. A DMARC record is worth adding too: `_dmarc.mail.example.com`, TXT, `v=DMARC1; p=none`.
@@ -679,35 +704,25 @@ An address that doesn't exist, or whose owner marks an email as spam, goes on th
 
 **Accounts.** "Forgot your password?" sends a link that works once, for an hour. The answer is the same whether or not the address has an account. A new password logs out every device, and proves the address. Registering sends a link to confirm the address, which works for a day; nobody has to use it to log in, and it can be sent again from `/profile`. Limits: 3 reset requests a minute from one visitor and 5 emails an hour to one account, and 3 confirmation links an hour.
 
-**Notifications** go only to confirmed addresses, so accounts from before there was email get none until they confirm on `/profile`. Each kind has its own switch there:
+**Notifications** go only to confirmed addresses, so accounts from before there was email get none until they confirm on `/profile`. Every one ends with a link that stops that kind of email, and has the headers for a mail program's own Unsubscribe button. The link holds a signed token, works for a year and needs no login. Opening it only shows a page, because mail scanners open links; the button on the page does the rest. To see what was sent, and why something wasn't: `SELECT * FROM notifications ORDER BY found_at DESC` (`via`, `status` and `error`).
 
-| Kind | Says | At first |
-|---|---|---|
-| `my_results` | A regatta you sailed is final | off |
-| `followed_results` | A regatta that sailors you follow sailed is final | off |
-| `practices` | A practice asks whether you're going, once more the day before if you haven't answered, and when a manager reminds you | on |
-| `rosters` | You were put on the roster of an event or regatta for chosen people | on |
-| `claims` | Your sailor claim or request to manage a team was decided, or one is waiting for you: claims for the team's managers, requests for them and site admins | on |
+Everything user-written is escaped in one place, `server/email/letter.ts`. Nothing else makes HTML.
 
-What someone switches on or off is kept in `notification_opt_outs`; without a row it's as in the table (`NOTIFICATIONS_ON_AT_FIRST`).
+### The job
 
 A job inside the site's server works them out every 5 minutes from what the database says (`server/notifications/job.ts`), because the sync writes results from another machine. Each run:
-1. **Finds what's new** and writes a row in `notifications` for each person, kind and thing, which is the table's key. A thing is therefore told once, even if a regatta is reopened and finalized again. If the kind is switched off the row is `skipped`, so turning it back on doesn't bring a backlog.
-2. **Sends what's due**, one email per person and kind with everything that's waiting. It checks again that it's still true and that they may still see it: a hub's details go only to people who can open that hub at that moment.
+1. **Finds what's new** and writes a row in `notifications` for each person, way, kind and thing, which is the table's key. A thing is therefore told once, even if a regatta is reopened and finalized again. If that's switched off the row is `skipped`, so turning it back on doesn't bring a backlog.
+2. **Sends what's due**, one email or push per person and kind with everything that's waiting (`letters.ts` and `notices.ts` have the words). It checks again that it's still true and that they may still see it: a hub's details go only to people who can open that hub at that moment.
 
 `server/notifications/rules.ts` has the rules:
 - **Old news is never sent.** Results count for 7 days after a regatta's last day, and anything else for 2 days. `notification_news` remembers when the job first saw a regatta final, so following someone or linking a sailor doesn't bring results from before, and neither does importing old regattas.
-- **Bundling.** News waits until no more has come for a while (an hour for followed sailors, 10 minutes for practices and rosters), so a weekend of finals or 20 repeated practices is one email.
-- **Practice reminders** aren't sent within 12 hours of the last email about that practice, whether that was the first one or a manager's reminder.
+- **Bundling.** News waits until no more has come for a while (an hour for followed sailors, 10 minutes for practices and rosters), so a weekend of finals or 20 repeated practices is one.
+- **Practice reminders** aren't sent within 12 hours of the last notification about that practice, whether that was the first one or a manager's reminder.
 - **Quiet hours.** Nothing goes out between 22:00 and 8:00 where the person's team is (`NUXT_TIMEZONE` for people on no team), except claims and requests.
 - **Failures** are tried 5 times over about 3 hours.
 - **Second copies** are rare but possible. SES can't tell that it's been given the same email before. So when its answer never comes, it has an error of its own, or this server stops before noting that an email went out, that email is tried again and may arrive twice.
 
-A MySQL lock keeps two servers from running the job at once. Every notification ends with a link that stops that kind, and has the headers for a mail program's own Unsubscribe button. The link holds a signed token, works for a year and needs no login. Opening it only shows a page, because mail scanners open links; the button on the page does the rest.
-
-To see what was sent, and why something wasn't: `SELECT * FROM notifications ORDER BY found_at DESC` (`status` and `error`).
-
-Everything user-written is escaped in one place, `server/email/letter.ts`. Nothing else makes HTML.
+A MySQL lock keeps two servers from running the job at once.
 
 ## Rankings
 

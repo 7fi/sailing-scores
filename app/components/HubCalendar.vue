@@ -22,7 +22,7 @@ const time = (e: HubEvent, day: string) => (!e.regatta && e.startTime && e.start
 
 <template>
   <div>
-    <table class="w-full table-fixed border border-slate-200 bg-surface text-[13px] leading-5">
+    <table class="w-full table-fixed border border-slate-200 bg-surface text-ui leading-5">
       <thead class="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
         <tr>
           <th v-for="d in days" :key="d" scope="col" class="border-b border-slate-200 px-1.5 py-1 text-left">{{ d }}</th>

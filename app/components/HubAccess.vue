@@ -22,7 +22,7 @@ async function setRemoved(sailorId: number, name: string, removed: boolean) {
 </script>
 
 <template>
-  <div v-if="hub" class="mt-2 space-y-1.5 text-[13px] text-slate-600">
+  <div v-if="hub" class="mt-2 space-y-1.5 text-ui text-slate-600">
     <p>
       Managers can open it, and sailors on the roster this season or last who haven't graduated, once they link an account:
       they register, open their profile here and choose “Link it to your account”, and you approve it on your

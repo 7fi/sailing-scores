@@ -86,7 +86,7 @@ const busy = computed(() => action.pending.value || props.plan.saving || props.p
 <template>
   <section v-if="plan.failed">
     <SectionHeading>Lineup</SectionHeading>
-    <p class="text-[13px] text-red-700">Could not load the lineup. Reload the page to try again.</p>
+    <p class="text-ui text-red-700">Could not load the lineup. Reload the page to try again.</p>
   </section>
   <section v-else-if="draft && !(off && !placed.length && !draft.published)">
     <SectionHeading>
@@ -94,7 +94,7 @@ const busy = computed(() => action.pending.value || props.plan.saving || props.p
       <span class="font-normal normal-case">{{ plan.count.filled }} of {{ plan.count.seats }} {{ plan.count.seats === 1 ? 'seat' : 'seats' }}<template v-if="plan.weekend"> · {{ plan.weekend.filled }} of {{ plan.weekend.seats }} for the weekend</template></span>
     </SectionHeading>
 
-    <div v-if="draft.earlier.length || sizes.length" class="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
+    <div v-if="draft.earlier.length || sizes.length" class="mb-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-ui">
       <select v-if="draft.earlier.length" class="input w-56 max-w-full max-sm:h-9 max-sm:text-base" aria-label="Same people as" :disabled="busy" :value="0" @change="(e) => { const box = e.target as HTMLSelectElement; const id = Number(box.value); box.value = '0'; copy(id) }">
         <option :value="0">Same people as…</option>
         <option v-for="e in draft.earlier" :key="e.regattaId" :value="e.regattaId">{{ e.title }}, {{ eventDates(e) }}{{ e.startDate.slice(0, 4) === year ? '' : `, ${e.startDate.slice(0, 4)}` }}</option>
@@ -107,7 +107,7 @@ const busy = computed(() => action.pending.value || props.plan.saving || props.p
       </label>
     </div>
 
-    <div class="divide-y divide-slate-200 rounded border border-slate-200 bg-surface text-[13px] leading-5">
+    <div class="divide-y divide-slate-200 rounded border border-slate-200 bg-surface text-ui leading-5">
       <template v-for="t in teams" :key="t.n">
         <h3 v-if="shape.teams > 1 && t.n" class="bg-slate-50 px-2 text-xs font-semibold text-slate-600">Team {{ t.n }}</h3>
         <div v-for="b in t.boats" :key="`${b.team}${b.division}`" class="flex gap-2 px-2 py-1.5">
@@ -149,11 +149,11 @@ const busy = computed(() => action.pending.value || props.plan.saving || props.p
       </template>
       <template v-if="known.unknown">{{ known.unknown }} of {{ sailors.length }} {{ known.unknown === 1 ? "hasn't" : "haven't" }} said if they can come.</template>
     </p>
-    <p v-if="copied" class="mt-1 text-[13px] text-slate-600" role="status">
+    <p v-if="copied" class="mt-1 text-ui text-slate-600" role="status">
       Copied.<template v-if="copied.leftOut.length">{{ ' ' }}Left out, because they aren't on the team any more: {{ copied.leftOut.join(', ') }}.</template>
     </p>
     <FormErrors :errors="[...plan.errors, ...action.errors.value]" class="mt-1" />
 
-    <button v-if="placed.length" type="button" class="btn-link mt-1.5 text-[13px]" @click="copyText">{{ textCopied ? 'Copied' : 'Copy as text' }}</button>
+    <button v-if="placed.length" type="button" class="btn-link mt-1.5 text-ui" @click="copyText">{{ textCopied ? 'Copied' : 'Copy as text' }}</button>
   </section>
 </template>

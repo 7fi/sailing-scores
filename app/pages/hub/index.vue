@@ -17,7 +17,7 @@ if (teams.value.length === 1) await navigateTo(teams.value[0]!.to, { replace: tr
         <NuxtLink :to="t.to" class="inline-flex items-center gap-2 text-sm"><TeamBurgee :slug="t.slug" size="sm" />{{ t.schoolName }}</NuxtLink>
       </li>
     </ul>
-    <p v-else class="max-w-prose text-[13px] text-slate-600">
+    <p v-else class="max-w-prose text-ui text-slate-600">
       Your team's chat, practices and lineups open here once a coach has turned on the team's hub and your sailing record is linked to your
       account. <NuxtLink to="/profile">Go to your profile</NuxtLink> to link it.
     </p>

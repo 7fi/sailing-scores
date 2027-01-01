@@ -1,10 +1,12 @@
 /** The team hub's chat: channels, who can read them, and messages. */
-import type { HubChannel, HubMessage, HubMessagePage, HubPerson } from '../../../shared/types/hub'
+import type { ChannelLevel, HubChannel, HubMessage, HubMessagePage, HubPerson, HubPings } from '../../../shared/types/hub'
+import { findPings, noPings } from '../../../shared/utils/pings'
 import type { HubChannelInput } from '../../../shared/validation/schemas'
-import { connExec, exec, query, queryOne, withTransaction } from '../../utils/db'
+import { connExec, exec, query, queryOne, withTransaction, type Conn } from '../../utils/db'
 import { fail } from '../../utils/http'
 import { notFound } from '../../utils/params'
-import { isListed, isManager, isMember, isOnRoster, isSailorGoing, listedPeople, peopleByKey, setPeople } from './hub'
+import { list } from '../statements'
+import { hubPeople, isListed, isManager, isMember, isOnRoster, isSailorGoing, listedPeople, peopleByKey, setPeople } from './hub'
 
 const PAGE = 50
 
@@ -37,15 +39,16 @@ interface ChannelRow {
   archived: 0 | 1
   can_read: 0 | 1
   unread: number
-  muted: 0 | 1
+  pinged: number
+  level: ChannelLevel
 }
 
 const CHANNEL_COLUMNS = `c.id, COALESCE(c.name, e.title, r.name) AS name, c.event_id, c.sailors_only,
   COALESCE(e.start_date, r.start_date) AS start_date, COALESCE(e.end_date, r.end_date) AS end_date,
   IF(c.event_id IS NULL, c.everyone, e.everyone) AS everyone, c.archived_at IS NOT NULL AS archived, ${CAN_READ} AS can_read,
-  EXISTS(SELECT 1 FROM hub_channel_mutes mu WHERE mu.channel_id = c.id AND mu.user_id = u.id) AS muted`
+  COALESCE((SELECT IF(mu.but_pings, 'pings', 'none') FROM hub_channel_mutes mu WHERE mu.channel_id = c.id AND mu.user_id = u.id), 'all') AS level`
 
-const toChannel = (c: ChannelRow): HubChannel => ({
+const toChannel = (c: ChannelRow, last: HubChannel['last'] = null): HubChannel => ({
   id: c.id,
   name: c.name,
   event: c.event_id ? { id: c.event_id, startDate: c.start_date!, endDate: c.end_date! } : null,
@@ -54,31 +57,42 @@ const toChannel = (c: ChannelRow): HubChannel => ({
   archived: !!c.archived,
   canRead: !!c.can_read,
   unread: c.can_read ? c.unread : 0,
-  muted: !!c.muted,
+  pinged: c.can_read ? c.pinged : 0,
+  level: c.level,
+  last,
 })
+
+/** Message `m` pings the user `u`. */
+const PINGS_THEM = '(m.pings_everyone OR EXISTS(SELECT 1 FROM hub_message_pings p WHERE p.message_id = m.id AND p.user_id = u.id))'
+/** As much of the latest message as a list has room for. */
+const LAST_MAX = 160
+
+/** Message `m` in channel `c` is new to the user `u`, who has read it as far as `rd` says. */
+const NOT_READ = 'm.channel_id = c.id AND m.id > COALESCE(rd.last_message_id, 0) AND m.deleted_at IS NULL AND NOT (m.user_id <=> u.id)'
 
 /** The channels to list for someone on the team. Managers also get the private ones they aren't in, to look after. */
 export async function hubChannels(teamId: number, userId: string, manager: boolean): Promise<HubChannel[]> {
   const rows = await query<ChannelRow & { last_id: number | null }>(
     `SELECT ${CHANNEL_COLUMNS},
-            (SELECT MAX(m.id) FROM hub_messages m WHERE m.channel_id = c.id) AS last_id,
-            (SELECT COUNT(*) FROM hub_messages m
-              WHERE m.channel_id = c.id AND m.id > COALESCE(rd.last_message_id, 0)
-                AND m.deleted_at IS NULL AND NOT (m.user_id <=> u.id)) AS unread
+            (SELECT MAX(m.id) FROM hub_messages m WHERE m.channel_id = c.id AND m.deleted_at IS NULL) AS last_id,
+            (SELECT COUNT(*) FROM hub_messages m WHERE ${NOT_READ}) AS unread,
+            (SELECT COUNT(*) FROM hub_messages m WHERE ${NOT_READ} AND ${PINGS_THEM}) AS pinged
        FROM ${FROM} JOIN \`user\` u ON u.id = ?
        LEFT JOIN hub_reads rd ON rd.channel_id = c.id AND rd.user_id = u.id
       WHERE c.team_id = ?
      HAVING IF(event_id IS NULL, can_read OR ?, can_read AND last_id AND (unread OR end_date >= CURRENT_DATE() - INTERVAL ? DAY))
-      ORDER BY event_id IS NOT NULL, start_date, name, sailors_only`,
+      ORDER BY IF(can_read, last_id, NULL) DESC, name, sailors_only`,
     [userId, teamId, manager, RECENT_DAYS],
   )
-  return rows.map(toChannel)
+  const latest = await query<MessageRow>(`${MESSAGES} WHERE m.id IN (?)`, [list(rows.flatMap((c) => (c.can_read && c.last_id) || []))])
+  const last = new Map(latest.map((m) => [m.channel_id, { id: m.id, author: authorOf(m), body: [...m.body].slice(0, LAST_MAX).join(''), at: m.created_at.toISOString() }]))
+  return rows.map((c) => toChannel(c, last.get(c.id)))
 }
 
 /** One of the team's channels as this user sees it, or 404. Whether they can read it is up to the caller to check. */
 export async function hubChannel(teamId: number, channelId: number, userId: string): Promise<HubChannel> {
   const row = await queryOne<ChannelRow>(
-    `SELECT ${CHANNEL_COLUMNS}, 0 AS unread FROM ${FROM} JOIN \`user\` u ON u.id = ? WHERE c.id = ? AND c.team_id = ?`,
+    `SELECT ${CHANNEL_COLUMNS}, 0 AS unread, 0 AS pinged FROM ${FROM} JOIN \`user\` u ON u.id = ? WHERE c.id = ? AND c.team_id = ?`,
     [userId, channelId, teamId],
   )
   if (!row) notFound('Channel')
@@ -91,7 +105,7 @@ export async function hubChannel(teamId: number, channelId: number, userId: stri
  */
 export async function openChannel(teamSlug: string, channelId: number, userId: string) {
   const row = await queryOne<ChannelRow & { team_id: number; manager: 0 | 1; user_slug: string | null }>(
-    `SELECT ${CHANNEL_COLUMNS}, 0 AS unread, c.team_id, ${isManager('c.team_id', 'u.id')} AS manager,
+    `SELECT ${CHANNEL_COLUMNS}, 0 AS unread, 0 AS pinged, c.team_id, ${isManager('c.team_id', 'u.id')} AS manager,
             (SELECT s.slug FROM sailors s WHERE s.user_id = u.id) AS user_slug
        FROM ${FROM}
        JOIN teams t ON t.id = c.team_id
@@ -183,26 +197,37 @@ interface MessageRow {
   author: string | null
   slug: string | null
   body: string
+  pings_everyone: 0 | 1
   created_at: Date
   edited_at: Date | null
   deleted_at: Date | null
 }
 
 const MESSAGES = `SELECT m.id, m.channel_id, m.user_id, u.name AS author, s.slug,
-         m.body, m.created_at, m.edited_at, m.deleted_at
+         m.body, m.pings_everyone, m.created_at, m.edited_at, m.deleted_at
     FROM hub_messages m
     LEFT JOIN \`user\` u ON u.id = m.user_id
     LEFT JOIN sailors s ON s.user_id = m.user_id`
 
-const toMessage = (m: MessageRow): HubMessage => ({
+const authorOf = (m: MessageRow): HubMessage['author'] => (m.user_id ? { userId: m.user_id, name: m.author!, slug: m.slug } : null)
+const toMessage = (m: MessageRow, people: HubPings['people'] = []): HubMessage => ({
   id: m.id,
   channelId: m.channel_id,
-  author: m.user_id ? { userId: m.user_id, name: m.author!, slug: m.slug } : null,
+  author: authorOf(m),
   body: m.body,
+  pings: { everyone: !!m.pings_everyone, people },
   createdAt: m.created_at.toISOString(),
   editedAt: m.edited_at?.toISOString() ?? null,
   deleted: !!m.deleted_at,
 })
+
+async function toMessages(rows: MessageRow[]): Promise<HubMessage[]> {
+  const pinged = await query<{ message_id: number; userId: string; name: string }>('SELECT message_id, user_id AS userId, name FROM hub_message_pings WHERE message_id IN (?)', [
+    list(rows.map((m) => m.id)),
+  ])
+  const people = Map.groupBy(pinged, (p) => p.message_id)
+  return rows.map((m) => toMessage(m, people.get(m.id)?.map(({ userId, name }) => ({ userId, name }))))
+}
 
 /** The latest messages, or the ones before a message. */
 export async function channelMessages(channelId: number, before: number | null): Promise<HubMessagePage> {
@@ -210,39 +235,63 @@ export async function channelMessages(channelId: number, before: number | null):
     `${MESSAGES} WHERE m.channel_id = ? ${before ? 'AND m.id < ?' : ''} ORDER BY m.id DESC LIMIT ${PAGE + 1}`,
     before ? [channelId, before] : [channelId],
   )
-  return { messages: rows.slice(0, PAGE).reverse().map(toMessage), more: rows.length > PAGE }
+  return { messages: await toMessages(rows.slice(0, PAGE).reverse()), more: rows.length > PAGE }
 }
 
 /** A message in a channel, or 404 if it isn't there or has been deleted. */
 export async function channelMessage(channelId: number, messageId: number): Promise<HubMessage> {
   const row = await queryOne<MessageRow>(`${MESSAGES} WHERE m.id = ? AND m.channel_id = ?`, [messageId, channelId])
   if (!row || row.deleted_at) notFound('Message')
-  return toMessage(row)
+  return (await toMessages([row]))[0]!
 }
+
+/** Who a message in this channel pings: whoever can read it, but not its author. */
+export async function messagePings(teamId: number, channelId: number, authorId: string, body: string): Promise<HubPings> {
+  if (!body.includes('@')) return noPings()
+  const people = (await hubPeople(teamId)).flatMap(({ userId, name }) => (userId && userId !== authorId ? [{ userId, name }] : []))
+  const readers = new Set(await channelReaders(channelId, people.map((p) => p.userId)))
+  return findPings(body, people.filter((p) => readers.has(p.userId)))
+}
+
+const savePings = (conn: Conn, messageId: number, { people }: HubPings) =>
+  people.length ? connExec(conn, 'INSERT INTO hub_message_pings (message_id, user_id, name) VALUES ?', [people.map((p) => [messageId, p.userId, p.name])]) : null
 
 /** Save a message. What it looks like is already known, so it isn't read back. */
-export async function addMessage(channelId: number, author: NonNullable<HubMessage['author']>, body: string): Promise<HubMessage> {
+export async function addMessage(channelId: number, author: NonNullable<HubMessage['author']>, body: string, pings: HubPings): Promise<HubMessage> {
   const now = new Date()
-  const { insertId } = await exec('INSERT INTO hub_messages (channel_id, user_id, body, created_at) VALUES (?, ?, ?, ?)', [
-    channelId,
-    author.userId,
-    body,
-    now,
-  ])
-  return { id: insertId, channelId, author, body, createdAt: now.toISOString(), editedAt: null, deleted: false }
+  const insert = 'INSERT INTO hub_messages (channel_id, user_id, body, pings_everyone, created_at) VALUES (?, ?, ?, ?, ?)'
+  const values = [channelId, author.userId, body, pings.everyone, now]
+  // Most messages ping nobody, and chat waits on this.
+  const { insertId } = pings.people.length
+    ? await withTransaction(async (conn) => {
+        const added = await connExec(conn, insert, values)
+        await savePings(conn, added.insertId, pings)
+        return added
+      })
+    : await exec(insert, values)
+  return { id: insertId, channelId, author, body, pings, createdAt: now.toISOString(), editedAt: null, deleted: false }
 }
 
-export async function editMessage(message: HubMessage, body: string): Promise<HubMessage> {
+export async function editMessage(message: HubMessage, body: string, pings: HubPings): Promise<HubMessage> {
   const now = new Date()
-  const { affectedRows } = await exec('UPDATE hub_messages SET body = ?, edited_at = ? WHERE id = ? AND deleted_at IS NULL', [body, now, message.id])
-  if (!affectedRows) notFound('Message')
-  return { ...message, body, editedAt: now.toISOString() }
+  await withTransaction(async (conn) => {
+    const { affectedRows } = await connExec(conn, 'UPDATE hub_messages SET body = ?, pings_everyone = ?, edited_at = ? WHERE id = ? AND deleted_at IS NULL', [
+      body, pings.everyone, now, message.id,
+    ])
+    if (!affectedRows) notFound('Message')
+    await connExec(conn, 'DELETE FROM hub_message_pings WHERE message_id = ?', [message.id])
+    await savePings(conn, message.id, pings)
+  })
+  return { ...message, body, pings, editedAt: now.toISOString() }
 }
 
 /** Delete a message: its text is gone for good, and the chat shows that something was deleted. */
 export async function deleteMessage(message: HubMessage): Promise<HubMessage> {
-  await query("UPDATE hub_messages SET body = '', deleted_at = NOW(3) WHERE id = ?", [message.id])
-  return { ...message, body: '', deleted: true }
+  await withTransaction(async (conn) => {
+    await connExec(conn, "UPDATE hub_messages SET body = '', pings_everyone = FALSE, deleted_at = NOW(3) WHERE id = ?", [message.id])
+    await connExec(conn, 'DELETE FROM hub_message_pings WHERE message_id = ?', [message.id])
+  })
+  return { ...message, body: '', pings: noPings(), deleted: true }
 }
 
 /** Everything up to this message has been read. */

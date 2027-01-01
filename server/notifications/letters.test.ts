@@ -154,7 +154,7 @@ describe('claims', () => {
 })
 
 it('every notification can be stopped, from the email and from the mail program', () => {
-  const options = { clock, site, siteName: 'Scores', secret: 's3cret', send: async () => {} }
+  const options = { clock, site, siteName: 'Scores', secret: 's3cret', send: async () => {}, push: null }
   const email = addressed(resultsLetter('followed', [result()], site), { id: 'ann', email: 'ann@x.org' }, 'followed_results', options)
   const url = email.headers!['List-Unsubscribe']!.slice(1, -1)
   expect(email.headers).toEqual({ 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' })

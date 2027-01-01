@@ -9,7 +9,7 @@ import { addHubRegatta, fetchRegattaOptions, useHubEvents } from '~/services/hub
  * The team's events and regattas, as a list (`?show=past` for earlier ones) or a month (`?view=calendar&month=2027-01`), and for
  * its managers the season's regattas to plan (`?view=season`).
  */
-const { data: hub, team, base, onUpdate } = useHub()
+const { data: hub, team, base, onUpdate, refresh: refreshHub } = useHub()
 useSeoMeta({ title: () => `Events · ${hub.value.team.schoolName}` })
 
 const route = useRoute()
@@ -60,33 +60,34 @@ async function add(id: number) {
     await navigateTo(`${base.value}/events/${event.id}`)
   })
 }
-const arrow = 'inline-flex size-6 items-center justify-center rounded border border-slate-300 bg-surface text-slate-600 hover:bg-slate-50 hover:no-underline'
+const arrow = 'inline-flex size-10 md:size-6 items-center justify-center rounded border border-slate-300 bg-surface text-slate-600 hover:bg-slate-50 hover:no-underline'
 </script>
 
 <template>
   <div>
-    <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <nav class="inline-flex overflow-hidden rounded border border-slate-300 text-[13px]" aria-label="Events view">
+    <PushOffer v-if="!calendar && !past && !planning" class="mb-3 md:hidden" @on="refreshHub" />
+    <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 md:mb-2 md:gap-y-1.5">
+      <nav class="inline-flex overflow-hidden rounded border border-slate-300 text-ui max-md:w-full" aria-label="Events view">
         <NuxtLink
           v-for="v in views"
           :key="v.label"
           :to="v.to"
-          class="border-l border-slate-300 px-2.5 py-0.5 first:border-l-0 hover:no-underline"
+          class="border-l border-slate-300 px-2.5 py-0.5 first:border-l-0 hover:no-underline max-md:flex max-md:h-10 max-md:flex-1 max-md:items-center max-md:justify-center max-md:px-1"
           :class="v.on ? 'bg-brand text-white' : 'bg-surface text-slate-700 hover:bg-slate-50'"
           :aria-current="v.on ? 'page' : undefined"
           >{{ v.label }}</NuxtLink
         >
       </nav>
-      <div v-if="calendar" class="flex items-center gap-1 text-[13px]">
+      <div v-if="calendar" class="flex items-center gap-1 text-ui max-md:w-full max-md:justify-between">
         <NuxtLink :to="monthLink(addMonths(month, -1))" :class="arrow" aria-label="Previous month">‹</NuxtLink>
         <h2 class="min-w-32 text-center text-sm font-semibold">{{ monthName(month) }}</h2>
         <NuxtLink :to="monthLink(addMonths(month, 1))" :class="arrow" aria-label="Next month">›</NuxtLink>
         <NuxtLink v-if="month !== thisMonth" :to="monthLink(thisMonth)" class="ml-1">This month</NuxtLink>
       </div>
-      <AddToCalendar v-if="!planning" />
-      <NuxtLink v-if="sails && !calendar && !planning" :to="`${base}/weekends`" class="text-[13px]">Weekends you can't make</NuxtLink>
-      <div v-if="hub.manager && !planning" class="flex flex-wrap items-center gap-1.5 md:ml-auto">
-        <SearchSelect v-if="adding" class="w-64" :items="choices" reset-on-pick label="Regatta to add" placeholder="Find an upcoming regatta…" @pick="(r) => add(r.value)" />
+      <span v-if="!planning" class="max-md:hidden"><AddToCalendar /></span>
+      <NuxtLink v-if="sails && !calendar && !planning" :to="`${base}/weekends`" class="text-ui max-md:hidden">Weekends you can't make</NuxtLink>
+      <div v-if="hub.manager && !planning" class="flex items-center gap-1.5 max-md:w-full max-md:*:flex-1 md:ml-auto">
+        <SearchSelect v-if="adding" class="md:w-64" :items="choices" reset-on-pick label="Regatta to add" placeholder="Find an upcoming regatta…" @pick="(r) => add(r.value)" />
         <button v-else type="button" class="btn" :disabled="action.pending.value" @click="startAdding">Add regatta</button>
         <NuxtLink :to="`${base}/events/new`" class="btn btn-primary">New event</NuxtLink>
       </div>
@@ -95,12 +96,17 @@ const arrow = 'inline-flex size-6 items-center justify-center rounded border bor
 
     <HubTodo v-if="!calendar && !past && !planning" class="mb-3" />
     <HubSeason v-if="planning" />
-    <p v-else-if="error" class="text-[13px] text-red-700">Could not load the events. Reload the page to try again.</p>
+    <p v-else-if="error" class="text-ui text-red-700">Could not load the events. Reload the page to try again.</p>
     <template v-else-if="calendar">
       <HubCalendar class="hidden md:block" :month="month" :events="events" :today="hub.today" />
       <HubEventTable class="md:hidden" :events="inMonth" :empty="`Nothing in ${monthName(month)}.`" />
     </template>
     <HubEventTable v-else :events="events" :empty="past ? 'No past events.' : 'Nothing coming up.'" />
+    <!-- On phones after the events, which are what people come for. -->
+    <div v-if="!planning" class="mt-3 flex gap-1.5 *:flex-1 md:hidden">
+      <AddToCalendar />
+      <NuxtLink v-if="sails" :to="`${base}/weekends`" class="btn">Weekends you can't make</NuxtLink>
+    </div>
     <p v-if="hub.manager && !calendar && !past && !planning" class="mt-1.5 text-xs text-slate-500">
       Regattas you host, have a berth in on the season's schedule, or are entered in show up here by themselves. Add others,
       like ones you're an alternate for, with Add regatta.

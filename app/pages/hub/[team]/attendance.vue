@@ -84,9 +84,9 @@ const UNMARKED = 8
 
 <template>
   <div>
-    <p v-if="error || !data" class="text-[13px] text-red-700">Could not load the attendance. Reload the page to try again.</p>
+    <p v-if="error || !data" class="text-ui text-red-700">Could not load the attendance. Reload the page to try again.</p>
     <template v-else>
-      <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
+      <div class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-ui">
         <SeasonPicker v-if="data.season && data.seasons.length" :seasons="data.seasons" :current="data.season" :to="(s) => `${page}?season=${s}`" />
         <NuxtLink v-else :to="page">This season</NuxtLink>
         <form class="flex flex-wrap items-center gap-1.5 text-slate-600" @submit.prevent="usePeriod">
@@ -95,19 +95,19 @@ const UNMARKED = 8
         </form>
       </div>
 
-      <p v-if="hub.manager && data.unmarked.length" class="mb-2 text-[13px] text-slate-600">
+      <p v-if="hub.manager && data.unmarked.length" class="mb-2 text-ui text-slate-600">
         {{ data.unmarked.length }} {{ data.unmarked.length === 1 ? 'practice hasn\'t' : 'practices haven\'t' }} been marked, so {{ data.unmarked.length === 1 ? 'it counts' : 'they count' }} for nobody:
         <template v-for="(p, i) in data.unmarked.slice(0, UNMARKED)" :key="p.id">{{ i ? ', ' : '' }}<NuxtLink :to="`${base}/events/${p.id}?mark=1`" :title="p.title" class="whitespace-nowrap">{{ dayLabel(p.date) }}</NuxtLink></template
         >{{ data.unmarked.length > UNMARKED ? ` and ${data.unmarked.length - UNMARKED} earlier` : '' }}.
       </p>
 
       <section v-if="chosen && (!hub.manager || route.query.person)" class="max-w-xl">
-        <NuxtLink v-if="hub.manager" :to="personLink(undefined)" class="text-[13px]">‹ Everyone</NuxtLink>
+        <NuxtLink v-if="hub.manager" :to="personLink(undefined)" class="text-ui">‹ Everyone</NuxtLink>
         <h2 class="text-base font-semibold">
           <NuxtLink v-if="hub.manager && chosen.person.slug" :to="`/profile/${chosen.person.slug}`">{{ chosen.person.name }}</NuxtLink>
           <template v-else>{{ hub.manager ? chosen.person.name : 'Your attendance' }}</template>
         </h2>
-        <p class="mb-1.5 text-[13px] text-slate-600">{{ periodName }}. {{ summary }}</p>
+        <p class="mb-1.5 text-ui text-slate-600">{{ periodName }}. {{ summary }}</p>
         <DataTable :columns="ownColumns" :rows="theirs" :row-key="(p) => p.id" :row-link="(p) => `${base}/events/${p.id}`">
           <template #cell-date="{ row }"><span class="tabular-nums">{{ dayLabel(row.date) }}</span></template>
           <template #cell-title="{ row }"><NuxtLink :to="`${base}/events/${row.id}`">{{ row.title }}</NuxtLink></template>
@@ -122,7 +122,7 @@ const UNMARKED = 8
       </section>
 
       <template v-else-if="hub.manager">
-        <p v-if="route.query.person" class="mb-2 text-[13px] text-slate-600">Nothing was marked for them in {{ periodName }}. <NuxtLink :to="personLink(undefined)">Everyone</NuxtLink></p>
+        <p v-if="route.query.person" class="mb-2 text-ui text-slate-600">Nothing was marked for them in {{ periodName }}. <NuxtLink :to="personLink(undefined)">Everyone</NuxtLink></p>
         <template v-if="rows.length">
           <DataTable fit :columns="columns" :rows="rows" :row-key="(r) => r.person.key" :row-link="(r) => personLink(r.person.key)" :initial-sort="{ key: 'came', dir: 'asc' }">
             <template #cell-name="{ row }">
@@ -153,11 +153,11 @@ const UNMARKED = 8
             <span>{{ data.practices.length }} {{ data.practices.length === 1 ? 'practice' : 'practices' }} marked, the latest on the right. Late counts as having come, and excused doesn't count.</span>
           </p>
         </template>
-        <p v-else class="text-[13px] text-slate-500">
+        <p v-else class="text-ui text-slate-500">
           No practice has been marked in {{ periodName }}. Once one has started, open it and choose Mark who came.
         </p>
       </template>
-      <p v-else class="text-[13px] text-slate-500">
+      <p v-else class="text-ui text-slate-500">
         Nothing for you in {{ periodName }} yet. When a manager marks who came to a practice, yours shows up here. Only you and the managers see it.
       </p>
     </template>

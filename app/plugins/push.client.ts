@@ -14,9 +14,9 @@ export default defineNuxtPlugin((nuxtApp) => {
   })
   window.addEventListener('appinstalled', () => (install.value = null))
 
-  // From public/hub-sw.js, when a notification is tapped and this window has the chat open.
+  // From public/hub-sw.js, when a notification is tapped and this window can go where it leads.
   navigator.serviceWorker?.addEventListener('message', (e: MessageEvent<{ open?: string }>) => {
-    if (e.data?.open?.startsWith('/hub')) nuxtApp.runWithContext(() => navigateTo(e.data.open))
+    if (e.data?.open?.startsWith('/')) nuxtApp.runWithContext(() => navigateTo(e.data.open))
   })
 
   nuxtApp.hooks.hookOnce('app:suspense:resolve', () => {

@@ -66,8 +66,9 @@ const lines = computed(() => [
 <template>
   <section v-if="lines.length">
     <SectionHeading>To do <span class="font-normal normal-case">{{ lines.length }}</span></SectionHeading>
-    <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
-      <li v-for="(l, i) in lines" :key="i" class="px-2 py-1">
+    <ul class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-ui leading-5">
+      <li v-for="(l, i) in lines" :key="i" class="row px-2.5 py-2 md:px-2 md:py-1">
+        <RowLink :to="l.to" />
         <NuxtLink :to="l.to" class="font-medium">{{ l.lead }}</NuxtLink><span class="text-slate-600">{{ l.rest }}</span>
       </li>
     </ul>
