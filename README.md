@@ -23,7 +23,7 @@ npm run dev               # http://localhost:3000
 
 | Script | What it does |
 |---|---|
-| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, reading and matching the schedule, format and wind helpers, sailors' stats, head to head records, seats in cars, attendance counts, what notifications are due and what emails say |
+| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, reading and matching the schedule, format and wind helpers, sailors' stats, head to head records, expected finishes, seats in cars, attendance counts, what notifications are due and what emails say |
 | `npm run typecheck` | `nuxt typecheck` |
 | `npm run db:import` | Replaces all regatta data with real techscore results (see Importing real results) |
 | `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore), and every 6 hours reads the season's schedule (see The season's schedule) |
@@ -33,6 +33,7 @@ npm run dev               # http://localhost:3000
 | `npm run db:merge` | Merges the sailors listed in `server/db/knownDuplicates.ts`, or two you name (see Merging sailors) |
 | `npm run db:user` | Grants site admin or team manager to an existing account (see Accounts) |
 | `npm run rankings` | Works out the rankings from the results and saves them (see Rankings). Needs Python. |
+| `npm run expected-finish:check` | How well expected finishes would have done at past regattas, in about 5 seconds (see Expected finishes). Only reads. |
 
 The db scripts connect using `DATABASE_URL` if it's set, otherwise the `NUXT_DB_*` variables. Each one prints the database it connected to before doing anything. To seed a hosted database, e.g. Railway's, pass its public URL for that one command:
 
@@ -233,7 +234,7 @@ To update the server after changing the code: `cd ~/sailing-scores && git pull &
 | `/` | A one-line description of the site with its totals, then this weekend's regattas (plus anything in progress) and next weekend's, one table per weekend. On Monday and Tuesday the first section is the weekend just sailed. If the first week has no regattas (a weekend off, or the off season), the most recent week that had regattas takes its place. The full schedule lives on the season page. Signed in, the page starts with what's next for them (see Accounts). Whoever follows sailors, with an account or without, gets a "For you" column with them: whoever is racing now, then the latest results. The regattas someone scores are there too, until two weeks after they're over. |
 | `/following` | What the sailors you follow are doing, with an account or without (see Follows without an account). A card for each regatta they're sailing in this week or next (who's in the boat, the team's place overall and in the division, every race), then regattas their teams are entered in without having posted sailors, then older regattas. Followed sailors on the same entry share a card. In development `?today=yyyy-mm-dd` shows it as of that day. |
 | `/seasons`, `/[season]` | Season list (not in the nav); regattas in one season, under a header row for each Monday–Sunday week (`f25`, `s26`, …; anything else is a 404). In a season with both kinds, `?racing=fleet` or `?racing=team` shows one. While a season is under way, what's sailed and what's coming are apart (`?show=upcoming`). |
-| `/[season]/[regatta]` | Standings, with per-division points. For team racing, each team's record and how it did against every other team. While it's being sailed, also what's new (see Live regattas). Before it's sailed, what the season's schedule says: when to report, the format, the drop deadline while it's ahead, notes, and who has a berth in each conference, with alternates. Once techscore has the teams, theirs are shown instead. |
+| `/[season]/[regatta]` | Standings, with per-division points. For team racing, each team's record and how it did against every other team. While it's being sailed, also what's new (see Live regattas). Before it's sailed, what the season's schedule says: when to report, the format, the drop deadline while it's ahead, notes, and who has a berth in each conference, with alternates. Once techscore has the teams, theirs are shown instead. Under that is where each team is likely to finish (see Expected finishes). |
 | `/[season]/[regatta]/full-scores` | Every race for every boat in one table (a line per division under each team), with codes, penalties and races not yet counted. `?division=A` shows one division ranked by division place. For team racing, a grid of results for each round, or every race in order with `?view=races`; hovering or tapping a race shows who sailed it. |
 | `/[season]/[regatta]/sailors` | Record of participation: skipper and crew per boat, with the races they sailed. Not for singlehanded regattas, where every page has the sailors. For team racing, each team's pairs, with how many races they sailed and won. |
 | `/[season]/[regatta]/rotation` | The sail rotation, as posted on techscore or set here: which boat each team sails in each race, one table per division (one when divisions share boats), with each division's next race highlighted. A signed-in sailor sees "Your next boat: 13" at the top and their row highlighted. Until they're on the record of participation (often not before the regatta ends) the site doesn't know which division they sail, so it lists their team's next boat in each. For team racing it lists each race's two teams, with their boats if they're known, and the sailor's next race. |
@@ -308,6 +309,38 @@ Open-Meteo's free API is for non-commercial use, and its data is CC BY 4.0, so p
 - They need a rating for two thirds of the boats, so there are none before the first rankings (March 2010), or in most conferences' singlehanded championships and the smaller ones' women's team racing. The parts that need no ratings are still there.
 - **Nobody sailing alone is singled out for doing worse than expected,** and singlehanded regattas have no list of expected places.
 
+### Expected finishes
+
+Until a regatta starts, its page has the order everyone is likely to finish in, the places each is likely to end up in (8 times in 10), and their chance of a top three. It's worked out when the page is asked for (`server/expectedFinish/model.ts`, with its questions to the database in `queries/expectedFinish.ts`), so it goes by whoever is entered or has a berth right now, and by the last rankings. Nothing is stored.
+
+**Nobody knows yet who will sail,** so a boat is rated by who might be in it:
+- **Who's left.** A team's best two skippers and crews, as in the team ranking, after its boats at regattas that come first that weekend, and its earlier boats at this one, have taken theirs. A championship or an ACC comes first, then whichever has the stronger teams, and a JV or first-year regatta last.
+- **Who it usually sends.** The ratings of those who sailed for it in the last 300 days, the recent ones and those at regattas about as strong counting the most.
+
+Guessing the names was tried too. It had the right skipper in the right division less than half the time, and didn't make the order any better. In team racing it's the team racing ranking, and for a team not on it, what its fleet racing comes to there on average.
+
+**Which regattas.** Fleet racing in two or more divisions and team racing, with at least 6 boats, two thirds of the berths taken and two thirds of the teams rated. Not first-year regattas, whose sailors have no results yet, nor singlehanded ones, keelboats or match racing. One-division fleets were tried and left out: a third of pairs came out the other way round.
+
+**How well it does,** on regattas from fall 2024 to 2026, predicted on the Tuesday before from only what was known then. The weights were fitted to those before that. "Pairs right" is how often two boats finished in the order it said, where a coin would get 50%:
+
+| | Regattas | Pairs right | By the team ranking alone | Places off | Winner in its top 3 |
+|---|---|---|---|---|---|
+| Nationals, semifinals and ACCs | 36 | 83.5% | 83.0% | 2.2 | 89% |
+| Conference championships | 51 | 85.8% | 85.6% | 1.7 | 90% |
+| Cross-regional | 38 | 76.3% | 76.1% | 2.7 | 63% |
+| Regional | 64 | 77.7% | 75.8% | 2.4 | 66% |
+| Smaller | 346 | 75.5% | 71.9% | 2.5 | 74% |
+| **All fleet racing** | **535** | **77.9%** | **75.5%** | **2.4** | **75%** |
+| **All team racing** | **108** | **79.5%** | **79.2%** | **1.4** | **88%** |
+
+82% of boats in fleet racing and 85% in team racing finished in their range, and the chances of a top three were about right: boats given 76% on average got one 79% of the time. It's a little too careful in the middle (47% came to 53%). Made 11 weeks earlier it had 76.7% of fleet racing pairs right, and 40 weeks earlier 75.6%, so it's shown however far off the regatta is. The test takes the teams that sailed for the ones on the schedule, which aren't quite the same (see The season's schedule).
+
+```sh
+npm run expected-finish:check                 # the table above
+npm run expected-finish:check -- --weeks 11   # from that many weeks earlier
+npm run expected-finish:check -- --fit        # works out the weights in model.ts again
+```
+
 ### Sailors' stats
 
 `shared/utils/sailorStats.ts` works out everything on the stats and compare pages, from one query of every race a sailor sailed (`server/db/queries/sailorStats.ts`).
@@ -356,6 +389,7 @@ server/routes/       Handlers outside /api: burgees, calendars, and unsubscribin
 server/middleware/   Regattas' old addresses, which redirect
 server/utils/        mysql2 pool (query / withTransaction), Better Auth and session, errors, permission helpers, sending email
 server/history/      Which regattas are the same event in other years (see Regattas over the years)
+server/expectedFinish/  Where everyone is likely to finish at a coming regatta, and how well that does (see Expected finishes)
 server/calendar/     Writing a calendar others can subscribe to, and its private address (see Team hub)
 server/email/        How an email is laid out, and the ones about accounts
 server/notifications/  The job that sends notifications: its rules, its wording and unsubscribe links (see Email)

@@ -165,6 +165,28 @@ const accuracy = [
         </p>
       </section>
 
+      <!-- The figures are from the README's Expected finishes, made by `npm run expected-finish:check`. Update both together. -->
+      <section id="expected">
+        <h2 class="mb-1 text-base font-semibold text-slate-900">Expected finishes</h2>
+        <p>
+          The page of a coming regatta has the order its teams are likely to finish in. We don't know who will sail, so a team is rated by who
+          it could send: its best two skippers and crews who aren't needed at a bigger regatta that weekend, together with how good the
+          sailors it has lately sent to regattas like this one are. A second boat gets the next two. Team racing goes by the team racing ranking.
+        </p>
+        <ul class="mt-2 list-disc space-y-1 pl-5">
+          <li><strong>Likely places.</strong> A team should finish somewhere on the line 8 times in 10. It's wide because one weekend can go many ways.</li>
+          <li><strong>Top 3.</strong> The chance of finishing first, second or third.</li>
+          <li>
+            <strong>How accurate it is.</strong> Tested on 643 regattas since fall 2024, it had 78% of pairs of boats in the right order in fleet
+            racing, and nearly 80% in team racing. The winner was one of its first three at about 3 in 4 of them.
+          </li>
+          <li>
+            <strong>When there's none.</strong> It needs at least 6 boats and most of the field to be known. First-year, singlehanded,
+            one-division, keelboat and match racing regattas don't have one.
+          </li>
+        </ul>
+      </section>
+
       <section>
         <h2 class="mb-1 text-base font-semibold text-slate-900">What they don't know</h2>
         <ul class="list-disc space-y-1 pl-5">

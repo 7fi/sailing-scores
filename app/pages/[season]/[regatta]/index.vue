@@ -15,8 +15,8 @@ useLiveRefresh(() => Promise.all([refresh(), refreshBoats()]), live)
 const changes = useLiveChanges(() => data.value)
 useSeoMeta({ title: () => data.value?.regatta.name ?? 'Regatta' })
 useLinkPreview(() => data.value && regattaPreview(data.value.regatta, undefined, data.value.standings))
-/** Before anyone is entered, an empty table says nothing the schedule doesn't. */
-const entered = computed(() => !!data.value?.standings.length || !data.value?.schedule)
+/** Before anyone is entered, an empty table says nothing the schedule doesn't. Nor does one without scores, next to where they're expected to finish. */
+const entered = computed(() => !data.value?.expected && (!!data.value?.standings.length || !data.value?.schedule))
 /** The charts need a couple of races before there's a story to tell. */
 const charts = computed(() => (data.value && !data.value.teamRacing ? data.value.progression.steps.length > 1 : false))
 const advanced = useAdvancedMode()
@@ -27,6 +27,7 @@ const advanced = useAdvancedMode()
     <RegattaHeader :regatta="data.regatta" :updated="data.scored.changedAt" />
     <RegattaStrengthLine v-if="data.strength" :regatta="data.regatta" :strength="data.strength" />
     <RegattaSchedule v-if="data.schedule" :regatta="data.regatta" :schedule="data.schedule" />
+    <ExpectedFinish v-if="data.expected" :regatta="data.regatta" :expected="data.expected" />
     <LiveNote :live="live" :changes="changes" />
     <template v-if="!entered" />
     <TeamRaceStandings v-else-if="data.teamRacing" :standings="data.standings" :racing="data.teamRacing" :live="live" :changes="changes" :followed="boats" />
