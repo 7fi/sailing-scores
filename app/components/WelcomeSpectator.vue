@@ -42,6 +42,7 @@ async function pick(item: PickItem<string>) {
   if (!sailor || me.value.following.includes(sailor.slug)) return
   if (!(await action.run(() => follow(sailor.slug)))) return
   me.value.following = [...me.value.following, sailor.slug]
+  countUse('followed a sailor')
   picked.value = [sailor, ...picked.value.filter((p) => p.slug !== sailor.slug)]
 }
 

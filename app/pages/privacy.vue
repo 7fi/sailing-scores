@@ -124,13 +124,38 @@ const site = config.public.siteName
       </p>
     </section>
 
+    <section id="visits" class="scroll-mt-16">
+      <h2 class="mb-1 text-base font-semibold text-slate-900">Counting visits</h2>
+      <p>
+        We count how many people use the site and what they look at, to see what needs work and to tell possible sponsors how
+        many visitors there are. Sponsors would only get totals. We don't count who you are: your browser gets a random number, and we never
+        connect it to your account, name or email address. We don't record your screen or what you type.
+      </p>
+      <p class="mt-2">For each visit we count:</p>
+      <ul class="list-disc space-y-1 pl-5">
+        <li>
+          The pages you open, when, and for how long. That includes whose results or which team's page it was, but not what you
+          searched for. For a team's private pages, and for managing regattas, it's only the kind of page, such as “a team's
+          chat”: not which team, and nothing that's on it.
+        </li>
+        <li>That you followed a sailor or turned on advanced stats, but not which sailor.</li>
+        <li>Your browser, your kind of device, and roughly where you are, such as the city.</li>
+        <li>Which site or link brought you here.</li>
+      </ul>
+      <p class="mt-2">
+        <a href="https://posthog.com/privacy" rel="noopener">PostHog</a> keeps these counts for us. Your browser sends them
+        there, so PostHog sees your IP address. It works out roughly where you are from it and doesn't keep it with the counts.
+      </p>
+      <VisitSwitch class="mt-2" />
+    </section>
+
     <section>
       <h2 class="mb-1 text-base font-semibold text-slate-900">Cookies and storage</h2>
       <p>
-        There are three cookies: the session cookie, set when you log in and removed when you log out, one that remembers
-        whether you chose light or dark mode, and one that remembers that you turned on advanced stats. Those two are set
-        when you switch and kept for a year. There is no advertising and no
-        analytics or tracking, and nothing is sold or shared for marketing.
+        There are four cookies: the session cookie, set when you log in and removed when you log out, one that remembers
+        whether you chose light or dark mode, one that remembers that you turned on advanced stats, and one with the random
+        number your visits are counted under, or that you don't want them counted. The last three are kept for a year. There
+        is no advertising, and nothing is sold or shared for marketing.
       </p>
       <p class="mt-2">Your browser also keeps these in its own storage for the site, where only someone using the same browser finds them:</p>
       <ul class="list-disc space-y-1 pl-5">
@@ -144,6 +169,7 @@ const site = config.public.siteName
         </li>
         <li>If you score regattas, race results you typed in and haven't saved yet.</li>
         <li>That you have seen the privacy notice.</li>
+        <li>While your visits are counted, which pages belong to one visit. It's gone when you close the tab.</li>
         <li>If you turned on notifications, for which account. If you said not now, that you did.</li>
       </ul>
       <p class="mt-2">Clearing this site's data in your browser removes all of it.</p>
@@ -159,6 +185,7 @@ const site = config.public.siteName
         </li>
         <li><a href="https://www.esri.com" rel="noopener">Esri</a> for map tiles (venue pages).</li>
       </ul>
+      <p class="mt-2">PostHog, which counts visits on every page, is described under <a href="#visits">Counting visits</a>.</p>
     </section>
 
     <section>
@@ -169,6 +196,7 @@ const site = config.public.siteName
         profile, follows, calendar address, notification settings, sessions, requests to manage a team and private notes about sailors; regatta results stay, as part of the public record, and so do messages
         you wrote to your team, without your name. Delete those first if you want them gone.
       </p>
+      <p class="mt-2">You can stop your visits from being counted under <a href="#visits">Counting visits</a>.</p>
     </section>
   </article>
 </template>

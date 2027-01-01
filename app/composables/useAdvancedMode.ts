@@ -10,6 +10,7 @@ export function useAdvancedMode() {
     set: (on) => {
       state.value = on
       cookie.value = on ? 'on' : null
+      if (on) countUse('turned on advanced stats')
     },
   })
 }
