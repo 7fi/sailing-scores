@@ -1,4 +1,5 @@
 import type { InjectionKey, Ref } from 'vue'
+import type { LocationQuery } from 'vue-router'
 import type { Hub, HubChannel, HubStreamEvent } from '~~/shared/types/hub'
 
 interface HubContext {
@@ -32,3 +33,14 @@ export const unreadIn = (channels: HubChannel[]) => ({
   count: channels.reduce((n, c) => n + pointedOut(c), 0),
   pinged: channels.some((c) => pointedOut(c) && c.pinged),
 })
+
+/** The ways to look at the team's events (pages/hub/[team]/index.vue), and which of them the address asks for. Only managers plan. */
+export function hubViews(base: string, manager: boolean, query: LocationQuery) {
+  const on = manager && query.view === 'season' ? 'Plan' : query.view === 'calendar' ? 'Calendar' : query.show === 'past' ? 'Past' : 'Upcoming'
+  return [
+    { label: 'Upcoming', to: base },
+    { label: 'Past', to: `${base}?show=past` },
+    { label: 'Calendar', to: `${base}?view=calendar` },
+    ...(manager ? [{ label: 'Plan', to: `${base}?view=season` }] : []),
+  ].map((v) => ({ ...v, on: v.label === on }))
+}

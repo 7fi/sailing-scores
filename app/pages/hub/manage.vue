@@ -84,118 +84,116 @@ async function removeManager(m: { userId: string; name: string }) {
 </script>
 
 <template>
-  <div v-if="roster">
-    <HubHeader
-      :team="roster.team"
-      :season="roster.season"
-      :seasons="roster.seasons"
-      :unread="unread"
-      :to-answer="hub?.data.value?.toAnswer"
-    />
+  <div v-if="roster" class="hub-page">
+    <HubHeader :team="roster.team" :unread="unread" :to-answer="hub?.data.value?.toAnswer" />
+    <div class="min-w-0">
+      <ClaimsToReview :team="team" class="mb-4" @decided="refreshRoster()" />
+      <TeamRequests :team="team" class="mb-4" @decided="refreshManagers()" />
 
-    <ClaimsToReview :team="team" class="mb-4" @decided="refreshRoster()" />
-    <TeamRequests :team="team" class="mb-4" @decided="refreshManagers()" />
-
-    <div class="grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <section class="min-w-0">
-        <SectionHeading>
-          {{ roster.season.name }} roster <span class="font-normal normal-case">{{ roster.roster.length }} sailors</span>
-        </SectionHeading>
-        <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
-          <table class="text-ui leading-5">
-            <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-              <tr>
-                <th scope="col" class="px-2 py-1 text-left">Sailor</th>
-                <th scope="col" class="px-2 py-1 text-right">Class</th>
-                <th scope="col" class="px-2 py-1 text-right"><Hint text="Races in this team's RP this season">Races</Hint></th>
-                <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Account</th>
-                <th v-if="takesNotes" scope="col" class="px-2 py-1 text-right" ><Hint text="Notes on them that you can read">Notes</Hint></th>
-                <th scope="col" class="py-1 md:px-2"><span class="sr-only">Remove</span></th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="s in roster.roster" :key="s.id">
-                <td class="px-2 py-0.5 sm:whitespace-nowrap">
-                  <NuxtLink :to="`/profile/${s.slug}`">{{ s.name }}</NuxtLink>
-                  <span v-if="s.claimed" class="ml-1 text-xs text-slate-500 sm:hidden">linked</span>
-                </td>
-                <td class="px-2 py-0.5 text-right text-slate-600 tabular-nums">{{ s.gradYear ?? '–' }}</td>
-                <td class="px-2 py-0.5 text-right tabular-nums">{{ s.races || '–' }}</td>
-                <td class="hidden px-2 py-0.5 text-slate-600 sm:table-cell">{{ s.claimed ? 'Linked' : '' }}</td>
-                <td v-if="takesNotes" class="px-2 py-0.5 text-right tabular-nums">
-                  <NuxtLink :to="notesPage(s.slug)" class="-mr-2 px-2" :class="{ 'text-slate-400': !notesOn.has(s.id) }" :aria-label="notesOn.has(s.id) ? `Notes on ${s.name}: ${notesOn.get(s.id)}` : `Add a note on ${s.name}`">{{ notesOn.get(s.id) ?? '+' }}</NuxtLink>
-                </td>
-                <td class="py-0.5 md:px-2">
-                  <button
-                    v-if="!s.races"
-                    type="button"
-                    class="px-1 text-slate-400 hover:text-red-700 max-md:-my-0.5 max-md:px-3 max-md:py-2"
-                    :aria-label="`Take ${s.name} off the roster`"
-                    :disabled="rosterAction.pending.value"
-                    @click="removeSailor(s)"
-                  >
-                    ×
-                  </button>
-                </td>
-              </tr>
-              <tr v-if="!roster.roster.length">
-                <td colspan="6" class="px-2 py-3 text-center text-slate-500">Nobody on the roster yet.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p v-if="notedElsewhere.length" class="mt-1 text-xs text-slate-500">
-          Notes on sailors not on this roster:
-          <template v-for="(s, i) in notedElsewhere" :key="s.id"><template v-if="i">, </template><NuxtLink :to="notesPage(s.slug)">{{ s.name }} ({{ s.notes }})</NuxtLink></template>
-        </p>
-        <FormErrors :errors="rosterAction.errors.value" class="mt-1" />
-
-        <RosterCopy v-if="roster.previous" class="mt-3" :previous="roster.previous" :pending="rosterAction.pending.value" @add="add" />
-        <div class="mt-3 grid items-start gap-4 *:min-w-0 md:grid-cols-2">
-          <form v-if="others.length" @submit.prevent="add(picked)">
-            <SectionHeading>Add team sailors <span class="font-normal normal-case">not on this roster</span></SectionHeading>
-            <RosterPicker v-model="picked" :sailors="others" />
-            <button type="submit" class="btn mt-1.5" :disabled="!picked.length || rosterAction.pending.value">
-              Add {{ picked.length || '' }} to the roster
-            </button>
-          </form>
-          <RosterNames :key="season" :team="team" :season="roster.season" @changed="refreshRoster()" />
-        </div>
-      </section>
-
-      <div class="min-w-0 space-y-4">
-        <section v-if="managers">
-          <SectionHeading>Managers</SectionHeading>
-          <ul v-if="managers.managers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-ui leading-5">
-            <li v-for="m in managers.managers" :key="m.userId" class="flex items-center gap-2 px-2 py-0.5">
-              <span class="min-w-0 truncate">{{ m.name }} <span class="text-slate-500">{{ m.email }}</span></span>
-              <span class="ml-auto text-xs text-slate-500 capitalize">{{ m.role }}</span>
-              <button
-                type="button"
-                class="px-1 text-slate-400 hover:text-red-700 max-md:-my-0.5 max-md:px-3 max-md:py-2"
-                :aria-label="`Remove ${m.name}`"
-                :disabled="managerAction.pending.value"
-                @click="removeManager(m)"
-              >
-                ×
-              </button>
-            </li>
-          </ul>
-          <p v-else class="text-ui text-slate-500">No managers yet.</p>
-          <form class="mt-1.5 flex gap-1.5" @submit.prevent="addManager">
-            <input v-model="manager.email" type="email" required placeholder="Email of an account" aria-label="Manager email" class="input min-w-0 flex-1" />
-            <select v-model="manager.role" class="input" aria-label="Role">
-              <option v-for="r in roles" :key="r" :value="r" class="capitalize">{{ r[0]!.toUpperCase() + r.slice(1) }}</option>
-            </select>
-            <button type="submit" class="btn" :disabled="managerAction.pending.value">Add</button>
-          </form>
-          <p class="mt-1 text-xs text-slate-500">
-            Managers edit the roster and RP, approve sailor claims, create regattas and score the ones the team hosts. Adding an
-            existing manager changes their role.<template v-if="!canMakeCoach(me, team)"> Only a coach or a site admin can add a coach.</template>
+      <div class="grid items-start gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <section class="min-w-0">
+          <div class="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <SectionHeading class="!mb-0">
+              Roster <span class="font-normal normal-case">{{ roster.roster.length }} sailors</span>
+            </SectionHeading>
+            <SeasonPicker class="max-md:ml-auto" :seasons="roster.seasons" :current="season" :to="(s) => `${route.path}?season=${s}`" />
+          </div>
+          <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
+            <table class="text-ui leading-5">
+              <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                <tr>
+                  <th scope="col" class="px-2 py-1 text-left">Sailor</th>
+                  <th scope="col" class="px-2 py-1 text-right">Class</th>
+                  <th scope="col" class="px-2 py-1 text-right"><Hint text="Races in this team's RP this season">Races</Hint></th>
+                  <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Account</th>
+                  <th v-if="takesNotes" scope="col" class="px-2 py-1 text-right" ><Hint text="Notes on them that you can read">Notes</Hint></th>
+                  <th scope="col" class="py-1 md:px-2"><span class="sr-only">Remove</span></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="s in roster.roster" :key="s.id">
+                  <td class="px-2 py-0.5 sm:whitespace-nowrap">
+                    <NuxtLink :to="`/profile/${s.slug}`">{{ s.name }}</NuxtLink>
+                    <span v-if="s.claimed" class="ml-1 text-xs text-slate-500 sm:hidden">linked</span>
+                  </td>
+                  <td class="px-2 py-0.5 text-right text-slate-600 tabular-nums">{{ s.gradYear ?? '–' }}</td>
+                  <td class="px-2 py-0.5 text-right tabular-nums">{{ s.races || '–' }}</td>
+                  <td class="hidden px-2 py-0.5 text-slate-600 sm:table-cell">{{ s.claimed ? 'Linked' : '' }}</td>
+                  <td v-if="takesNotes" class="px-2 py-0.5 text-right tabular-nums">
+                    <NuxtLink :to="notesPage(s.slug)" class="-mr-2 px-2" :class="{ 'text-slate-400': !notesOn.has(s.id) }" :aria-label="notesOn.has(s.id) ? `Notes on ${s.name}: ${notesOn.get(s.id)}` : `Add a note on ${s.name}`">{{ notesOn.get(s.id) ?? '+' }}</NuxtLink>
+                  </td>
+                  <td class="py-0.5 md:px-2">
+                    <button
+                      v-if="!s.races"
+                      type="button"
+                      class="px-1 text-slate-400 hover:text-red-700 max-md:-my-0.5 max-md:px-3 max-md:py-2"
+                      :aria-label="`Take ${s.name} off the roster`"
+                      :disabled="rosterAction.pending.value"
+                      @click="removeSailor(s)"
+                    >
+                      ×
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="!roster.roster.length">
+                  <td colspan="6" class="px-2 py-3 text-center text-slate-500">Nobody on the roster yet.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-if="notedElsewhere.length" class="mt-1 text-xs text-slate-500">
+            Notes on sailors not on this roster:
+            <template v-for="(s, i) in notedElsewhere" :key="s.id"><template v-if="i">, </template><NuxtLink :to="notesPage(s.slug)">{{ s.name }} ({{ s.notes }})</NuxtLink></template>
           </p>
-          <FormErrors :errors="managerAction.errors.value" class="mt-1" />
+          <FormErrors :errors="rosterAction.errors.value" class="mt-1" />
+
+          <RosterCopy v-if="roster.previous" class="mt-3" :previous="roster.previous" :pending="rosterAction.pending.value" @add="add" />
+          <div class="mt-3 grid items-start gap-4 *:min-w-0 md:grid-cols-2">
+            <form v-if="others.length" @submit.prevent="add(picked)">
+              <SectionHeading>Add team sailors <span class="font-normal normal-case">not on this roster</span></SectionHeading>
+              <RosterPicker v-model="picked" :sailors="others" />
+              <button type="submit" class="btn mt-1.5" :disabled="!picked.length || rosterAction.pending.value">
+                Add {{ picked.length || '' }} to the roster
+              </button>
+            </form>
+            <RosterNames :key="season" :team="team" :season="roster.season" @changed="refreshRoster()" />
+          </div>
         </section>
-        <HubSwitch :team="roster.team.slug" />
+
+        <div class="min-w-0 space-y-4">
+          <section v-if="managers">
+            <SectionHeading>Managers</SectionHeading>
+            <ul v-if="managers.managers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-ui leading-5">
+              <li v-for="m in managers.managers" :key="m.userId" class="flex items-center gap-2 px-2 py-0.5">
+                <span class="min-w-0 truncate">{{ m.name }} <span class="text-slate-500">{{ m.email }}</span></span>
+                <span class="ml-auto text-xs text-slate-500 capitalize">{{ m.role }}</span>
+                <button
+                  type="button"
+                  class="px-1 text-slate-400 hover:text-red-700 max-md:-my-0.5 max-md:px-3 max-md:py-2"
+                  :aria-label="`Remove ${m.name}`"
+                  :disabled="managerAction.pending.value"
+                  @click="removeManager(m)"
+                >
+                  ×
+                </button>
+              </li>
+            </ul>
+            <p v-else class="text-ui text-slate-500">No managers yet.</p>
+            <form class="mt-1.5 flex gap-1.5" @submit.prevent="addManager">
+              <input v-model="manager.email" type="email" required placeholder="Email of an account" aria-label="Manager email" class="input min-w-0 flex-1" />
+              <select v-model="manager.role" class="input" aria-label="Role">
+                <option v-for="r in roles" :key="r" :value="r" class="capitalize">{{ r[0]!.toUpperCase() + r.slice(1) }}</option>
+              </select>
+              <button type="submit" class="btn" :disabled="managerAction.pending.value">Add</button>
+            </form>
+            <p class="mt-1 text-xs text-slate-500">
+              Managers edit the roster and RP, approve sailor claims, create regattas and score the ones the team hosts. Adding an
+              existing manager changes their role.<template v-if="!canMakeCoach(me, team)"> Only a coach or a site admin can add a coach.</template>
+            </p>
+            <FormErrors :errors="managerAction.errors.value" class="mt-1" />
+          </section>
+          <HubSwitch :team="roster.team.slug" />
+        </div>
       </div>
     </div>
   </div>

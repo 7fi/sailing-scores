@@ -142,7 +142,7 @@ async function remove() {
     <HubEventForm v-if="editing" :event="event" @saved="saved" @cancel="editing = false" />
     <RegattaPublish v-if="choosing && plan && !editing" :event="event" :plan="plan" class="mb-3" @published="refresh" />
     <p v-else-if="event.planning && !editing && (event.rosterCount || event.cars !== 'off' || event.notes)" class="mb-3 text-ui text-slate-600">This was never published, so only the team's managers see the roster, cars, notes and chat.</p>
-    <div v-if="!editing" class="grid items-start gap-x-6 gap-y-4" :class="hasCars || event.hasPairs || event.marking ? 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]'">
+    <div v-if="!editing" class="grid items-start gap-x-6 gap-y-4" :class="hasCars || event.hasPairs || event.marking ? 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]'">
       <div class="min-w-0 space-y-3">
         <section v-if="event.notes">
           <SectionHeading>Notes</SectionHeading>

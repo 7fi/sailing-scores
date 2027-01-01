@@ -132,7 +132,7 @@ onMounted(() => watch([plan, () => route.hash], async () => {
                 <span v-if="lineup(r)" class="block text-xs text-slate-500">{{ lineup(r) }}</span>
               </p>
             </div>
-            <ul v-if="r.placed.length" class="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4">
+            <ul v-if="r.placed.length" class="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-4 lg:max-xl:grid-cols-3">
               <li v-for="b in boats(r)" :key="b.key" class="flex min-w-0 gap-1.5">
                 <DivisionTag v-if="b.division" :division="b.division" class="mt-0.5" />
                 <span v-if="b.label" class="shrink-0 text-slate-500 tabular-nums">{{ b.label }}</span>

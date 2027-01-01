@@ -76,18 +76,11 @@ provideHub({ data: hub, team, base, refresh, markRead, onUpdate })
 const unread = computed(() => unreadIn(hub.value.channels))
 // On the icon of the installed hub. What a notification put there (public/hub-sw.js) is out of date once the hub is open.
 watch(() => unread.value.count, (n) => navigator.setAppBadge?.(n).catch(() => {}), { immediate: import.meta.client })
-const otherHubs = computed(() => me.value.hubs.filter((h) => h.slug !== team.value))
 </script>
 
 <template>
-  <div>
+  <div class="hub-page">
     <HubHeader :team="hub.team" :unread="unread" :to-answer="hub.toAnswer" />
-    <p v-if="otherHubs.length" class="-mt-1 mb-2 flex flex-wrap max-md:hidden items-center gap-x-3 text-ui text-slate-600">
-      Your other teams:
-      <NuxtLink v-for="h in otherHubs" :key="h.slug" :to="`/hub/${h.slug}`" class="inline-flex items-center gap-1.5">
-        <TeamBurgee :slug="h.slug" size="xs" />{{ h.schoolName }}
-      </NuxtLink>
-    </p>
-    <NuxtPage />
+    <div class="min-w-0"><NuxtPage /></div>
   </div>
 </template>

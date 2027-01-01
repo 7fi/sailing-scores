@@ -174,6 +174,15 @@
 .hub {
   --tabs: 0px;
 }
+/* On wide screens the tabs are a sidebar, which leaves the page about as much room as it has at `md`. */
+@media (width >= 64rem) {
+  .hub-page {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: 1.5rem;
+  }
+}
 @media (width < 48rem) {
   .hub {
     --text-ui: 0.9375rem;
