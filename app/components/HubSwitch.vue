@@ -18,7 +18,7 @@ async function set(enabled: boolean) {
 <template>
   <section v-if="data">
     <SectionHeading>Team hub</SectionHeading>
-    <p class="text-[13px] text-slate-600">
+    <p class="text-ui text-slate-600">
       <template v-if="data.enabled">
         On: the team has private chat, events and a calendar<template v-if="canOpen">, in the <NuxtLink :to="`/hub/${team}`">Events</NuxtLink> and
           <NuxtLink :to="`/hub/${team}/chat`">Chat</NuxtLink> tabs</template>.

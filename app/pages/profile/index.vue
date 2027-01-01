@@ -201,8 +201,7 @@ async function changePassword() {
         <p class="mb-1.5 text-[13px] text-slate-600">See your team's practices, events and regattas in the calendar on your phone or computer.</p>
         <AddToCalendar />
       </section>
-      <PushSettings v-if="me.hubs.length && me.pushKey" />
-      <NotificationSettings v-if="me.canEmail" />
+      <NotificationSettings />
       <section>
         <SectionHeading>Display</SectionHeading>
         <label class="flex items-baseline gap-2 text-[13px]">

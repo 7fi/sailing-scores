@@ -46,7 +46,7 @@ function facts({ user, team, managers, refused }: TeamRequest): { text: string; 
 <template>
   <section v-if="requests?.length || decide.errors.value.length || empty" id="requests">
     <SectionHeading>Requests to manage a team</SectionHeading>
-    <ul v-if="requests?.length" class="max-w-3xl divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
+    <ul v-if="requests?.length" class="max-w-3xl divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-ui leading-5">
       <li v-for="r in requests" :key="r.id" class="px-2 py-1.5">
         <p class="flex flex-wrap items-baseline gap-x-1.5">
           <span class="min-w-0 wrap-anywhere"><b class="font-semibold">{{ r.user.name }}</b> asks to be {{ r.role === 'coach' ? 'a coach' : r.role === 'captain' ? 'a captain' : 'a manager' }} of</span>
@@ -68,7 +68,7 @@ function facts({ user, team, managers, refused }: TeamRequest): { text: string; 
       Whoever you approve can edit the team's roster, managers and RP, score the regattas it hosts, and open its private hub.
       If you can't tell who it is, ask the school, not the address above.
     </p>
-    <p v-else-if="empty" class="text-[13px] text-slate-600">{{ empty }}</p>
+    <p v-else-if="empty" class="text-ui text-slate-600">{{ empty }}</p>
     <FormErrors :errors="decide.errors.value" class="mt-1" />
   </section>
 </template>

@@ -1,12 +1,12 @@
 /**
- * Email notifications: what people have turned on and off, what has happened that they might want to know, and what
+ * Notifications by email and on people's devices: what people have turned on and off, what has happened that they might want to know, and what
  * they've been told. When something counts as news is in server/notifications/rules.ts.
  *
  * Everything is looked up twice: once to find it, and again when its email is about to go out, which can be
- * the next morning. Only what still holds, for someone who may still see it, is in the email.
+ * the next morning. Only what still holds, for someone who may still see it, is in it.
  */
-import type { ManagerRole, NotificationKind, NotificationSettings, TeamRecord, TeamRef } from '../../../shared/types/api'
-import { notificationChoices } from '../../../shared/utils/notifications'
+import type { ManagerRole, NotificationKind, NotificationSettings, PushKind, TeamRecord, TeamRef, Via } from '../../../shared/types/api'
+import { isEmailKind, notificationChoices } from '../../../shared/utils/notifications'
 import type { PracticeNews, ResultNews, Waiting } from '../../notifications/rules'
 import { connQuery, exec, getPool, query, queryOne, withTransaction } from '../../utils/db'
 import { list } from '../statements'
@@ -22,16 +22,19 @@ export interface Recipient extends NotificationSettings {
 
 export async function recipients(userIds: string[]): Promise<Map<string, Recipient>> {
   const ids = [list(userIds)]
-  const [users, choices] = await Promise.all([
+  const [users, choices, devices] = await Promise.all([
     query<{ id: string; email: string; emailVerified: 0 | 1 }>('SELECT id, email, emailVerified FROM `user` WHERE id IN (?)', ids),
-    query<{ user_id: string; kind: string; is_on: 0 | 1 }>('SELECT user_id, kind, is_on FROM notification_opt_outs WHERE user_id IN (?)', ids),
+    query<{ user_id: string; via: Via; kind: string; is_on: 0 | 1 }>('SELECT user_id, via, kind, is_on FROM notification_opt_outs WHERE user_id IN (?)', ids),
+    query<{ userId: string }>('SELECT DISTINCT s.userId FROM push_devices d JOIN `session` s ON s.id = d.session_id WHERE s.userId IN (?)', ids),
   ])
   const chosen = Map.groupBy(choices, (c) => c.user_id)
+  const withDevice = new Set(devices.map((d) => d.userId))
   return new Map(
-    users.map((u) => [
-      u.id,
-      { id: u.id, email: u.email, confirmed: !!u.emailVerified, ...notificationChoices((chosen.get(u.id) ?? []).map((c) => ({ kind: c.kind, on: !!c.is_on }))) },
-    ]),
+    users.map((u) => {
+      const device = withDevice.has(u.id)
+      const choices = notificationChoices((chosen.get(u.id) ?? []).map((c) => ({ via: c.via, kind: c.kind, on: !!c.is_on })), device)
+      return [u.id, { id: u.id, email: u.email, confirmed: !!u.emailVerified, device, choices }]
+    }),
   )
 }
 
@@ -54,20 +57,24 @@ export async function teamOfEach(userIds: string[]): Promise<Map<string, Whereab
   return new Map(rows.map(({ user_id, ...team }) => [user_id, team]))
 }
 
-export const wants = (person: Recipient | undefined, kind: NotificationKind) =>
-  !!person?.confirmed && person.on && person.kinds[kind]
+/** Whether someone is told about this kind of thing, and can be. */
+export function wants(person: Recipient | undefined, kind: PushKind, via: Via): boolean {
+  if (!person) return false
+  const { email, push } = person.choices
+  return via === 'push' ? person.device && push.on && push.kinds[kind] : person.confirmed && email.on && isEmailKind(kind) && email.kinds[kind]
+}
 
 /** Undefined if there's no such account. */
 export async function notificationSettings(userId: string): Promise<NotificationSettings | undefined> {
   const person = (await recipients([userId])).get(userId)
-  return person && { email: person.email, confirmed: person.confirmed, on: person.on, kinds: person.kinds }
+  return person && { email: person.email, confirmed: person.confirmed, device: person.device, choices: person.choices }
 }
 
-export async function setNotification(userId: string, kind: NotificationKind | 'all', on: boolean) {
+export async function setNotification(userId: string, via: Via, kind: PushKind | 'all', on: boolean) {
   // From `user`, so that a link in an old email does nothing once the account is gone.
   await exec(
-    'INSERT INTO notification_opt_outs (user_id, kind, is_on) SELECT id, ?, ? FROM `user` WHERE id = ? ON DUPLICATE KEY UPDATE is_on = ?',
-    [kind, on, userId, on],
+    'INSERT INTO notification_opt_outs (user_id, via, kind, is_on) SELECT id, ?, ?, ? FROM `user` WHERE id = ? ON DUPLICATE KEY UPDATE is_on = ?',
+    [via, kind, on, userId, on],
   )
 }
 
@@ -222,6 +229,7 @@ export async function claimNews(newsSince: Date): Promise<{ userId: string; clai
 
 export interface Finding {
   userId: string
+  via: Via
   kind: NotificationKind
   thing: string
   /** False to only note that it happened, so it isn't found again. */
@@ -235,8 +243,8 @@ export interface Finding {
 export function saveFindings(findings: Finding[], now: Date, first: boolean) {
   return withTransaction(async (conn) => {
     for (let i = 0; i < findings.length; i += 1000) {
-      await connQuery(conn, 'INSERT IGNORE INTO notifications (user_id, kind, thing, status, found_at) VALUES ?', [
-        findings.slice(i, i + 1000).map((f) => [f.userId, f.kind, f.thing, f.tell ? 'waiting' : 'skipped', now]),
+      await connQuery(conn, 'INSERT IGNORE INTO notifications (user_id, via, kind, thing, status, found_at) VALUES ?', [
+        findings.slice(i, i + 1000).map((f) => [f.userId, f.via, f.kind, f.thing, f.tell ? 'waiting' : 'skipped', now]),
       ])
     }
     if (first) await connQuery(conn, "INSERT INTO notification_news (about, ref_id, silent, seen_at) VALUES ('start', 0, TRUE, ?)", [now])
@@ -245,64 +253,64 @@ export function saveFindings(findings: Finding[], now: Date, first: boolean) {
 
 // ---------------------------------------------------------------- sending
 
-/** Everything waiting to go out, by person and kind. */
+/** Everything waiting to go out, by person, kind and way. */
 export async function waitingNotifications(): Promise<Waiting[][]> {
   const rows = await query<{
-    user_id: string; kind: NotificationKind; thing: string; found_at: Date
+    user_id: string; via: Via; kind: NotificationKind; thing: string; found_at: Date
     batch: string | null; attempts: number; first_try_at: Date | null; try_after: Date | null
   }>(
-    `SELECT user_id, kind, thing, found_at, batch, attempts, first_try_at, try_after
+    `SELECT user_id, via, kind, thing, found_at, batch, attempts, first_try_at, try_after
        FROM notifications WHERE status = 'waiting' ORDER BY found_at, user_id, kind, thing`,
   )
   const waiting = rows.map((r): Waiting => ({
-    userId: r.user_id, kind: r.kind, thing: r.thing, foundAt: r.found_at, batch: r.batch, attempts: r.attempts, firstTryAt: r.first_try_at, tryAfter: r.try_after,
+    userId: r.user_id, via: r.via, kind: r.kind, thing: r.thing, foundAt: r.found_at, batch: r.batch, attempts: r.attempts, firstTryAt: r.first_try_at, tryAfter: r.try_after,
   }))
-  return [...Map.groupBy(waiting, (w) => `${w.kind}/${w.userId}`).values()]
+  return [...Map.groupBy(waiting, (w) => `${w.via}/${w.kind}/${w.userId}`).values()]
 }
 
-type Same = Pick<Waiting, 'userId' | 'kind'>
+type Same = Pick<Waiting, 'userId' | 'via' | 'kind'>
 
-/** Before each try of an email, so that a crash halfway leaves it known. False if its rows aren't as they were read. */
-export async function startTry({ userId, kind }: Same, things: string[], { batch, attempts, now, tryAfter }: { batch: string; attempts: number; now: Date; tryAfter: Date }) {
+/** Before each try, so that a crash halfway leaves it known. False if its rows aren't as they were read. */
+export async function startTry({ userId, via, kind }: Same, things: string[], { batch, attempts, now, tryAfter }: { batch: string; attempts: number; now: Date; tryAfter: Date }) {
   const { affectedRows } = await exec(
     `UPDATE notifications SET batch = ?, attempts = ?, first_try_at = COALESCE(first_try_at, ?), try_after = ?
-      WHERE user_id = ? AND kind = ? AND thing IN (?) AND status = 'waiting' AND attempts = ?`,
-    [batch, attempts, now, tryAfter, userId, kind, things, attempts - 1],
+      WHERE user_id = ? AND via = ? AND kind = ? AND thing IN (?) AND status = 'waiting' AND attempts = ?`,
+    [batch, attempts, now, tryAfter, userId, via, kind, things, attempts - 1],
   )
   return affectedRows === things.length
 }
 
 /** Close these for good. */
-export async function finish({ userId, kind }: Same, things: string[], status: 'sent' | 'skipped' | 'failed', error: string | null = null) {
+export async function finish({ userId, via, kind }: Same, things: string[], status: 'sent' | 'skipped' | 'failed', error: string | null = null) {
   if (!things.length) return
   await exec(
     `UPDATE notifications SET status = ?, sent_at = IF(status = 'sent', UTC_TIMESTAMP(), NULL), error = ?
-      WHERE user_id = ? AND kind = ? AND thing IN (?) AND status = 'waiting'`,
-    [status, error?.slice(0, 255) ?? null, userId, kind, things],
+      WHERE user_id = ? AND via = ? AND kind = ? AND thing IN (?) AND status = 'waiting'`,
+    [status, error?.slice(0, 255) ?? null, userId, via, kind, things],
   )
 }
 
 /** Take back a first try that certainly didn't go out. */
-export async function untry({ userId, kind }: Same, things: string[], error: string) {
+export async function untry({ userId, via, kind }: Same, things: string[], error: string) {
   await exec(
-    'UPDATE notifications SET batch = NULL, attempts = 0, first_try_at = NULL, try_after = NULL, error = ? WHERE user_id = ? AND kind = ? AND thing IN (?)',
-    [error.slice(0, 255), userId, kind, things],
+    'UPDATE notifications SET batch = NULL, attempts = 0, first_try_at = NULL, try_after = NULL, error = ? WHERE user_id = ? AND via = ? AND kind = ? AND thing IN (?)',
+    [error.slice(0, 255), userId, via, kind, things],
   )
 }
 
-export async function noteError({ userId, kind }: Same, things: string[], error: string) {
-  await exec('UPDATE notifications SET error = ? WHERE user_id = ? AND kind = ? AND thing IN (?)', [error.slice(0, 255), userId, kind, things])
+export async function noteError({ userId, via, kind }: Same, things: string[], error: string) {
+  await exec('UPDATE notifications SET error = ? WHERE user_id = ? AND via = ? AND kind = ? AND thing IN (?)', [error.slice(0, 255), userId, via, kind, things])
 }
 
 /** Forget things that stopped being true before anyone was told, so that they can be news again: a regatta reopened, a place on a roster lost. */
-export async function forget({ userId, kind }: Same, things: string[]) {
+export async function forget({ userId, via, kind }: Same, things: string[]) {
   if (!things.length) return
-  await exec("DELETE FROM notifications WHERE user_id = ? AND kind = ? AND thing IN (?) AND status = 'waiting' AND attempts = 0", [userId, kind, things])
+  await exec("DELETE FROM notifications WHERE user_id = ? AND via = ? AND kind = ? AND thing IN (?) AND status = 'waiting' AND attempts = 0", [userId, via, kind, things])
   // One that has been tried may have arrived, so it stays.
-  await finish({ userId, kind }, things, 'skipped', 'No longer true when it was tried again.')
+  await finish({ userId, via, kind }, things, 'skipped', 'No longer true when it was tried again.')
 }
 
-// ---------------------------------------------------------------- what the emails say
+// ---------------------------------------------------------------- what they say
 
 export interface ResultFact {
   regattaId: number

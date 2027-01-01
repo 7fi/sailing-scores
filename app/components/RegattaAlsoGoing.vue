@@ -29,7 +29,7 @@ async function set(person: string, on: boolean) {
 <template>
   <section>
     <SectionHeading>Also going <span v-if="people.length" class="font-normal normal-case">{{ people.length }}</span></SectionHeading>
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-slate-200 bg-surface px-2 py-1.5 text-[13px] leading-5">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-slate-200 bg-surface px-2 py-1.5 text-ui leading-5">
       <span v-for="p in people" :key="p.key" class="inline-flex items-baseline gap-1">
         {{ p.name }}<span v-if="p.role" class="text-xs text-slate-500">{{ p.role }}</span>
         <button type="button" class="px-1 text-slate-400 hover:text-red-700" :disabled="pending" :aria-label="`Take ${p.name} off the roster`" @click="set(p.key, false)">×</button>

@@ -96,7 +96,7 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
         Pairs <span v-if="pairs.length" class="font-normal normal-case">{{ pairs.length }}</span>
         <span v-if="canPair && pairs.length && unpaired" class="font-normal normal-case">{{ unpaired }}{{ event.asksRsvp ? ' going' : '' }} without a pair</span>
       </SectionHeading>
-      <table v-if="rows.length" class="w-full table-fixed border border-slate-200 bg-surface text-[13px] leading-5">
+      <table v-if="rows.length" class="w-full table-fixed border border-slate-200 bg-surface text-ui leading-5">
         <thead class="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
           <tr>
             <th scope="col" class="w-7 px-1.5 py-1 text-right"><span class="sr-only">Pair</span></th>
@@ -158,8 +158,8 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
           </tr>
         </tbody>
       </table>
-      <p v-else class="text-[13px] text-slate-500">No pairs yet.</p>
-      <p v-if="canPair" class="mt-1 text-xs text-slate-500">Drag people in from the roster, or click a name and then a seat. The team sees changes right away.</p>
+      <p v-else class="text-ui text-slate-500">No pairs yet.</p>
+      <p v-if="canPair" class="mt-1 text-xs text-slate-500"><span class="pointer-coarse:hidden">Drag people in from the roster, or click</span><span class="hidden pointer-coarse:inline">Tap</span> a name and then a seat. The team sees changes right away.</p>
       <FormErrors :errors="action.errors.value" class="mt-1" />
     </section>
 
@@ -167,7 +167,7 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
       <SectionHeading>
         Roster <span class="font-normal normal-case">{{ roster.length }}</span>
       </SectionHeading>
-      <div v-if="roster.length" class="rounded border border-slate-200 bg-surface px-2 py-1 text-[13px] leading-5" :class="{ 'bg-navy-50': over === OUT && held && pairOf.has(held.key) }">
+      <div v-if="roster.length" class="rounded border border-slate-200 bg-surface px-2 py-1 text-ui leading-5" :class="{ 'bg-navy-50': over === OUT && held && pairOf.has(held.key) }">
         <div v-for="g in groups" :key="g.key" class="not-first:mt-1.5">
           <h3 v-if="g.label" class="font-semibold">
             {{ g.label }} <span class="font-normal text-slate-500 tabular-nums">{{ g.people.length }}{{ g.key === 'none' && hub.manager && noAccount && !event.reminder ? ` (${noAccount} with no account yet)` : '' }}</span>
@@ -195,19 +195,19 @@ const PERSON = 'cursor-grab touch-manipulation text-left select-none [-webkit-to
           <HubRemind v-if="g.key === 'none' && event.reminder" :event="event" :reminder="event.reminder" class="mt-1 mb-1.5" @sent="emit('refresh')" />
         </div>
       </div>
-      <p v-else class="text-[13px] text-slate-500"><slot name="nobody">Nobody yet.</slot></p>
+      <p v-else class="text-ui text-slate-500"><slot name="nobody">Nobody yet.</slot></p>
       <p v-if="event.everyone" class="mt-1 text-xs text-slate-500">Everyone on the team.</p>
     </section>
 
     <!-- The name under the pointer while dragging. -->
     <div
       v-if="held && dragging"
-      class="pointer-events-none fixed z-[1200] rounded border border-navy-500 bg-surface px-2 py-0.5 text-[13px] shadow-md"
+      class="pointer-events-none fixed z-[1200] rounded border border-navy-500 bg-surface px-2 py-0.5 text-ui shadow-md"
       :style="{ left: `${at.x + 10}px`, top: `${at.y - 12}px` }"
     >
       {{ held.name }}
     </div>
-    <p v-else-if="held" role="status" class="fixed inset-x-0 bottom-0 z-[1200] border-t border-brand-strong bg-brand px-3 py-1.5 text-center text-[13px] text-white">
+    <p v-else-if="held" role="status" class="fixed inset-x-0 bottom-0 z-[1200] flex min-h-[var(--tabs)] flex-wrap items-center justify-center border-t border-brand-strong bg-brand px-3 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] text-center text-ui text-white">
       Choose a seat for {{ held.name }}. <button type="button" class="ml-2 underline" @click="cancel">Cancel</button>
     </p>
   </div>

@@ -44,7 +44,11 @@ export const MAX_DAYS_EARLY = 3
 export const MESSAGE_MAX = 4000
 /** What the site can email someone about, each with its own switch. What they're called is in shared/utils/notifications.ts. */
 export const NOTIFICATION_KINDS = ['my_results', 'followed_results', 'practices', 'rosters', 'claims'] as const
+/** What people can be told on their devices: all of that, and what can't wait for an email. In the order of the settings. */
+export const PUSH_KINDS = ['pings', 'messages', 'practices', 'changes', 'rosters', 'claims', 'my_results', 'followed_results'] as const
 /** The ones people get unless they turn them off: those that ask something of them. The others wait until they're turned on. */
-export const NOTIFICATIONS_ON_AT_FIRST: readonly (typeof NOTIFICATION_KINDS)[number][] = ['practices', 'rosters', 'claims']
+export const NOTIFICATIONS_ON_AT_FIRST: readonly (typeof PUSH_KINDS)[number][] = ['pings', 'messages', 'practices', 'changes', 'rosters', 'claims']
+/** What someone's devices say about a channel: every message, only ones that ping them, or nothing. */
+export const CHANNEL_LEVELS = ['all', 'pings', 'none'] as const
 /** Sailors someone can follow without an account, in their browser. Each request about them sends the whole list. */
 export const KEPT_FOLLOWS_MAX = 100

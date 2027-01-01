@@ -1,9 +1,10 @@
 /**
  * Publishing a regatta. Until the first time, everything planned for it is the managers' alone; from then on the team sees it,
  * and only changes to the lineup wait to be published. The draft becomes the lineup the whole team sees, its people go on the
- * roster, and those it's news for are put in line for an email. The notification job (server/notifications/) sends them with
+ * roster, and those it's news for are put in line for an email or a notification. The notification job (server/notifications/) sends them with
  * everything else about rosters.
  */
+import type { Via } from '../../../shared/types/api'
 import type { HubPerson } from '../../../shared/types/hub'
 import { lineupChanges } from '../../../shared/utils/lineup'
 import { things, type Clock } from '../../notifications/rules'
@@ -48,19 +49,21 @@ export async function publishRegatta(teamId: number, eventId: number, version: n
   })
 }
 
+/** Each has its own rows. What someone doesn't get isn't put in line. */
+const WAYS: Via[] = ['email', 'push']
 const now = ({ now }: Clock) => new Date(Math.floor(now.getTime() / 1000) * 1000)
 
 /** So that the job doesn't tell these people about their place on the roster as well. */
 async function markKnown(conn: Conn, eventId: number, userIds: string[], clock: Clock) {
   if (!userIds.length) return
-  await connExec(conn, 'INSERT IGNORE INTO notifications (user_id, kind, thing, status, found_at) VALUES ?', [
-    userIds.map((id) => [id, 'rosters', things.event(eventId), 'skipped', now(clock)]),
+  await connExec(conn, 'INSERT IGNORE INTO notifications (user_id, via, kind, thing, status, found_at) VALUES ?', [
+    userIds.flatMap((id) => WAYS.map((via) => [id, via, 'rosters', things.event(eventId), 'skipped', now(clock)])),
   ])
 }
 
 async function tell(conn: Conn, eventId: number, version: number, userIds: string[], known: Map<string, Recipient>, clock: Clock) {
-  const rows = userIds.filter((id) => wants(known.get(id), 'rosters')).map((id) => [id, 'rosters', things.lineup(eventId, version), 'waiting', now(clock)])
-  if (rows.length) await connExec(conn, 'INSERT IGNORE INTO notifications (user_id, kind, thing, status, found_at) VALUES ?', [rows])
+  const rows = WAYS.flatMap((via) => userIds.filter((id) => wants(known.get(id), 'rosters', via)).map((id) => [id, via, 'rosters', things.lineup(eventId, version), 'waiting', now(clock)]))
+  if (rows.length) await connExec(conn, 'INSERT IGNORE INTO notifications (user_id, via, kind, thing, status, found_at) VALUES ?', [rows])
 }
 
 async function tellPlaced(conn: Conn, eventId: number, version: number, userIds: string[], known: Map<string, Recipient>, clock: Clock) {
@@ -68,7 +71,7 @@ async function tellPlaced(conn: Conn, eventId: number, version: number, userIds:
   await tell(conn, eventId, version, userIds, known, clock)
 }
 
-/** Someone taken out before their email went doesn't get it. Someone who has had one is told that it no longer holds. */
+/** Someone taken out before they were told isn't. Someone who has had one is told that it no longer holds. */
 async function tellRemoved(conn: Conn, eventId: number, version: number, userIds: string[], known: Map<string, Recipient>, clock: Clock) {
   const about = "user_id IN (?) AND kind = 'rosters' AND (thing = ? OR thing LIKE ?)"
   const params = [list(userIds), things.event(eventId), `${things.event(eventId)}:%`]

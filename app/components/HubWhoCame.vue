@@ -101,7 +101,7 @@ const exceptions = computed(() =>
       <span v-if="marking.saved && !editing" class="font-normal normal-case">{{ counts(marking.marks.map((m) => m.mark)) }}</span>
     </SectionHeading>
 
-    <div v-if="!editing" class="text-[13px]">
+    <div v-if="!editing" class="text-ui">
       <template v-if="marking.saved">
         <p v-for="g in exceptions" :key="g.mark" class="break-words"><span class="font-medium">{{ attendanceMarks[g.mark] }}:</span> {{ g.names.join(', ') }}</p>
         <p class="text-xs text-slate-500">
@@ -121,7 +121,7 @@ const exceptions = computed(() =>
         {{ marking.saved ? 'Change what was different.' : event.asksRsvp ? 'Starts from what people answered. Change what was different, then save.' : 'Change what was different, then save.' }}
         Tap a mark again to leave someone out.
       </p>
-      <div class="rounded border border-slate-200 bg-surface px-2 py-1 text-[13px] leading-5">
+      <div class="rounded border border-slate-200 bg-surface px-2 py-1 text-ui leading-5">
         <div v-for="g in groups" :key="g.label ?? ''" class="not-first:mt-2">
           <h3 v-if="g.label" class="font-semibold">
             {{ g.label }} <span class="font-normal text-slate-500 tabular-nums">{{ g.rows.length }}</span>
@@ -152,7 +152,7 @@ const exceptions = computed(() =>
       </div>
       <SearchSelect v-if="choices.length" class="mt-1.5 w-56" :items="choices" reset-on-pick label="Someone else who came" placeholder="Someone else came…" @pick="(p) => add(p.value)" />
       <!-- Stays in reach at the end of a long list. -->
-      <div class="sticky bottom-0 z-10 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 bg-page py-1.5 text-[13px]">
+      <div class="sticky bottom-[var(--tabs,0px)] z-10 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 bg-page py-1.5 text-ui">
         <button type="submit" class="btn btn-primary" :disabled="pending || !marked.length">Save</button>
         <button type="button" class="btn" :disabled="pending" @click="stop">Cancel</button>
         <span class="text-slate-600 tabular-nums" role="status">{{ counts(marked.map((m) => m.mark)) }}</span>

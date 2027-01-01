@@ -8,7 +8,7 @@ import { hubEventKinds } from '~/utils/labels'
 /** Add an event, or edit one. A regatta's name and dates come from the regatta, so only the team's details show. */
 const props = defineProps<{ event?: HubEventDetails }>()
 const emit = defineEmits<{ saved: [id: number]; cancel: [] }>()
-const { team } = useHub()
+const { data: hub, team } = useHub()
 
 const e = props.event
 const regatta = !!e?.regatta
@@ -119,7 +119,7 @@ async function save() {
     </div>
     <p v-if="!regatta" class="text-xs text-slate-500">Leave the times empty for an all-day event.</p>
 
-    <div v-if="!event" class="text-[13px]">
+    <div v-if="!event" class="text-ui">
       <label class="flex items-center gap-1.5"><input v-model="repeats" type="checkbox" /> Repeat every week</label>
       <div v-if="repeats" class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span class="flex flex-wrap gap-x-2.5">
@@ -130,7 +130,7 @@ async function save() {
       </div>
     </div>
 
-    <div v-if="!regatta && form.kind === 'practice'" class="space-y-0.5 text-[13px]">
+    <div v-if="!regatta && form.kind === 'practice'" class="space-y-0.5 text-ui">
       <label class="flex flex-wrap items-center gap-x-1.5"
         ><input v-model="form.asksRsvp" type="checkbox" /> Everyone on the roster has to RSVP
         <span class="text-slate-500">Coaches count as going unless they say otherwise.</span></label
@@ -140,7 +140,7 @@ async function save() {
       >
     </div>
 
-    <div class="text-[13px]">
+    <div class="text-ui">
       <label class="flex flex-wrap items-center gap-x-1.5"
         ><input v-model="cars.on" type="checkbox" /> Cars <span class="text-slate-500">Who drives, and who rides with whom.</span></label
       >
@@ -160,6 +160,7 @@ async function save() {
       <HubAudience v-model="audience" :labels="{ everyone: 'Everyone on the team', some: 'Only some people' }" :chosen="event?.roster" />
       <p v-if="regatta && !audience.everyone" class="mt-1 text-xs text-slate-500">Whoever is in the lineup goes too, so you don't need to add them here.</p>
     </div>
+    <p v-if="event && !event.planning && hub.today <= event.startDate" class="text-xs text-slate-500">If you change the day, time or place, whoever is going hears about it on their phone right away.</p>
     <FormErrors :errors="errors" />
     <div class="flex gap-1.5">
       <button type="submit" class="btn btn-primary" :disabled="pending">{{ event ? 'Save' : 'Add' }}</button>

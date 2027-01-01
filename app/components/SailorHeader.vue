@@ -21,7 +21,8 @@ const tabs = computed(() => [
   <div class="mb-3">
     <header class="flex flex-wrap items-start gap-x-3 gap-y-2">
       <TeamBurgee v-if="person.team" :slug="person.team.slug" size="md" class="mt-1" />
-      <div class="min-w-0 flex-1">
+      <!-- With less room than that beside it, what's on the right goes below. -->
+      <div class="min-w-0 flex-[1_1_12rem]">
         <h1 class="text-xl font-bold tracking-tight break-words">{{ person.name }}</h1>
         <p class="text-[13px] text-slate-600">
           <NuxtLink v-if="person.team" :to="`/teams/${person.team.slug}`">{{ person.team.schoolName }}</NuxtLink>

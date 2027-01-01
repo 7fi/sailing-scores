@@ -43,6 +43,16 @@ const alsoGoing = computed(() => {
 const unpicked = computed(() => !!regatta.value && !over.value && !event.value.everyone && !event.value.rosterCount)
 /** Managers can start with the cars of a coming regatta right away. */
 const hasCars = computed(() => event.value.cars !== 'off' || choosing.value)
+/** A phone opens the chats on a screen of their own: a small one inside this page is hard to scroll. */
+const phone = usePhone()
+const chats = computed(() => {
+  const unread = (id: number) => hub.value.channels.find((c) => c.id === id)
+  const chat = (label: string, id: number) => ({ id, label, channel: unread(id) })
+  return [
+    ...(event.value.canChat ? [chat(event.value.sailorsChannelId ? 'Chat with coaches' : 'Chat', event.value.channelId)] : []),
+    ...(event.value.sailorsChannelId ? [chat('Sailors only', event.value.sailorsChannelId)] : []),
+  ]
+})
 /** The sailors going to a regatta have a second chat, which the coaches can't read (?chat=sailors). */
 const ownChat = computed(() => route.query.chat === 'sailors' && !!event.value.sailorsChannelId)
 const chatId = computed(() => (ownChat.value ? event.value.sailorsChannelId! : event.value.channelId))
@@ -76,18 +86,18 @@ async function remove() {
 </script>
 
 <template>
-  <p v-if="gone" class="text-[13px] text-slate-600">This event was removed. <NuxtLink :to="base">All events</NuxtLink></p>
+  <p v-if="gone" class="text-ui text-slate-600">This event was removed. <NuxtLink :to="base">All events</NuxtLink></p>
   <div v-else>
     <RegattaWeekend v-if="choosing && plan?.draft" :season="regatta!.season" :weekend="plan.draft.weekend" />
     <div class="mb-2">
       <div class="flex flex-wrap items-baseline gap-x-3">
         <h2 class="text-lg font-bold tracking-tight">{{ event.title }}</h2>
         <template v-if="hub.manager && !editing">
-          <button type="button" class="btn-link" @click="editing = true">Edit</button>
+          <button type="button" class="btn-link max-md:ml-auto" @click="editing = true">Edit</button>
           <button type="button" class="btn-link" :disabled="action.pending.value" @click="remove">{{ regatta ? 'Take off calendar' : 'Delete' }}</button>
         </template>
       </div>
-      <p class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-600">
+      <p class="flex flex-wrap items-center gap-x-1.5 text-ui text-slate-600">
         <span>{{ eventDates(event) }}</span>
         <template v-if="regatta">
           <template v-if="regatta.venue">
@@ -109,15 +119,21 @@ async function remove() {
           <template v-if="!event.title.toLowerCase().includes(event.kind)"><span aria-hidden="true">·</span> <span>{{ hubEventKinds[event.kind] }}</span></template>
         </template>
       </p>
-      <p v-if="standing && standingLabel(standing)" class="text-[13px] font-medium">{{ standingLabel(standing) }}</p>
-      <p v-if="report" class="text-[13px]"><span class="font-medium">Report</span> {{ report }}</p>
-      <p v-if="regatta && (event.startTime || event.location)" class="text-[13px]">
+      <p v-if="standing && standingLabel(standing)" class="text-ui font-medium">{{ standingLabel(standing) }}</p>
+      <p v-if="report" class="text-ui"><span class="font-medium">Report</span> {{ report }}</p>
+      <p v-if="regatta && (event.startTime || event.location)" class="text-ui">
         <span class="font-medium">Meet</span>
         {{ [event.startTime && timeLabel(event.startTime), event.location].filter(Boolean).join(' · ') }}
       </p>
       <FormErrors :errors="action.errors.value" />
       <HubRsvp v-if="event.asksRsvp && event.onRoster && !over" :event="event" class="mt-1.5" />
-      <p v-if="event.myMark" class="mt-0.5 flex items-center gap-1.5 text-[13px]">
+      <div v-if="chats.length" class="mt-2 flex gap-1.5 *:flex-1 md:hidden">
+        <NuxtLink v-for="c in chats" :key="c.id" :to="`${base}/chat/${c.id}`" class="btn">
+          {{ c.label }}<CountBadge v-if="c.channel && pointedOut(c.channel)" :count="pointedOut(c.channel)" :urgent="!!c.channel.pinged" />
+          <span v-if="c.channel && pointedOut(c.channel)" class="sr-only">{{ pointedOut(c.channel) }} unread</span>
+        </NuxtLink>
+      </div>
+      <p v-if="event.myMark" class="mt-0.5 flex items-center gap-1.5 text-ui">
         Your attendance: <span class="font-medium">{{ attendanceMarks[event.myMark] }}</span>
         <NuxtLink :to="`${base}/attendance`" class="text-xs">All practices</NuxtLink>
       </p>
@@ -125,12 +141,12 @@ async function remove() {
 
     <HubEventForm v-if="editing" :event="event" @saved="saved" @cancel="editing = false" />
     <RegattaPublish v-if="choosing && plan && !editing" :event="event" :plan="plan" class="mb-3" @published="refresh" />
-    <p v-else-if="event.planning && !editing && (event.rosterCount || event.cars !== 'off' || event.notes)" class="mb-3 text-[13px] text-slate-600">This was never published, so only the team's managers see the roster, cars, notes and chat.</p>
+    <p v-else-if="event.planning && !editing && (event.rosterCount || event.cars !== 'off' || event.notes)" class="mb-3 text-ui text-slate-600">This was never published, so only the team's managers see the roster, cars, notes and chat.</p>
     <div v-if="!editing" class="grid items-start gap-x-6 gap-y-4" :class="hasCars || event.hasPairs || event.marking ? 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]'">
       <div class="min-w-0 space-y-3">
         <section v-if="event.notes">
           <SectionHeading>Notes</SectionHeading>
-          <p class="text-[13px] leading-5 break-words whitespace-pre-wrap"><template v-for="(part, i) in linkParts(event.notes)" :key="i"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
+          <p class="text-ui leading-5 break-words whitespace-pre-wrap"><template v-for="(part, i) in linkParts(event.notes)" :key="i"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
         </section>
         <HubRpStatus v-if="event.rp && regatta" :event="event" :rp="event.rp" />
         <RegattaLineupEditor v-if="choosing && plan" :event-id="id" :year="event.startDate.slice(0, 4)" :off="!!standing && isOff(standing)" :plan="plan" />
@@ -146,27 +162,27 @@ async function remove() {
           <SectionHeading>
             {{ event.lineup && !event.everyone ? 'Also on the roster' : 'Roster' }} <span v-if="!event.everyone && alsoGoing.length" class="font-normal normal-case">{{ alsoGoing.length }}</span>
           </SectionHeading>
-          <p v-if="event.everyone" class="text-[13px]">
+          <p v-if="event.everyone" class="text-ui">
             Everyone on the team ({{ hub.people.length }} people).
           </p>
-          <ul v-else-if="alsoGoing.length" class="columns-2 gap-x-4 rounded border border-slate-200 bg-surface px-2 py-1 text-[13px] leading-5">
+          <ul v-else-if="alsoGoing.length" class="columns-2 gap-x-4 rounded border border-slate-200 bg-surface px-2 py-1 text-ui leading-5">
             <li v-for="p in alsoGoing" :key="p.key" class="truncate">
               <NuxtLink v-if="p.slug" :to="`/profile/${p.slug}`">{{ p.name }}</NuxtLink>
               <template v-else>{{ p.name }}</template>
               <span class="ml-1 text-xs text-slate-500">{{ p.role ?? p.gradYear }}</span>
             </li>
           </ul>
-          <p v-else class="text-[13px] text-slate-500">
+          <p v-else class="text-ui text-slate-500">
             {{ unpicked ? 'Not picked yet.' : 'Nobody yet.' }} <button v-if="hub.manager" type="button" class="btn-link" @click="editing = true">Choose the roster</button>
           </p>
         </section>
         <HubCars v-if="hasCars" :event="event" @rides="(rides) => (event = { ...event, rides, cars: event.cars === 'off' ? 'assigned' : event.cars })" @refresh="refresh" />
       </div>
-      <section class="min-w-0">
+      <section class="min-w-0 max-md:hidden">
         <SectionHeading>Chat <span class="font-normal normal-case">{{ chatFor }}</span></SectionHeading>
         <ToggleLinks v-if="event.sailorsChannelId" class="mb-1.5" label="Which chat" :choices="chatChoices" />
-        <HubChat v-if="event.canChat" :key="chatId" :channel-id="chatId" class="h-[min(32rem,70dvh)]" />
-        <p v-else class="text-[13px] text-slate-500">{{ unpicked ? 'It opens to the roster once that has been picked.' : "You're not on the roster, so you can't see this chat." }}</p>
+        <HubChat v-if="event.canChat && phone === false" :key="chatId" :channel-id="chatId" class="h-[min(32rem,70dvh)]" />
+        <p v-else-if="!event.canChat" class="text-ui text-slate-500">{{ unpicked ? 'It opens to the roster once that has been picked.' : "You're not on the roster, so you can't see this chat." }}</p>
       </section>
     </div>
   </div>

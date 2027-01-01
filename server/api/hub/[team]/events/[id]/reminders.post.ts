@@ -2,7 +2,7 @@ import { hubPeople } from '../../../../../db/queries/hub'
 import { hubEvent } from '../../../../../db/queries/hubEvents'
 import { remind } from '../../../../../db/queries/hubReminders'
 
-/** Email the people who haven't answered a practice. */
+/** Remind the people who haven't answered a practice. */
 export default defineEventHandler(async (event) => {
   const { user, team, manager, clock } = await hubManagerContext(event)
   const id = requireIdParam(event, 'id')

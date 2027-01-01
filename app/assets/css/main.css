@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: 'Rubik', ui-sans-serif, system-ui, sans-serif;
+  --text-ui: 13px; /* tables, forms and most of what's on a page; larger in the hub on phones */
   --color-navy-50: #f0f5fb;
   --color-navy-100: #dce7f4;
   --color-navy-500: #2f5c94;
@@ -146,13 +147,13 @@
 /* Forms: small controls to match the 13px tables. */
 @layer components {
   .input {
-    @apply rounded border border-slate-300 bg-surface px-1.5 py-0.5 text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-navy-500 focus:ring-1 focus:ring-navy-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
+    @apply rounded border border-slate-300 bg-surface px-1.5 py-0.5 text-ui text-slate-900 placeholder:text-slate-400 focus:border-navy-500 focus:ring-1 focus:ring-navy-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
   }
   .field-label {
     @apply mb-0.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase;
   }
   .btn {
-    @apply inline-flex items-center gap-1 rounded border border-slate-300 bg-surface px-2 py-0.5 text-[13px] font-medium whitespace-nowrap text-slate-700 hover:bg-slate-50 hover:no-underline disabled:cursor-default disabled:opacity-50;
+    @apply inline-flex items-center gap-1 rounded border border-slate-300 bg-surface px-2 py-0.5 text-ui font-medium whitespace-nowrap text-slate-700 hover:bg-slate-50 hover:no-underline disabled:cursor-default disabled:opacity-50;
   }
   .btn-primary {
     @apply border-brand bg-brand text-white hover:bg-brand-strong;
@@ -161,7 +162,49 @@
     @apply text-red-700 hover:bg-red-50;
   }
   .btn-link {
-    @apply text-[13px] text-navy-700 hover:underline disabled:opacity-50;
+    @apply text-ui text-navy-700 hover:underline disabled:opacity-50;
+  }
+}
+
+/*
+ * The team hub (.hub, in layouts/default.vue) is used on phones more than anywhere else: text a size up, controls that
+ * fit a thumb, and room at the bottom for its tabs (components/HubHeader.vue). In a field with text under 16px,
+ * iPhones zoom in on the page.
+ */
+.hub {
+  --tabs: 0px;
+}
+@media (width < 48rem) {
+  .hub {
+    --text-ui: 0.9375rem;
+    --tabs: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+  @layer components {
+    .hub :is(.btn, .input) {
+      min-height: 2.5rem;
+    }
+    .hub .btn {
+      padding-inline: 0.75rem;
+      justify-content: center;
+    }
+    .hub .input {
+      padding-inline: 0.5rem;
+      font-size: 1rem;
+    }
+    .hub :is(input[type='checkbox'], input[type='radio']) {
+      width: 1.125rem;
+      height: 1.125rem;
+      flex-shrink: 0;
+    }
+    /* A link in a row of text is easy to miss with a thumb: what can be tapped is taller than what's seen. */
+    .hub .btn-link {
+      position: relative;
+    }
+    .hub .btn-link::before {
+      position: absolute;
+      inset: -0.5rem -0.25rem;
+      content: '';
+    }
   }
 }
 

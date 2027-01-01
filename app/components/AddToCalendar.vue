@@ -55,8 +55,8 @@ async function copy() {
 <template>
   <button type="button" class="btn" @click="show">Add to calendar</button>
   <AppDialog v-model="open" title="Add to your calendar">
-    <p v-if="!feed && action.pending.value" class="text-[13px] text-slate-500" role="status">Loading…</p>
-    <div v-if="feed" class="space-y-3 text-[13px] text-slate-700">
+    <p v-if="!feed && action.pending.value" class="text-ui text-slate-500" role="status">Loading…</p>
+    <div v-if="feed" class="space-y-3 text-ui text-slate-700">
       <p v-for="line in what" :key="String(line)">{{ line }}</p>
       <ul class="flex flex-wrap gap-1.5">
         <li v-for="l in links" :key="l.name">

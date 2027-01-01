@@ -25,5 +25,10 @@ export function useHub(): HubContext {
   return ctx
 }
 
-/** Unread messages across these channels, for the Chat tab. Archived channels don't count. */
-export const unreadIn = (channels: HubChannel[]) => channels.reduce((n, c) => n + (c.archived ? 0 : c.unread), 0)
+/** How many of a channel's messages to point out: in one that's muted only pings, or none. */
+export const pointedOut = (c: HubChannel) => (c.archived || c.level === 'none' ? 0 : c.level === 'pings' ? c.pinged : c.unread)
+/** The same over all channels, for the Chat tab. `pinged`: some of it is for this user in particular. */
+export const unreadIn = (channels: HubChannel[]) => ({
+  count: channels.reduce((n, c) => n + pointedOut(c), 0),
+  pinged: channels.some((c) => pointedOut(c) && c.pinged),
+})

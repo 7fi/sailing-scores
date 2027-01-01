@@ -102,7 +102,7 @@ async function removeManager(m: { userId: string; name: string }) {
           {{ roster.season.name }} roster <span class="font-normal normal-case">{{ roster.roster.length }} sailors</span>
         </SectionHeading>
         <div class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
-          <table class="text-[13px] leading-5">
+          <table class="text-ui leading-5">
             <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
               <tr>
                 <th scope="col" class="px-2 py-1 text-left">Sailor</th>
@@ -110,7 +110,7 @@ async function removeManager(m: { userId: string; name: string }) {
                 <th scope="col" class="px-2 py-1 text-right"><Hint text="Races in this team's RP this season">Races</Hint></th>
                 <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Account</th>
                 <th v-if="takesNotes" scope="col" class="px-2 py-1 text-right" ><Hint text="Notes on them that you can read">Notes</Hint></th>
-                <th scope="col" class="px-2 py-1"><span class="sr-only">Remove</span></th>
+                <th scope="col" class="py-1 md:px-2"><span class="sr-only">Remove</span></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -125,11 +125,11 @@ async function removeManager(m: { userId: string; name: string }) {
                 <td v-if="takesNotes" class="px-2 py-0.5 text-right tabular-nums">
                   <NuxtLink :to="notesPage(s.slug)" class="-mr-2 px-2" :class="{ 'text-slate-400': !notesOn.has(s.id) }" :aria-label="notesOn.has(s.id) ? `Notes on ${s.name}: ${notesOn.get(s.id)}` : `Add a note on ${s.name}`">{{ notesOn.get(s.id) ?? '+' }}</NuxtLink>
                 </td>
-                <td class="px-2 py-0.5">
+                <td class="py-0.5 md:px-2">
                   <button
                     v-if="!s.races"
                     type="button"
-                    class="px-1 text-slate-400 hover:text-red-700"
+                    class="px-1 text-slate-400 hover:text-red-700 max-md:-my-0.5 max-md:px-3 max-md:py-2"
                     :aria-label="`Take ${s.name} off the roster`"
                     :disabled="rosterAction.pending.value"
                     @click="removeSailor(s)"
@@ -151,7 +151,7 @@ async function removeManager(m: { userId: string; name: string }) {
         <FormErrors :errors="rosterAction.errors.value" class="mt-1" />
 
         <RosterCopy v-if="roster.previous" class="mt-3" :previous="roster.previous" :pending="rosterAction.pending.value" @add="add" />
-        <div class="mt-3 grid items-start gap-4 md:grid-cols-2">
+        <div class="mt-3 grid items-start gap-4 *:min-w-0 md:grid-cols-2">
           <form v-if="others.length" @submit.prevent="add(picked)">
             <SectionHeading>Add team sailors <span class="font-normal normal-case">not on this roster</span></SectionHeading>
             <RosterPicker v-model="picked" :sailors="others" />
@@ -163,16 +163,16 @@ async function removeManager(m: { userId: string; name: string }) {
         </div>
       </section>
 
-      <div class="space-y-4">
+      <div class="min-w-0 space-y-4">
         <section v-if="managers">
           <SectionHeading>Managers</SectionHeading>
-          <ul v-if="managers.managers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-[13px] leading-5">
+          <ul v-if="managers.managers.length" class="divide-y divide-slate-100 rounded border border-slate-200 bg-surface text-ui leading-5">
             <li v-for="m in managers.managers" :key="m.userId" class="flex items-center gap-2 px-2 py-0.5">
               <span class="min-w-0 truncate">{{ m.name }} <span class="text-slate-500">{{ m.email }}</span></span>
               <span class="ml-auto text-xs text-slate-500 capitalize">{{ m.role }}</span>
               <button
                 type="button"
-                class="px-1 text-slate-400 hover:text-red-700"
+                class="px-1 text-slate-400 hover:text-red-700 max-md:-my-0.5 max-md:px-3 max-md:py-2"
                 :aria-label="`Remove ${m.name}`"
                 :disabled="managerAction.pending.value"
                 @click="removeManager(m)"
@@ -181,7 +181,7 @@ async function removeManager(m: { userId: string; name: string }) {
               </button>
             </li>
           </ul>
-          <p v-else class="text-[13px] text-slate-500">No managers yet.</p>
+          <p v-else class="text-ui text-slate-500">No managers yet.</p>
           <form class="mt-1.5 flex gap-1.5" @submit.prevent="addManager">
             <input v-model="manager.email" type="email" required placeholder="Email of an account" aria-label="Manager email" class="input min-w-0 flex-1" />
             <select v-model="manager.role" class="input" aria-label="Role">

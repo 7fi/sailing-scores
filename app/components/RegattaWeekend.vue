@@ -9,7 +9,7 @@ const { base } = useHub()
 </script>
 
 <template>
-  <nav aria-label="Season plan" class="mb-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[13px]">
+  <nav aria-label="Season plan" class="mb-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-ui">
     <NuxtLink :to="`${base}?view=season&season=${season}#${weekend.saturday}`" class="font-medium">‹ Season plan</NuxtLink>
     <span v-if="weekend.others.length" class="text-slate-600">
       Also {{ dateRange(weekend.saturday, addDays(weekend.saturday, 1)) }}:

@@ -2,7 +2,7 @@
  * What counts as news, and when it goes out. The database says what is true (server/db/queries/notifications.ts);
  * everything here is about time, and takes it as an argument.
  */
-import type { NotificationKind } from '../../shared/types/api'
+import type { NotificationKind, Via } from '../../shared/types/api'
 import { teamZone } from '../../shared/utils/teamZone'
 import { addDays, todayIn } from '../../shared/utils/weekend'
 
@@ -150,6 +150,7 @@ export function goesOut(kind: NotificationKind, clock: Clock): Clock & { morning
 
 export interface Waiting {
   userId: string
+  via: Via
   kind: NotificationKind
   thing: string
   foundAt: Date
@@ -163,11 +164,11 @@ export type Plan =
   | { do: 'wait' }
   /** Too late to tell: the server was off, or an email's tries are used up. */
   | { do: 'drop'; rows: Waiting[]; status: 'skipped' | 'failed'; why: string }
-  /** One email with all of these. `batch` is set when it has been tried before. */
+  /** One email or notification with all of these. `batch` is set when it has been tried before. */
   | { do: 'send'; rows: Waiting[]; batch: string | null }
 
-/** The one email to send someone now out of everything of one kind that's waiting for them. */
-export function planEmail(rows: Waiting[], clock: Clock): Plan {
+/** The one email or notification to send someone now, out of everything of one kind that's waiting to go to them that way. */
+export function planNext(rows: Waiting[], clock: Clock): Plan {
   const { kind } = rows[0]!
   const { now } = clock
 

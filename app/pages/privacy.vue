@@ -68,7 +68,8 @@ const site = config.public.siteName
         and, once you've confirmed it, to tell you about practices, rosters, sailor claims and requests to manage a
         team, and about results if you ask for them. You choose which of those notifications you get on your
         <NuxtLink to="/profile#notifications">profile</NuxtLink>, and the link at the end of each one stops them. We keep a
-        list of which ones you were sent and when, so that you don't get any twice. We don't send advertising, and we don't
+        list of which ones you were sent and when, so that you don't get any twice. The same goes for notifications on your
+        phone or other devices, if you turn those on. We don't send advertising, and we don't
         track whether you open an email or what you click in it.
       </p>
       <p class="mt-2">
@@ -84,7 +85,7 @@ const site = config.public.siteName
       <p>
         A team can turn on private pages for its own chat and events. We store the messages, the events with their notes
         and rosters, whether you said you're going to a practice and who you're paired with there, and how far you have
-        read in each channel. Only the team's managers and the sailors on its roster can open them, and a private channel
+        read in each channel. If a message names you after an @, we store that it's for you. Only the team's managers and the sailors on its roster can open them, and a private channel
         only the people in it. A regatta's sailors-only chat is for the sailors on its roster, and the team's coaches can't
         open it. None of it appears on the public site. The site's admins have no page for reading it, but
         it is not encrypted from the people who run the database. When you delete a message its text is erased.
@@ -107,10 +108,10 @@ const site = config.public.siteName
         replace the address at any time, which ends the old one.
       </p>
       <p class="mt-2">
-        If you turn on notifications about your team's chat on a device, we store an address that your browser's maker gives
-        us for it (Apple, Google, Microsoft or Mozilla), and the channels you muted. Each notification goes through
-        that company, encrypted so that only your browser can read who wrote what. The company can see that one was sent and
-        when. They show on your screen like any other, so turn off previews on your phone if others can see it. Turning
+        If you turn on notifications on a device, we store an address that your browser's maker gives us for it (Apple,
+        Google, Microsoft or Mozilla), and what you chose to hear about, in all and for single channels. Each notification goes
+        through that company, encrypted so that only your browser can read what it says. The company can see that one was sent
+        and when. They show on your screen like any other, so turn off previews on your phone if others can see it. Turning
         them off or logging out deletes the address. They go on if your login only runs out because you haven't
         visited for a while.
       </p>

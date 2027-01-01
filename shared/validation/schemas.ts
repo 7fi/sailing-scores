@@ -11,7 +11,7 @@ import { isIsoDate, weekday } from '../utils/calendar'
 import { MAX_CREWS, MAX_TEAMS, PLACE_PATTERN } from '../utils/lineup'
 import { DIVISION_GROUPS, FLEET_GROUPS, RACING_KINDS, WIND_GROUPS } from '../utils/sailorStats'
 import {
-  ATTENDANCE_MARKS, COACH_NOTE_MAX, HUB_CAR_MODES, HUB_EVENT_KINDS, KEPT_FOLLOWS_MAX, MANAGER_ROLES, MAX_CAR_SEATS, MAX_DAYS_EARLY, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, REGATTA_TYPES,
+  ATTENDANCE_MARKS, CHANNEL_LEVELS, COACH_NOTE_MAX, HUB_CAR_MODES, HUB_EVENT_KINDS, KEPT_FOLLOWS_MAX, MANAGER_ROLES, MAX_CAR_SEATS, MAX_DAYS_EARLY, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, PUSH_KINDS, REGATTA_TYPES,
   REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, STARTED_AS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS,
 } from './constants'
 
@@ -301,7 +301,10 @@ export type StartInput = z.infer<typeof startInput>
 export const calendarInput = z.object({ replace: z.boolean() })
 
 /** Turn one kind of notification on or off, or all of them. */
-export const notificationInput = z.object({ kind: z.enum([...NOTIFICATION_KINDS, 'all']), on: z.boolean() })
+export const notificationInput = z.discriminatedUnion('via', [
+  z.object({ via: z.literal('email'), kind: z.enum([...NOTIFICATION_KINDS, 'all']), on: z.boolean() }),
+  z.object({ via: z.literal('push'), kind: z.enum([...PUSH_KINDS, 'all']), on: z.boolean() }),
+])
 export type NotificationInput = z.infer<typeof notificationInput>
 
 /** So many bytes in base64url, as browsers write a push subscription's keys. */
@@ -338,7 +341,7 @@ export const hubMessageInput = z.object({
   body: z.string().trim().min(1, 'Write a message first').max(MESSAGE_MAX, `Messages are at most ${MESSAGE_MAX} characters`),
 })
 export const hubReadInput = z.object({ messageId: id })
-export const hubMutedInput = z.object({ muted: z.boolean() })
+export const hubLevelInput = z.object({ level: z.enum(CHANNEL_LEVELS) })
 export const hubRemovedInput = z.object({ removed: z.boolean() })
 export const hubRegattaInput = z.object({ regattaId: id })
 

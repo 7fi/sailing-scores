@@ -134,7 +134,7 @@ async function save() {
       <span class="field-label">Note</span>
       <input v-model="form.note" maxlength="500" class="input w-full" />
     </label>
-    <p v-if="leaves" class="text-[13px] text-amber-700">
+    <p v-if="leaves" class="text-ui text-amber-700">
       <template v-if="form.driver === myself?.key">You give up your place in {{ carTitle(leaves) }}.</template>
       <template v-else-if="hub.manager">They give up their place in {{ carTitle(leaves) }}.</template>
       <template v-else>They already have a place in {{ carTitle(leaves) }}, so they'd have to leave that first.</template>

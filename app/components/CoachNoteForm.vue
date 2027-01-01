@@ -28,7 +28,7 @@ const names = computed(() => props.page.coaches.join(', '))
       :aria-label="note ? 'Note' : 'New note'"
       class="input block w-full leading-5 max-sm:text-base"
     />
-    <label class="flex items-start gap-1.5 text-[13px] leading-5">
+    <label class="flex items-start gap-1.5 text-ui leading-5">
       <input v-model="form.shared" type="checkbox" class="mt-1" />
       <span class="min-w-0 wrap-anywhere">
         Share with this team's coaches

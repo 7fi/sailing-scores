@@ -28,7 +28,7 @@ function dismiss() {
     v-if="open"
     role="region"
     aria-label="Privacy notice"
-    class="sticky bottom-0 z-[1100] border-t border-slate-200 bg-surface"
+    class="sticky bottom-[var(--tabs,0px)] z-[1100] border-t border-slate-200 bg-surface"
   >
     <div class="mx-auto flex max-w-7xl items-center justify-between gap-x-4 px-3 py-1 text-[13px] text-slate-600">
       <p>We don't track you or show ads. <NuxtLink to="/privacy" @click="dismiss">Privacy policy</NuxtLink></p>

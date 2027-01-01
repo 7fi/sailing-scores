@@ -162,7 +162,7 @@ const outcomeText = ({ outcome, sailor }: ClaimFact) =>
     ? `Your account is now linked to ${sailorText(sailor)}. Your results are on your profile, where you can also correct your name and class year.`
     : `Your claim on ${sailorText(sailor)} was declined. If you think that's a mistake, talk to a manager of the team, then claim it again.`
 
-const asRole = { coach: 'a coach', captain: 'a captain', manager: 'a manager' }
+export const asRole = { coach: 'a coach', captain: 'a captain', manager: 'a manager' }
 
 const requestsText = (n: number) =>
   `${n === 1 ? 'Someone asks' : 'People ask'} to manage a team. If you know they should, approve it: they can then edit its roster and score its regattas. Turn it down if you can't tell.`

@@ -40,7 +40,7 @@ const note = (p: HubPerson) => [p.role ?? p.gradYear, p.userId ? null : 'no acco
 </script>
 
 <template>
-  <div class="text-[13px]">
+  <div class="text-ui">
     <div class="flex flex-wrap gap-x-4">
       <label class="flex items-center gap-1.5"><input v-model="everyone" type="radio" :name="name" :value="true" /> {{ labels.everyone }}</label>
       <label class="flex items-center gap-1.5"><input v-model="everyone" type="radio" :name="name" :value="false" /> {{ labels.some }}</label>

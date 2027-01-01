@@ -27,7 +27,7 @@ async function answer(id: number, approve: boolean) {
   <section v-if="claims?.length || decide.errors.value.length" id="claims">
     <SectionHeading>Sailor claims <span class="font-normal normal-case">accounts asking to be linked to a sailor</span></SectionHeading>
     <div v-if="claims?.length" class="w-fit max-w-full overflow-x-auto rounded border border-slate-200 bg-surface">
-      <table class="text-[13px] leading-5">
+      <table class="text-ui leading-5">
         <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
           <tr>
             <th scope="col" class="px-2 py-1 text-left">Sailor</th>

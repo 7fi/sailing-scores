@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Hub, HubStreamEvent } from '~~/shared/types/hub'
+import type { Hub, HubChannel, HubStreamEvent } from '~~/shared/types/hub'
+import { pings } from '~~/shared/utils/pings'
 import { fetchHub, listenToHub, markChannelRead, useHubData } from '~/services/hub'
 
 /**
@@ -34,11 +35,11 @@ async function refresh() {
   }
 }
 
-function setUnread(channelId: number, unread: (n: number) => number) {
-  hub.value = { ...hub.value, channels: hub.value.channels.map((c) => (c.id === channelId ? { ...c, unread: unread(c.unread) } : c)) }
+function setChannel(id: number, change: (c: HubChannel) => Partial<HubChannel>) {
+  hub.value = { ...hub.value, channels: hub.value.channels.map((c) => (c.id === id ? { ...c, ...change(c) } : c)) }
 }
 function markRead(channelId: number, messageId: number) {
-  setUnread(channelId, () => 0)
+  setChannel(channelId, () => ({ unread: 0, pinged: 0 }))
   // If it fails the count comes back with the next refresh.
   markChannelRead(team.value, channelId, messageId).catch(() => {})
 }
@@ -51,11 +52,18 @@ function onUpdate(handler: (event: HubStreamEvent) => void) {
 }
 function receive(event: HubStreamEvent) {
   if (event.type === 'ready' || event.type === 'channels' || event.type === 'events') refresh()
-  if (event.type === 'message' && event.change === 'new' && event.message.author?.userId !== me.value.user?.id) {
-    const id = event.message.channelId
-    // An event's chat is listed from its first message on.
-    if (hub.value.channels.some((c) => c.id === id)) setUnread(id, (n) => n + 1)
-    else refresh()
+  if (event.type === 'message') {
+    const { message: m, change } = event
+    const channel = hub.value.channels.find((c) => c.id === m.channelId)
+    const last = { id: m.id, author: m.author, body: m.body, at: m.createdAt }
+    // An event's chat is listed from its first message on, and with the latest one deleted the list has the one before it.
+    if (!channel || (change === 'deleted' && channel.last?.id === m.id)) refresh()
+    else if (change === 'new') {
+      const theirs = m.author?.userId !== me.value.user?.id
+      setChannel(channel.id, (c) => ({ last, unread: c.unread + Number(theirs), pinged: c.pinged + Number(theirs && pings(m.pings, me.value.user?.id)) }))
+      // The list has the latest first.
+      hub.value = { ...hub.value, channels: hub.value.channels.toSorted((a, b) => Number(b.id === channel.id) - Number(a.id === channel.id)) }
+    } else if (channel.last?.id === m.id) setChannel(channel.id, () => ({ last }))
   }
   for (const handler of handlers) handler(event)
 }
@@ -66,13 +74,15 @@ onBeforeUnmount(() => stop?.())
 provideHub({ data: hub, team, base, refresh, markRead, onUpdate })
 
 const unread = computed(() => unreadIn(hub.value.channels))
+// On the icon of the installed hub. What a notification put there (public/hub-sw.js) is out of date once the hub is open.
+watch(() => unread.value.count, (n) => navigator.setAppBadge?.(n).catch(() => {}), { immediate: import.meta.client })
 const otherHubs = computed(() => me.value.hubs.filter((h) => h.slug !== team.value))
 </script>
 
 <template>
   <div>
     <HubHeader :team="hub.team" :unread="unread" :to-answer="hub.toAnswer" />
-    <p v-if="otherHubs.length" class="-mt-1 mb-2 flex flex-wrap items-center gap-x-3 text-[13px] text-slate-600">
+    <p v-if="otherHubs.length" class="-mt-1 mb-2 flex flex-wrap max-md:hidden items-center gap-x-3 text-ui text-slate-600">
       Your other teams:
       <NuxtLink v-for="h in otherHubs" :key="h.slug" :to="`/hub/${h.slug}`" class="inline-flex items-center gap-1.5">
         <TeamBurgee :slug="h.slug" size="xs" />{{ h.schoolName }}
