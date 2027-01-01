@@ -206,3 +206,7 @@ export const fetchEarlierCars = (team: string, id: number) => $fetch<{ events: H
 /** `left`: the cars that weren't copied, by name. */
 export const copyCars = (team: string, id: number, from: number, people: boolean) =>
   $fetch<{ rides: HubRides; added: number; left: string[] }>(`${eventPath(team, id)}/cars/copy`, { method: 'POST', body: { from, people } })
+
+/** Whether this user's devices stay quiet about a channel. */
+export const setChannelMuted = (team: string, id: number, muted: boolean) =>
+  $fetch(`${channelPath(team, id)}/muted`, { method: 'PUT', body: { muted } })

@@ -8,7 +8,7 @@ const site = config.public.siteName
   <article class="max-w-2xl space-y-4 text-sm leading-6 text-slate-700">
     <header>
       <h1 class="text-xl font-bold tracking-tight text-slate-900">Privacy policy</h1>
-      <p class="text-[13px] text-slate-500">Last updated December 28, 2026</p>
+      <p class="text-[13px] text-slate-500">Last updated January 1, 2027</p>
     </header>
 
     <p>
@@ -107,6 +107,14 @@ const site = config.public.siteName
         replace the address at any time, which ends the old one.
       </p>
       <p class="mt-2">
+        If you turn on notifications about your team's chat on a device, we store an address that your browser's maker gives
+        us for it (Apple, Google, Microsoft or Mozilla), and the channels you muted. Each notification goes through
+        that company, encrypted so that only your browser can read who wrote what. The company can see that one was sent and
+        when. They show on your screen like any other, so turn off previews on your phone if others can see it. Turning
+        them off or logging out deletes the address. They go on if your login only runs out because you haven't
+        visited for a while.
+      </p>
+      <p class="mt-2">
         A team's coaches, captains and managers can write private notes about its sailors, whether or not the team has
         those pages turned on. We store the note, its date, who wrote it and who it's about. Only its author can read it,
         or the team's coaches too if the author shares it with them. The sailor isn't told about it, and neither they nor
@@ -135,6 +143,7 @@ const site = config.public.siteName
         </li>
         <li>If you score regattas, race results you typed in and haven't saved yet.</li>
         <li>That you have seen the privacy notice.</li>
+        <li>If you turned on notifications, for which account. If you said not now, that you did.</li>
       </ul>
       <p class="mt-2">Clearing this site's data in your browser removes all of it.</p>
     </section>
@@ -156,7 +165,7 @@ const site = config.public.siteName
       <p>
         You can change your name and class year at any time from your <NuxtLink to="/profile">profile</NuxtLink>, and stop
         following sailors from your <NuxtLink to="/following">Following</NuxtLink> page, with an account or without. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows, calendar address, email settings, sessions, requests to manage a team and private notes about sailors; regatta results stay, as part of the public record, and so do messages
+        profile, follows, calendar address, notification settings, sessions, requests to manage a team and private notes about sailors; regatta results stay, as part of the public record, and so do messages
         you wrote to your team, without your name. Delete those first if you want them gone.
       </p>
     </section>

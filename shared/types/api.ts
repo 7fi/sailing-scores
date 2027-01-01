@@ -528,6 +528,8 @@ export interface Me {
   requestsWaiting: { team: string; count: number }[]
   /** This site can send email: without it there are no password resets or notifications to offer. */
   canEmail: boolean
+  /** What a browser needs to ask for notifications from this site, or null if it doesn't send any. */
+  pushKey: string | null
 }
 
 /** Someone asking to manage a team, with what helps to tell whether they should. */

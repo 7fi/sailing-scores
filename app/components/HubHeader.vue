@@ -15,6 +15,14 @@ const props = defineProps<{
   toAnswer?: number
 }>()
 
+useHubApp()
+const install = useInstallPrompt()
+async function installHub() {
+  await install.value?.prompt()
+  // The browser takes one answer for each offer, and makes another if it still can.
+  install.value = null
+}
+
 const route = useRoute()
 const me = useMe()
 const base = computed(() => `/hub/${props.team.slug}`)
@@ -48,6 +56,7 @@ const tabs = computed(() => [
         <p class="flex flex-wrap gap-x-3 text-[13px] text-slate-600">
           Team hub
           <NuxtLink :to="{ path: `/teams/${team.slug}`, query: seasonQuery(route.query) }">Public team page</NuxtLink>
+          <button v-if="install" type="button" class="btn-link" @click="installHub">Install the app</button>
         </p>
       </div>
     </header>

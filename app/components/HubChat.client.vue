@@ -80,6 +80,7 @@ onUpdate((e) => {
 // ---------------------------------------------------------------- reading
 /** Mark the channel read, if someone is looking. */
 function readAll() {
+  if (document.visibilityState === 'visible') clearNotification(props.channelId).catch(() => {})
   const last = page.value.messages.at(-1)
   if (last && loaded.value && document.visibilityState === 'visible' && unread.value) markRead(props.channelId, last.id)
 }
@@ -211,7 +212,7 @@ function dayName(day: string) {
                 rows="2"
                 :maxlength="MESSAGE_MAX"
                 aria-label="Edit message"
-                class="input field-sizing-content max-h-40 w-full"
+                class="input field-sizing-content max-h-40 w-full pointer-coarse:text-base"
                 @keydown.enter="(e) => onEnter(e, () => saveEdit(m))"
                 @keydown.esc="editing = null"
               />
@@ -252,7 +253,7 @@ function dayName(day: string) {
           :maxlength="MESSAGE_MAX"
           placeholder="Write a message…"
           aria-label="Message"
-          class="input field-sizing-content max-h-40 min-w-0 flex-1 resize-none"
+          class="input field-sizing-content max-h-40 min-w-0 flex-1 resize-none pointer-coarse:text-base"
           @keydown.enter="(e) => onEnter(e, sendDraft)"
         />
         <button type="submit" class="btn btn-primary" :disabled="!draft.trim()">Send</button>

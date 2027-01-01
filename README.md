@@ -23,7 +23,7 @@ npm run dev               # http://localhost:3000
 
 | Script | What it does |
 |---|---|
-| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, reading and matching the schedule, format and wind helpers, sailors' stats, head to head records, expected finishes, seats in cars, attendance counts, what notifications are due and what emails say |
+| `npm test` | Unit tests: fleet and team racing scoring, finish and RP validation, search query builder, sync page parsers, reading and matching the schedule, format and wind helpers, sailors' stats, head to head records, expected finishes, seats in cars, attendance counts, what notifications are due and what they and emails say |
 | `npm run typecheck` | `nuxt typecheck` |
 | `npm run db:import` | Replaces all regatta data with real techscore results (see Importing real results) |
 | `npm run db:sync` | Brings regattas up to date with techscore, changing only what changed (see Keeping up with techscore), and every 6 hours reads the season's schedule (see The season's schedule) |
@@ -392,7 +392,8 @@ server/history/      Which regattas are the same event in other years (see Regat
 server/expectedFinish/  Where everyone is likely to finish at a coming regatta, and how well that does (see Expected finishes)
 server/calendar/     Writing a calendar others can subscribe to, and its private address (see Team hub)
 server/email/        How an email is laid out, and the ones about accounts
-server/notifications/  The job that sends notifications: its rules, its wording and unsubscribe links (see Email)
+server/notifications/  The job that sends email notifications: its rules, its wording and unsubscribe links (see Email)
+server/push/         What a notification on a device says, and where they may be sent (see Notifications on devices)
 server/plugins/      Starts that job with the server
 ratings/             Works out the rankings, in Python (npm run rankings); has its own README
 deploy/systemd/      Timers for the sync and the rankings
@@ -418,7 +419,7 @@ Pages and components never call `$fetch` or `useFetch` themselves. Every request
 | `sailorMerges.ts` | Possible duplicate sailors, merging them and undoing it |
 | `hub.ts` | The team hub: channels, messages, events, lineups, weekends, the season's plan, what's left to do, and the live updates |
 | `notes.ts` | Private notes on a team's sailors |
-| `notifications.ts` | Which emails you get, confirming your address, unsubscribe links |
+| `notifications.ts` | Which emails you get, confirming your address, unsubscribe links, notifications on this device |
 
 Reads are `useX()` functions that wrap `useFetch`, so pages still render on the server with the visitor's cookies. Writes are plain functions that return the `$fetch` promise.
 
@@ -604,7 +605,7 @@ A regatta has two chats: one for its roster and the team's managers, like any ev
 
 The list of open connections is in the server's memory, so **run one instance of the site**. With more, messages would only arrive live for people on the instance that took them (others would see them on their next reconnect). To scale out, pass the events between instances in `sendToHub`, e.g. with Redis.
 
-Members get emails about practices to answer, events they're put on the roster of and their place in a lineup (see Email).
+Members get emails about practices to answer, events they're put on the roster of and their place in a lineup (see Email), and notifications on their devices about chat messages (see Notifications on devices).
 
 **In people's own calendars.** "Add to calendar", on a hub's Events page and on the profile, gives everyone a private address for Google, Apple, Outlook or any other calendar to subscribe to: `/calendar/{token}.ics` (`server/routes/calendar/`, `server/calendar/`, `server/db/queries/calendar.ts`).
 - *What's in it* is worked out on every request from what its owner may see at that moment, so leaving the team empties it. Managers get everything the team has. Sailors get what they're on the roster or in the published lineup for, with their seat, and regattas nobody has been picked for yet. A team with its hub off, or that never turned it on, has only its regattas, from the public schedule. A calendar with nothing in it says why in its description, and so does the page.
@@ -615,7 +616,33 @@ Members get emails about practices to answer, events they're put on the roster o
 
 What sailors someone follows are doing isn't in it: before a regatta only their teams are known, and a team may be at four in one weekend.
 
-Not built yet: notifications about chat or cars, or by web push, and file attachments (need object storage).
+**As an app.** The hub's pages have a web app manifest (`public/hub.webmanifest`, `useHubApp`), so it can be put on a phone's home screen or installed on a computer, with its own name and icon. It starts at `/hub`, which goes on to your team. The whole site is in its scope, so logging in and links to regattas and profiles stay inside the app. Chrome and Edge get an "Install the app" link in the hub's header; on iPhones it's Share, then Add to Home Screen. It needs a connection: nothing is cached.
+
+Not built yet: notifications about cars, @mentions, and file attachments (need object storage).
+
+## Notifications on devices
+
+New chat messages show up as notifications on the devices people turn them on for, with the site closed too, through web push. They're off until someone turns them on, above the chat or on `/profile`. It costs nothing and needs no account anywhere, only a pair of keys:
+
+```sh
+npx web-push generate-vapid-keys     # once
+```
+
+| Variable | |
+|---|---|
+| `NUXT_PUSH_PUBLIC_KEY`, `NUXT_PUSH_PRIVATE_KEY` | The pair. Without both, the site offers no notifications. Keep them: with other keys, everyone has to turn them on again. |
+| `BETTER_AUTH_URL` | The site's own address, which tells the push services who is sending. Apple wants an https one. |
+
+To set it up, run `npm run db:migrate` (`041_push.sql`; the version of the site from before works with it), deploy, then set the keys. Browsers only allow notifications on https pages and on `localhost`.
+
+- **Who gets one** (`server/utils/push.ts`, `server/db/queries/push.ts`): everyone who can read the channel at that moment, by the same rule as the live updates, except the author and people who muted the channel. Mutes are per person, for all their devices.
+- **Reading it somewhere else.** Whoever has the hub open gets 5 seconds to read the message there first. If they do, their phone stays quiet. That means a chat left open and visible on a computer counts as reading.
+- **No quiet hours,** unlike emails. Phones have their own.
+- **One notification for each channel,** with its last four messages (`public/hub-sw.js`). A phone that was off gets the last message of each channel, if it's on again within two days.
+- **A device belongs to its login** (`push_devices.session_id`), so logging out, a new password and deleting the account end its notifications. A login that only runs out doesn't, or someone who hasn't opened the hub for a week would stop hearing from their team. The browser says where it is again each time the site opens (`usePush().keep`), since its address can change.
+- **iPhones and iPads** need iOS 16.4 and the hub on the home screen. People have to log in again there.
+- **Where they're sent** comes from the browser, so only the browser makers' push services are accepted (`server/push/services.ts`). A new browser with its own service has to be added there.
+- **Failures** are tried twice more, 2 and 15 seconds later. A device that's still "gone" then is forgotten. Google's service can say that about a browser that turned them on seconds ago, which is why once isn't enough. Others are in the server's log. What's on its way when the server restarts is lost; the message itself is in the chat.
 
 ## Email
 

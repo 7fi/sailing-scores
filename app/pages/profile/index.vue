@@ -74,13 +74,17 @@ async function withdraw() {
 }
 
 // ---------------------------------------------------------------- password
+const { keep } = usePush()
 const passwords = reactive({ current: '', next: '' })
 const passwordState = reactive({ pending: false, error: '', done: false })
 async function changePassword() {
   Object.assign(passwordState, { pending: true, error: '', done: false })
   const error = await changeAccountPassword(passwords.current, passwords.next)
   Object.assign(passwordState, { pending: false, error: error ?? '', done: !error })
-  if (!error) Object.assign(passwords, { current: '', next: '' })
+  if (error) return
+  Object.assign(passwords, { current: '', next: '' })
+  // It's a new session, and this browser's notifications went with the old one.
+  keep().catch(() => {})
 }
 </script>
 
@@ -197,6 +201,7 @@ async function changePassword() {
         <p class="mb-1.5 text-[13px] text-slate-600">See your team's practices, events and regattas in the calendar on your phone or computer.</p>
         <AddToCalendar />
       </section>
+      <PushSettings v-if="me.hubs.length && me.pushKey" />
       <NotificationSettings v-if="me.canEmail" />
       <section>
         <SectionHeading>Display</SectionHeading>

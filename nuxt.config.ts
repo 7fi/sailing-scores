@@ -31,6 +31,11 @@ export default defineNuxtConfig({
       // which may be connected to the real database and would answer for the real site).
       notifications: '',
     },
+    // Notifications on people's devices (server/utils/push.ts). Without both keys the site offers none.
+    push: {
+      publicKey: '', // NUXT_PUSH_PUBLIC_KEY
+      privateKey: '', // NUXT_PUSH_PRIVATE_KEY
+    },
     // Decides what "today" and "this weekend" mean on the home page (NUXT_TIMEZONE).
     timezone: 'America/New_York',
     public: {

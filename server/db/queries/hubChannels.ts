@@ -37,11 +37,13 @@ interface ChannelRow {
   archived: 0 | 1
   can_read: 0 | 1
   unread: number
+  muted: 0 | 1
 }
 
 const CHANNEL_COLUMNS = `c.id, COALESCE(c.name, e.title, r.name) AS name, c.event_id, c.sailors_only,
   COALESCE(e.start_date, r.start_date) AS start_date, COALESCE(e.end_date, r.end_date) AS end_date,
-  IF(c.event_id IS NULL, c.everyone, e.everyone) AS everyone, c.archived_at IS NOT NULL AS archived, ${CAN_READ} AS can_read`
+  IF(c.event_id IS NULL, c.everyone, e.everyone) AS everyone, c.archived_at IS NOT NULL AS archived, ${CAN_READ} AS can_read,
+  EXISTS(SELECT 1 FROM hub_channel_mutes mu WHERE mu.channel_id = c.id AND mu.user_id = u.id) AS muted`
 
 const toChannel = (c: ChannelRow): HubChannel => ({
   id: c.id,
@@ -52,6 +54,7 @@ const toChannel = (c: ChannelRow): HubChannel => ({
   archived: !!c.archived,
   canRead: !!c.can_read,
   unread: c.can_read ? c.unread : 0,
+  muted: !!c.muted,
 })
 
 /** The channels to list for someone on the team. Managers also get the private ones they aren't in, to look after. */
@@ -98,7 +101,7 @@ export async function openChannel(teamSlug: string, channelId: number, userId: s
     [userId, channelId, teamSlug],
   )
   if (!row?.can_read) return null
-  return { team: { id: row.team_id }, manager: !!row.manager, userSlug: row.user_slug, channel: toChannel(row) }
+  return { team: { id: row.team_id, slug: teamSlug }, manager: !!row.manager, userSlug: row.user_slug, channel: toChannel(row) }
 }
 
 /**

@@ -6,5 +6,7 @@ export default defineEventHandler(async (event) => {
   if (channel.archived) fail(409, 'This channel is archived.')
   const { body } = await readInput(event, hubMessageInput)
   const author = { userId: user.id, name: user.name, slug: userSlug }
-  return announceMessage(team.id, channel.id, 'new', addMessage(channel.id, author, body))
+  const message = await announceMessage(team.id, channel.id, 'new', addMessage(channel.id, author, body))
+  pushMessage(team, channel, message).catch((err) => console.error('Could not notify people of a message:', err))
+  return message
 })

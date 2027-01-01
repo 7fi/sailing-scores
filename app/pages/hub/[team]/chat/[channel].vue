@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { HubPerson } from '~~/shared/types/hub'
 import { eventDates } from '~~/shared/utils/calendar'
-import { fetchChannelPeople } from '~/services/hub'
+import { fetchChannelPeople, setChannelMuted } from '~/services/hub'
 
 definePageMeta({ validate: (route) => /^\d+$/.test(String((route.params as { channel: string }).channel)) })
-const { data: hub, team, base } = useHub()
+const { data: hub, team, base, refresh } = useHub()
 const route = useRoute()
 const id = Number(route.params.channel)
 const channel = computed(() => hub.value.channels.find((c) => c.id === id))
@@ -24,6 +24,12 @@ watch(
   },
   { immediate: true },
 )
+async function mute(muted: boolean) {
+  await action.run(async () => {
+    await setChannelMuted(team.value, id, muted)
+    await refresh()
+  })
+}
 /** The form starts from the current members, so wait for them. */
 const canEdit = computed(() => hub.value.manager && !channel.value?.event && (!isPrivate.value || !!people.value))
 </script>
@@ -42,11 +48,14 @@ const canEdit = computed(() => hub.value.manager && !channel.value?.event && (!i
         {{ people.length }} {{ people.length === 1 ? 'person' : 'people' }}
       </button>
       <button v-if="canEdit && !editing" type="button" class="btn-link" @click="editing = true">Edit</button>
+      <button v-if="hub.notified && channel.canRead && !channel.archived" type="button" class="btn-link" :disabled="action.pending.value" @click="mute(!channel.muted)">
+        {{ channel.muted ? 'Unmute notifications' : 'Mute notifications' }}
+      </button>
     </div>
     <p v-if="showPeople && people && !editing" class="mb-1.5 text-[13px] text-slate-600">{{ people.map((p) => p.name).join(', ') }}</p>
     <FormErrors :errors="action.errors.value" />
     <HubChannelForm v-if="editing" :channel="channel" :people="people" @saved="editing = false" @cancel="editing = false" />
     <p v-else-if="!channel.canRead" class="text-[13px] text-slate-600">You're not in this private channel, so you can't read it.</p>
-    <HubChat v-else :channel-id="channel.id" :readonly="channel.archived" class="h-[calc(100dvh-15.5rem)] md:h-[calc(100dvh-13.5rem)]" />
+    <HubChat v-else :channel-id="channel.id" :readonly="channel.archived" class="h-[calc(100dvh-15.5rem-var(--offer))] md:h-[calc(100dvh-13.5rem-var(--offer))]" />
   </section>
 </template>

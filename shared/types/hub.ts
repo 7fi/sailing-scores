@@ -34,6 +34,8 @@ export interface HubChannel {
   /** False for a private channel a manager looks after but isn't in: they can edit it, not read it. */
   canRead: boolean
   unread: number
+  /** This user's devices stay quiet about it. */
+  muted: boolean
 }
 
 /** /api/hub/{team}: what every hub page needs. */
@@ -52,6 +54,8 @@ export interface Hub {
   people: HubPerson[]
   /** Practices in the next week that this user hasn't answered. */
   toAnswer: number
+  /** This user gets notifications about messages, on this device or another. */
+  notified: boolean
   /** Sailors a manager has shut out. Only sent to managers. */
   removed: { sailorId: number; name: string; slug: string }[]
 }
