@@ -19,6 +19,8 @@ export async function register(account: { name: string; email: string; password:
 
 export async function logOut(): Promise<void> {
   await authClient.signOut()
+  // The session took this browser's notifications with it. Forgetting them here too can take a while.
+  dropPush().catch(() => {})
 }
 
 /** Also logs out every other session. */

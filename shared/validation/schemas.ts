@@ -304,6 +304,16 @@ export const calendarInput = z.object({ replace: z.boolean() })
 export const notificationInput = z.object({ kind: z.enum([...NOTIFICATION_KINDS, 'all']), on: z.boolean() })
 export type NotificationInput = z.infer<typeof notificationInput>
 
+/** So many bytes in base64url, as browsers write a push subscription's keys. */
+const keyOf = (bytes: number) => z.string().regex(new RegExp(`^[\\w-]{${Math.ceil((bytes * 4) / 3)}}=*$`), 'Bad key').max(100)
+/** A browser to send notifications to: what PushSubscription.toJSON() gives. `first`: they were just turned on. */
+export const pushDeviceInput = z.object({
+  endpoint: z.string().max(1024).regex(/^[\x21-\x7e]+$/, 'Bad address'),
+  keys: z.object({ p256dh: keyOf(65), auth: keyOf(16) }),
+  first: z.boolean(),
+})
+export type PushDeviceInput = z.infer<typeof pushDeviceInput>
+
 // ---------------------------------------------------------------- team hub (/api/hub)
 
 /** A HubPerson's key. */
@@ -328,6 +338,7 @@ export const hubMessageInput = z.object({
   body: z.string().trim().min(1, 'Write a message first').max(MESSAGE_MAX, `Messages are at most ${MESSAGE_MAX} characters`),
 })
 export const hubReadInput = z.object({ messageId: id })
+export const hubMutedInput = z.object({ muted: z.boolean() })
 export const hubRemovedInput = z.object({ removed: z.boolean() })
 export const hubRegattaInput = z.object({ regattaId: id })
 

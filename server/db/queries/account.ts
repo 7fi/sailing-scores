@@ -15,7 +15,7 @@ const CLAIMS_TO_REVIEW = `
       WHERE c.status = 'pending'
         AND (? OR EXISTS(SELECT 1 FROM team_managers m WHERE m.team_id = s.team_id AND m.user_id = ?))`
 
-export async function accountSummary(user: NonNullable<Me['user']>): Promise<Omit<Me, 'canEmail'>> {
+export async function accountSummary(user: NonNullable<Me['user']>): Promise<Omit<Me, 'canEmail' | 'pushKey'>> {
   const isAdmin = await isSiteAdmin(user.id)
   const [teams, sailor, claim, hubs, following, claimsWaiting, asked, requests] = await Promise.all([
     managedTeams(user.id),
