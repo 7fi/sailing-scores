@@ -18,7 +18,7 @@ useLinkPreview(() => profile.value && sailorPreview(profile.value))
 <template>
   <ProfileView v-if="profile" :profile="profile" @changed="refresh">
     <template v-if="profile.viewer.self" #actions>
-      <NuxtLink to="/profile" class="btn hover:no-underline">Edit your profile</NuxtLink>
+      <NuxtLink to="/settings" class="btn hover:no-underline">Edit your details</NuxtLink>
     </template>
   </ProfileView>
 </template>

@@ -160,7 +160,7 @@ const reviewText = (n: number) =>
 
 const outcomeText = ({ outcome, sailor }: ClaimFact) =>
   outcome === 'approved'
-    ? `Your account is now linked to ${sailorText(sailor)}. Your results are on your profile, where you can also correct your name and class year.`
+    ? `Your account is now linked to ${sailorText(sailor)}. Your results are on your profile, and you can correct your name and class year in your settings.`
     : `Your claim on ${sailorText(sailor)} was declined. If you think that's a mistake, talk to a manager of the team, then claim it again.`
 
 export const asRole = { coach: 'a coach', captain: 'a captain', manager: 'a manager' }

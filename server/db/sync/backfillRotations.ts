@@ -17,7 +17,7 @@ export async function backfillRotations(
   const [regattas] = await conn.query<mysql.RowDataPacket[]>(
     `SELECT r.id, COALESCE(r.source_key, CONCAT(s.slug, '/', r.slug)) AS source_key
        FROM regattas r JOIN seasons s ON s.id = r.season_id
-      WHERE (r.source_key IS NOT NULL OR r.created_by IS NULL)
+      WHERE (r.source_key IS NOT NULL OR NOT r.made_here)
         AND r.scoring <> 'team'
         AND EXISTS (SELECT 1 FROM entries e WHERE e.regatta_id = r.id)
         AND (r.status <> 'final' OR NOT EXISTS (SELECT 1 FROM posted_rotations p WHERE p.regatta_id = r.id))

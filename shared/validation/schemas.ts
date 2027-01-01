@@ -313,6 +313,9 @@ export const myProfileInput = z.object({
 })
 export type MyProfileInput = z.infer<typeof myProfileInput>
 
+/** Deleting your account takes your password once more. */
+export const deleteAccountInput = z.object({ password: z.string().min(1, 'Enter your password').max(200) })
+
 /** What someone is here for, asked after registering (pages/welcome.vue). */
 export const startInput = z.object({ as: z.enum(STARTED_AS) })
 export type StartInput = z.infer<typeof startInput>

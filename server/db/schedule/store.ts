@@ -29,7 +29,7 @@ const TEAMS = `SELECT t.id, t.slug, t.source_key AS sourceKey, t.school_name AS 
 export type StoredTeam = Team & { sourceKey: string | null }
 
 /** Not techscore's, nor made or scored by anyone here. */
-const NOBODYS = 'r.source_key IS NULL AND r.created_by IS NULL AND NOT EXISTS(SELECT 1 FROM entries e WHERE e.regatta_id = r.id)'
+const NOBODYS = 'r.source_key IS NULL AND NOT r.made_here AND NOT EXISTS(SELECT 1 FROM entries e WHERE e.regatta_id = r.id)'
 /** Here because of the schedule. Someone may have changed its details, which are then theirs to keep. */
 export const SCHEDULE_ONLY = `${NOBODYS} AND EXISTS(SELECT 1 FROM regatta_schedules o WHERE o.regatta_id = r.id)`
 

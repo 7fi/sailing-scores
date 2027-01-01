@@ -22,8 +22,8 @@ interface RotationShape {
  */
 export async function loadRotation(regatta: RotationShape, entryIds: number[]): Promise<Rotation> {
   const [row, sails, posted, boats] = await Promise.all([
-    queryOne<{ style: StoredRotation['style']; races_per_set: number; two_fleets: TwoFleets | null; sail_colors: SailColors[] | null; updated_by: string | null }>(
-      'SELECT style, races_per_set, two_fleets, sail_colors, updated_by FROM rotations WHERE regatta_id = ?',
+    queryOne<{ style: StoredRotation['style']; races_per_set: number; two_fleets: TwoFleets | null; sail_colors: SailColors[] | null; made_up: 0 | 1 }>(
+      'SELECT style, races_per_set, two_fleets, sail_colors, made_up FROM rotations WHERE regatta_id = ?',
       [regatta.id],
     ),
     query<{ entry_id: number; division: Division; sail: string }>(
@@ -37,8 +37,8 @@ export async function loadRotation(regatta: RotationShape, entryIds: number[]): 
     ),
   ])
   const combined = regatta.scoring === 'combined'
-  // A stored rotation nobody saved is made-up seed data; a real one wins over it.
-  if (posted && !row?.updated_by) {
+  // A real rotation wins over made-up seed data, and one saved here over that.
+  if (posted && (!row || row.made_up)) {
     return postedRotation(
       {
         description: posted.description,
@@ -129,7 +129,8 @@ export function saveRotation(regattaId: number, input: RotationInput, userId: st
     await connExec(
       conn,
       `INSERT INTO rotations (regatta_id, style, races_per_set, two_fleets, sail_colors, updated_by) VALUES (?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE style = VALUES(style), races_per_set = VALUES(races_per_set), two_fleets = VALUES(two_fleets), sail_colors = VALUES(sail_colors), updated_by = VALUES(updated_by)`,
+       ON DUPLICATE KEY UPDATE style = VALUES(style), races_per_set = VALUES(races_per_set), two_fleets = VALUES(two_fleets), sail_colors = VALUES(sail_colors), updated_by = VALUES(updated_by),
+                               made_up = FALSE`,
       [regattaId, input.style, input.racesPerSet, input.twoFleets ? JSON.stringify(input.twoFleets) : null, input.colors ? JSON.stringify(input.colors) : null, userId],
     )
     await connExec(conn, 'DELETE FROM rotation_sails WHERE regatta_id = ?', [regattaId])

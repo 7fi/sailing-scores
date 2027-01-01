@@ -253,8 +253,8 @@ export function createRegatta(input: RegattaInput, userId: string, isAdmin: bool
     const result = await connExec(
       conn,
       `INSERT INTO regattas (name, start_date, end_date, venue_id, boat_class_id, scoring, division_count,
-                             singlehanded, participant, type, season_id, slug, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             singlehanded, participant, type, season_id, slug, created_by, made_here)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`,
       [...detailColumns(input), season.id, slug, userId],
     )
     await setHosts(conn, result.insertId, input.hostTeamIds)
@@ -299,7 +299,7 @@ export function updateRegatta(regattaId: number, input: RegattaInput) {
 export function deleteRegatta(regattaId: number) {
   return withTransaction(async (conn) => {
     const row = await lockOpenRegatta(conn, regattaId)
-    if (!row.created_by && (await connQuery(conn, 'SELECT 1 FROM regatta_schedules WHERE regatta_id = ? AND gone_at IS NULL', [regattaId])).length) {
+    if (!row.made_here && (await connQuery(conn, 'SELECT 1 FROM regatta_schedules WHERE regatta_id = ? AND gone_at IS NULL', [regattaId])).length) {
       fail(409, "This regatta is on the season's schedule, which would add it again. It goes when it's taken off there.")
     }
     await connExec(conn, 'DELETE FROM regattas WHERE id = ?', [regattaId])

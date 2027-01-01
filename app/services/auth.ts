@@ -3,7 +3,7 @@
  * /api/me for who is logged in. Each action resolves to an error message, or null when it worked.
  */
 import { createAuthClient } from 'better-auth/client'
-import type { Me } from '~~/shared/types/api'
+import type { AccountDeletion, Me } from '~~/shared/types/api'
 
 const authClient = createAuthClient()
 
@@ -27,6 +27,16 @@ export async function logOut(): Promise<void> {
 export async function changePassword(currentPassword: string, newPassword: string): Promise<string | null> {
   const { error } = await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true })
   return error ? error.message || 'Could not change the password.' : null
+}
+
+/** What to know before deleting your account. */
+export const fetchAccountDeletion = () => $fetch<AccountDeletion>('/api/me/account')
+
+/** Delete your account, which logs it out everywhere. */
+export async function deleteAccount(password: string): Promise<void> {
+  await $fetch('/api/me/account', { method: 'DELETE', body: { password } })
+  // Takes away this browser's cookie and its notifications.
+  await logOut().catch(() => {})
 }
 
 /** Ask for a link to set a new password. It doesn't say whether the address has an account. */

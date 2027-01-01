@@ -1160,7 +1160,15 @@ export interface PublicProfile {
   viewer: { self: boolean }
 }
 
-/** /profile: the signed-in user's own details, including the private ones. */
+/** What someone should know before they delete their account. */
+export interface AccountDeletion {
+  /** They can't then: nobody could make another. */
+  onlyAdmin: boolean
+  /** Teams that nobody else manages. */
+  onlyManagerOf: TeamRef[]
+}
+
+/** /profile and /settings: the signed-in user's own details, including the private ones. */
 export interface MyProfile {
   slug: string
   email: string

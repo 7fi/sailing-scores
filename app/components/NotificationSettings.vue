@@ -6,7 +6,7 @@ import { sendConfirmation, setNotification, useNotificationSettings } from '~/se
 
 /**
  * Everything the site can tell someone, and whether it does: on their phone or other devices, and by email. Each switch is
- * saved as you change it. On the profile, and in the team hub for people who are in one.
+ * saved as you change it. In the settings, and in the team hub for people who are in one.
  */
 const me = useMe()
 const { data: settings } = await useNotificationSettings()

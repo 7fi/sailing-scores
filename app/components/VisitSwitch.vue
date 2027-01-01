@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** On the privacy page: whether visits from this browser are counted. */
+/** On the privacy page and in the settings: whether visits from this browser are counted. */
 const { wanted, asksNot, want } = useVisits()
 const action = useAction()
 const change = async (e: Event) => {

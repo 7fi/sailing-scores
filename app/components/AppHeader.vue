@@ -106,7 +106,7 @@ async function logOut() {
         <TeamBurgee :slug="team.slug" size="sm" class="drop-shadow-[0_0_0.5px_white]" />
         <span class="truncate max-lg:sr-only">{{ team.schoolName }}</span>
       </NuxtLink>
-      <!-- Your name opens your profile; hovering it (or tabbing to it) shows Log out. Touch screens have Log out on the profile page. -->
+      <!-- Your name opens your profile; hovering it (or tabbing to it) shows Settings and Log out. Touch screens have those on the profile page. -->
       <div class="group/user relative hidden md:block">
         <NuxtLink
           :to="me.user ? '/profile' : { path: '/login', query: { next: route.fullPath } }"
@@ -128,6 +128,7 @@ async function logOut() {
           class="absolute top-full right-0 z-30 hidden min-w-full pt-1 group-hover/user:block group-has-[:focus-visible]/user:block"
         >
           <div class="rounded border border-slate-200 bg-surface py-1 shadow-lg">
+            <NuxtLink to="/settings" class="block px-3 py-1 text-[13px] text-slate-700 hover:bg-navy-50 hover:no-underline">Settings</NuxtLink>
             <button type="button" class="block w-full px-3 py-1 text-left text-[13px] text-slate-700 hover:bg-navy-50" @click="logOut">
               Log out
             </button>
@@ -178,6 +179,7 @@ async function logOut() {
         :class="menuLink"
         >{{ me.user ? `Your profile (${me.user.name})` : 'Log in' }}<span v-if="toReview" class="ml-1.5 text-amber-500">{{ reviewTitle }}</span></NuxtLink
       >
+      <NuxtLink v-if="me.user" to="/settings" :class="menuLink">Settings</NuxtLink>
       <!-- Everywhere else it's in the footer, which the hub doesn't have on phones. -->
       <NuxtLink v-if="inHubPages" to="/contact" :class="menuLink">Contact</NuxtLink>
       <button v-if="me.user" type="button" :class="menuLink" @click="logOut">Log out</button>

@@ -1,32 +1,27 @@
 <script setup lang="ts">
-import type { MyProfileInput } from '~~/shared/validation/schemas'
-import { changePassword as changeAccountPassword, logOut as endSession } from '~/services/auth'
-import {
-  updateMyProfile,
-  useAccountOverview,
-  useMyProfile,
-  useProfile,
-  withdrawClaim,
-} from '~/services/profiles'
+import { logOut as endSession } from '~/services/auth'
+import { useAccountOverview, useMyProfile, useProfile, withdrawClaim } from '~/services/profiles'
 
 /**
  * The signed-in user's profile: their results as on their public profile, plus what only they see:
- * their email, who they follow, their details to edit, regattas to score, sailor claims to review, which emails they get, and their password.
+ * their email, who they follow, regattas to score and sailor claims to review. What can be changed about the account is in the settings.
  */
 definePageMeta({ middleware: 'auth' })
 useSeoMeta({ title: 'Your profile' })
 
 const me = useMe()
-const advanced = useAdvancedMode()
 const route = useRoute()
 // The season of "Regattas you score" lives in the URL (?season=f24); without one the server picks the latest.
 const season = computed(() => (typeof route.query.season === 'string' ? route.query.season : undefined))
-const [{ data: mine, refresh: refreshMine }, { data: overview }] = await Promise.all([
+const [{ data: mine }, { data: overview }] = await Promise.all([
   useMyProfile(),
   useAccountOverview(season),
 ])
 const { data: pub, refresh: refreshPublic } = await useProfile(() => mine.value?.slug ?? '')
 const profile = computed(() => (pub.value && 'profile' in pub.value ? pub.value.profile : null))
+
+// Emails from before there was a settings page link here. Only the browser sees what follows the #.
+onMounted(() => route.hash === '#notifications' && navigateTo('/settings#notifications', { replace: true }))
 
 async function logOut() {
   await endSession()
@@ -34,57 +29,10 @@ async function logOut() {
   await navigateTo('/')
 }
 
-// ---------------------------------------------------------------- details
-// A number input's v-model gives a number once typed in, and '' when empty.
-const details = reactive<{ firstName: string; lastName: string; gradYear: string | number }>({ firstName: '', lastName: '', gradYear: '' })
-const yearText = () => String(details.gradYear ?? '').trim()
-const reset = () =>
-  Object.assign(details, {
-    firstName: mine.value?.firstName ?? '',
-    lastName: mine.value?.lastName ?? '',
-    gradYear: mine.value?.gradYear?.toString() ?? '',
-  })
-watch(mine, reset, { immediate: true })
-const dirty = computed(
-  () =>
-    !!mine.value &&
-    (details.firstName !== mine.value.firstName ||
-      details.lastName !== mine.value.lastName ||
-      yearText() !== (mine.value.gradYear?.toString() ?? '')),
-)
-const saveAction = useAction()
-const saved = ref(false)
-async function save() {
-  saved.value = false
-  const body: MyProfileInput = {
-    firstName: details.firstName,
-    lastName: details.lastName,
-    gradYear: yearText() ? Number(yearText()) : null,
-  }
-  if (await saveAction.run(() => updateMyProfile(body))) {
-    await Promise.all([refreshMine(), refreshPublic(), refreshMe()])
-    saved.value = true
-  }
-}
-
 // ---------------------------------------------------------------- claims
 const claimAction = useAction()
 async function withdraw() {
   if (await claimAction.run(withdrawClaim)) await refreshMe()
-}
-
-// ---------------------------------------------------------------- password
-const { keep } = usePush()
-const passwords = reactive({ current: '', next: '' })
-const passwordState = reactive({ pending: false, error: '', done: false })
-async function changePassword() {
-  Object.assign(passwordState, { pending: true, error: '', done: false })
-  const error = await changeAccountPassword(passwords.current, passwords.next)
-  Object.assign(passwordState, { pending: false, error: error ?? '', done: !error })
-  if (error) return
-  Object.assign(passwords, { current: '', next: '' })
-  // It's a new session, and this browser's notifications went with the old one.
-  keep().catch(() => {})
 }
 </script>
 
@@ -97,47 +45,8 @@ async function changePassword() {
     </template>
     <template #actions>
       <NuxtLink v-if="mine.hasSailor" :to="`/profile/${mine.slug}`" class="btn hover:no-underline">View public profile</NuxtLink>
+      <NuxtLink to="/settings" class="btn hover:no-underline">Settings</NuxtLink>
       <button type="button" class="btn" @click="logOut">Log out</button>
-    </template>
-
-    <template #top>
-      <section class="mb-4">
-        <SectionHeading>Your details</SectionHeading>
-        <form class="flex flex-wrap items-end gap-2" @submit.prevent="save">
-          <div>
-            <label for="me-first" class="field-label">First name</label>
-            <input id="me-first" v-model="details.firstName" required maxlength="64" autocomplete="given-name" placeholder="First name" class="input w-40" />
-          </div>
-          <div>
-            <label for="me-last" class="field-label">Last name</label>
-            <input id="me-last" v-model="details.lastName" maxlength="64" autocomplete="family-name" placeholder="Last name" class="input w-40" />
-          </div>
-          <div>
-            <label for="me-year" class="field-label">Class year</label>
-            <input
-              id="me-year"
-              v-model="details.gradYear"
-              type="number"
-              min="1950"
-              max="2100"
-              inputmode="numeric"
-              placeholder="2028"
-              class="input w-20 tabular-nums"
-            />
-          </div>
-          <button type="submit" class="btn btn-primary" :disabled="saveAction.pending.value || !dirty">Save</button>
-          <button v-if="dirty" type="button" class="btn" @click="reset">Cancel</button>
-          <p v-if="saved && !dirty" class="self-center text-[13px] text-slate-600">Saved.</p>
-        </form>
-        <p class="mt-1 text-xs text-slate-500">
-          {{
-            mine.hasSailor
-              ? 'Your name and class year also update your sailing record.'
-              : 'Your name shows to your team in its hub, and to managers and scorers you work with. You have no public profile.'
-          }}
-        </p>
-        <FormErrors :errors="saveAction.errors.value" class="mt-1" />
-      </section>
     </template>
 
     <template #main>
@@ -200,48 +109,6 @@ async function changePassword() {
         <SectionHeading>Your calendar</SectionHeading>
         <p class="mb-1.5 text-[13px] text-slate-600">See your team's practices, events and regattas in the calendar on your phone or computer.</p>
         <AddToCalendar />
-      </section>
-      <NotificationSettings />
-      <section>
-        <SectionHeading>Display</SectionHeading>
-        <label class="flex items-baseline gap-2 text-[13px]">
-          <input v-model="advanced" type="checkbox" class="accent-navy-700" />
-          <span>
-            Advanced stats
-            <span class="block text-xs text-slate-500">Shows every finish on regatta pages, and more on sailors' stats pages, such as how they do by wind. Only in this browser.</span>
-          </span>
-        </label>
-      </section>
-      <section>
-        <SectionHeading>Change password</SectionHeading>
-        <form class="space-y-1.5" @submit.prevent="changePassword">
-          <label class="block">
-            <span class="field-label">Current password</span>
-            <input
-              v-model="passwords.current"
-              type="password"
-              autocomplete="current-password"
-              required
-              placeholder="Current password"
-              class="input w-full"
-            />
-          </label>
-          <label class="block">
-            <span class="field-label">New password</span>
-            <input
-              v-model="passwords.next"
-              type="password"
-              autocomplete="new-password"
-              required
-              minlength="8"
-              placeholder="At least 8 characters"
-              class="input w-full"
-            />
-          </label>
-          <FormErrors :errors="passwordState.error ? [passwordState.error] : []" />
-          <p v-if="passwordState.done" class="text-[13px] text-slate-600">Password changed. Other devices were logged out.</p>
-          <button type="submit" class="btn" :disabled="passwordState.pending">Change password</button>
-        </form>
       </section>
     </template>
   </ProfileView>

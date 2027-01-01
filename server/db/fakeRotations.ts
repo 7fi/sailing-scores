@@ -80,11 +80,11 @@ export async function fillRotations(conn: mysql.Connection, log = (_: string) =>
     const sails: unknown[][] = []
     for (const r of batch) {
       const made = fakeRotation(r, byRegatta.get(r.id) ?? [])
-      rotations.push([r.id, made.style, made.racesPerSet])
+      rotations.push([r.id, made.style, made.racesPerSet, true])
       for (const [entryId, division, sail] of made.sails) sails.push([entryId, division, r.id, sail])
     }
     await conn.beginTransaction()
-    await conn.query('INSERT INTO rotations (regatta_id, style, races_per_set) VALUES ?', [rotations])
+    await conn.query('INSERT INTO rotations (regatta_id, style, races_per_set, made_up) VALUES ?', [rotations])
     if (sails.length) await conn.query('INSERT INTO rotation_sails (entry_id, division, regatta_id, sail) VALUES ?', [sails])
     await conn.commit()
     log(`Rotations ${Math.min(i + 200, regattas.length)}/${regattas.length}`)

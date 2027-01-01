@@ -252,7 +252,7 @@ export function addressed(letter: Letter, person: Pick<Recipient, 'id' | 'email'
         ...letter,
         footer: {
           text: `You get this because “${NOTIFICATION_LABELS[kind].name}” emails are on for your account.`,
-          links: [{ label: 'Stop these emails', url: stop }, { label: 'Choose what you get', url: `${site}/profile#notifications` }],
+          links: [{ label: 'Stop these emails', url: stop }, { label: 'Choose what you get', url: `${site}/settings#notifications` }],
         },
       },
       siteName,
