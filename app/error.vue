@@ -23,6 +23,10 @@ useSeoMeta({ title: () => (notFound.value ? 'Not found' : forbidden.value ? 'Not
       >
         Back to regattas
       </button>
+      <!-- Somebody who isn't allowed in has nothing to report. -->
+      <p v-if="!forbidden" class="mt-3 text-[13px] text-slate-600">
+        {{ notFound ? 'Followed a link here?' : 'Does it keep happening?' }} <NuxtLink to="/contact">Tell us about it</NuxtLink>
+      </p>
     </div>
   </NuxtLayout>
 </template>

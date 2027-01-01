@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { ClaimFact, EventFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
+import type { ClaimFact, EventFact, FeedbackFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
 import { letterText } from '../email/letter'
-import { claimsLetter, names, practicesLetter, resultsLetter, rostersLetter } from './letters'
+import { claimsLetter, feedbackLetter, names, practicesLetter, resultsLetter, rostersLetter } from './letters'
 import { addressed } from './job'
 import { readUnsubscribeToken } from './unsubscribe'
 
@@ -180,5 +180,23 @@ describe('requests to manage a team', () => {
     expect(letter.subject).toBe('Request to manage Brown')
     expect(letter.sections?.[0]?.items[0]).toMatchObject({ title: 'Ann Lee, as a coach of Brown', lines: ['ann@brown.edu', '“Head coach since 2019”'] })
     expect(letter.button?.url).toBe(`${site}/profile#requests`)
+  })
+})
+
+describe('messages from the contact page', () => {
+  const message = (id: number, over: Partial<FeedbackFact> = {}): FeedbackFact => ({ id, kind: 'bug', message: 'The chart\nis empty', email: 'ann@x.org', page: '/rankings', from: null, ...over })
+  it('say what it is, who wrote and where to read it', () => {
+    const letter = feedbackLetter([message(1)], site)
+    expect(letter.subject).toBe('Bug from ann@x.org')
+    expect(letter.sections![0]!.items).toEqual([{ title: 'Bug from ann@x.org', lines: ['“The chart is empty”', 'Came from /rankings'] }])
+    expect(letter.button?.url).toBe(`${site}/admin/feedback`)
+  })
+  it('name whoever has an account, with the address to answer', () => {
+    const [item] = feedbackLetter([message(1, { from: { name: 'Ann', email: 'ann@school.edu' } })], site).sections![0]!.items
+    expect(item).toMatchObject({ title: 'Bug from Ann', lines: ['“The chart is empty”', 'ann@x.org', 'Came from /rankings'] })
+  })
+  it('work without an address or a page, and come together', () => {
+    expect(feedbackLetter([message(1, { kind: 'idea', email: null, page: null })], site).subject).toBe('Idea from someone without an account')
+    expect(feedbackLetter([message(1), message(2)], site).subject).toBe('2 messages from the contact page')
   })
 })

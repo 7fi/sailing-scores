@@ -1,8 +1,9 @@
 /** What each kind of notification says. Bundling is here too: each of these takes everything of its kind there is to tell. */
 import { eventDates, timeRange } from '../../shared/utils/calendar'
+import { FEEDBACK_SHORT } from '../../shared/utils/feedback'
 import { dateRange, entryNumber, ordinal } from '../../shared/utils/format'
 import { recordText } from '../../shared/utils/teamRacing'
-import type { ClaimFact, EventFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
+import type { ClaimFact, EventFact, FeedbackFact, PlaceFact, RequestFact, ResultFact } from '../db/queries/notifications'
 import { REQUEST_LIMITS } from '../../shared/validation/constants'
 import { oneLine, type Letter, type LetterItem } from '../email/letter'
 import { clockOf, isDayBefore, type Clock } from './rules'
@@ -222,5 +223,33 @@ export function claimsLetter(claims: ClaimFact[], site: string, requests: Reques
           : linked
             ? { label: 'Your profile', url: `${site}/profile` }
             : undefined,
+  }
+}
+
+// ---------------------------------------------------------------- messages from the contact page
+
+/** Who a message is from, as far as we know: their account, the address to answer, or neither. */
+export const sender = ({ from, email }: Pick<FeedbackFact, 'from' | 'email'>) => (from ? oneLine(from.name, 100) : (email ?? 'someone without an account'))
+
+/** To site admins. The start of each message is enough to tell what it's about; the rest is on the site. */
+export function feedbackLetter(messages: FeedbackFact[], site: string): Letter {
+  const [first] = messages as [FeedbackFact]
+  const one = messages.length === 1
+  return {
+    subject: one ? `${FEEDBACK_SHORT[first.kind]} from ${sender(first)}` : `${messages.length} messages from the contact page`,
+    intro: [one ? 'Someone wrote to you from the contact page.' : 'People wrote to you from the contact page.'],
+    sections: [
+      {
+        items: someOf(
+          messages,
+          (f) => ({
+            title: `${FEEDBACK_SHORT[f.kind]} from ${sender(f)}`,
+            lines: [`“${oneLine(f.message, 300)}”`, ...(f.from && f.email ? [f.email] : []), ...(f.page ? [`Came from ${f.page}`] : [])],
+          }),
+          'message',
+        ),
+      },
+    ],
+    button: { label: 'Open', url: `${site}/admin/feedback` },
   }
 }

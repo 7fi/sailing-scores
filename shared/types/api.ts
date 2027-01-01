@@ -9,6 +9,7 @@ import type { Division, FinishCode } from '../scoring'
 import type { Rotation } from '../scoring/rotation'
 import type { TeamRaceInput } from '../scoring/teamRace'
 import type { RegattaMinimum, SetPlace, TeamTie } from '../scoring/teamRanking'
+import type { FeedbackKind } from '../utils/feedback'
 import type { RankingList, SailorList } from '../utils/rankings'
 import type { RacingKind, StatDimension, StatFilters } from '../utils/sailorStats'
 import type { NOTIFICATION_KINDS, PUSH_KINDS, STARTED_AS } from '../validation/constants'
@@ -526,10 +527,26 @@ export interface Me {
   asked: (TeamRef & { role: ManagerRole })[]
   /** Requests to manage a team waiting for this user to decide. */
   requestsWaiting: { team: string; count: number }[]
+  /** Messages from the contact page waiting for a site admin. 0 for everyone else. */
+  feedbackWaiting: number
   /** This site can send email: without it there are no password resets or notifications to offer. */
   canEmail: boolean
   /** What a browser needs to ask for notifications from this site, or null if it doesn't send any. */
   pushKey: string | null
+}
+
+/** A message from the contact page (/contact), for site admins. */
+export interface Feedback {
+  id: number
+  kind: FeedbackKind
+  message: string
+  /** Where they want the answer, if anywhere. */
+  email: string | null
+  /** The page they came from: "/f26/fall-open?division=A". */
+  page: string | null
+  createdAt: string
+  /** The account they were logged in to. */
+  from: { name: string; email: string } | null
 }
 
 /** Someone asking to manage a team, with what helps to tell whether they should. */
@@ -731,25 +748,6 @@ export interface ManageRoster {
   others: RosterCandidate[]
   /** The roster before this one, while this one is empty. */
   previous: { season: { slug: string; name: string }; sailors: (RosterCandidate & { /** Their team now, if it isn't this one. */ movedTo: string | null })[] } | null
-}
-
-/** The private notes on one of a team's sailors that the user can read (server/db/queries/coachNotes.ts). */
-export interface CoachNotes {
-  team: TeamRef
-  sailor: { slug: string; name: string; gradYear: number | null }
-  today: string
-  /** The coaches a shared note is shown to, besides the user. */
-  coaches: string[]
-  /** `author` is null for the user's own. */
-  notes: { id: number; date: string; body: string; shared: boolean; author: string | null; mayDelete: boolean }[]
-}
-
-/** A sailor the user can read notes on. */
-export interface NotedSailor {
-  id: number
-  slug: string
-  name: string
-  notes: number
 }
 
 export interface RosterCandidate {

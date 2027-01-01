@@ -57,7 +57,7 @@ const HINTS = {
 const hint = computed(() => HINTS[startHint(me.value, props.next.startedAs)!])
 /** What needs something from them. */
 const waiting = computed(() => {
-  const [claims, requests] = [claimsWaiting(me.value), requestsWaiting(me.value)]
+  const [claims, requests, messages] = [claimsWaiting(me.value), requestsWaiting(me.value), me.value.feedbackWaiting]
   return [
     ...props.next.toAnswer.map(({ team, count }) => ({
       text: '',
@@ -71,6 +71,7 @@ const waiting = computed(() => {
     ),
     ...(claims ? [{ text: `${claims === 1 ? 'A sailor is' : `${claims} sailors are`} waiting for you to confirm who they are.`, link: 'Review', to: '/profile#claims' }] : []),
     ...(requests ? [{ text: `${requests === 1 ? 'Someone is' : `${requests} people are`} asking to manage a team.`, link: 'Review', to: '/profile#requests' }] : []),
+    ...(messages ? [{ text: `${messages === 1 ? 'Someone has' : `${messages} people have`} written from the contact page.`, link: 'Read', to: '/admin/feedback' }] : []),
   ]
 })
 const any = computed(() => {

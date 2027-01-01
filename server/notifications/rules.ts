@@ -24,7 +24,7 @@ export const NUDGES = { most: 3, gapHours: 24 }
  * Minutes without anything more of a kind before what there is goes out. Regattas become final one by one over
  * a Sunday evening, and a manager may add practices or people one at a time; each should be one email.
  */
-const SETTLE_MINUTES: Record<NotificationKind, number> = { my_results: 0, followed_results: 60, practices: 10, rosters: 10, claims: 0 }
+const SETTLE_MINUTES: Record<NotificationKind, number> = { my_results: 0, followed_results: 60, practices: 10, rosters: 10, claims: 0, feedback: 0 }
 /** But a steady trickle can't hold an email back for longer than this many times that. */
 const SETTLE_LIMIT = 4
 
@@ -126,9 +126,10 @@ export const things = {
   toReview: (claimId: number) => `claim:${claimId}:review`,
   requestDecided: (requestId: number) => `request:${requestId}`,
   requestToReview: (requestId: number) => `request:${requestId}:review`,
+  feedback: (feedbackId: number) => `feedback:${feedbackId}`,
 }
 
-/** The regatta, event, claim or request a thing is about. */
+/** The regatta, event, claim, request or message a thing is about. */
 export const thingId = (thing: string) => Number(thing.split(':')[1])
 export const isAboutRequest = (thing: string) => thing.startsWith('request:')
 export const isNudge = (thing: string) => thing.startsWith('event:') && thing.includes(':nudge:')

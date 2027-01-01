@@ -115,13 +115,19 @@ const site = config.public.siteName
         them off or logging out deletes the address. They go on if your login only runs out because you haven't
         visited for a while.
       </p>
-      <p class="mt-2">
-        A team's coaches, captains and managers can write private notes about its sailors, whether or not the team has
-        those pages turned on. We store the note, its date, who wrote it and who it's about. Only its author can read it,
-        or the team's coaches too if the author shares it with them. The sailor isn't told about it, and neither they nor
-        the site's admins have a page that shows it, but like the chat it is not encrypted from the people who run the
-        database. A note is erased when its author deletes it, or when the author's account or the sailor's record is deleted.
+    </section>
+
+    <section id="contact" class="scroll-mt-16">
+      <h2 class="mb-1 text-base font-semibold text-slate-900">When you write to us</h2>
+      <p>
+        If you send something from the <NuxtLink to="/contact">Contact</NuxtLink> page, we keep what you wrote, whether it's a
+        problem, a question or an idea, and when. We also keep your email address if you give one, the page you came from unless
+        you untick it, and which account is yours if you're logged in. The site's admins read it, and it's in the email that tells
+        them about it. It stays until an admin deletes it, also if you delete your account, which then isn't connected to it any
+        more. Write to us if you want it gone sooner. So that nobody can send too many, the server counts them by IP address in
+        its memory, and doesn't store that.
       </p>
+      <p class="mt-2">What you write in our Discord server goes to <a href="https://discord.com/privacy" rel="noopener">Discord</a>, not through this site.</p>
     </section>
 
     <section id="visits" class="scroll-mt-16">
@@ -193,7 +199,7 @@ const site = config.public.siteName
       <p>
         You can change your name and class year at any time from your <NuxtLink to="/profile">profile</NuxtLink>, and stop
         following sailors from your <NuxtLink to="/following">Following</NuxtLink> page, with an account or without. To have your account deleted, ask a site admin. Deleting it removes your
-        profile, follows, calendar address, notification settings, sessions, requests to manage a team and private notes about sailors; regatta results stay, as part of the public record, and so do messages
+        profile, follows, calendar address, notification settings, sessions and requests to manage a team; regatta results stay, as part of the public record, and so do messages
         you wrote to your team, without your name. Delete those first if you want them gone.
       </p>
       <p class="mt-2">You can stop your visits from being counted under <a href="#visits">Counting visits</a>.</p>

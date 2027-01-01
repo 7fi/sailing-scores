@@ -3,7 +3,6 @@ import type { ManagerRole } from '~~/shared/types/api'
 import { MANAGER_ROLES } from '~~/shared/validation/constants'
 import { addTeamManager, addToRoster, removeFromRoster, removeTeamManager, useManagedRoster, useTeamManagers } from '~/services/teams'
 import { useHubData } from '~/services/hub'
-import { useNotedSailors } from '~/services/notes'
 
 /**
  * A team's roster, managers and hub switch, for its managers and site admins. It's the hub's Manage tab,
@@ -16,14 +15,11 @@ const route = useRoute()
 const me = useMe()
 const team = computed(() => String((route.params as { team: string }).team))
 const requestedSeason = () => (typeof route.query.season === 'string' ? route.query.season : undefined)
-/** Notes are for people on the team: a site admin who isn't has none and isn't shown the column. */
-const takesNotes = me.value.teams.some((t) => t.slug === team.value)
-const [{ data: roster, error, refresh: refreshRoster }, { data: managers, refresh: refreshManagers }, hub, noted] = await Promise.all([
+const [{ data: roster, error, refresh: refreshRoster }, { data: managers, refresh: refreshManagers }, hub] = await Promise.all([
   useManagedRoster(team, requestedSeason),
   useTeamManagers(team),
   // For the counts on the other tabs.
   inHub(me.value, team.value) ? useHubData(team) : null,
-  takesNotes ? useNotedSailors(team.value) : null,
 ])
 if (error.value || !roster.value) {
   throw createError({ statusCode: error.value?.statusCode ?? 404, message: error.value ? apiErrors(error.value)[0] : 'Team not found', fatal: true })
@@ -53,18 +49,9 @@ async function removeSailor(s: { id: number; name: string }) {
   if (await rosterAction.run(() => removeFromRoster(team.value, s.id, season.value))) await refreshRoster()
 }
 
-// ---------------------------------------------------------------- notes
-const notesPage = (sailor: string) => `/hub/${team.value}/manage/sailors/${sailor}`
-const notesOn = computed(() => new Map(noted?.data.value?.map((s) => [s.id, s.notes])))
-/** Sailors with notes who aren't in the table, so nothing somebody wrote is out of reach. */
-const notedElsewhere = computed(() => {
-  const listed = new Set(roster.value?.roster.map((s) => s.id))
-  return noted?.data.value?.filter((s) => !listed.has(s.id)) ?? []
-})
-
 // ---------------------------------------------------------------- managers
 const managerAction = useAction()
-/** Coaches see the notes other coaches share, so only they and site admins can make one. */
+/** Only a coach or a site admin can vouch for another coach. */
 const roles = computed(() => MANAGER_ROLES.filter((r) => r !== 'coach' || canMakeCoach(me.value, team.value)))
 const manager = reactive({ email: '', role: 'manager' as ManagerRole })
 async function addManager() {
@@ -106,7 +93,6 @@ async function removeManager(m: { userId: string; name: string }) {
                   <th scope="col" class="px-2 py-1 text-right">Class</th>
                   <th scope="col" class="px-2 py-1 text-right"><Hint text="Races in this team's RP this season">Races</Hint></th>
                   <th scope="col" class="hidden px-2 py-1 text-left sm:table-cell">Account</th>
-                  <th v-if="takesNotes" scope="col" class="px-2 py-1 text-right" ><Hint text="Notes on them that you can read">Notes</Hint></th>
                   <th scope="col" class="py-1 md:px-2"><span class="sr-only">Remove</span></th>
                 </tr>
               </thead>
@@ -119,9 +105,6 @@ async function removeManager(m: { userId: string; name: string }) {
                   <td class="px-2 py-0.5 text-right text-slate-600 tabular-nums">{{ s.gradYear ?? '–' }}</td>
                   <td class="px-2 py-0.5 text-right tabular-nums">{{ s.races || '–' }}</td>
                   <td class="hidden px-2 py-0.5 text-slate-600 sm:table-cell">{{ s.claimed ? 'Linked' : '' }}</td>
-                  <td v-if="takesNotes" class="px-2 py-0.5 text-right tabular-nums">
-                    <NuxtLink :to="notesPage(s.slug)" class="-mr-2 px-2" :class="{ 'text-slate-400': !notesOn.has(s.id) }" :aria-label="notesOn.has(s.id) ? `Notes on ${s.name}: ${notesOn.get(s.id)}` : `Add a note on ${s.name}`">{{ notesOn.get(s.id) ?? '+' }}</NuxtLink>
-                  </td>
                   <td class="py-0.5 md:px-2">
                     <button
                       v-if="!s.races"
@@ -136,15 +119,11 @@ async function removeManager(m: { userId: string; name: string }) {
                   </td>
                 </tr>
                 <tr v-if="!roster.roster.length">
-                  <td colspan="6" class="px-2 py-3 text-center text-slate-500">Nobody on the roster yet.</td>
+                  <td colspan="5" class="px-2 py-3 text-center text-slate-500">Nobody on the roster yet.</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p v-if="notedElsewhere.length" class="mt-1 text-xs text-slate-500">
-            Notes on sailors not on this roster:
-            <template v-for="(s, i) in notedElsewhere" :key="s.id"><template v-if="i">, </template><NuxtLink :to="notesPage(s.slug)">{{ s.name }} ({{ s.notes }})</NuxtLink></template>
-          </p>
           <FormErrors :errors="rosterAction.errors.value" class="mt-1" />
 
           <RosterCopy v-if="roster.previous" class="mt-3" :previous="roster.previous" :pending="rosterAction.pending.value" @add="add" />

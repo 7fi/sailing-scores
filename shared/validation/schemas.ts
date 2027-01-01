@@ -8,10 +8,11 @@ import { ROTATION_STYLES } from '../scoring/rotation'
 import { TEAM_RACE_BOATS, TEAM_RACE_CODES } from '../scoring/teamRace'
 import { DIVISIONS, PENALTY_CODES, REDRESS_CODES } from '../scoring/types'
 import { isIsoDate, weekday } from '../utils/calendar'
+import { PAGE_MAX, PAGE_PATTERN } from '../utils/feedback'
 import { MAX_CREWS, MAX_TEAMS, PLACE_PATTERN } from '../utils/lineup'
 import { DIVISION_GROUPS, RACING_KINDS, WIND_GROUPS } from '../utils/sailorStats'
 import {
-  ATTENDANCE_MARKS, CHANNEL_LEVELS, COACH_NOTE_MAX, HUB_CAR_MODES, HUB_EVENT_KINDS, KEPT_FOLLOWS_MAX, MANAGER_ROLES, MAX_CAR_SEATS, MAX_DAYS_EARLY, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, PUSH_KINDS, REGATTA_TYPES,
+  ATTENDANCE_MARKS, CHANNEL_LEVELS, FEEDBACK_KINDS, FEEDBACK_MAX, HUB_CAR_MODES, HUB_EVENT_KINDS, KEPT_FOLLOWS_MAX, MANAGER_ROLES, MAX_CAR_SEATS, MAX_DAYS_EARLY, MESSAGE_MAX, NOTIFICATION_KINDS, PAIR_SEATS, PUSH_KINDS, REGATTA_TYPES,
   REQUEST_NOTE_MAX, ROSTER_MAX, RSVP_ANSWERS, STARTED_AS, TEAM_PENALTY_TYPES, TEAM_RECORD_PENALTY_TYPES, TEAM_ROUND_KINDS,
 } from './constants'
 
@@ -220,13 +221,21 @@ export const teamRequestInput = z.object({
 })
 export type TeamRequestInput = z.infer<typeof teamRequestInput>
 
-/** A private note on a sailor. Not shared unless its author says so. */
-export const coachNoteInput = z.object({
-  date: z.iso.date('Use YYYY-MM-DD'),
-  body: z.string().trim().min(1, 'Write something first').max(COACH_NOTE_MAX, `Keep a note under ${COACH_NOTE_MAX.toLocaleString('en-US')} characters`),
-  shared: z.boolean(),
+/** A message from the contact page. `website` is a field that people don't see, and only programs fill in. */
+export const feedbackInput = z.object({
+  kind: z.enum(FEEDBACK_KINDS),
+  message: z.string().trim().min(1, 'Write a message first').max(FEEDBACK_MAX, `Keep the message under ${FEEDBACK_MAX.toLocaleString('en-US')} characters`),
+  email: z
+    .string()
+    .trim()
+    .max(254)
+    .transform((e) => e || null)
+    .pipe(z.email('Check the email address, or leave it empty').nullable()),
+  page: z.string().max(PAGE_MAX).regex(PAGE_PATTERN).nullable(),
+  website: z.string().max(500).default(''),
 })
-export type CoachNoteInput = z.infer<typeof coachNoteInput>
+export type FeedbackInput = z.infer<typeof feedbackInput>
+export const feedbackDoneInput = z.object({ done: z.boolean() })
 
 const typedPerson = {
   firstName: z.string().trim().min(1, 'Give everyone a first name').max(64),

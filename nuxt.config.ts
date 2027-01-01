@@ -67,6 +67,8 @@ export default defineNuxtConfig({
     '/api/hub/**': { cache: false },
     // What an unsubscribe link is for and whether it has been used.
     '/api/unsubscribe': { cache: false },
+    // The cache doesn't look at what's in the message, nor at who sends it.
+    '/api/contact': { cache: false },
     // Sets a cookie.
     '/api/visits': { cache: false },
     // The answer depends on the list in the request's body, which the cache doesn't look at.

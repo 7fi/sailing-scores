@@ -4,6 +4,7 @@ import { notFound } from '../../utils/params'
 import { seasonSlugFor } from '../../../shared/utils/format'
 import type { AccountOverview, ClaimToReview, Me, TeamRef } from '../../../shared/types/api'
 import { SCORES, isSiteAdmin, managedTeams } from './access'
+import { feedbackWaiting } from './feedback'
 import { hubsOf } from './hub'
 import { summariesByIds } from './regattas'
 import { openRequests, requestsWaiting } from './teamRequests'
@@ -17,7 +18,7 @@ const CLAIMS_TO_REVIEW = `
 
 export async function accountSummary(user: NonNullable<Me['user']>): Promise<Omit<Me, 'canEmail' | 'pushKey'>> {
   const isAdmin = await isSiteAdmin(user.id)
-  const [teams, sailor, claim, hubs, following, claimsWaiting, asked, requests] = await Promise.all([
+  const [teams, sailor, claim, hubs, following, claimsWaiting, asked, requests, feedback] = await Promise.all([
     managedTeams(user.id),
     queryOne<{ slug: string; name: string }>(
       "SELECT slug, CONCAT(first_name, ' ', last_name) AS name FROM sailors WHERE user_id = ?",
@@ -42,6 +43,7 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Omi
     ),
     openRequests(user.id),
     requestsWaiting(user.id),
+    isAdmin ? feedbackWaiting() : 0,
   ])
   return {
     user,
@@ -54,6 +56,7 @@ export async function accountSummary(user: NonNullable<Me['user']>): Promise<Omi
     claimsWaiting,
     asked,
     requestsWaiting: requests,
+    feedbackWaiting: feedback,
   }
 }
 

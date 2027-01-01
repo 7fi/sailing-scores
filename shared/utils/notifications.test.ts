@@ -4,8 +4,8 @@ import { notificationChoices } from './notifications'
 
 it('starts with what asks something of someone, and leaves results until they ask for them', () => {
   expect(notificationChoices([], false)).toEqual({
-    email: { on: true, kinds: { my_results: false, followed_results: false, practices: true, rosters: true, claims: true } },
-    push: { on: true, kinds: { pings: true, messages: true, practices: true, changes: true, rosters: true, claims: true, my_results: false, followed_results: false } },
+    email: { on: true, kinds: { my_results: false, followed_results: false, practices: true, rosters: true, claims: true, feedback: true } },
+    push: { on: true, kinds: { pings: true, messages: true, practices: true, changes: true, rosters: true, claims: true, feedback: true, my_results: false, followed_results: false } },
   })
 })
 
@@ -14,7 +14,7 @@ it('keeps what someone chose, for email and for their devices apart', () => {
     [{ via: 'email', kind: 'my_results', on: true }, { via: 'email', kind: 'practices', on: false }, { via: 'push', kind: 'messages', on: false }, { via: 'push', kind: 'claims', on: false }],
     false,
   )
-  expect(email.kinds).toEqual({ my_results: true, followed_results: false, practices: false, rosters: true, claims: true })
+  expect(email.kinds).toEqual({ my_results: true, followed_results: false, practices: false, rosters: true, claims: true, feedback: true })
   expect(push.kinds).toMatchObject({ messages: false, pings: true, practices: true, claims: false, my_results: false })
 })
 

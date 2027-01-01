@@ -21,8 +21,9 @@ export const MANAGER_ROLES = ['coach', 'captain', 'manager'] as const
 /** Asking to manage a team: how long after a no before asking the same team again, how many can be open, and how many in 30 days. */
 export const REQUEST_LIMITS = { waitDays: 30, open: 3, perMonth: 5 }
 export const REQUEST_NOTE_MAX = 500
-/** A private note on a sailor. */
-export const COACH_NOTE_MAX = 5000
+/** What a message from the contact page is. */
+export const FEEDBACK_KINDS = ['bug', 'question', 'idea'] as const
+export const FEEDBACK_MAX = 4000
 export const TEAM_PENALTY_TYPES = ['MRP', 'PFD', 'LOP', 'GDQ', 'OTHER'] as const
 /** On a team's record in team racing. Discretionary is techscore's word for wins a protest committee takes off (RRS D3.3(a)). */
 export const TEAM_RECORD_PENALTY_TYPES = ['MRP', 'PFD', 'LOP', 'GDQ', 'Discretionary', 'OTHER'] as const
@@ -43,11 +44,11 @@ export const MAX_CAR_SEATS = 60
 export const MAX_DAYS_EARLY = 3
 export const MESSAGE_MAX = 4000
 /** What the site can email someone about, each with its own switch. What they're called is in shared/utils/notifications.ts. */
-export const NOTIFICATION_KINDS = ['my_results', 'followed_results', 'practices', 'rosters', 'claims'] as const
+export const NOTIFICATION_KINDS = ['my_results', 'followed_results', 'practices', 'rosters', 'claims', 'feedback'] as const
 /** What people can be told on their devices: all of that, and what can't wait for an email. In the order of the settings. */
-export const PUSH_KINDS = ['pings', 'messages', 'practices', 'changes', 'rosters', 'claims', 'my_results', 'followed_results'] as const
+export const PUSH_KINDS = ['pings', 'messages', 'practices', 'changes', 'rosters', 'claims', 'feedback', 'my_results', 'followed_results'] as const
 /** The ones people get unless they turn them off: those that ask something of them. The others wait until they're turned on. */
-export const NOTIFICATIONS_ON_AT_FIRST: readonly (typeof PUSH_KINDS)[number][] = ['pings', 'messages', 'practices', 'changes', 'rosters', 'claims']
+export const NOTIFICATIONS_ON_AT_FIRST: readonly (typeof PUSH_KINDS)[number][] = ['pings', 'messages', 'practices', 'changes', 'rosters', 'claims', 'feedback']
 /** What someone's devices say about a channel: every message, only ones that ping them, or nothing. */
 export const CHANNEL_LEVELS = ['all', 'pings', 'none'] as const
 /** Sailors someone can follow without an account, in their browser. Each request about them sends the whole list. */
